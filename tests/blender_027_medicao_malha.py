@@ -226,6 +226,52 @@ def main():
     check("reler mantém a malha", window.reload(bpy.context) is session and session.malha is not None)
     check("desenho sem área não quebra", draw.draw_window(bpy.context) is None)
 
+    # BUG-20261129-ATQ5: malha avaliada, aspecto ortográfico e ordem de profundidade ------------------------------
+    bpy.ops.mesh.primitive_cube_add(size=1.0)
+    espelhado = bpy.context.object
+    espelhado.modifiers.new("Espelhar", 'MIRROR')
+    bpy.context.view_layer.update()
+    malha_espelhada = scene.snapshot(espelhado)
+    check("a leitura usa a malha avaliada (modificadores aparecem)",
+          len(malha_espelhada.parts) == 2 and malha_espelhada.triangle_count() == 24,
+          f"{len(malha_espelhada.parts)} partes, {malha_espelhada.triangle_count()} triângulos")
+    bpy.data.objects.remove(espelhado, do_unlink=True)
+
+    cam_orto = camera_mod.Camera(projection='ORTHO', ortho_scale=2.0)
+    _frente, direita, cima = cam_orto.basis()
+    centro = cam_orto.target
+    p0 = cam_orto.project(centro, RECT)
+    p_dir = cam_orto.project(tuple(centro[i] + direita[i] * 0.5 for i in range(3)), RECT)
+    p_cima = cam_orto.project(tuple(centro[i] + cima[i] * 0.5 for i in range(3)), RECT)
+    dx, dy = abs(p_dir[0] - p0[0]), abs(p_cima[1] - p0[1])
+    check("ortográfica sem esticar: mesmo pixels/metro nos dois eixos", abs(dx - dy) < 1e-6, f"{dx} × {dy}")
+
+    class _ShaderFalso:
+        def __init__(self):
+            self.cores = []
+
+        def uniform_float(self, nome, valor):
+            self.cores.append(valor)
+
+    class _BatchFalso:
+        def __init__(self, pos):
+            self.pos = pos
+
+        def draw(self, sh):
+            pass
+
+    triangulos = [(((0, 0, 0),) * 3, profundidade, 0, material, (0, 0, 1), (0, 0, 0))
+                  for profundidade, material in ((1.0, 'A'), (2.0, 'B'), (3.0, 'A'))]
+    original_batch = draw.batch_for_shader
+    draw.batch_for_shader = lambda sh, modo, dados: _BatchFalso(dados['pos'])
+    try:
+        shader = _ShaderFalso()
+        draw._fill(shader, triangulos, lambda parte, material, normal: material)
+    finally:
+        draw.batch_for_shader = original_batch
+    check("preenchimento preserva a ordem de profundidade (A, B, A)", shader.cores == ['A', 'B', 'A'],
+          str(shader.cores))
+
     # Registro ------------------------------------------------------------------------------
     check("operador da janela registrado", hasattr(bpy.types, "CAFFMOB_OT_mesh_measure_window"))
     check("conta-gotas registrado", hasattr(bpy.types, "CAFFMOB_OT_mesh_measure_eyedropper"))

@@ -1,0 +1,19 @@
+diff --git a/tests/blender_bug_RQR5_janela_encostar.py b/tests/blender_bug_RQR5_janela_encostar.py
+index 29416cd7..d6d84a41 100644
+--- a/tests/blender_bug_RQR5_janela_encostar.py
++++ b/tests/blender_bug_RQR5_janela_encostar.py
+@@ -87,7 +87,13 @@ try:
+ 
+     lo, hi = box_a(fake)
+     bb = fake.mo.box_b
+-    check("abre já encostado à direita, pela base e pelo fundo",
++    origem = fake.mo.original_box_a()
++    check("abre sem mover A (BUG-20261129-JIV3)",
++          close(lo[0], origem[0][0]) and close(lo[2], origem[0][2]) and close(hi[0], origem[1][0]), (lo, origem))
++
++    fake._set_side(encostar.RIGHT)
++    lo, hi = box_a(fake)
++    check("escolher o lado encosta à direita, pela base e pelo fundo",
+           close(lo[0], bb[1][0]) and close(lo[2], bb[0][2]) and close(hi[1], bb[1][1]), (lo, hi, bb))
+ 
+     fake._set_side(encostar.LEFT)

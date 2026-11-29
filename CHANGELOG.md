@@ -1,5 +1,53 @@
 # Changelog do CAFFMob Draw
 
+## 1.38.0 — 2026-11-29
+
+### Auditoria do editor de armário v2: oito correções e duas decisões de contrato (#164 a #172)
+
+Relato do titular sobre o construtor de armário v2, a conversão, o Mover Sobre, a seleção múltipla e a janela V-Ray.
+Cada defeito ficou registrado em `_reversa_bugs/` com reprodução, causa raiz, diff e teste de regressão.
+
+- **Segundo "Criar armário" não duplica mais a raiz (#165):** com a janela do construtor aberta, `caffmob.cabinet_editor`
+  recusa **antes** de criar raiz, semear contrato ou sobrescrever o instantâneo do Cancelar, e avisa "A janela do
+  construtor já está aberta". O `Criar armário` da Biblioteca devolve o resultado real do operador, não `FINISHED` em
+  silêncio. Reproduzido em Blender real: dois cliques, um deles sem seleção, mantêm uma raiz e a mesma sessão.
+- **Mover Sobre não move nada ao abrir (#169):** a janela não chama mais a prévia no `invoke`. A abre com o objeto onde
+  ele está; encostar, alinhar e o ímã acontecem no primeiro gesto ou no Confirmar. O salto medido era de 1,63 m com
+  troca de rotação.
+- **V-Ray Mesh Measure volta a ser utilizável (#172):** o modal de navegação é instalado na área da janela (antes ele
+  existia e nunca era chamado, então não havia órbita, zoom nem clique de medida); a leitura usa a malha **avaliada**,
+  então Espelhar/Array aparecem; a projeção ortográfica usa o mesmo pixels/metro nos dois eixos (sem esticar); e o
+  preenchimento respeita a ordem de profundidade em vez de agrupar por cor.
+- **Painel N vira lançador + estado (#164):** as sete abas e as ações Montar Caixa/Gerar/Aplicar/Cancelar/Limpar ficam
+  **só na janela própria do construtor**. O painel da Vista 3D mostra o botão de abrir, o nome do armário e o contrato
+  de chapas. Adendo `023/.../bug-BUG-20261129-V24Y-v001.md`.
+- **Seleção múltipla sem a seção paralela (#171):** "Comuns aos selecionados" saiu das propriedades; mover, girar e
+  escalar o conjunto é do transformador nativo (G/R/S). `caffmob.target_multi_apply` continua registrado para scripts e
+  para a espessura comum. Adendo `027/.../bug-BUG-20261129-UYGV-v001.md`.
+- **Conversão de módulo preserva o móvel (#168):** prateleiras (`shelves`) viram prateleiras do vão raiz; as frentes de
+  gaveta viram um bloco de gavetas do motor novo; a raiz herda posição, rotação, escala e pai; o material da face da
+  chapa é copiado e gravado nas peças, então o próximo Gerar mantém. Se a geração recusa, a raiz criada é apagada e o
+  módulo continua visível. Limitação explícita: basculante (FLIP) vira porta de abrir **com aviso**, porque o motor v2
+  não tem basculante.
+- **Menu Converter em (#166):** o submenu do botão direito oferece "Armário (peça por peça)" quando há peças marcadas.
+  A opção Chapa MDF e o assistente de papéis por clique (#167) ficam para feature própria, por decisão do titular.
+- **Grudar continua automático (#170):** a RN-STICK-12 é mantida; o salto associado ao Grudar era o #169. Encerrado
+  como comportamento especificado, sem mudança de código.
+- **Aberto:** #167 (assistente de conversão na viewport, funcionalidade nova) e #173 (adendo dos artefatos da 080 e QA
+  visual em sessão gráfica).
+
+Provas: `blender_025_place` com janela real, `blender_017_armario_smoke`, `blender_012_convert_smoke`,
+`blender_021_mcp_e2e` 52/52, `blender_026_dobradica_lista_conversao_smoke`, `blender_027_arestas_multiplos`,
+`blender_027_medicao_malha`, `blender_027_janelas` (Xvfb), `blender_bug_RQR5_janela_encostar`,
+`blender_bug_CKVJ_move_over_dialog`, `blender_003_move_over_smoke`, `blender_067_onda1_tipos`, `test_i18n_coverage` e
+`check_api.py` (649 arquivos) verdes. O portão puro segue com as 5 falhas pré-existentes da Biblioteca (categorias,
+cabeçalho e paleta), fora deste escopo.
+
+### Como a numeração foi calculada
+
+`1.37.0 + mudança de comportamento em superfícies de interface (painel N vira lançador, seção multi sai, Mover Sobre
+não aplica prévia ao abrir), sem quebra de formato = 1.38.0` (minor).
+
 ## 1.37.0 — 2026-11-28
 
 ### Faixa de medida única e confirmação de cota pelo que foi mostrado (080, A2 + onda B)

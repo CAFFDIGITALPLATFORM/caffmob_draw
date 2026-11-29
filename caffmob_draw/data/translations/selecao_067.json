@@ -1051,6 +1051,10 @@
   "pt_BR": "Usa uma cor lisa em vez do material, sem mudar a imagem do material",
   "en_US": "Uses a plain color instead of the material, without changing the material image"
  },
+ "Use o transformador nativo do Blender (G, R, S) para mover, girar e escalar os selecionados.": {
+  "en_US": "Use Blender’s native transform (G, R, S) to move, rotate and scale the selected objects.",
+  "pt_BR": "Use o transformador nativo do Blender (G, R, S) para mover, girar e escalar os selecionados."
+ },
  "Vale para abertura da camada nova.": {
   "pt_BR": "Vale para abertura da camada nova.",
   "en_US": "Applies to openings of the new layer."

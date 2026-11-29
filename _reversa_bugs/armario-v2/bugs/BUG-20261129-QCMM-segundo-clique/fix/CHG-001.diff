@@ -1,0 +1,17 @@
+diff --git a/caffmob_draw/armario_v2/ops.py b/caffmob_draw/armario_v2/ops.py
+index 0123100b..2ec2e7d0 100644
+--- a/caffmob_draw/armario_v2/ops.py
++++ b/caffmob_draw/armario_v2/ops.py
+@@ -358,6 +358,12 @@ class BTM_OT_ArmarioV2Abrir(_ArmarioOperator, bpy.types.Operator):
+         return True
+ 
+     def execute(self, context):
++        # BUG-20261129-QCMM: com a janela do construtor aberta, o segundo clique não pode criar raiz, sobrescrever
++        # o snapshot nem trocar a seleção. Recusa antes de qualquer escrita e mantém a sessão como está.
++        from . import window as win_mod
++        if not bpy.app.background and win_mod.janela_existe():
++            self.report({'INFO'}, tr("A janela do construtor já está aberta"))
++            return {'CANCELLED'}
+         root = _raiz(context)
+         if root is None:
+             if e_construcao_antiga(getattr(context, 'active_object', None)):

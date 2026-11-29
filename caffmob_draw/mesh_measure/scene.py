@@ -107,26 +107,35 @@ def _material_color(obj, index):
 
 
 def snapshot(obj):
-    """Lê a malha do objeto (coordenadas de mundo, partes soltas e triângulos) sem tocar no objeto."""
-    mesh = obj.data
-    matrix = obj.matrix_world
-    vertices = [tuple(matrix @ vertex.co) for vertex in mesh.vertices]
-    edges = [(edge.vertices[0], edge.vertices[1]) for edge in mesh.edges]
-    groups = core.connected_parts(len(vertices), edges)
-    parts = []
-    part_of = {}
-    for index, group in enumerate(groups):
-        lo, hi = core.bounds([vertices[i] for i in group])
-        parts.append(Part(index, tr("Parte {}").format(index + 1), group, lo, hi, PALETTE[index % len(PALETTE)]))
-        for vertex_index in group:
-            part_of[vertex_index] = index
-    triangles = []
-    for polygon in mesh.polygons:
-        color = _material_color(obj, polygon.material_index)
-        indices = list(polygon.vertices)
-        for k in range(1, len(indices) - 1):          # polígono vira leque de triângulos
-            triangles.append((indices[0], indices[k], indices[k + 1], part_of.get(indices[0], 0), color))
-    return Malha(obj.name, vertices, triangles, parts)
+    """Lê a malha do objeto (coordenadas de mundo, partes soltas e triângulos) sem tocar no objeto.
+
+    Usa a malha **avaliada** (`evaluated_get`/`to_mesh`), para modificadores como Espelhar e Array aparecerem na
+    janela (BUG-20261129-ATQ5). A malha é temporária e é liberada no fim; o objeto do usuário não muda.
+    """
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    obj_eval = obj.evaluated_get(depsgraph)
+    mesh = obj_eval.to_mesh()
+    try:
+        matrix = obj.matrix_world
+        vertices = [tuple(matrix @ vertex.co) for vertex in mesh.vertices]
+        edges = [(edge.vertices[0], edge.vertices[1]) for edge in mesh.edges]
+        groups = core.connected_parts(len(vertices), edges)
+        parts = []
+        part_of = {}
+        for index, group in enumerate(groups):
+            lo, hi = core.bounds([vertices[i] for i in group])
+            parts.append(Part(index, tr("Parte {}").format(index + 1), group, lo, hi, PALETTE[index % len(PALETTE)]))
+            for vertex_index in group:
+                part_of[vertex_index] = index
+        triangles = []
+        for polygon in mesh.polygons:
+            color = _material_color(obj, polygon.material_index)
+            indices = list(polygon.vertices)
+            for k in range(1, len(indices) - 1):          # polígono vira leque de triângulos
+                triangles.append((indices[0], indices[k], indices[k + 1], part_of.get(indices[0], 0), color))
+        return Malha(obj.name, vertices, triangles, parts)
+    finally:
+        obj_eval.to_mesh_clear()
 
 
 class Sessao:
@@ -156,6 +165,7 @@ class Sessao:
         self.sheet = 'A3_PAISAGEM'
         self.sheet_zoom = 1.0
         self.rect = (0.0, 0.0, 1.0, 1.0)   # último retângulo desenhado, em pixels
+        self.modal_on = False              # o modal de navegação já foi instalado nesta sessão?
 
     # Câmera e projeção ------------------------------------------------------------------------------------
     def set_projection(self, projection):

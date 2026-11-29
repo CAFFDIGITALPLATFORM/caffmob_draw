@@ -1,0 +1,24 @@
+diff --git a/caffmob_draw/target/adapters/other.py b/caffmob_draw/target/adapters/other.py
+index dcc41b48..e7a4b30c 100644
+--- a/caffmob_draw/target/adapters/other.py
++++ b/caffmob_draw/target/adapters/other.py
+@@ -40,14 +40,11 @@ def sections(target):
+         # Adaptador mínimo: sem colisão, limites nem Mover Sobre (RF-025).
+         return [position_section(target, move_over=False, rotation_index=-1),
+                 unavailable_cotas(N_("cota e anotação"))]
+-    common = Section('multiple', N_("Comuns aos selecionados"), (
+-        Field('selection', 'multi_width', N_("Largura"), essential=True, mixed=True),
+-        Field('selection', 'multi_height', N_("Altura"), essential=True, mixed=True),
+-        Field('selection', 'multi_depth', N_("Profundidade"), essential=True, mixed=True),
+-        Field('selection', 'multi_thickness', N_("Espessura"), essential=True, mixed=True),
+-        Note(N_("Vazio com ? quando os valores diferem; editar pergunta e aplica em todos num passo de Desfazer."),
+-             'INFO', False)), True)
+-    return [common, finish_section(target), cotas_section(target)]
++    # BUG-20261129-UYGV: a seleção múltipla usa o transformador nativo do Blender. A seção paralela "Comuns aos
++    # selecionados" saiu; resta a orientação e as cotas, que não duplicam G/R/S.
++    return [Section('multiple', N_("Seleção múltipla"), (Note(
++        N_("Use o transformador nativo do Blender (G, R, S) para mover, girar e escalar os selecionados."),
++        'INFO', False),), True), finish_section(target), cotas_section(target)]
+ 
+ 
+ def fallback(target):

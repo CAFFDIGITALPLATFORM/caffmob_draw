@@ -1,0 +1,51 @@
+diff --git a/tests/blender_017_armario_smoke.py b/tests/blender_017_armario_smoke.py
+index 6c1b5b56..d4b79daf 100644
+--- a/tests/blender_017_armario_smoke.py
++++ b/tests/blender_017_armario_smoke.py
+@@ -477,7 +477,21 @@ def run_ponte(ctx, root):
+     base = tf.BaseCabinet()
+     base.create("Balcao")
+     base.obj.location.x = 4.0
++    base.obj.rotation_euler.z = 0.3                    # BUG-20261129-2DWD: giro do módulo não pode se perder
+     env.settle()
++    # Acabamento no Geometry Nodes das chapas (onde as bibliotecas guardam o material), para provar a preservação.
++    from caffmob_draw import compat
++    from caffmob_draw.customize import adapters
++    from caffmob_draw.customize.adapters import common as adapters_common
++    mdf = bpy.data.materials.new("MDF Carvalho da conversão")
++    partes_modulo = adapters_common.call(adapters.for_root(base.obj), 'structure_parts', base.obj)
++    for objetos in partes_modulo.values():
++        for peca_modulo in objetos:
++            mod = adapters_common.gn_modifier(peca_modulo, 'GeoNodeCutpart')
++            if mod is not None:
++                compat.try_set_gn_input(mod, 'Top Surface', mdf)
++    material_origem = ponte._material_do_modulo(base.obj)
++    check("material do módulo lido na face da chapa", material_origem is mdf, str(material_origem))
+     antes = corte(ctx)
+     do_modulo = [item for item in antes if item.module_ref == base.obj.name]
+     check("corte lista as peças do módulo de biblioteca antes de Gerar", bool(do_modulo), f"{len(do_modulo)} peças")
+@@ -488,6 +502,13 @@ def run_ponte(ctx, root):
+           and novo.btm_armario.gerado and novo.btm_armario.origem == base.obj.name, str(resultado))
+     check("módulo antigo oculto e marcado",
+           base.obj.hide_viewport and base.obj.btm_cut_exclude)
++    check("conversão preserva o giro do módulo", abs(novo.rotation_euler.z - 0.3) < 1e-4,
++          str(tuple(novo.rotation_euler)))
++    chapas = [p for p in pecas(novo) if p.btm_armario_parte.papel in {'LATERAL', 'BASE_INF', 'BASE_SUP'}]
++    check("conversão preserva o material da caixa",
++          material_origem is not None and chapas
++          and all(p.btm_armario_parte.material == material_origem.name for p in chapas),
++          str([(p.name, p.btm_armario_parte.material) for p in chapas[:3]]))
+     depois = corte(ctx)
+     restantes = [item for item in depois if item.module_ref == base.obj.name]
+     check("corte não duplica as peças do módulo convertido", not restantes, str([r.name for r in restantes][:4]))
+@@ -516,6 +537,10 @@ def run_ponte_btm(ctx):
+     depois = [item for item in corte(ctx) if item.module_ref == antigo.name]
+     check("corte não duplica as peças do módulo btm convertido", bool(antes) and not depois,
+           f"{len(antes)} → {len(depois)} peças")
++    # BUG-20261129-2DWD: a prateleira do módulo (`shelves = 1`) precisa existir no armário v2.
++    horizontais = [d for d in raiz.btm_armario.divisoes if d.eixo == vaos.HORIZONTAL and d.vao == vaos.RAIZ]
++    check("prateleira do módulo vira prateleira do armário v2", len(horizontais) == 1,
++          str([(d.eixo, d.vao, d.posicao) for d in raiz.btm_armario.divisoes]))
+     selecionar(raiz)
+     bpy.ops.caffmob.armario_v2_recriar_do_modulo()
+     check("Recriar devolve o módulo btm ao corte",
