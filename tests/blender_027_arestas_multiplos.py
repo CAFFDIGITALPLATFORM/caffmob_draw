@@ -78,6 +78,13 @@ def main():
     fx.select(sheets, sheets[0])
     target = snapshot.ensure(bpy.context)
     check("alvo é seleção múltipla", target is not None and target.kind == 'MULTIPLE')
+    # BUG-20261129-UYGV: a seção "Comuns aos selecionados" saiu; a seleção múltipla não duplica G/R/S nem aplica
+    # largura em parte dos objetos. O operador `target_multi_apply` continua para a espessura (caminho legado da 027).
+    from caffmob_draw.target.adapters import other
+    secoes = other.sections(target)
+    campos = [item.prop for secao in secoes for item in secao.items if hasattr(item, 'prop')]
+    check("seleção múltipla sem a seção Comuns aos selecionados",
+          secoes and secoes[0].id == 'multiple' and not any(p.startswith('multi_') for p in campos), str(campos))
     check("as quatro medidas da seleção são lidas",
           target is not None and len(target.multi_sizes) == 3 and all(len(s) == 4 for s in target.multi_sizes))
     check("espessuras 15/15/18", target is not None

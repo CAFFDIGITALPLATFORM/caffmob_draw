@@ -42,8 +42,8 @@ class BTM_OT_LibraryCreateCabinet(bpy.types.Operator):
         # Feature 021 (T025; RF-10, RN-09): "Criar armário" abre diretamente o Construtor de Armários v2
         # sem passar pela galeria legada verde-escura; a biblioteca segue acessível em seu próprio painel.
         if hasattr(bpy.ops.caffmob, 'cabinet_editor') and bpy.ops.caffmob.cabinet_editor.poll():
-            bpy.ops.caffmob.cabinet_editor('INVOKE_DEFAULT')
-            return {'FINISHED'}
+            # BUG-20261129-QCMM: propaga a recusa (janela já aberta) em vez de devolver FINISHED em silêncio.
+            return bpy.ops.caffmob.cabinet_editor('INVOKE_DEFAULT')
         return self._invoke_dialog(context)
 
     def _invoke_dialog(self, context):

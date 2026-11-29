@@ -55,6 +55,16 @@ def open_window(context, obj=None):
         session.hits.clear()
     scene_mod.set_target(context, obj.name)
     session.obj_name = obj.name
+    # BUG-20261129-ATQ5: o modal de navegação existia mas nunca era chamado; a janela abria sem órbita, zoom nem
+    # clique de medição. Ele é instalado na área do editor, não na Vista 3D de origem.
+    win, area, region = canvas_window.editor_area(context, session)
+    if win is not None and region is not None and not getattr(session, 'modal_on', False):
+        session.modal_on = True
+        try:
+            with context.temp_override(window=win, area=area, region=region):
+                bpy.ops.caffmob.mesh_measure_modal('INVOKE_DEFAULT')
+        except RuntimeError:
+            session.modal_on = False
     return session
 
 
@@ -67,6 +77,7 @@ def close(context, session=None):
     session = session or scene_mod.sessao()
     if session is None:
         return
+    session.modal_on = False
     canvas_window.close_later(session.window_ptr, session.area_ptr, session.restore_area_type)
     scene_mod.forget()
 
@@ -146,6 +157,8 @@ class BTM_OT_MeshMeasureModal(bpy.types.Operator):
     def invoke(self, context, event):
         session = scene_mod.sessao()
         if session is None or not canvas_window.is_editor_area(context, session):
+            if session is not None:
+                session.modal_on = False
             return {'CANCELLED'}
         self._press = self._last = None
         context.window_manager.modal_handler_add(self)

@@ -1,0 +1,33 @@
+diff --git a/tests/blender_025_place.py b/tests/blender_025_place.py
+index cd6b49ef..27a5208d 100644
+--- a/tests/blender_025_place.py
++++ b/tests/blender_025_place.py
+@@ -76,9 +76,27 @@ def script():
+           resultado == {'FINISHED'} and root is not None and len(ctx.window_manager.windows) == janelas + 1
+           and win_mod.sessao() is not None,
+           f"{resultado} janelas={len(ctx.window_manager.windows)} sessao={win_mod.sessao() is not None}")
++    # BUG-20261129-QCMM: o segundo clique com a janela aberta (mesmo sem seleção) recusa sem criar outra raiz,
++    # sem trocar a sessão e sem sobrescrever o instantâneo do Cancelar.
++    raizes = lambda: [o for o in bpy.data.objects if build.e_raiz(o)]          # noqa: E731
++    sessao_antes = win_mod.sessao()
++    snapshot_antes = root.btm_armario.snapshot
++    for obj in ctx.selected_objects:
++        obj.select_set(False)
++    ctx.view_layer.objects.active = None
++    with ctx.temp_override(window=win, area=area, region=region):
++        segundo = bpy.ops.caffmob.cabinet_editor('INVOKE_DEFAULT')
++    check("segundo Criar armário com a janela aberta é recusado sem duplicar a raiz",
++          segundo == {'CANCELLED'} and len(raizes()) == 1 and win_mod.sessao() is sessao_antes
++          and root.btm_armario.snapshot == snapshot_antes,
++          f"{segundo} raizes={len(raizes())}")
++    selecionar(root)
+     # Fecha a janela para o resto do roteiro rodar na vista 3D, como antes.
+     bpy.ops.caffmob.armario_v2_window_cancelar()
+-    yield 0.4
++    for _espera in range(10):                     # o fechar é agendado; espera a sessão e a janela sumirem
++        yield 0.4
++        if win_mod.sessao() is None and len(ctx.window_manager.windows) == janelas:
++            break
+     check("Cancelar fecha a janela do construtor", len(ctx.window_manager.windows) == janelas
+           and win_mod.sessao() is None, str(len(ctx.window_manager.windows)))
+ 

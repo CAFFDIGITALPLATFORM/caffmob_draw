@@ -23,6 +23,10 @@
   "en_US": "Generation refused the module: the old module stays visible",
   "pt_BR": "A geração recusou o módulo: o módulo antigo continua visível"
  },
+ "A janela do construtor já está aberta": {
+  "en_US": "The builder window is already open",
+  "pt_BR": "A janela do construtor já está aberta"
+ },
  "Aba do construtor": {
   "en_US": "Constructor tab",
   "pt_BR": "Aba do construtor"
@@ -134,6 +138,10 @@
  "Armário: edição em lote": {
   "en_US": "Cabinet: batch edit",
   "pt_BR": "Armário: edição em lote"
+ },
+ "Armário: {}": {
+  "en_US": "Cabinet: {}",
+  "pt_BR": "Armário: {}"
  },
  "Armário: {} x {} x {} mm": {
   "en_US": "Cabinet: {} x {} x {} mm",
@@ -735,6 +743,10 @@
   "en_US": "The builder starts empty. Turn on Sides, Bottom,",
   "pt_BR": "O construtor inicia vazio. Ative Laterais, Base Inferior,"
  },
+ "O editor do armário v2 abre na janela própria.": {
+  "en_US": "The v2 cabinet editor opens in its own window.",
+  "pt_BR": "O editor do armário v2 abre na janela própria."
+ },
  "O módulo de origem não está mais na cena": {
   "en_US": "The source module is no longer in the scene",
   "pt_BR": "O módulo de origem não está mais na cena"
@@ -742,6 +754,10 @@
  "O módulo não tem medidas para o motor novo": {
   "en_US": "The module has no measurements for the new engine",
   "pt_BR": "O módulo não tem medidas para o motor novo"
+ },
+ "O vão não comporta as {} gavetas do módulo": {
+  "en_US": "The opening does not fit the {} drawers of the module",
+  "pt_BR": "O vão não comporta as {} gavetas do módulo"
  },
  "Passo (mm)": {
   "en_US": "Step (mm)",
@@ -766,6 +782,10 @@
  "Peça marcada como {}": {
   "en_US": "Part marked as {}",
   "pt_BR": "Peça marcada como {}"
+ },
+ "Porta basculante vira porta de abrir à esquerda no motor novo": {
+  "en_US": "Lift-up door becomes a left-hinged door in the new engine",
+  "pt_BR": "Porta basculante vira porta de abrir à esquerda no motor novo"
  },
  "Porta de abrir": {
   "en_US": "Hinged door",
@@ -886,6 +906,10 @@
  "Selecione uma gaveta, folha ou porta do armário v2": {
   "en_US": "Select a drawer, leaf or door of the cabinet v2",
   "pt_BR": "Selecione uma gaveta, folha ou porta do armário v2"
+ },
+ "Sem armário na cena: abrir cria um armário vazio.": {
+  "en_US": "No cabinet in the scene: opening creates an empty cabinet.",
+  "pt_BR": "Sem armário na cena: abrir cria um armário vazio."
  },
  "Sem contrato de chapas na cena": {
   "en_US": "No panel contract in the scene",

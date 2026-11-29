@@ -471,36 +471,36 @@ def panel_block():
     lay = L()
     ctx = SimpleNamespace(scene=SCENE, active_object=root)
     panel.draw_painel(lay, ctx)
-    check("painel: cabeçalho com título do mockup", "Construtor de Armários" in lay.labels, lay.labels[:12])
+    check("painel: lançador da janela no lugar do editor",
+          "O editor do armário v2 abre na janela própria." in lay.labels, lay.labels[:12])
     check(
         "painel: status de chapa no cabeçalho",
         any("Chapa" in t or "Contrato" in t for t in lay.labels),
         lay.labels[:12],
     )
     check(
-        "painel: barra de ferramentas (Montar/Limpar/Gerar)",
-        {"caffmob.armario_v2_montar_caixa", "caffmob.armario_v2_limpar", "caffmob.armario_v2_gerar"}
-        <= {o for o, _t in lay.ops},
+        "painel: só Abrir Janela, sem comandos de edição (BUG-20261129-V24Y)",
+        {o for o, _t in lay.ops} == {"caffmob.armario_v2_window_open"},
         lay.ops,
     )
     check(
-        "painel: rodapé Aplicar/Cancelar",
-        {"caffmob.armario_v2_aplicar", "caffmob.armario_v2_cancelar"} <= {o for o, _t in lay.ops},
+        "painel: Montar/Limpar/Gerar/Aplicar/Cancelar saíram do painel N",
+        not ({"caffmob.armario_v2_montar_caixa", "caffmob.armario_v2_limpar", "caffmob.armario_v2_gerar",
+              "caffmob.armario_v2_aplicar", "caffmob.armario_v2_cancelar"} & {o for o, _t in lay.ops}),
         lay.ops,
     )
     check(
-        "painel: sete abas do mockup",
-        lay.enums[:7] == ["ESTRUTURA", "DIVISOES", "GAVETAS", "INTERNOS", "PORTAS", "DESLIZANTES", "FUNDOS"],
+        "painel: abas do editor não são desenhadas fora da janela",
+        lay.enums == [],
         lay.enums[:9],
     )
     check(
-        "painel: subcabeçalho com dimensões/montagem/vão",
+        "painel: estado do armário sem campos de edição",
         any("Armário:" in t for t in lay.labels)
-        and any("Montagem:" in t for t in lay.labels)
-        and any("Vão ativo:" in t for t in lay.labels),
+        and not any("Montagem:" in t or "Vão ativo:" in t for t in lay.labels),
         lay.labels,
     )
-    check("painel: acesso rápido ao Plano de Corte", any(o == "caffmob.opcut_generate" for o, _t in lay.ops), lay.ops)
+    check("painel: Plano de Corte saiu do lançador", not any(o == "caffmob.opcut_generate" for o, _t in lay.ops), lay.ops)
 
 
 # 11. Painéis OpCut e Texturas: desenho real com layout falso

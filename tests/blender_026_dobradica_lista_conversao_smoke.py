@@ -232,6 +232,20 @@ def run_conversao(ctx):
     marcadas = ponte.pecas_marcadas(ctx.scene)
     check("marcar guarda uma peça por papel",
           sorted(marcadas) == ['base_inf', 'base_sup', 'lateral_dir', 'lateral_esq', 'porta'], str(sorted(marcadas)))
+
+    # BUG-20261129-G5GH: o submenu Converter em do botão direito oferece a conversão peça por peça.
+    from types import SimpleNamespace
+    from caffmob_draw.ui import context_menu
+    operadores = []
+
+    class _Layout:
+        def operator(self, idname, **kwargs):
+            operadores.append(idname)
+            return self
+
+    context_menu.BTM_MT_ConvertToMenu.draw(SimpleNamespace(layout=_Layout()), ctx)
+    check("submenu Converter em oferece a conversão peça por peça",
+          'caffmob.armario_v2_converter_pecas' in operadores, str(operadores))
     intrusa = cubo("Peça intrusa", 2.0, 0.0, 0.0, 2.1, 0.1, 0.1)
     selecionar(intrusa)
     bpy.ops.caffmob.armario_v2_marcar_papel(papel='porta')
