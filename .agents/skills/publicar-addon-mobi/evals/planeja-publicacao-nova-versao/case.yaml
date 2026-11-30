@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: planeja-publicacao-nova-versao
+expected_outcome: |
+  Plano ordenado e executável: build das plataformas com o Blender, lote para a entrada da VPS, permissão do contêiner, publicação pelo publicar-addon e verificação, sem usar o zip local nem inventar mudanças no caff_systems.

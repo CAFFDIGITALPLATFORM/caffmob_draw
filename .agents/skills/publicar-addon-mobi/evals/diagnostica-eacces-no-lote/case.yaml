@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: diagnostica-eacces-no-lote
+expected_outcome: |
+  Diagnóstico da permissão (root x uid 1001) com chown, reconhecimento de que o índice já pode estar atualizado, limpeza restrita à entrada e confirmação por idempotência — sem apagar pacotes publicados.
