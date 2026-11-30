@@ -8,6 +8,31 @@ This project is configured to use the **`cto-guardian`** skill:
 - **Skill Name**: `cto-guardian`
 - **Location**: `file:///home/theleoinfo/.gemini/config/plugins/cto-guardian/skills/cto-guardian/SKILL.md`
 
+### Skill de publicação no MOBI
+
+Para publicar o addon em `https://mobi.caff.digital/blender/extensoes/`, ative a skill **`publicar-addon-mobi`**:
+
+- **Instruções**: [`.agents/skills/publicar-addon-mobi/SKILL.md`](.agents/skills/publicar-addon-mobi/SKILL.md)
+- **Runbook (caminhos, formato do índice, incidentes)**: [`.agents/skills/publicar-addon-mobi/references/runbook-mobi.md`](.agents/skills/publicar-addon-mobi/references/runbook-mobi.md)
+- **Pacote portátil para outros clones/agentes**: `.agents/publicar-addon-mobi.zip` — descompacte em `.agents/skills/`.
+  (`.agents/` é ignorada no Git; a exceção em `.gitignore` versiona só esta skill e o zip dela.)
+
+Ative quando o pedido for "publicar o addon/o .zip no MOBI", "subir a versão", "atualizar a extensão no site",
+mobi.caff.digital, `publicar-addon`, ou para diagnosticar lote recusado (EACCES, sha256, versão igual/menor).
+
+Fluxo curto, **depois** de versão no manifesto + `CHANGELOG.md` + testes verdes + PR mesclado no `master` + tag:
+
+```bash
+bash .agents/skills/publicar-addon-mobi/scripts/publicar_mobi.sh                  # build → upload → publica → confere
+python3 .agents/skills/publicar-addon-mobi/scripts/conferir_pacote.py --versao X.Y.Z   # só confere o que está no ar
+```
+
+A ordem é: build das 5 plataformas com o Blender → `rsync` para `entrada/` na VPS `caffsystems` →
+`chown -R contato:contato` na entrada (sem isso o publicador falha com EACCES no `unlink`) →
+`docker compose run --rm --no-deps caff-mobi npx tsx scripts/publicar-addon.ts` em `/var/www/theleo.info` →
+conferência do índice, do sha256 e do manifesto interno. `python3 build.py` **não** serve para o MOBI (é o zip local
+de Install from Disk) e nenhuma mudança em `caff_systems` é necessária: o script e as rotas já existem lá.
+
 ---
 
 ## 🛡️ Diretrizes de Sistema, Personalidade e Guardrails
@@ -384,4 +409,5 @@ ruff check caffmob_draw/                             # lint
 python3 docs/rag/tools/check_api.py                  # compatibilidade com a API 5.2
 blender --background --factory-startup --python-exit-code 1 --python tests/blender_smoke.py   # teste de fumaça no Blender
 python3 build.py                                     # gera caffmob_draw.zip (Edit → Preferences → Get Extensions → Install from Disk)
+bash .agents/skills/publicar-addon-mobi/scripts/publicar_mobi.sh   # publica no MOBI (ver "Skill de publicação no MOBI")
 ```
