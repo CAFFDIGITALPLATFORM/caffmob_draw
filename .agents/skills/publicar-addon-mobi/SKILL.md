@@ -86,9 +86,11 @@ Detalhes, formatos do `index.json` e erros conhecidos: `references/runbook-mobi.
 
 ## Se algo falhar
 
-- **`Lote recusado: EACCES ... unlink .../entrada/*.zip`**: o índice já foi atualizado. Não reexecute às cegas (cairia
-  em "Nome de pacote já publicado"). Faça o `chown` do passo 3, apague os `.zip` e o `index.json` **da entrada**,
-  confira o índice publicado e rode o passo 4 só para confirmar `Sem lote novo`.
+- **`Lote recusado: EACCES ... unlink .../entrada/*.zip`**: o índice já foi atualizado. Não reexecute às cegas: a
+  recusa viria primeiro como **"Versão igual ou menor que a publicada"** (a checagem de versão vem antes da colisão
+  de nome em `publicacaoDoAddon.ts`; se a versão fosse maior, seria "Nome de pacote já publicado"). Faça o `chown`
+  do passo 3, apague os `.zip` e o `index.json` **da entrada**, confira o índice publicado e rode o passo 4 só para
+  confirmar `Sem lote novo`.
 - **`Versão igual ou menor que a publicada`**: suba a versão no manifesto e no changelog, refaça o build. Pacote
   publicado é imutável; rollback é publicar uma versão **maior** com o código antigo.
 - **`Sha256/Tamanho diferente`**: o zip mudou depois do `server-generate`. Refaça build + server-generate na mesma
@@ -98,3 +100,14 @@ Detalhes, formatos do `index.json` e erros conhecidos: `references/runbook-mobi.
 
 Não edite `server/draw/publicacaoDoAddon.ts` nem as rotas do MOBI para "fazer passar": elas já existem e estão
 corretas. Nenhuma mudança de código em `caff_systems` é necessária para publicar uma versão do addon.
+
+## E o botão "Arrastar para o Blender"?
+
+Não é um passo extra. A página pública do CAFF MOB DRAW (`/draw` e `/draw/documentacao#arrastar`,
+`client/src/pages/draw/publico/ArrastarParaOBlender.tsx` + `instalacao.ts`) lê o mesmo `index.json` no navegador e
+monta o link de arraste em runtime. Publicado o índice, o botão já aponta para a versão nova — não há versão fixa no
+código nem arquivo estático para trocar. Para provar, monte o link como `linkParaArrastar` faz e dê HEAD nele:
+
+```
+https://mobi.caff.digital/blender/extensoes/caffmob_draw-<versão>-<plataforma>.zip?repository=<url do index.json>&blender_version_min=5.2.0&platforms=<plataforma>
+```

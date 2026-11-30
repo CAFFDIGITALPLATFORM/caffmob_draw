@@ -77,11 +77,26 @@ python3 .agents/skills/publicar-addon-mobi/scripts/conferir_pacote.py --versao X
 (`blender_manifest.toml` na raiz do zip). O `curl` precisa do User-Agent do Blender: o da Python requests/curl
 padrão recebe 403 na borda. Não peça o pacote antes da publicação — a borda cacheia o erro.
 
-## 6. Recuperação de incidentes já observados
+## 6. "Arrastar para o Blender" (página pública)
+
+O botão de arraste em `https://mobi.caff.digital/draw` e em `/draw/documentacao#arrastar` **não tem versão fixa**:
+`client/src/pages/draw/publico/ArrastarParaOBlender.tsx` usa `useIndiceDoAddon()` para ler
+`/blender/extensoes/index.json` no navegador e `linkParaArrastar()` (`instalacao.ts`) resolve o `archive_url` do
+pacote da plataforma escolhida, acrescentando `repository`, `blender_version_min` e `platforms` na query (é o que o
+`bl_pkg` lê no arraste). Publicar o índice já atualiza o botão e o texto "CAFF MOB DRAW &lt;versão&gt; · plataforma
+· tamanho" — não há arquivo estático nem constante de versão para editar em `caff_systems`.
+
+Verificação feita na 1.38.0: o link montado para linux-x64 respondeu HTTP 200, `application/zip`, com o mesmo
+`Content-Length` do `archive_size`.
+
+## 7. Recuperação de incidentes já observados
 
 - **EACCES no `unlink` da entrada** (1.38.0): o índice já estava na versão nova. Correção aplicada: `chown` dos
   pacotes novos em `extensoes/` e da `entrada/`, remoção manual dos `.zip` + `index.json` da entrada, conferência do
-  índice e nova execução do publicador para confirmar `Sem lote novo`.
+  índice e nova execução do publicador para confirmar `Sem lote novo`. Se alguém reexecutar o publicador **antes**
+  dessa limpeza, a recusa aparece como `Versão igual ou menor que a publicada` — a checagem de versão
+  (`publicacaoDoAddon.ts`, comparação com o índice anterior) vem antes da colisão de nome de pacote, que só seria
+  atingida com uma versão maior.
 - **Rollback**: não existe reescrita de pacote. Publica-se uma versão numericamente maior com o código anterior; o
   índice histórico (`index.<versão>.json`) continua no disco.
 - **Versão errada publicada**: não apague nem edite o zip no servidor sem alinhar com o titular — o Blender confere
