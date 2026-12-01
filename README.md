@@ -69,8 +69,37 @@ coleção paralela, camada `Scene Collection → 07 | CAMERAS` com `exclude=Fals
 `tests/test_conversao_spec.py` (matemática da spec, inclusive peças descentralizadas),
 `tests/blender_cameras_colecao.py` (seção 8: coleção da casa, camada liberada, Mostrar na lista).
 
+**Revisão do merge `0a2ec7c3` e recomposição do painel**
+
+- O merge "pegou o remoto" em dois arquivos: `git diff 0a2ec7c3^2 0a2ec7c3` mostra `caffmob_draw/armario_v2/panel.py` e
+  `tests/blender_021_mcp_e2e.py` idênticos ao remoto (`0a2ec7c3^2` = `8fd2e962`); o lado do repositório é `0a2ec7c3^1`
+  (`b05a6dd4`). O JSON de traduções é a **união** dos dois lados (750 → 762 chaves): nada se perdeu no i18n.
+- Recomposto em `caffmob_draw/armario_v2/panel.py`, sem remover código morto: as **medidas** (`{} × {} × {} mm`),
+  a linha **Peça escolhida** e a linha **Vão ativo** voltaram ao cabeçalho/resumo, e o ramo "sem armário na cena"
+  volta a chamar `ponte.desenhar_conversao(layout, context)`. As sete abas, `_cabecalho`, `_estado` e `_acoes` seguem
+  no arquivo. `caffmob_draw/armario_v2/wizard.py` (assistente de conversão peça a peça na vista 3D, do remoto) foi
+  mantido: o bloco do painel e o assistente são caminhos diferentes.
+- Ensaio 021 realinhado (`tests/blender_021_mcp_e2e.py`): o mock de layout ganhou `operator_menu_enum` (o
+  `desenhar_conversao` desenha menu) e as asserções confereem medidas no cabeçalho, ausência das abas do mockup,
+  peça escolhida + vão ativo no resumo, e o lançador da janela sem "Montagem:".
+
+**Submenu "Converter em" no popup — provado via MCP (porta 9877)**
+
+Desenhando o `BTM_MT_ConvertToMenu` real do repositório dentro da sessão real do Blender 5.2 (o arquivo do workspace
+carregado em `sys.modules`, sem reinstalar a extensão), com uma peça mesh selecionada e um contexto de popup
+(`area=None`, `region=None`), a lista sai igual nos dois contextos:
+
+```
+Gaveteiro · Armário (passo a passo) · Chapa MDF · ─── · Armário (Construtor v2)
+```
+
+O item **Armário (peça por peça)** não aparece porque `caffmob.armario_v2_converter_pecas.poll()` é falso na cena
+(sem peças marcadas) — é o comportamento esperado. O desenho não consulta mais o `poll` do assistente (que exigia área
+`VIEW_3D` e sumia no popup): o gate é a classe registrada (`_registrado`). A prova não salvou a cena: contagem de
+objetos igual antes e depois (148), `bpy.data.is_dirty` segue `True` e a seleção foi restaurada.
+
 **Ainda aberto da auditoria** (itens da missão não tocados nesta rodada): janela do editor v2 abrindo uma vez só;
-submenu "Converter em" em popup (regressão coberta em `tests/test_conversao_menu.py`, falta o clique humano);
+o clique humano no popup de verdade (o desenho do submenu está provado, o clique não foi feito por MCP);
 componentes legados travando a seleção por componente; editor de transformação nativo × sessão do add-on; snap e
 medidas por aresta no editor VRAY. O armário "Armário v2" do arquivo do usuário segue como foi encontrado
 (largura 1000 mm, 0 divisões) — não restaurar sem pedido.

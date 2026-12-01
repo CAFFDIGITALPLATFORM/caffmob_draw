@@ -378,11 +378,13 @@ ABAS = {'ESTRUTURA': _estrutura, 'DIVISOES': _divisoes, 'GAVETAS': _gavetas, 'IN
 
 
 def _estado(layout, context, raiz, spec, contrato):
+    """Peça escolhida, vão ativo e a linha de estado do armário (resumo do T019)."""
     violacoes = _violacoes(raiz, spec, contrato)
     escolhida = _peca_escolhida(context)
     caixa = layout.box()
     caixa.label(text=tr("Peça escolhida: {}").format(escolhida) if escolhida else tr("Nenhuma peça escolhida"),
                 icon='RESTRICT_SELECT_OFF')
+    caixa.label(text=tr("Vão ativo: {}").format(_vao_ativo(raiz.btm_armario)), icon='MOD_LENGTH')
     caixa.label(text=resumo.linha_estado(spec, vao=_vao_ativo(raiz.btm_armario), peca=escolhida,
                                         violacoes=violacoes),
                 icon='ERROR' if violacoes else 'CHECKMARK')
@@ -413,8 +415,8 @@ def _acoes(layout, context, raiz):
 def draw_painel(layout, context):
     """Lançador e estado do armário v2 (BUG-20261129-V24Y).
 
-    O editor completo vive na janela própria. Aqui ficam apenas o caminho de abertura e o estado que ajuda a decidir
-    abrir: nome do armário, contrato de chapas e a conversão de um módulo de biblioteca selecionado.
+    O editor completo vive na janela própria. Aqui ficam o caminho de abertura, as medidas do armário da cena, a peça
+    escolhida e o vão ativo; sem armário na cena, o painel oferece a conversão de uma peça solta.
     """
     raiz = raiz_da_selecao(context)
     modulo = ponte.modulo_da_selecao(context)
@@ -429,18 +431,26 @@ def draw_painel(layout, context):
         return
     caixa = layout.box()
     caixa.label(text=tr("O editor do armário v2 abre na janela própria."), icon='WINDOW')
+    spec = contrato = None
+    if raiz is not None:
+        spec = ops.spec_do_armario(raiz)
+        medidas = caixa.row(align=True)
+        medidas.label(text=tr("{} × {} × {} mm").format(f"{spec.largura:g}", f"{spec.altura:g}",
+                                                        f"{spec.profundidade:g}"), icon='FULLSCREEN_ENTER')
+        contrato = ops.contrato_da_cena(context.scene)
+        caixa.label(text=tr("Armário: {}").format(raiz.name), icon='OUTLINER_OB_EMPTY')
+        if contrato.configurado:
+            caixa.label(text=tr("Chapa OK ({}×{})").format(f"{contrato.comprimento_max:g}",
+                                                           f"{contrato.largura_max:g}"), icon='CHECKMARK')
+        else:
+            caixa.label(text=tr("Contrato de chapas pendente"), icon='INFO')
     caixa.operator("caffmob.armario_v2_window_open", text=tr("Abrir Janela do Construtor"),
                    icon='FULLSCREEN_ENTER')
     if raiz is None:
         caixa.label(text=tr("Sem armário na cena: abrir cria um armário vazio."), icon='INFO')
+        ponte.desenhar_conversao(layout, context)
         return
-    contrato = ops.contrato_da_cena(context.scene)
-    caixa.label(text=tr("Armário: {}").format(raiz.name), icon='OUTLINER_OB_EMPTY')
-    if contrato.configurado:
-        caixa.label(text=tr("Chapa OK ({}×{})").format(f"{contrato.comprimento_max:g}",
-                                                       f"{contrato.largura_max:g}"), icon='CHECKMARK')
-    else:
-        caixa.label(text=tr("Contrato de chapas pendente"), icon='INFO')
+    _estado(layout, context, raiz, spec, contrato)
 
 
 class BTM_PT_ArmarioV2(bpy.types.Panel):

@@ -468,6 +468,9 @@ def panel_block():
         def prop_enum(self, owner, name, value, **kw):
             self.enums.append(value)
 
+        def operator_menu_enum(self, idname, prop, **kw):
+            self.ops.append((idname, kw.get("text")))
+
     lay = L()
     ctx = SimpleNamespace(scene=SCENE, active_object=root)
     panel.draw_painel(lay, ctx)
@@ -476,6 +479,11 @@ def panel_block():
     check(
         "painel: status de chapa no cabeçalho",
         any("Chapa" in t or "Contrato" in t for t in lay.labels),
+        lay.labels[:12],
+    )
+    check(
+        "painel: medidas do armário no cabeçalho",
+        any("1000 × 2400 × 510 mm" in t for t in lay.labels),
         lay.labels[:12],
     )
     check(
@@ -490,14 +498,20 @@ def panel_block():
         lay.ops,
     )
     check(
-        "painel: abas do editor não são desenhadas fora da janela",
-        lay.enums == [],
-        lay.enums[:9],
+        "painel: nenhuma aba do mockup na barra lateral",
+        lay.enums == [] and lay.props == [],
+        (lay.enums, lay.props),
+    )
+    check(
+        "painel: peça escolhida e vão ativo no resumo",
+        any("Peça escolhida:" in t or "Nenhuma peça escolhida" in t for t in lay.labels)
+        and any("Vão ativo:" in t for t in lay.labels),
+        lay.labels,
     )
     check(
         "painel: estado do armário sem campos de edição",
         any("Armário:" in t for t in lay.labels)
-        and not any("Montagem:" in t or "Vão ativo:" in t for t in lay.labels),
+        and not any("Montagem:" in t for t in lay.labels),
         lay.labels,
     )
     check("painel: Plano de Corte saiu do lançador", not any(o == "caffmob.opcut_generate" for o, _t in lay.ops), lay.ops)
