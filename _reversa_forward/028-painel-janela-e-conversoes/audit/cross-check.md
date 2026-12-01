@@ -60,13 +60,24 @@ Segunda rodada, mesmos recursos (peças em `ZZ_TESTE_028_COL`, removidas ao fim,
 | 1 | painel N desenhado com layout que registra chamadas: título, medidas, chapa e o botão da janela, sem nenhum campo do editor | 6 chamadas, 0 props de editor |
 | 2 | três ciclos abrir → fechar pelo sistema → reabrir; nenhum modal do construtor sobrevive ao fechamento e sessão órfã é descartada | cada ciclo com `area_ptr` novo; `janela_existe` False e `poll` True depois de fechar |
 | 3 | menu "Converter em:" desenhado no contexto real da vista 3D | Gaveteiro, Armário (passo a passo) e Chapa MDF, os três com `poll` True |
-| 4 | assistente inicia `RUNNING_MODAL` com a peça ativa marcada, e cancelar limpa estado e timer | `{'RUNNING_MODAL'}`, marcas limpas |
+| 4 | assistente conduzido de ponta a ponta na sessão real (menu → passos → cliques nas três peças → Enter) e objeto resultante validado; depois: sem modal, sem timer, handlers iguais, painel e Editor v2 ainda abrindo | `{'FINISHED'}`, raiz `Armário convertido` (EMPTY), spec 610×720×600, 3 marcas existentes e ocultas, 0 duplicados, 0 papel sobrando; `MODAIS []`, timer `False`, 14 handlers, Editor v2 `{'FINISHED'}` — `evidence/prova-assistente-armario-2026-11-30.txt` |
 | 6 | duas peças com a mesma medida: campo mostra `18 mm`, digitar `25` escreve 25 mm nas duas; resize e translate nativos movem as duas igualmente | 2 × 25 mm; escala 2,0 e +0,1 nos dois |
 | 7 | duas partes soltas com três cotas cada, uma por aresta; clique na extremidade de um cilindro (canto sem vértice) acha o canto | 6 rótulos (300/500/20 por parte); pick e snap no canto |
 
 O item 9 fecha a pergunta do travamento com um número e um diagnóstico: não é um handler sozinho, é o **conjunto** —
 quatorze `depsgraph_update_post` da extensão somando ~14 ms por atualização numa cena grande. A direção (não executada
 nesta rodada) é um despachante único com marcas de sujeira, em vez de quatorze varreduras independentes.
+
+O item 4 só fecha por execução, então foi provado assim, na cena do usuário (`evidence/prova-assistente-armario-2026-11-30.txt`):
+três chapas de 0,6 m em `ZZ_TESTE_028_COL`, vista enquadrada no canto vazio, alvo de cada pixel conferido por
+`ray_cast` antes do clique (`pick_dry` = a peça esperada nos três), dois `LEFTMOUSE` marcando base inferior e superior,
+dois `SPACE` pulando fundo e porta e `RET` devolvendo `{'FINISHED'}` com a mensagem "Armário criado com 3 peça(s)
+apontada(s)". A raiz `Armário convertido` nasceu como `Empty` ativo, com as três peças marcadas, `btm_cut_exclude` e
+`hide_viewport` ligados (RN-02: a origem sai do corte sem ser apagada), spec 610×720×600 dentro das faixas, snapshot
+gravado e nenhum papel sobrando — e o painel N passou a mostrar as medidas novas. Na chamada seguinte, com o laço de
+eventos já rodado: `MODAIS []`, timer do componente `False`, 14 handlers, cena com os mesmos 2 445 objetos, Editor v2
+abrindo e fechando. As duas tentativas anteriores desta rodada foram reprovadas pelo próprio operador (peças de 68 mm e
+um clique que pegou objeto do usuário) e não deixaram lixo — o que também é prova de que a recusa é limpa.
 
 Correção de vazamento encontrada nesta rodada: o modal do assistente (`armario_v2_converter_assistente`) não tinha timer
 e só terminava no próximo evento da janela; encerrado o estado por outra via, o operador ficava pendurado em

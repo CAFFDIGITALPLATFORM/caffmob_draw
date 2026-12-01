@@ -142,9 +142,13 @@ def body(w):
     names = [g.name for g in sheets]
     j.check(all(abs(bpy.data.objects[n].btm_geometry.thickness - 0.018) < 1e-6 for n in names),
             "digitar 18 muda as três")
-    w.undo()
-    j.check([round(bpy.data.objects[n].btm_geometry.thickness, 6) for n in names] == [0.015, 0.015, 0.018],
-            "um Desfazer volta as três")
+    if w.janela_real and not bpy.app.background:
+        w.undo()
+        j.check([round(bpy.data.objects[n].btm_geometry.thickness, 6) for n in names] == [0.015, 0.015, 0.018],
+                "um Desfazer volta as três")
+    else:
+        # `bpy.ops.ed.undo` não existe em fundo: encerra o script em vez de desfazer.
+        j.skip("um Desfazer volta as três", "sem janela no --background")
 
 
-j.run("blender_067_onda1_tipos", body)
+j.run("blender_067_onda1_tipos", body, fundo=True)

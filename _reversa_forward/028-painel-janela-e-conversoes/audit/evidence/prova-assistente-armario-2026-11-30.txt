@@ -1,0 +1,77 @@
+Requisição 4 do /reversa-audit provada por execução — Blender 5.2.0 LTS, sessão do usuário via MCP.
+Cena: 2 445 objetos; nada foi salvo. Peças de teste em ZZ_TESTE_028_COL, removidas ao fim, e a vista 3D do
+usuário restaurada (view_location/view_rotation/view_distance guardados antes e devolvidos no finally).
+
+================================================================================
+1. Duas tentativas reais que o próprio operador reprovou (e a mensagem chegou)
+================================================================================
+Com peças pequenas (68 × 57 mm), o Enter devolveu e o Blender mostrou:
+    Erro: Largura fora da faixa: 68.6 mm (use 100–6000 mm)
+    Erro: Altura fora da faixa: 57.5 mm (use 100–3000 mm)
+Depois, com as peças de 0,6 m, mas com o clique errado (o raio pegou um objeto do usuário),
+a conversão recusou de novo com:
+    Erro: Largura fora da faixa: 495526 mm (use 100–6000 mm)
+Nenhuma das duas deixou lixo: o assistente fechou, as marcas foram limpas e a raiz não foi criada.
+
+================================================================================
+2. Enquadramento e alvo de cada clique (ray_cast real pela vista)
+================================================================================
+tentativa 2.6 (62.0, 32.0) pontos [(547.7, 445.2), (577.5, 400.6), (577.5, 477.2)]
+    alvos ['ZZ_TESTE_028_PECA1', 'ZZ_TESTE_028_PECA2', 'ZZ_TESTE_028_PECA3']
+enquadramento_escolhido (2.6, (62.0, 32.0))
+
+================================================================================
+3. Assistente conduzido pela UI: menu → Espaço → cliques → Enter
+================================================================================
+invoke ('RUNNING_MODAL',) passo 1 papel_da_vez lateral_dir marcadas ['ZZ_TESTE_028_PECA1']
+instancia_modal True
+pick_dry 1 ZZ_TESTE_028_PECA1 esperado ZZ_TESTE_028_PECA1
+pick_dry 2 ZZ_TESTE_028_PECA2 esperado ZZ_TESTE_028_PECA2
+pick_dry 3 ZZ_TESTE_028_PECA3 esperado ZZ_TESTE_028_PECA3
+evento SPACE ('RUNNING_MODAL',) passo 2 marcadas ['ZZ_TESTE_028_PECA1']
+evento LEFTMOUSE ('RUNNING_MODAL',) passo 3 marcadas ['ZZ_TESTE_028_PECA1', 'ZZ_TESTE_028_PECA2']
+evento LEFTMOUSE ('RUNNING_MODAL',) passo 4 marcadas [..., 'ZZ_TESTE_028_PECA3']
+evento SPACE ('RUNNING_MODAL',) passo 5
+evento SPACE ('RUNNING_MODAL',) passo 6
+antes_do_enter papel_da_vez None
+    papeis {'lateral_esq': ['ZZ_TESTE_028_PECA1'], 'lateral_dir': [], 'base_inf': ['ZZ_TESTE_028_PECA2'],
+            'base_sup': ['ZZ_TESTE_028_PECA3'], 'fundo': [], 'porta': []}
+evento RET ('FINISHED',)
+
+Mensagem do operador (impressa pelo Blender):
+    Info: Armário criado com 3 peça(s) apontada(s). Ajuste nas abas e use Gerar quando quiser
+
+================================================================================
+4. Objeto resultante íntegro
+================================================================================
+raizes_novas [('Armário convertido', 'EMPTY')]
+raiz Armário convertido tipo EMPTY filhos 0
+     marcados ['ZZ_TESTE_028_PECA1', 'ZZ_TESTE_028_PECA2', 'ZZ_TESTE_028_PECA3']
+marcadas_existem 3 de 3
+origem_oculta [('ZZ_TESTE_028_PECA1', True, True), (…PECA2, True, True), (…PECA3, True, True)]
+    (btm_cut_exclude e hide_viewport ligados: a peça de origem sai do corte e da vista, sem ser apagada — RN-02)
+spec_faixas_ok True largura 610.0 altura 720.0 profundidade 600.0
+snapshot_presente True   ativacao (lateral_esq, base_inf, base_sup) = (True, True, True)
+sobrou_papel []          duplicados []
+ativo_e_raiz True        raiz_escondida False False
+painel_ainda_desenha 6 [('label', 'Construtor de Armários', ''),
+                        ('label', '610 × 720 × 600 mm', ''), …]   # o painel N já lê o armário convertido
+
+================================================================================
+5. Sessão depois da conversão (chamada seguinte, com o laço de eventos já rodado)
+================================================================================
+MODAIS []                       # nenhum modal do assistente nem do construtor
+TIMER_COMPONENTE False          # nenhum timer pendurado
+HANDLERS 14                     # igual ao início da sonda
+OBJETOS 2445                    # cena do usuário intacta
+POLL_EDITOR True
+ABRIU_EDITOR ('FINISHED',) existe True janelas 2
+FECHOU ('FINISHED',)            # janela do editor fechada de novo, sem modal sobrando
+
+================================================================================
+6. Ensaio 067 sem janela (corrigido nesta rodada)
+================================================================================
+blender --background --factory-startup --python-exit-code 1 --python tests/blender_067_onda1_tipos.py
+    → 23 × OK, 1 × PULADO ("um Desfazer volta as três": `bpy.ops.ed.undo` não existe em fundo)
+    → blender_067_onda1_tipos: OK (exit 0)
+blender_067_onda1_chapa.py em fundo agora avisa "PULADO (precisa de janela)" em vez de terminar em silêncio.
