@@ -16,7 +16,7 @@ import bpy  # type: ignore
 
 from ..data.i18n import tr
 from . import build
-from . import ops as ops_v2
+
 from . import selecao
 from . import validar
 from . import window as win_mod
@@ -182,6 +182,12 @@ class BTM_PT_ArmarioV2WindowToolbar(bpy.types.Panel):
             linha.operator("caffmob.armario_v2_window_vista", text=tr(rotulo),
                            depress=(vista == chave)).vista = chave
 
+        # RF-PY-01/02: zoom e pan sem sair da janela (roda e botão central também funcionam no preview).
+        linha = layout.row(align=True)
+        linha.operator("caffmob.armario_v2_window_zoom", text="Zoom +", icon="ZOOM_IN").acao = 'MAIS'
+        linha.operator("caffmob.armario_v2_window_zoom", text="Zoom −", icon="ZOOM_OUT").acao = 'MENOS'
+        linha.operator("caffmob.armario_v2_window_zoom", text="", icon="HOME").acao = 'RESET'
+
         cotas = s.mostrar_cotas if s is not None else True
         portas = s.mostrar_portas if s is not None else True
         layout.separator()
@@ -285,6 +291,14 @@ class BTM_PT_ArmarioV2WindowDivisoes(_AbaPainel, bpy.types.Panel):
                        icon="MOD_ARRAY").acao = 'DIVISORIA'
         linha.operator("caffmob.armario_v2_window_pedido", text="Inserir prateleira",
                        icon="ADD").acao = 'PRATELEIRA'
+
+        # Interação do mockup (RF-PY-06/09): cota até a vizinha e remoção pela identidade da peça escolhida.
+        box = layout.box()
+        box.label(text="Peça selecionada", icon="RESTRICT_SELECT_OFF")
+        linha = box.row(align=True)
+        linha.operator("caffmob.armario_v2_window_cota", text="↔ Cota esq./dir.").lado = 'esq'
+        linha.operator("caffmob.armario_v2_window_cota", text="↕ Cota baixo/cima").lado = 'baixo'
+        box.operator("caffmob.armario_v2_window_remover", text="Remover peça da estrutura", icon="TRASH")
 
 
 # Gavetas ----------------------------------------------------------------------------------------------------------

@@ -64,6 +64,71 @@ def payload(spec, itens):
     }
 
 
+def payload_v2(spec, divisoes=(), gavetas=(), internos=()):
+    """Payload no schema do mockup (`caff_mob_armario_v2`), em milímetros (RNF-PY-04).
+
+    É o contrato de troca entre o editor e o resto do ecossistema: o mesmo nome de schema do protótipo, com o estado
+    do addon traduzido para as chaves que ele usa (`dimensions_mm`, `vertical_dividers`, `shelves`, `drawer_banks`,
+    `internos`, portas). O `payload` antigo (`caffmob.armario.v1`) continua existindo para não quebrar quem já lê o
+    formato de cutlist.
+    """
+    if spec is None:
+        return {}
+
+    def _num(valor):
+        return round(float(valor), 3)
+
+    estrutura = {
+        'lateralEsq': bool(getattr(spec, 'lateral_esq_ativa', False)),
+        'lateralDir': bool(getattr(spec, 'lateral_dir_ativa', False)),
+        'baseInf': bool(getattr(spec, 'base_inf_ativa', False)),
+        'baseSup': bool(getattr(spec, 'base_sup_ativa', False)),
+        'fundo': bool(getattr(spec, 'fundo_ativo', False)),
+    }
+    espessuras = {
+        'lateralEsq': _num(getattr(spec, 'espessura_lateral', 0.0)),
+        'lateralDir': _num(getattr(spec, 'espessura_lateral', 0.0)),
+        'baseInf': _num(getattr(spec, 'espessura_base_inferior', 0.0)),
+        'baseSup': _num(getattr(spec, 'espessura_base_superior', 0.0)),
+        'divisoria': _num(getattr(spec, 'espessura_divisoria', 0.0)),
+        'prateleira': _num(getattr(spec, 'espessura_prateleira', 0.0)),
+        'fundo': _num(getattr(spec, 'espessura_fundo', 0.0)),
+        'gaveta': _num(getattr(spec, 'espessura_gaveta', 0.0)),
+    }
+    verticais, horizontais = [], []
+    for divisao in divisoes or ():
+        eixo = str(getattr(divisao, 'eixo', '')).upper()
+        dados = {
+            'id': str(getattr(divisao, 'uid', '')),
+            'vao': str(getattr(divisao, 'vao', '')),
+            'posicao_mm': _num(getattr(divisao, 'posicao', 0.0)),
+            'thickness': _num(getattr(divisao, 'espessura', 0.0)),
+            'tipo': str(getattr(divisao, 'tipo', '')),
+        }
+        (verticais if eixo == 'VERTICAL' else horizontais).append(dados)
+    return {
+        'schema': 'caff_mob_armario_v2',
+        'blender_target': '5.2.0',
+        'dimensions_mm': {'width': _num(spec.largura), 'height': _num(spec.altura), 'depth': _num(spec.profundidade)},
+        'assembly': str(getattr(spec, 'tipo_montagem', 'LATERAL_PASSANTE')),
+        'structure': estrutura,
+        'thickness': espessuras,
+        'back_config': {'fixacao': str(getattr(spec, 'fundo_fixacao', 'CANAL')),
+                        'recuo': _num(getattr(spec, 'fundo_recuo', 0.0))},
+        'vertical_dividers': verticais,
+        'shelves': horizontais,
+        'drawer_banks': [{'id': str(getattr(g, 'uid', '')), 'vao': str(getattr(g, 'vao', '')),
+                          'model': str(getattr(g, 'modelo', ''))} for g in gavetas or ()],
+        'internos': [{'id': str(getattr(i, 'uid', '')), 'vao': str(getattr(i, 'vao', '')),
+                      'tipo': str(getattr(i, 'tipo', ''))} for i in internos or ()],
+        'hinged_doors': {'enabled': bool(getattr(spec, 'porta_ativa', False)),
+                         'count': int(getattr(spec, 'porta_folhas', 1))},
+        'sliding_doors': {'enabled': bool(getattr(spec, 'deslizante_ativa', False)),
+                          'leafCount': int(getattr(spec, 'deslizante_folhas', 2)),
+                          'overlap': _num(getattr(spec, 'deslizante_sobreposicao', 0.0))},
+    }
+
+
 def vista_valida(vista):
     """Normaliza a vista do preview para SPLIT/FRONTAL/LATERAL."""
     return vista if vista in ('SPLIT', 'FRONTAL', 'LATERAL') else 'SPLIT'

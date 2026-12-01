@@ -170,6 +170,16 @@ def _regiao(divisoes, spec, caminho):
     return largura, altura
 
 
+def regiao_do_vao(divisoes, spec, vao):
+    """(largura, altura) do vão **inteiro** — o referencial das posições das divisórias dele (RN-11).
+
+    É o `regioes` da varredura (primeira medida do caminho), não o `regioes()` público, que devolve a célula onde o
+    conteúdo do vão é colocado. A interação do editor (`interacao.py`) precisa desta medida para converter distância
+    até o vizinho em posição da peça.
+    """
+    return _regiao(divisoes, spec, vao)
+
+
 def inserir_vertical(divisoes, spec, vao, variante, posicao=None):
     """(lista nova, divisão criada). Sem `posicao`, a divisória nasce no meio do vão."""
     dados = VARIANTES_VERTICAIS.get(variante)

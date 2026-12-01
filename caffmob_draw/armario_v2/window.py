@@ -20,6 +20,7 @@ import bpy  # type: ignore
 
 from ..canvas2d import window as canvas_window
 from . import fila as fila_mod
+from . import interacao
 from . import preview as preview_mod
 from . import selecao
 
@@ -58,6 +59,12 @@ class JanelaSessao:
         self.escala_frontal = 1.0
         self.escala_lateral = 1.0
         self.deslocamento_frontal = 0.0
+        # Zoom e pan independentes por vista, do mockup (RF-PY-01..03): a escala calculada continua sendo a base de
+        # encaixe; o zoom do usuário multiplica por cima e o pan desloca em pixels.
+        self.zoom_frontal = 1.0
+        self.zoom_lateral = 1.0
+        self.pan_frontal = (0.0, 0.0)
+        self.pan_lateral = (0.0, 0.0)
 
 
 _sessao = [None]
@@ -226,8 +233,70 @@ def selecionar_no_ponto(context, s, mouse_x, mouse_y, acumular=False):
                                    acumular=acumular)
     s.selecionados = itens
     s.selecionado = itens[-1] if itens else None
+    # RF-PY-04: a peça escolhida leva para a aba coerente com o tipo dela (divisória -> Divisões, porta -> Portas).
+    if s.selecionado is not None:
+        aba = interacao.aba_do_papel(s.selecionado.get('papel'))
+        if aba is not None:
+            s.aba = aba
     area.tag_redraw()
     return s.selecionado
+
+
+def vista_do_ponteiro(s, mouse_x, region):
+    """Vista sob o ponteiro: na divisão do preview, a metade direita é o corte lateral; fora dela, a vista ativa."""
+    if s is None:
+        return 'FRONTAL'
+    if getattr(s, 'vista', 'SPLIT') != 'SPLIT':
+        return s.vista
+    if region is None:
+        return 'FRONTAL'
+    return 'LATERAL' if mouse_x >= region.x + region.width / 2.0 else 'FRONTAL'
+
+
+def aplicar_zoom(s, mouse_x, region, passos):
+    """Roda do mouse: muda o zoom **só** da vista sob o ponteiro (RF-PY-01) e devolve o zoom novo."""
+    if s is None:
+        return 0.0
+    if vista_do_ponteiro(s, mouse_x, region) == 'LATERAL':
+        s.zoom_lateral = interacao.zoom_atual(s.zoom_lateral, passos)
+        valor = s.zoom_lateral
+    else:
+        s.zoom_frontal = interacao.zoom_atual(s.zoom_frontal, passos)
+        valor = s.zoom_frontal
+    _janela, area, _region = _area_da_sessao()
+    if area is not None:
+        area.tag_redraw()
+    return valor
+
+
+def aplicar_pan(s, x0, y0, x1, y1, region):
+    """Arraste com o botão central: desloca a cena da vista sob o ponteiro, sem tocar nas peças (RF-PY-02)."""
+    if s is None:
+        return
+    delta = (interacao.pan_atual(0.0, x1 - x0), interacao.pan_atual(0.0, y1 - y0))
+    if vista_do_ponteiro(s, x1, region) == 'LATERAL':
+        px, py = s.pan_lateral
+        s.pan_lateral = (interacao.pan_atual(px, delta[0]), interacao.pan_atual(py, delta[1]))
+    else:
+        px, py = s.pan_frontal
+        s.pan_frontal = (interacao.pan_atual(px, delta[0]), interacao.pan_atual(py, delta[1]))
+    _janela, area, _region = _area_da_sessao()
+    if area is not None:
+        area.tag_redraw()
+
+
+def uid_selecionado(s):
+    """uid da peça da estrutura (divisória/prateleira) escolhida no preview; vazio quando não há."""
+    if s is None or s.armario_root is None:
+        return ''
+    nomes = {item.get('nome') for item in (s.selecionados or ()) if item.get('nome')}
+    if not nomes:
+        return ''
+    for filho in s.armario_root.children:
+        parte = getattr(filho, 'btm_armario_parte', None)
+        if parte is not None and filho.name in nomes and parte.uid:
+            return parte.uid
+    return ''
 
 
 def definir_selecao(s, itens):

@@ -12,7 +12,6 @@ clique escolher a peça (A005).
 As cores seguem o mockup de referência (paleta do Construtor de Armários CAFF MOB).
 """
 
-import bpy  # type: ignore
 
 from ..data.i18n import tr
 
@@ -249,9 +248,11 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
     oy_f = altura_area - margem
     escala_f = 1.0
     if mostrar_f:
-        escala_f = min(meio / max(1.0, spec.largura), util_altura / max(1.0, spec.altura))
+        zoom_f = getattr(sessao, 'zoom_frontal', 1.0) if sessao is not None else 1.0
+        escala_f = min(meio / max(1.0, spec.largura), util_altura / max(1.0, spec.altura)) * zoom_f
         largura_f, altura_f = spec.largura * escala_f, spec.altura * escala_f
-        ox_f, oy_f = margem, altura_area - margem - altura_f
+        pan_f = getattr(sessao, 'pan_frontal', (0.0, 0.0)) if sessao is not None else (0.0, 0.0)
+        ox_f, oy_f = margem + pan_f[0], altura_area - margem - altura_f + pan_f[1]
         hits += _vista(shader, pecas, (ox_f, oy_f, largura_f, altura_f), 'x', spec.largura / 2.0, escala_f,
                        'FRONTAL', chaves)
         _rotulo(tr("Frontal"), ox_f, oy_f + altura_f + 5.0, COR_ACCENT, 12)
@@ -261,10 +262,12 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
     oy_l = altura_area - margem
     escala_l = 1.0
     if mostrar_l:
-        escala_l = min(meio / max(1.0, spec.profundidade), util_altura / max(1.0, spec.altura))
+        zoom_l = getattr(sessao, 'zoom_lateral', 1.0) if sessao is not None else 1.0
+        escala_l = min(meio / max(1.0, spec.profundidade), util_altura / max(1.0, spec.altura)) * zoom_l
         largura_l, altura_l = spec.profundidade * escala_l, spec.altura * escala_l
-        ox_l = margem if not mostrar_f else largura_area - margem - largura_l
-        oy_l = altura_area - margem - altura_l
+        pan_l = getattr(sessao, 'pan_lateral', (0.0, 0.0)) if sessao is not None else (0.0, 0.0)
+        ox_l = (margem if not mostrar_f else largura_area - margem - largura_l) + pan_l[0]
+        oy_l = altura_area - margem - altura_l + pan_l[1]
         hits += _vista(shader, pecas, (ox_l, oy_l, largura_l, altura_l), 'y', spec.profundidade, escala_l,
                        'LATERAL', chaves)
         _rotulo(tr("Corte Lateral"), ox_l, oy_l + altura_l + 5.0, COR_ACCENT, 12)

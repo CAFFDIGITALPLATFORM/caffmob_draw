@@ -1382,5 +1382,113 @@
  "Todas as peças já foram marcadas: Enter converte": {
   "pt_BR": "Todas as peças já foram marcadas: Enter converte",
   "en_US": "All parts are already marked: Enter converts"
+ },
+ "Abaixo": {
+  "en_US": "Below",
+  "pt_BR": "Abaixo"
+ },
+ "Acima": {
+  "en_US": "Above",
+  "pt_BR": "Acima"
+ },
+ "Aproximar": {
+  "en_US": "Zoom in",
+  "pt_BR": "Aproximar"
+ },
+ "Armário: cota até o vizinho": {
+  "en_US": "Cabinet: dimension to neighbour",
+  "pt_BR": "Armário: cota até o vizinho"
+ },
+ "Armário: remover peça da estrutura": {
+  "en_US": "Cabinet: remove structure part",
+  "pt_BR": "Armário: remover peça da estrutura"
+ },
+ "Cota aplicada: {} mm": {
+  "en_US": "Dimension applied: {} mm",
+  "pt_BR": "Cota aplicada: {} mm"
+ },
+ "Cota até o vizinho": {
+  "en_US": "Dimension to neighbour",
+  "pt_BR": "Cota até o vizinho"
+ },
+ "Distância (mm)": {
+  "en_US": "Distance (mm)",
+  "pt_BR": "Distância (mm)"
+ },
+ "Esquema": {
+  "en_US": "Schema",
+  "pt_BR": "Esquema"
+ },
+ "Estado completo do editor": {
+  "en_US": "Full editor state",
+  "pt_BR": "Estado completo do editor"
+ },
+ "Lado": {
+  "en_US": "Side",
+  "pt_BR": "Lado"
+ },
+ "Lado de cota desconhecido: {}": {
+  "en_US": "Unknown dimension side: {}",
+  "pt_BR": "Lado de cota desconhecido: {}"
+ },
+ "Mínimo de {} mm de cada lado": {
+  "en_US": "At least {} mm on each side",
+  "pt_BR": "Mínimo de {} mm de cada lado"
+ },
+ "Nenhuma divisória ou prateleira selecionada": {
+  "en_US": "No divider or shelf selected",
+  "pt_BR": "Nenhuma divisória ou prateleira selecionada"
+ },
+ "Peça não encontrada: {}": {
+  "en_US": "Part not found: {}",
+  "pt_BR": "Peça não encontrada: {}"
+ },
+ "Remove a divisória/prateleira selecionada pelo ID, sem tocar nas outras (RF-PY-06)": {
+  "en_US": "Removes the selected divider/shelf by ID, leaving the others untouched (RF-PY-06)",
+  "pt_BR": "Remove a divisória/prateleira selecionada pelo ID, sem tocar nas outras (RF-PY-06)"
+ },
+ "Remover peça da estrutura": {
+  "en_US": "Remove structure part",
+  "pt_BR": "Remover peça da estrutura"
+ },
+ "Selecione uma divisória ou prateleira no preview": {
+  "en_US": "Select a divider or shelf in the preview",
+  "pt_BR": "Selecione uma divisória ou prateleira no preview"
+ },
+ "Spec e cutlist": {
+  "en_US": "Spec and cutlist",
+  "pt_BR": "Spec e cutlist"
+ },
+ "Voltar ao encaixe": {
+  "en_US": "Back to fit",
+  "pt_BR": "Voltar ao encaixe"
+ },
+ "Vão de {} mm não comporta a margem de {} mm": {
+  "en_US": "A bay of {} mm cannot fit the {} mm margin",
+  "pt_BR": "Vão de {} mm não comporta a margem de {} mm"
+ },
+ "Zoom +": {
+  "en_US": "Zoom +",
+  "pt_BR": "Zoom +"
+ },
+ "Zoom da vista": {
+  "en_US": "View zoom",
+  "pt_BR": "Zoom da vista"
+ },
+ "Zoom e pan do preview: mais, menos e voltar ao encaixe (RF-PY-01..03)": {
+  "en_US": "Preview zoom and pan: in, out and back to fit (RF-PY-01..03)",
+  "pt_BR": "Zoom e pan do preview: mais, menos e voltar ao encaixe (RF-PY-01..03)"
+ },
+ "Zoom −": {
+  "en_US": "Zoom −",
+  "pt_BR": "Zoom −"
+ },
+ "↔ Cota esq./dir.": {
+  "en_US": "↔ Left/right dimension",
+  "pt_BR": "↔ Cota esq./dir."
+ },
+ "↕ Cota baixo/cima": {
+  "en_US": "↕ Bottom/top dimension",
+  "pt_BR": "↕ Cota baixo/cima"
  }
 }

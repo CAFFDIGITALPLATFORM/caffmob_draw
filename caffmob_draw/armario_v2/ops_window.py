@@ -21,6 +21,7 @@ from bpy_extras.io_utils import ExportHelper  # type: ignore
 from ..data.i18n import tr
 from . import anim
 from . import build
+from . import interacao
 from . import ops as ops_v2
 from . import parity_core
 from . import validar
@@ -240,6 +241,7 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
     _timer = None
     _tab_pronta = False
     _drag = None
+    _pan = None
 
     def invoke(self, context, event):
         if win_mod.sessao() is None:
@@ -248,6 +250,7 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
         # da nova janela existir (028, item 2).
         self._tab_pronta = False
         self._drag = None
+        self._pan = None
         self._timer = context.window_manager.event_timer_add(TIMER_STEP, window=context.window)
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
@@ -298,6 +301,29 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
                               'loc': obj.location.copy(), 'vista': (escolhido or {}).get('vista', 'FRONTAL'),
                               'dx': 0.0, 'dy': 0.0, 'dz': 0.0, 'moved': False}
             return {'PASS_THROUGH'}
+
+        # RF-PY-01: roda do mouse dá zoom só na vista sob o ponteiro, sem mexer nas medidas.
+        if event.type in ('WHEELUPMOUSE', 'WHEELDOWNMOUSE'):
+            _janela, area, region = win_mod._area_da_sessao()
+            if area is not None and region is not None:
+                win_mod.aplicar_zoom(s, event.mouse_x, region, 1 if event.type == 'WHEELUPMOUSE' else -1)
+            return {'RUNNING_MODAL'}
+
+        # RF-PY-02: botão central arrasta a cena da vista, sem mover peça nenhuma.
+        if event.type == 'MIDDLEMOUSE' and event.value == 'PRESS':
+            self._pan = (event.mouse_x, event.mouse_y)
+            return {'RUNNING_MODAL'}
+
+        if event.type == 'MIDDLEMOUSE' and event.value == 'RELEASE' and self._pan is not None:
+            self._pan = None
+            return {'RUNNING_MODAL'}
+
+        if event.type == 'MOUSEMOVE' and self._pan is not None:
+            _janela, area, region = win_mod._area_da_sessao()
+            if area is not None and region is not None:
+                win_mod.aplicar_pan(s, self._pan[0], self._pan[1], event.mouse_x, event.mouse_y, region)
+                self._pan = (event.mouse_x, event.mouse_y)
+            return {'RUNNING_MODAL'}
 
         if event.type == 'MOUSEMOVE' and self._drag is not None:
             drag = self._drag
@@ -605,6 +631,9 @@ class BTM_OT_ArmarioV2WindowExportJson(_WindowOperator, ExportHelper, bpy.types.
     filename_ext = ".json"
     filter_glob: bpy.props.StringProperty(default="*.json", options={'HIDDEN'})  # type: ignore
     filepath: bpy.props.StringProperty(subtype='FILE_PATH')  # type: ignore
+    esquema: bpy.props.EnumProperty(
+        name="Esquema", items=[('V2', "caff_mob_armario_v2", "Estado completo do editor"),
+                                ('V1', "caffmob.armario.v1", "Spec e cutlist")], default='V2')  # type: ignore
 
     def invoke(self, context, event):
         if not self.filepath:
@@ -620,8 +649,14 @@ class BTM_OT_ArmarioV2WindowExportJson(_WindowOperator, ExportHelper, bpy.types.
         spec, itens = validar.pecas_da_raiz(root)
         if spec is None:
             return {'CANCELLED'}
+        armario = root.btm_armario
+        if self.esquema == 'V2':
+            dados = parity_core.payload_v2(spec, ops_v2.divisoes_do_armario(armario),
+                                           ops_v2.gavetas_do_armario(armario), ops_v2.internos_do_armario(armario))
+        else:
+            dados = parity_core.payload(spec, itens)
         with open(self.filepath, 'w', encoding='utf-8') as arquivo:
-            json.dump(parity_core.payload(spec, itens), arquivo, ensure_ascii=False, indent=2)
+            json.dump(dados, arquivo, ensure_ascii=False, indent=2)
         self.report({'INFO'}, tr("Armário exportado: {}").format(self.filepath))
         return {'FINISHED'}
 
@@ -638,6 +673,147 @@ class BTM_MT_ArmarioV2WindowContext(bpy.types.Menu):
         layout.separator()
         layout.operator("caffmob.armario_v2_window_lote", text="Espelhar", icon="MOD_MIRROR").acao = 'ESPELHAR'
         layout.operator("caffmob.armario_v2_window_lote", text="Apagar", icon="TRASH").acao = 'APAGAR'
+
+
+def _estrutura_da_selecao(s):
+    """(raiz, item do armário, `vaos.Divisao`) da divisória/prateleira escolhida no preview.
+
+    A seleção do preview é por nome de objeto; a estrutura do armário é indexada por `uid`, então o caminho é
+    objeto -> `btm_armario_parte.uid` -> item de `armario.divisoes` (RF-PY-04/RF-PY-06: a mesma identidade estável).
+    """
+    if s is None or s.armario_root is None:
+        return None, None, None
+    uid = win_mod.uid_selecionado(s)
+    if not uid:
+        return None, None, None
+    armario = s.armario_root.btm_armario
+    item = next((i for i in armario.divisoes if i.uid == uid), None)
+    alvo = next((d for d in ops_v2.divisoes_do_armario(armario) if d.uid == uid), None)
+    return s.armario_root, item, alvo
+
+
+def _redesenhar():
+    _janela, area, _region = win_mod._area_da_sessao()
+    if area is not None:
+        area.tag_redraw()
+
+
+class BTM_OT_ArmarioV2WindowZoom(_WindowOperator, bpy.types.Operator):
+    """Zoom e pan do preview: mais, menos e voltar ao encaixe (RF-PY-01..03)"""
+    bl_idname = "caffmob.armario_v2_window_zoom"
+    bl_label = "Zoom da vista"
+
+    acao: bpy.props.EnumProperty(
+        name="Ação", items=[('MAIS', "Aproximar", ""), ('MENOS', "Afastar", ""),
+                            ('RESET', "Voltar ao encaixe", "")], default='MAIS')  # type: ignore
+
+    def execute(self, context):
+        s = win_mod.sessao()
+        if s is None:
+            return {'CANCELLED'}
+        passos = 1 if self.acao == 'MAIS' else -1
+        for campo in ('zoom_frontal', 'zoom_lateral'):
+            setattr(s, campo, 1.0 if self.acao == 'RESET' else interacao.zoom_atual(getattr(s, campo), passos))
+        if self.acao == 'RESET':
+            s.pan_frontal = (0.0, 0.0)
+            s.pan_lateral = (0.0, 0.0)
+        _redesenhar()
+        return {'FINISHED'}
+
+
+class BTM_OT_ArmarioV2WindowCota(_WindowOperator, bpy.types.Operator):
+    """Cota até a peça vizinha (esquerda/direita da divisória, abaixo/acima da prateleira)
+
+    O campo é o flutuante do Blender (`invoke_props_dialog`), não uma janela auxiliar (RNF-PY-01); o commit respeita
+    as vizinhas e a margem de segurança de `interacao.MARGEM` mm.
+    """
+    bl_idname = "caffmob.armario_v2_window_cota"
+    bl_label = "Cota até o vizinho"
+
+    lado: bpy.props.EnumProperty(
+        name="Lado", items=[('esq', "Esquerda", ""), ('dir', "Direita", ""),
+                            ('baixo', "Abaixo", ""), ('cima', "Acima", "")], default='esq')  # type: ignore
+    distancia: bpy.props.FloatProperty(name="Distância (mm)", default=100.0, min=0.0, max=6000.0,  # type: ignore
+                                       subtype='DISTANCE', unit='LENGTH')
+
+    def _distancias(self):
+        """Distâncias atuais da peça escolhida, ou {} sem seleção de estrutura."""
+        s = win_mod.sessao()
+        root, item, alvo = _estrutura_da_selecao(s)
+        if alvo is None:
+            return {}
+        spec = ops_v2.spec_do_armario(root)
+        return interacao.distancias_adjacentes(ops_v2.divisoes_do_armario(root.btm_armario), spec, alvo.uid)
+
+    def invoke(self, context, event):
+        distancias = self._distancias()
+        if not distancias:
+            self.report({'WARNING'}, "Selecione uma divisória ou prateleira no preview")
+            return {'CANCELLED'}
+        if self.lado not in distancias:
+            self.lado = next(iter(distancias))
+        self.distancia = float(distancias.get(self.lado, self.distancia))
+        return context.window_manager.invoke_props_dialog(self, width=320)
+
+    def draw(self, context):
+        col = self.layout.column(align=True)
+        col.prop(self, 'lado')
+        col.prop(self, 'distancia')
+        self.layout.label(text=tr("Mínimo de {} mm de cada lado").format(f"{interacao.MARGEM:g}"))
+
+    def execute(self, context):
+        s = win_mod.sessao()
+        root, item, alvo = _estrutura_da_selecao(s)
+        if root is None or item is None or alvo is None:
+            self.report({'WARNING'}, "Selecione uma divisória ou prateleira no preview")
+            return {'CANCELLED'}
+        spec = ops_v2.spec_do_armario(root)
+        divisoes = ops_v2.divisoes_do_armario(root.btm_armario)
+        try:
+            _novas, movida = interacao.posicao_com_distancia(divisoes, spec, alvo.uid, self.lado, self.distancia)
+        except ValueError as erro:
+            self.report({'ERROR'}, str(erro))
+            return {'CANCELLED'}
+        item.posicao = movida.posicao
+        s.suja = True
+        bpy.ops.ed.undo_push(message="Armário: cota até o vizinho")
+        if root.btm_armario.gerado:
+            gerou, avisos = ops_v2.gerar_armario(root, context)
+            self._avisar(avisos)
+            if not gerou:
+                return {'CANCELLED'}
+        _redesenhar()
+        self.report({'INFO'}, tr("Cota aplicada: {} mm").format(f"{movida.posicao:g}"))
+        return {'FINISHED'}
+
+
+class BTM_OT_ArmarioV2WindowRemover(_WindowOperator, bpy.types.Operator):
+    """Remove a divisória/prateleira selecionada pelo ID, sem tocar nas outras (RF-PY-06)"""
+    bl_idname = "caffmob.armario_v2_window_remover"
+    bl_label = "Remover peça da estrutura"
+
+    def execute(self, context):
+        s = win_mod.sessao()
+        root, item, alvo = _estrutura_da_selecao(s)
+        if root is None or item is None:
+            self.report({'WARNING'}, "Nenhuma divisória ou prateleira selecionada")
+            return {'CANCELLED'}
+        armario = root.btm_armario
+        for indice, candidato in enumerate(armario.divisoes):
+            if candidato.uid == item.uid:
+                armario.divisoes.remove(indice)
+                break
+        s.selecionados = []
+        s.selecionado = None
+        s.suja = True
+        bpy.ops.ed.undo_push(message="Armário: remover peça da estrutura")
+        if armario.gerado:
+            gerou, avisos = ops_v2.gerar_armario(root, context)
+            self._avisar(avisos)
+            if not gerou:
+                return {'CANCELLED'}
+        _redesenhar()
+        return {'FINISHED'}
 
 
 class BTM_OT_ArmarioV2WindowAplicar(_WindowOperator, bpy.types.Operator):
@@ -736,6 +912,9 @@ classes = (
     BTM_OT_ArmarioV2WindowAbrirTudo,
     BTM_OT_ArmarioV2WindowPainel,
     BTM_OT_ArmarioV2WindowMedida,
+    BTM_OT_ArmarioV2WindowZoom,
+    BTM_OT_ArmarioV2WindowCota,
+    BTM_OT_ArmarioV2WindowRemover,
     BTM_OT_ArmarioV2WindowDuplicar,
     BTM_OT_ArmarioV2WindowExportJson,
     BTM_MT_ArmarioV2WindowContext,
