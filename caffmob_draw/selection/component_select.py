@@ -133,18 +133,20 @@ def normalize(context, scene):
     return promoted
 
 
-@persistent
-def on_depsgraph_update(scene, _depsgraph=None):
-    if _busy[0]:
-        return
+_pending = [False]
+
+
+def _aplicar():
+    """Normaliza a seleção fora da avaliação do grafo (o timer roda no thread principal, depois do update)."""
+    _pending[0] = False
     context = bpy.context
-    if not getattr(scene, 'btm_component_select', False):
-        _last[0] = None
+    scene = getattr(context, 'scene', None)
+    if scene is None or not getattr(scene, 'btm_component_select', False):
         return
     view_layer = context.view_layer
     if view_layer is None or context.mode != 'OBJECT' or context.window_manager is None:
         return
-    if _modal_running(context):
+    if _busy[0] or _modal_running(context):
         return
     signature = _signature(context, view_layer)
     if signature == _last[0]:
@@ -155,6 +157,23 @@ def on_depsgraph_update(scene, _depsgraph=None):
     finally:
         _busy[0] = False
     _last[0] = _signature(context, view_layer)
+
+
+@persistent
+def on_depsgraph_update(scene, _depsgraph=None):
+    """Marca que a seleção precisa subir e agenda; nunca mexe na seleção dentro do handler.
+
+    Mudar a seleção (`select_set`) dentro de `depsgraph_update_post` reavalia o grafo no meio da própria avaliação: era
+    daí que vinham os travamentos com os componentes legados e com cenas grandes (028, item 6). O handler agora só
+    agenda; quem seleciona é `_aplicar`, num timer de intervalo zero.
+    """
+    if _busy[0] or _pending[0]:
+        return
+    if not getattr(scene, 'btm_component_select', False):
+        _last[0] = None
+        return
+    _pending[0] = True
+    bpy.app.timers.register(_aplicar, first_interval=0.0)
 
 
 @persistent
@@ -177,4 +196,7 @@ def unregister():
         bpy.app.handlers.load_post.remove(on_load_post)
     if on_depsgraph_update in bpy.app.handlers.depsgraph_update_post:
         bpy.app.handlers.depsgraph_update_post.remove(on_depsgraph_update)
+    if _pending[0] and bpy.app.timers.is_registered(_aplicar):
+        bpy.app.timers.unregister(_aplicar)
+    _pending[0] = False
     forget()

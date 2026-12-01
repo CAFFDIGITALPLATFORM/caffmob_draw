@@ -151,6 +151,7 @@ class Sessao:
         self.hits = []                # [(retângulo em pixels, parte)] do último desenho
         self.medidas = []             # medidas manuais: {'a': ponto, 'b': ponto}
         self.pending = None           # primeiro ponto da medida em andamento
+        self.snap_preview = None      # extremidade sob o cursor com Ctrl (028, item 8)
         self.views = []               # views da impressão: {'name', 'camera', 'size_pct', 'proportion'}
         self.print_preview = False
         self.sheet = 'A3_PAISAGEM'

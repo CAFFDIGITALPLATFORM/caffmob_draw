@@ -109,7 +109,13 @@ def pick_part(session, x, y):
 
 
 def pick_point(session, x, y):
-    """Vértice mais próximo do cursor, dentro do raio de encaixe (as extremidades das medidas manuais)."""
+    """Extremidade mais próxima do cursor para a medida manual (028, item 8).
+
+    Antes s\u00f3 valia o v\u00e9rtice da malha dentro do raio: num v\u00e9u de faces denso o clique ca\u00eda no meio de um tri\u00e2ngulo e
+    nada acontecia, e a ponta da pe\u00e7a (canto da caixa) nunca era achada. Agora a busca \u00e9 em duas passadas: os
+    v\u00e9rtices da malha e, se nenhum estiver perto, os cantos das partes soltas (as extremidades de verdade), com o raio
+    em pixels da tela \u2014 o encaixe acompanha o zoom em vez de depender s\u00f3 do v\u00e9rtice.
+    """
     best, best_distance = None, PICK_PX
     for vertex in session.malha.vertices:
         point = session.camera.project(vertex, session.rect)
@@ -118,6 +124,17 @@ def pick_point(session, x, y):
         distance = math.hypot(point[0] - x, point[1] - y)
         if distance <= best_distance:
             best, best_distance = vertex, distance
+    if best is not None:
+        return best
+    limite = PICK_PX * 2.0
+    for part in session.visible_parts():
+        for corner in core.box_corners(part.lo, part.hi):
+            point = session.camera.project(corner, session.rect)
+            if point is None:
+                continue
+            distance = math.hypot(point[0] - x, point[1] - y)
+            if distance <= limite:
+                best, limite = corner, distance
     return best
 
 
@@ -189,6 +206,11 @@ class BTM_OT_MeshMeasureModal(bpy.types.Operator):
             part = pick_part(session, x, y) if not session.print_preview else None
             if part is not session.hover:
                 session.hover = part
+                area.tag_redraw()
+            # Com Ctrl o cursor mostra a extremidade que vai receber a medida; sem Ctrl, a marca some.
+            ponto = pick_point(session, x, y) if event.ctrl and not session.print_preview else None
+            if ponto != session.snap_preview:
+                session.snap_preview = ponto
                 area.tag_redraw()
             return {'PASS_THROUGH'}
         if event.type == 'MIDDLEMOUSE':

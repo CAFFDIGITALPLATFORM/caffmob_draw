@@ -135,27 +135,56 @@ def draw_mesh(sh, s, camera, rect, labels=True, measures=True, background=None):
         _fill(sh, triangles, lambda part, material, normal: _shade(part.color, normal))
         _edges(sh, _front_facing(triangles, camera), COR['aresta'])
     if labels:
-        _part_labels(sh, s, camera, body)
+        _part_dimensions(sh, s, camera, body)
     if measures:
         _manual_measures(sh, s, camera, body)
 
 
-def _part_labels(sh, s, camera, rect):
-    """Medidas de cada parte visível: os três eixos no centro da caixa."""
+def _arestas_da_parte(part):
+    """As três medidas da parte sobre as arestas da caixa: (a, b, milímetros) em largura, altura e profundidade."""
+    (x0, y0, z0), (x1, y1, z1) = part.lo, part.hi
+    return (
+        ((x0, y0, z1), (x1, y0, z1), (x1 - x0) * 1000.0),      # largura, na aresta de cima da frente
+        ((x0, y0, z0), (x0, y0, z1), (z1 - z0) * 1000.0),      # altura, na aresta da esquerda
+        ((x0, y0, z0), (x0, y1, z0), (y1 - y0) * 1000.0),      # profundidade, na aresta de baixo
+    )
+
+
+def _edge_measure(sh, camera, rect, a, b, label, destaque):
+    """Cota sobre a aresta, deslocada para fora: linha, traços de extremidade e o valor em pílula."""
+    pa, pb = camera.project(a, rect), camera.project(b, rect)
+    if pa is None or pb is None:
+        return
+    dx, dy = pb[0] - pa[0], pb[1] - pa[1]
+    comprimento = math.hypot(dx, dy)
+    if comprimento < 1e-6:
+        return
+    nx, ny = -dy / comprimento, dx / comprimento
+    deslocamento = 14.0 if destaque else 7.0
+    a2 = (pa[0] + nx * deslocamento, pa[1] + ny * deslocamento)
+    b2 = (pb[0] + nx * deslocamento, pb[1] + ny * deslocamento)
+    pontos = [(a[0], a[1]), (a2[0], a2[1]), (b[0], b[1]), (b2[0], b2[1]), a2, b2]
+    if destaque:
+        for ponto in (a2, b2):                                  # traços de extremidade
+            pontos += [(ponto[0] - nx * 4.0, ponto[1] - ny * 4.0),
+                       (ponto[0] + nx * 4.0, ponto[1] + ny * 4.0)]
+    draw.lines(sh, pontos, COR['medida'] if destaque else COR['mudo'])
+    draw.pill(sh, (a2[0] + b2[0]) / 2.0, (a2[1] + b2[1]) / 2.0, label, COR['badge'], COR['texto'], size=10)
+
+
+def _part_dimensions(sh, s, camera, rect):
+    """Medida em cada aresta da parte (028, item 8).
+
+    Antes havia um único rótulo com as três medidas no centro da caixa: no meio do desenho ele não diz a que aresta
+    cada número pertence e cobre a própria peça. Agora cada medida fica sobre a sua aresta, deslocada para fora; a
+    parte escolhida (ou a sob o cursor) ganha o destaque com traços de extremidade.
+    """
+    foco = s.selected or s.hover
     for part in s.visible_parts():
-        point = camera.project(part.center, rect)
-        if point is None:
-            continue
-        x, y = point[0], point[1]
-        if not (rect[0] <= x <= rect[0] + rect[2] and rect[1] <= y <= rect[1] + rect[3]):
-            continue
-        text = " × ".join(core.format_mm(value, s.unit, s.rounded, suffix=False) for value in part.size_mm)
-        label = f"{text} {s.unit.lower()}"
-        width = draw.text_width(label, 10) + 10
-        draw.rounded_rect(sh, (x - width / 2.0, y - 7, width, 14), 4.0, COR['badge'])
-        draw.text(x - width / 2.0 + 5, y - 4, label, COR['texto'], size=10)
-        if part is s.selected:
-            draw.outline(sh, (x - width / 2.0 - 1, y - 8, width + 2, 16), COR['selecionado'])
+        destaque = part is foco
+        for a, b, milimetros in _arestas_da_parte(part):
+            label = core.format_mm(milimetros, s.unit, s.rounded)
+            _edge_measure(sh, camera, rect, a, b, label, destaque)
 
 
 def _manual_measures(sh, s, camera, rect):
@@ -169,6 +198,10 @@ def _manual_measures(sh, s, camera, rect):
         for point in (a, b):
             draw.circle(sh, (point[0], point[1]), 3.0, COR['medida'])
         draw.pill(sh, (a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, item['label'], COR['medida'], COR['tinta'], size=10)
+    if getattr(s, 'snap_preview', None) is not None:
+        point = camera.project(s.snap_preview, rect)
+        if point is not None:
+            draw.circle(sh, (point[0], point[1]), 5.0, COR['selecionado'], outline_color=COR['tinta'])
     if s.pending is not None:
         point = camera.project(s.pending, rect)
         if point is not None:

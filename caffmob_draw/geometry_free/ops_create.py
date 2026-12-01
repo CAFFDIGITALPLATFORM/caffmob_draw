@@ -250,7 +250,57 @@ class BTM_OT_GeometrySheet(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (BTM_OT_GeometryCreate, BTM_OT_GeometrySheet)
+class BTM_OT_GeometryFromObject(bpy.types.Operator):
+    """Converte a malha selecionada numa chapa do CAFFMob com o MDF claro, no mesmo lugar"""
+    bl_idname = "caffmob.geometry_from_object"
+    bl_label = "Chapa MDF"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        if any(obj.type == 'MESH' for obj in context.selected_objects):
+            return True
+        cls.poll_message_set(tr("Selecione uma malha para converter em chapa"))
+        return False
+
+    def execute(self, context):
+        from mathutils import Vector  # type: ignore
+        from . import materials
+
+        alvos = [obj for obj in context.selected_objects if obj.type == 'MESH']
+        if not alvos:
+            return {'CANCELLED'}
+        criadas = []
+        for obj in alvos:
+            cantos = [obj.matrix_world @ Vector(canto) for canto in obj.bound_box]
+            menor = Vector((min(p.x for p in cantos), min(p.y for p in cantos), min(p.z for p in cantos)))
+            maior = Vector((max(p.x for p in cantos), max(p.y for p in cantos), max(p.z for p in cantos)))
+            medidas = (maior.x - menor.x, maior.y - menor.y, maior.z - menor.z)
+            eixo = min(range(3), key=lambda i: medidas[i])           # o eixo mais fino é a espessura da chapa
+            espessura = max(medidas[eixo], 0.001)
+            plano = ('XY', 'XZ', 'YZ')[eixo]
+            chapa = mesh.create_object(context, 'PLACA', name=tr("Chapa"))
+            g = chapa.btm_geometry
+            g.plane = plano
+            g.width, g.depth, g.height = medidas
+            g.thickness = espessura
+            g.material = 'MDF'
+            g.fabrication = True
+            mesh.update(chapa)
+            chapa.location = (menor + maior) / 2.0
+            chapa.data.materials.append(materials.ensure_mdf_branco())
+            obj.hide_set(True)                                       # a malha de origem fica, só oculta
+            criadas.append(chapa)
+        for obj in context.selected_objects:
+            obj.select_set(False)
+        for chapa in criadas:
+            chapa.select_set(True)
+        context.view_layer.objects.active = criadas[-1]
+        self.report({'INFO'}, tr("{} peça(s) convertida(s) em chapa MDF").format(len(criadas)))
+        return {'FINISHED'}
+
+
+classes = (BTM_OT_GeometryCreate, BTM_OT_GeometrySheet, BTM_OT_GeometryFromObject)
 
 
 def register():

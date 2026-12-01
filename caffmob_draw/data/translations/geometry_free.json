@@ -62,5 +62,21 @@
  "Uma chapa": {
   "pt_BR": "Uma chapa",
   "en_US": "A single sheet"
+ },
+ "Chapa MDF": {
+  "pt_BR": "Chapa MDF",
+  "en_US": "MDF board"
+ },
+ "Converte a malha selecionada numa chapa do CAFFMob com o MDF claro, no mesmo lugar": {
+  "pt_BR": "Converte a malha selecionada numa chapa do CAFFMob com o MDF claro, no mesmo lugar",
+  "en_US": "Turns the selected mesh into a CAFFMob board with light MDF, in the same place"
+ },
+ "Selecione uma malha para converter em chapa": {
+  "pt_BR": "Selecione uma malha para converter em chapa",
+  "en_US": "Select a mesh to convert into a board"
+ },
+ "{} peça(s) convertida(s) em chapa MDF": {
+  "pt_BR": "{} peça(s) convertida(s) em chapa MDF",
+  "en_US": "{} part(s) converted into MDF board"
  }
 }

@@ -166,5 +166,17 @@
  "{} chapas no plano de corte, {} portas e gavetas que abrem, {} câmeras": {
   "pt_BR": "{} chapas no plano de corte, {} portas e gavetas que abrem, {} câmeras",
   "en_US": "{} sheets in the cut plan, {} doors and drawers that open, {} cameras"
+ },
+ "Seleciona a câmera escolhida e abre a coleção dela na lista (Outliner)": {
+  "pt_BR": "Seleciona a câmera escolhida e abre a coleção dela na lista (Outliner)",
+  "en_US": "Selects the chosen camera and opens its collection in the Outliner list"
+ },
+ "Mostrar na lista": {
+  "pt_BR": "Mostrar na lista",
+  "en_US": "Show in list"
+ },
+ "{} selecionada na lista": {
+  "pt_BR": "{} selecionada na lista",
+  "en_US": "{} selected in the list"
  }
 }

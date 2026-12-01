@@ -279,27 +279,37 @@ def _apply_all_selected():
 
 
 def _request_multi_apply(field, text, meters):
-    """Com a preferência ligada pergunta antes; desligada, o valor fica no objeto ativo e pronto."""
+    """Escreve a medida digitada na seleção, num passo de Desfazer (028, item 7).
+
+    Antes, com a preferência ligada, o campo abria `caffmob.target_multi_apply` por um timer. O diálogo precisa de
+    contexto de janela e o timer não tem: a exceção era engolida e **nada acontecia** — era o "digito a medida, os dois
+    objetos têm o mesmo valor e não transforma", ou transformava só um. A transformação continua sendo a do Blender
+    (N → Item → Transformar e o painel de objeto); este campo da seleção múltipla só aplica o número digitado a todos
+    os selecionados, sem criar um transformador paralelo no add-on.
+    """
+    from ..target import multi_apply
+
     try:
         target = _edit_target()
     except ValueError as exc:
         _set_error(str(exc))
         return
-    if not _apply_all_selected():
-        from ..target import multi_apply
-        uids = (target.uid,)
-        _guard(lambda: multi_apply.apply(bpy.context, uids, field, meters))
+    if target is None:
+        _set_error(tr("Selecione um objeto para aplicar a medida"))
         return
-    bpy.app.timers.register(lambda: _open_multi_dialog(field, text), first_interval=0.0)
-
-
-def _open_multi_dialog(field, text):
-    """Abre a confirmação fora do evento da propriedade (o setter não pode rodar um modal aqui dentro)."""
-    try:
-        bpy.ops.caffmob.target_multi_apply('INVOKE_DEFAULT', field=field, value=text)
-    except Exception:
-        pass
-    return None
+    uids = tuple(target.selected_uids) if _apply_all_selected() and target.selected_uids else (target.uid,)
+    done, _ignored, failures = multi_apply.apply(bpy.context, uids, field, meters)
+    if failures:
+        _set_error(tr("{}: {}").format(failures[0][0], failures[0][1]))
+    elif not done:
+        _set_error(tr("Nenhum objeto aceitou a medida"))
+    else:
+        _clear_error()
+    if done:
+        try:
+            bpy.ops.ed.undo_push(message=tr("Medida na seleção"))
+        except (RuntimeError, AttributeError):
+            pass
 
 
 def _length(name, getter, setter, description=""):

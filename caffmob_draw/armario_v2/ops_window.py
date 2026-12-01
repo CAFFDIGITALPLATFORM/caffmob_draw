@@ -83,12 +83,14 @@ class BTM_OT_ArmarioV2WindowOpen(bpy.types.Operator):
     def poll(cls, context):
         if bpy.app.background:
             return False
-        if win_mod.janela_existe():
+        if win_mod.janela_existe(context):
             cls.poll_message_set("Já existe uma janela do construtor aberta")
             return False
         return context.window is not None
 
     def execute(self, context):
+        # Sessão órfã (janela fechada pelo sistema, sem evento para o modal) não pode bloquear a abertura para sempre.
+        win_mod.descartar_sessao_morta(context)
         root = build.raiz_de(getattr(context, 'active_object', None))
         if root is None:
             root = _raiz_da_cena(context)
@@ -242,6 +244,10 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
     def invoke(self, context, event):
         if win_mod.sessao() is None:
             return {'CANCELLED'}
+        # Estado por execução: atributo de classe sobrevive à janela anterior e deixava o foco da aba "pronto" antes
+        # da nova janela existir (028, item 2).
+        self._tab_pronta = False
+        self._drag = None
         self._timer = context.window_manager.event_timer_add(TIMER_STEP, window=context.window)
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}

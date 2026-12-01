@@ -80,10 +80,27 @@ def encerrar_sessao():
     _sessao[0] = None
 
 
-def janela_existe():
-    """True quando uma janela própria do construtor está aberta."""
+def janela_existe(context=None):
+    """True quando uma janela própria do construtor está aberta **de verdade**.
+
+    O ponteiro da área não basta: quando o usuário fecha a janela pelo botão do sistema, o Blender não devolve evento
+    ao modal e a sessão fica pendurada com `area_ptr` preenchido. Enquanto isso, o `poll` de abrir recusava para
+    sempre — era o estado bugado de "abrir, fechar, clicar de novo e nada acontecer" (028, item 2). Aqui a área é
+    conferida na cena, então sessão órfã conta como janela fechada.
+    """
     s = _sessao[0]
-    return s is not None and s.area_ptr != 0
+    if s is None or s.area_ptr == 0:
+        return False
+    return canvas_window.window_alive(context if context is not None else bpy.context, s)
+
+
+def descartar_sessao_morta(context=None):
+    """Esquece a sessão cuja janela não existe mais; devolve True quando havia uma órfã."""
+    s = _sessao[0]
+    if s is None or janela_existe(context):
+        return False
+    _sessao[0] = None
+    return True
 
 
 def _area_da_sessao():

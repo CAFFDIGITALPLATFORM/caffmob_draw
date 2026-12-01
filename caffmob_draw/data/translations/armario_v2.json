@@ -1342,5 +1342,45 @@
  "Exportar cutlist JSON": {
   "en_US": "Export cutlist JSON",
   "pt_BR": "Exportar cutlist JSON"
+ },
+ "{} erro(s) de geometria": {
+  "pt_BR": "{} erro(s) de geometria",
+  "en_US": "{} geometry error(s)"
+ },
+ "Converter com assistente na vista": {
+  "pt_BR": "Converter com assistente na vista",
+  "en_US": "Convert with the viewport assistant"
+ },
+ "Converter em armário (assistente)": {
+  "pt_BR": "Converter em armário (assistente)",
+  "en_US": "Convert to cabinet (assistant)"
+ },
+ "Converte peças soltas em armário v2 com um passo a passo desenhado na vista 3D": {
+  "pt_BR": "Converte peças soltas em armário v2 com um passo a passo desenhado na vista 3D",
+  "en_US": "Turns loose parts into a v2 cabinet with a step-by-step guide drawn in the 3D viewport"
+ },
+ "O assistente de conversão já está aberto": {
+  "pt_BR": "O assistente de conversão já está aberto",
+  "en_US": "The conversion assistant is already open"
+ },
+ "A conversão não aceitou as peças marcadas": {
+  "pt_BR": "A conversão não aceitou as peças marcadas",
+  "en_US": "The conversion did not accept the marked parts"
+ },
+ "Armário criado com {} peça(s)": {
+  "pt_BR": "Armário criado com {} peça(s)",
+  "en_US": "Cabinet created with {} part(s)"
+ },
+ "Conversão cancelada": {
+  "pt_BR": "Conversão cancelada",
+  "en_US": "Conversion cancelled"
+ },
+ "Nenhuma malha sob o cursor": {
+  "pt_BR": "Nenhuma malha sob o cursor",
+  "en_US": "No mesh under the cursor"
+ },
+ "Todas as peças já foram marcadas: Enter converte": {
+  "pt_BR": "Todas as peças já foram marcadas: Enter converte",
+  "en_US": "All parts are already marked: Enter converts"
  }
 }

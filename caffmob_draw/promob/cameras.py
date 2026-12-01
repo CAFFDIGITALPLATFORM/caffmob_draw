@@ -66,7 +66,40 @@ def _colecao(context):
     if getattr(colecao, 'color_tag', 'NONE') == 'NONE':
         colecao.color_tag = random.choice(CORES_DA_COLECAO)
     _reorganizar(context, colecao, antiga)
+    _camada(context, colecao)
     return colecao
+
+
+def _camada(context, colecao):
+    """Camada (LayerCollection) da coleção de câmeras, visível na lista (028, item 9).
+
+    A coleção ligada à cena não basta: se a camada dela ficar excluída do view layer (ou oculta), a câmera existe mas
+    não aparece no Outliner, e o usuário não tem como encontrá-la. Aqui a camada é devolvida com `exclude` e
+    `hide_viewport` desligados — o mesmo que clicar no olho e na caixa da coleção à mão.
+    """
+    view_layer = getattr(context, 'view_layer', None)
+    if view_layer is None:
+        return None
+
+    def procurar(layer):
+        if layer.collection == colecao:
+            return layer
+        for filho in layer.children:
+            achado = procurar(filho)
+            if achado is not None:
+                return achado
+        return None
+
+    camada = procurar(view_layer.layer_collection)
+    if camada is None:
+        try:
+            camada = view_layer.layer_collection.children[colecao.name]
+        except (KeyError, AttributeError, TypeError):
+            return None
+    camada.exclude = False
+    camada.hide_viewport = False
+    colecao.hide_viewport = False
+    return camada
 
 
 def _apontar(cam, alvo):
@@ -338,6 +371,42 @@ class CAFFMOB_OT_camera_percorrer(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class CAFFMOB_OT_camera_revelar(bpy.types.Operator):
+    """Seleciona a câmera escolhida e abre a coleção dela na lista (Outliner)"""
+    bl_idname = 'caffmob.camera_revelar'
+    bl_label = N_("Mostrar na lista")
+
+    @classmethod
+    def poll(cls, context):
+        return ativa(context) is not None
+
+    def execute(self, context):
+        cam = ativa(context)
+        if cam is None:
+            return {'CANCELLED'}
+        _camada(context, _colecao(context))
+        cam.hide_set(False)
+        cam.hide_viewport = False
+        cam.hide_select = False
+        for obj in list(context.selected_objects):
+            obj.select_set(False)
+        cam.select_set(True)
+        context.view_layer.objects.active = cam
+        # `show_active` abre as coleções até o ativo: é o que rola a lista e destaca a câmera.
+        wm = context.window_manager
+        for window in getattr(wm, 'windows', []):
+            for area in window.screen.areas:
+                if area.type != 'OUTLINER':
+                    continue
+                try:
+                    with context.temp_override(window=window, area=area):
+                        bpy.ops.outliner.show_active()
+                except RuntimeError:
+                    pass
+        self.report({'INFO'}, tr("{} selecionada na lista").format(cam.name))
+        return {'FINISHED'}
+
+
 class CAFFMOB_UL_cameras(bpy.types.UIList):
     def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index=0):
         cam = todas(context.scene)[index] if index < len(todas(context.scene)) else None
@@ -390,6 +459,7 @@ class CAFFMOB_PT_cameras(bpy.types.Panel):
         botoes.separator()
         botoes.operator('caffmob.camera_atualizar', text="", icon='FILE_REFRESH')
         botoes.operator('caffmob.camera_ver', text="", icon='HIDE_OFF')
+        botoes.operator('caffmob.camera_revelar', text="", icon='OUTLINER_OB_CAMERA')
         if ativa(context) is None:
             layout.label(text=tr("Nenhuma câmera na cena."))
             return
@@ -409,7 +479,8 @@ class CAFFMOB_PT_cameras(bpy.types.Panel):
 
 
 classes = (BTM_PG_Cameras, BTM_PG_CameraLinha, CAFFMOB_OT_camera_ver, CAFFMOB_OT_camera_nova, CAFFMOB_OT_camera_atualizar,
-           CAFFMOB_OT_camera_remover, CAFFMOB_OT_camera_percorrer, CAFFMOB_UL_cameras, CAFFMOB_PT_cameras)
+           CAFFMOB_OT_camera_remover, CAFFMOB_OT_camera_revelar, CAFFMOB_OT_camera_percorrer, CAFFMOB_UL_cameras,
+           CAFFMOB_PT_cameras)
 
 
 def register():

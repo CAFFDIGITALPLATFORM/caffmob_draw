@@ -11,9 +11,10 @@ class Obj(dict):
     """Objeto simulado: idprops via dict, `name`, `parent`, `children` e as marcas da camada nova."""
 
     def __init__(self, name, parent=None, kind=None, aggregate=None, leaf_of=None, stuck=False, group=None,
-                 item=False, **props):
+                 item=False, obj_type='MESH', **props):
         super().__init__(props)
         self.name = name
+        self.type = obj_type
         self.parent = parent
         self.children = []
         if parent is not None:
@@ -60,6 +61,13 @@ esquadria = Obj("Esquadria", group='FRAME')
 esquadria_folha = Obj("Folha OBJ", esquadria, aggregate='LEAF', leaf_of=esquadria)
 solta = Obj("Malha solta")
 piso = Obj("Piso", IS_FLOOR_BP=True)
+# Componente das bibliotecas do add-on: um Empty controlador segurando as peças (028, item 6).
+controlador = Obj("Controlador", obj_type='EMPTY')
+peca_a = Obj("Peça A", controlador)
+peca_b = Obj("Peça B", controlador)
+controlador_topo = Obj("Controlador topo", obj_type='EMPTY')
+controlador_meio = Obj("Controlador meio", controlador_topo, obj_type='EMPTY')
+peca_c = Obj("Peça C", controlador_meio)
 
 
 class RootTest(unittest.TestCase):
@@ -67,6 +75,12 @@ class RootTest(unittest.TestCase):
         for obj in (porta, frame, folha, macaneta, simbolo):
             self.assertIs(c.component_root(obj), porta, obj)
         self.assertIs(c.component_root(vidro), janela)
+
+    def test_vazio_controlador(self):
+        self.assertIs(c.component_root(peca_a), controlador)
+        self.assertIs(c.component_root(peca_b), controlador)
+        self.assertIs(c.component_root(controlador), controlador)
+        self.assertIs(c.component_root(peca_c), controlador_topo)      # o controlador mais alto manda
 
     def test_agregado_e_grudado(self):
         self.assertIs(c.component_root(agregado), agregado)

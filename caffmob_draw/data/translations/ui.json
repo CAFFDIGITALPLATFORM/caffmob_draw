@@ -1262,5 +1262,21 @@
  "{}: {} ({}) — rotação {:.0f}°": {
   "pt_BR": "{}: {} ({}) — rotação {:.0f}°",
   "en_US": "{}: {} ({}) — rotation {:.0f}°"
+ },
+ "Armário (passo a passo)": {
+  "pt_BR": "Armário (passo a passo)",
+  "en_US": "Cabinet (step by step)"
+ },
+ "Selecione um objeto para aplicar a medida": {
+  "pt_BR": "Selecione um objeto para aplicar a medida",
+  "en_US": "Select an object to apply the measure"
+ },
+ "Nenhum objeto aceitou a medida": {
+  "pt_BR": "Nenhum objeto aceitou a medida",
+  "en_US": "No object accepted the measure"
+ },
+ "Medida na seleção": {
+  "pt_BR": "Medida na seleção",
+  "en_US": "Measure on selection"
  }
 }

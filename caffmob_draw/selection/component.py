@@ -11,8 +11,9 @@ precedência da nota D-01 (a primeira regra que casa vale):
 4. módulo (armário), só com o modo de seleção da biblioteca em gabinete: `modes = {biblioteca: bool}`, ausente vale
    True (o módulo rápido não tem modo e sobe sempre);
 5. raiz de item da biblioteca de objetos (`btm_object_item.is_item`);
-6. grupo de peças mais alto (`btm_group`: SketchUp, OBJ importado);
-7. senão, o próprio objeto (parede, piso, malha solta).
+6. vazio controlador mais alto acima da peça (`controller_root`): o padrão de componente das bibliotecas do add-on;
+7. grupo de peças mais alto (`btm_group`: SketchUp, OBJ importado);
+8. senão, o próprio objeto (parede, piso, malha solta).
 
 Só usa `.get()`, `.parent`, `.children` e atributos simples, então funciona com objetos simulados nos testes.
 """
@@ -58,6 +59,27 @@ def _is_item(node):
     return bool(getattr(getattr(node, 'btm_object_item', None), 'is_item', False))
 
 
+def _is_controller_empty(node):
+    """Vazio controlador: o `Empty` que segura filhos, padrão de componente das bibliotecas do add-on.
+
+    As bibliotecas antigas (e o `group_create` das peças soltas) usam um `Empty` como controlador do conjunto: as
+    malhas ficam penduradas nele. Sem esta regra, clicar numa peça desses componentes não subia para o controlador — a
+    seleção por componente só reconhecia raízes com marca própria (028, item 6).
+    """
+    return getattr(node, 'type', None) == 'EMPTY' and bool(getattr(node, 'children', None))
+
+
+def controller_root(obj):
+    """Vazio controlador mais alto acima da peça, ou None quando a peça não está sob um."""
+    atual, raiz = obj, None
+    while atual is not None:
+        pai = getattr(atual, 'parent', None)
+        if pai is None or not _is_controller_empty(pai):
+            break
+        raiz, atual = pai, pai
+    return raiz
+
+
 def component_root(obj, modes=None):
     if obj is None:
         return None
@@ -81,6 +103,9 @@ def component_root(obj, modes=None):
     for node in chain:
         if _is_item(node):
             return node
+    controlador = controller_root(obj)
+    if controlador is not None:
+        return controlador
     group = classify.free_group(obj)
     return group if group is not None else obj
 

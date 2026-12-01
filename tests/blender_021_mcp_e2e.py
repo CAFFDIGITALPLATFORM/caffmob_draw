@@ -477,30 +477,28 @@ def panel_block():
         any("Chapa" in t or "Contrato" in t for t in lay.labels),
         lay.labels[:12],
     )
+    # 028, item 1: a barra lateral é só a porta de entrada; o construtor mora inteiro na janela própria.
     check(
-        "painel: barra de ferramentas (Montar/Limpar/Gerar)",
-        {"caffmob.armario_v2_montar_caixa", "caffmob.armario_v2_limpar", "caffmob.armario_v2_gerar"}
-        <= {o for o, _t in lay.ops},
+        "painel: botão único que abre a janela do construtor",
+        [o for o, _t in lay.ops] == ["caffmob.armario_v2_window_open"],
         lay.ops,
     )
     check(
-        "painel: rodapé Aplicar/Cancelar",
-        {"caffmob.armario_v2_aplicar", "caffmob.armario_v2_cancelar"} <= {o for o, _t in lay.ops},
+        "painel: ações do construtor saíram da barra lateral",
+        not ({"caffmob.armario_v2_montar_caixa", "caffmob.armario_v2_limpar", "caffmob.armario_v2_gerar",
+              "caffmob.armario_v2_aplicar", "caffmob.armario_v2_cancelar"} & {o for o, _t in lay.ops}),
         lay.ops,
     )
+    check("painel: nenhuma aba do mockup na barra lateral", lay.enums == [] and lay.props == [],
+          (lay.enums, lay.props))
     check(
-        "painel: sete abas do mockup",
-        lay.enums[:7] == ["ESTRUTURA", "DIVISOES", "GAVETAS", "INTERNOS", "PORTAS", "DESLIZANTES", "FUNDOS"],
-        lay.enums[:9],
-    )
-    check(
-        "painel: subcabeçalho com dimensões/montagem/vão",
-        any("Armário:" in t for t in lay.labels)
-        and any("Montagem:" in t for t in lay.labels)
+        "painel: dimensões e vão ativo no resumo",
+        any("1000 × 2400 × 510 mm" in t for t in lay.labels)
         and any("Vão ativo:" in t for t in lay.labels),
         lay.labels,
     )
-    check("painel: acesso rápido ao Plano de Corte", any(o == "caffmob.opcut_generate" for o, _t in lay.ops), lay.ops)
+    check("painel: Plano de Corte fica na janela, não na barra lateral",
+          not any(o == "caffmob.opcut_generate" for o, _t in lay.ops), lay.ops)
 
 
 # 11. Painéis OpCut e Texturas: desenho real com layout falso

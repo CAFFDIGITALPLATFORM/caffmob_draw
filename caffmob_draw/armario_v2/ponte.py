@@ -521,6 +521,8 @@ def desenhar_conversao(layout, context):
     if marcadas:
         caixa.label(text=tr("{} peça(s) marcada(s)").format(len(marcadas)))
     caixa.operator("caffmob.armario_v2_converter_pecas", text=tr("Converter agora"), icon='OUTLINER_OB_EMPTY')
+    caixa.operator("caffmob.armario_v2_converter_assistente", text=tr("Converter com assistente na vista"),
+                   icon='MESH_CUBE')
     caixa.operator("caffmob.armario_v2_separar_pecas", text=tr("Separar peças da malha"), icon='MESH_DATA')
 
 
