@@ -130,6 +130,8 @@ class BTM_OT_ArmarioV2ConverterAssistente(bpy.types.Operator):
     bl_idname = "caffmob.armario_v2_converter_assistente"
     bl_label = "Converter em armário (assistente)"
 
+    _timer = None
+
     @classmethod
     def poll(cls, context):
         if context.area is None or context.area.type != 'VIEW_3D':
@@ -145,9 +147,21 @@ class BTM_OT_ArmarioV2ConverterAssistente(bpy.types.Operator):
         self._marcar(context, context.active_object)
         _state[0]['handler'] = bpy.types.SpaceView3D.draw_handler_add(_desenhar, (), 'WINDOW', 'POST_PIXEL')
         context.window_manager.modal_handler_add(self)
+        # Timer próprio (028, item 9): sem ele o modal só terminava no próximo evento da janela, e um estado já
+        # encerrado por outra via deixava o operador pendurado na sessão.
+        self._timer = context.window_manager.event_timer_add(0.25, window=context.window)
         if context.area is not None:
             context.area.tag_redraw()
         return {'RUNNING_MODAL'}
+
+    def _parar_timer(self, context):
+        if self._timer is None:
+            return
+        try:
+            context.window_manager.event_timer_remove(self._timer)
+        except (RuntimeError, AttributeError):
+            pass
+        self._timer = None
 
     def _marcar(self, context, obj):
         """Marca o objeto com o papel da vez e avança; devolve o papel marcado, ou None."""
@@ -204,6 +218,7 @@ class BTM_OT_ArmarioV2ConverterAssistente(bpy.types.Operator):
             self.report({'ERROR'}, str(erro))
             return {'CANCELLED'}
         self._encerrar(context)
+        self._parar_timer(context)
         if 'FINISHED' not in resultado:
             self.report({'WARNING'}, tr("A conversão não aceitou as peças marcadas"))
             return {'CANCELLED'}
@@ -213,15 +228,20 @@ class BTM_OT_ArmarioV2ConverterAssistente(bpy.types.Operator):
     def modal(self, context, event):
         estado = _state[0]
         if estado is None:
+            self._parar_timer(context)
             return {'CANCELLED'}
+        if event.type == 'TIMER':
+            return {'PASS_THROUGH'}
         if event.type == 'ESC' and event.value == 'PRESS':
             _limpar_marcas(context)
             self._encerrar(context)
+            self._parar_timer(context)
             self.report({'INFO'}, tr("Conversão cancelada"))
             return {'CANCELLED'}
         if event.type in {'RIGHTMOUSE'} and event.value == 'PRESS':
             _limpar_marcas(context)
             self._encerrar(context)
+            self._parar_timer(context)
             return {'CANCELLED'}
         if event.type in {'RET', 'NUMPAD_ENTER'} and event.value == 'PRESS':
             return self._converter(context)

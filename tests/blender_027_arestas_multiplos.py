@@ -6,7 +6,8 @@
   Blender fica desligado: as linhas são desenhadas por `overlays/arestas.py`);
 - "Aplicar transformações em todos os selecionados" existe ligada por padrão;
 - três chapas 15/15/18: o painel fica vazio com "?" na espessura, e a confirmação
-  (`caffmob.target_multi_apply`) aplica 18 nas três de uma vez; largura de chapa não é editável e fica de fora;
+  (`target.multi_apply.apply`, o mesmo caminho do campo da seleção múltipla) aplica 18 nas três de uma vez; largura de
+  chapa não é editável e fica de fora;
 - a espessura comum é escrita na unidade do projeto.
 """
 
@@ -87,8 +88,9 @@ def main():
     check("campo vazio com ? quando divergem", bpy.context.scene.btm_selection.multi_thickness == "",
           repr(bpy.context.scene.btm_selection.multi_thickness))
 
-    resultado = bpy.ops.caffmob.target_multi_apply('EXEC_DEFAULT', field='thickness', value='18')
-    check("a confirmação aplica nas três", resultado == {'FINISHED'}, str(resultado))
+    done, ignored_apply, falhas = multi_apply.apply(bpy.context, tuple(target.selected_uids), 'thickness', 0.018)
+    bpy.ops.ed.undo_push(message="Medida na seleção")
+    check("a medida entra nas três", done == 3 and not falhas, f"done={done} ignored={ignored_apply} {falhas}")
     check("as três ficaram com 18", [round(g.btm_geometry.thickness, 6) for g in sheets] == [0.018, 0.018, 0.018],
           str([round(g.btm_geometry.thickness, 6) for g in sheets]))
     env.settle()

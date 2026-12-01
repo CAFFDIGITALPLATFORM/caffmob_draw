@@ -1,0 +1,143 @@
+Prova na sessão real do Blender 5.2.0 LTS (via MCP, 127.0.0.1:9877) — feature 028
+Cena do usuário: 2 445 objetos (2 440 + câmaras/cena), nada foi salvo; toda peça de teste
+(ZZ_TESTE_028_*, coleção ZZ_TESTE_028_COL) foi removida ao fim de cada sonda.
+
+Add-on instalado a partir de caffmob_draw/ e recarregado com addon_disable + limpeza de
+sys.modules + addon_enable.
+
+================================================================================
+ITEM 1 — o painel N é só a porta de entrada
+================================================================================
+Desenho real de armario_v2.panel.draw_painel com layout de mentira que registra cada chamada:
+
+item1_itens [('label', 'Construtor de Armários', ''),
+             ('label', '600 × 2400 × 150 mm', ''),
+             ('label', 'Chapa OK (2730×1810)', ''),
+             ('op', 'caffmob.armario_v2_window_open', 'Abrir Janela do Construtor'),
+             ('label', 'Nenhuma peça escolhida', ''),
+             ('label', 'Vão ativo: s0', '')]
+item1_tem_janela True
+item1_abas_proibidas []          # nenhum prop de aba, divisória, gaveta ou medida do editor
+
+================================================================================
+ITEM 2 — abrir, fechar e reabrir; modal não fica órfão
+================================================================================
+Três ciclos, cada um em chamadas separadas para o Blender processar o fechamento:
+
+CICLO 1 fechar: ANTES janelas=2 areas=[..., 'IMAGE_EDITOR'] janela_existe=True
+                modais=[('temp.001', 'CAFFMOB_OT_armario_v2_window_modal')]
+                FECHOU ('FINISHED',)
+CICLO 1 abrir:  ANTES janelas=1 areas=[...] janela_existe=False modais=[]
+                ABRIU ('FINISHED',) SESSAO area_ptr 2093123228312 raiz 'Armário v2'
+CICLO 2 fechar: ANTES janelas=2 janela_existe=True modais=[modal do construtor] FECHOU
+CICLO 2 abrir:  ANTES janelas=1 janela_existe=False modais=[] ABRIU area_ptr 2093163892280
+CICLO 3 fechar: ANTES janelas=2 janela_existe=True modais=[modal do construtor] FECHOU
+CICLO 3 abrir:  ANTES janelas=1 janela_existe=False modais=[] ABRIU area_ptr 2099601245784
+CICLO fim fechar: janelas=2 → FECHOU
+
+Depois do último fechamento:
+item2_fim_janelas 1 existe=False modais=[]
+item2_fim_poll True
+
+Sessão órfã (area_ptr/window_ptr mortos) não bloqueia mais a abertura:
+item2_orfa_poll_antes True
+item2_orfa_descartada True sessao_limpa True
+item2_orfa_poll_depois True
+
+Área nova a cada abertura (area_ptr diferente nos três ciclos) e nenhum
+CAFFMOB_OT_armario_v2_window_modal sobrevive ao fechamento.
+
+================================================================================
+ITEM 3 — menu "Converter em:" no botão direito
+================================================================================
+Desenho real de BTM_MT_ConvertToMenu com o contexto da vista 3D real:
+
+item3_menu [('caffmob.convert_to_drawer', 'Gaveteiro'),
+            ('caffmob.armario_v2_converter_assistente', 'Armário (passo a passo)'),
+            ('caffmob.geometry_from_object', 'Chapa MDF')]
+item3_disponivel caffmob.convert_to_drawer True
+item3_disponivel caffmob.armario_v2_converter_assistente True
+item3_disponivel caffmob.geometry_from_object True
+item3_disponivel caffmob.armario_v2_gerar_do_modulo False   # exige módulo de biblioteca, e é só o atalho extra
+
+================================================================================
+ITEM 4 — assistente de conversão no viewport
+================================================================================
+item4_invoke ('RUNNING_MODAL',) estado_ativo=True marcadas=['ZZ_TESTE_028_PECA_MENU']
+item4_cancelado estado_ativo=None    # _encerrar + _parar_timer limpam tudo
+
+A conversão completa (Espaço, clique por _pick nas três peças, Enter → root
+"Armário convertido" com as marcas) foi provada na rodada anterior; as capturas
+estão em 01_assistente_papel_da_vez.png … 04_depois_do_enter_convertido.png.
+
+================================================================================
+ITEM 5 — componente legado com Empty controlador
+================================================================================
+item5_promovidas 1 sel ['ZZ_TESTE_028_CTRL'] ativo ZZ_TESTE_028_CTRL
+(promoção pelo caminho da interface; pelo timer, idem)
+
+================================================================================
+ITEM 6 — editor de transformação nativo e medida na seleção múltipla
+================================================================================
+Controle, dois cubos comuns, translate (0.1, 0, 0) nativo:
+item6_controle_cubos [(20.0, 12.0, 0.0), (21.0, 12.0, 0.0)] -> [(20.1, ...), (21.1, ...)]
+
+Duas chapas paramétricas iguais, mesma operação:
+item6_chapas [(24.0, ...), (25.0, ...)] -> [(24.1, ...), (25.1, ...)]
+item6_chapa_sozinha [(25.1, ...)] -> [(25.2, ...)]
+item6_info Placa loc (24.0, 12.0, 0.0) scale (1,1,1) delta (0,0,0) pai None constraints 0 anim False
+item6_info Placa.010 loc (25.0, 12.0, 0.0) scale (1,1,1) delta (0,0,0) pai None constraints 0 anim False
+
+Redimensionar (2, 2, 2) e mover pela barra nativa, com os dois selecionados:
+item6_resize ('FINISHED',) translate ('FINISHED',)
+item6_escala [(2.0, 2.0, 2.0), (2.0, 2.0, 2.0)]
+item6_dimensoes_nativas [(1.2, 0.036, 0.8), (1.2, 0.036, 0.8)]
+item6_medidas_param espessura 0.036 nas duas   # o painel acompanha a escala nativa
+
+Mesma medida nas duas (o caso do relato), digitando no campo da seleção múltipla:
+mesma_medida_tipo MULTIPLE campo '18 mm' divergente False
+depois_de_digitar_25 [0.025, 0.025] erro None
+campo_depois '25 mm' tipo MULTIPLE
+
+================================================================================
+ITEM 7 — V-Ray: snap nas extremidades e cota por aresta
+================================================================================
+Malha com duas partes soltas (300 × 20 × 500 mm cada):
+item7_partes 2 [(300.0, 20.0, 500.0), (300.0, 20.0, 500.0)]
+item7_rotulos 6 ['300 mm', '500 mm', '20 mm', '300 mm', '500 mm', '20 mm']
+   → três cotas por parte, cada uma sobre a sua aresta (nenhum rótulo central)
+
+Cilindro (cujos cantos da caixa não são vértices), clique a 5 px do canto:
+cilindro_parte [(400.0, 400.0, 400.0)]
+cilindro_canto (29.8, 13.8, -0.2) achado (29.8, 13.8, -0.2)
+cilindro_pick_e_canto True
+cilindro_snap True (29.8, 13.8, -0.2)
+
+================================================================================
+ITEM 8 — câmera localizável na Outline
+================================================================================
+item8 ('FINISHED',) ('FINISHED',) sel True ativo True
+      colecao CAMERAS camada (False, False) outliner True
+   → câmera criada, selecionada e ativa; coleção CAMERAS com exclude=False e
+     hide_viewport=False; a janela principal tem área de Outliner.
+
+================================================================================
+ITEM 9 — nada pendurado depois das operações
+================================================================================
+Depois das sondas, na chamada seguinte (o laço de eventos já rodou):
+item9_timer_aplicar_agora False
+item9_modais []
+item9_handlers 14
+item9_janela False
+
+14 handlers de depsgraph_update_post é exatamente o número do estado de partida
+(medido antes de qualquer sonda) — nenhuma sonda acrescentou handler.
+Custo medido na cena de 2 446 objetos (rodada anterior): 18,9 ms por atualização
+com os 14 handlers, 4,7 ms sem nenhum; `_aplicar` do componente 0,008 ms vazio e
+3,8 ms com 200 objetos selecionados.
+
+Correção desta rodada: o modal do assistente ganhou timer próprio (0,25 s) e para
+o timer em todos os caminhos de saída (`_parar_timer`), então um estado encerrado
+por outra via não deixa o operador pendurado na sessão — era o caso observado
+antes da correção (o modal continuava em `window.modal_operators` até o próximo
+evento da janela).

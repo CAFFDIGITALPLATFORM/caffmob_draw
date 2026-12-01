@@ -12,7 +12,7 @@ mudou.
 | T005 | Conversão de malha em chapa MDF | `geometry_free/ops_create.py` | RF-03 | `probe_028` (item no menu); operador com `poll` próprio | ✅ |
 | T006 | `Empty` controlador como raiz de componente | `selection/component.py` | RF-05 | `tests/test_component_core.py` (14/14) e `probe_028` | ✅ |
 | T007 | Normalização fora do `depsgraph_update_post` (timer) | `selection/component_select.py` | RF-06 | `probe_028` (promoção ao controlador) | ✅ |
-| T008 | Medida da seleção múltipla aplicada direto, num passo de Desfazer | `ui/object_properties.py` | RF-07 | revisão de código + suíte pura | ✅ |
+| T008 | Medida da seleção múltipla aplicada direto, num passo de Desfazer | `ui/object_properties.py` | RF-07 | revisão de código + suíte pura + sessão real: 15/15/18 divergentes, digitar 18 escreve nas três | ✅ |
 | T009 | Encaixe nas extremidades e marca do cursor na medição de malha | `mesh_measure/window.py`, `mesh_measure/scene.py` | RF-08 | `blender_027_medicao_malha` OK, `blender_027_arestas_multiplos` OK | ✅ |
 | T010 | Medidas sobre as arestas de cada parte | `mesh_measure/draw.py` | RF-09 | `probe_028` (três cotas, valores em mm) | ✅ |
 | T011 | Camada da coleção de câmeras visível + **Mostrar na lista** | `promob/cameras.py` | RF-10 | `blender_cameras_colecao` 27/27 | ✅ |

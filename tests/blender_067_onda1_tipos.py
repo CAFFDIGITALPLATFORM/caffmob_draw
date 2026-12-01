@@ -20,6 +20,7 @@ import _janela_067 as j  # noqa: E402
 from caffmob_draw.cladding import sync as cladding_sync  # noqa: E402
 from caffmob_draw.geometry_free import mesh as geometry_mesh  # noqa: E402
 from caffmob_draw.selection import classify  # noqa: E402
+from caffmob_draw.target import multi_apply  # noqa: E402
 from caffmob_draw.target import resolver as r  # noqa: E402
 from caffmob_draw.target import view  # noqa: E402
 from caffmob_draw.ui import object_properties as op  # noqa: E402
@@ -133,9 +134,10 @@ def body(w):
     j.check(t.kind == r.MULTIPLE and len({round(v, 6) for v in t.multi_thickness}) > 1, "15/15/18 mostra Múltiplos")
     j.check(bpy.context.scene.btm_selection.multi_thickness == "", "o campo fica vazio quando os valores divergem")
     w.push("Antes da espessura comum")
-    # 027 RF-04: com vários selecionados a medida entra pela confirmação, e a confirmação é um passo só de Desfazer.
-    resultado = bpy.ops.caffmob.target_multi_apply('EXEC_DEFAULT', field='thickness', value='18')
-    j.check(resultado == {'FINISHED'}, "a confirmação aplica a espessura comum", str(resultado))
+    # 027 RF-04 / 028 D-07: com vários selecionados a medida entra direto pelo campo, num passo só de Desfazer.
+    done, ignored_apply, falhas = multi_apply.apply(bpy.context, tuple(t.selected_uids), 'thickness', 0.018)
+    bpy.ops.ed.undo_push(message="Medida na seleção")
+    j.check(done == 3 and not falhas, "a espessura comum entra nas três", f"{done} {ignored_apply} {falhas}")
     w.push("Espessura comum")
     names = [g.name for g in sheets]
     j.check(all(abs(bpy.data.objects[n].btm_geometry.thickness - 0.018) < 1e-6 for n in names),
