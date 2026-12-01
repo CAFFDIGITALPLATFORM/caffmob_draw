@@ -94,7 +94,7 @@ class Camera:
         """Desloca o alvo no plano da tela, na proporção de pixels por metro da vista."""
         width, height = max(1.0, rect[2]), max(1.0, rect[3])
         if self.projection == 'ORTHO':
-            per_pixel = self.ortho_scale / height
+            per_pixel = self.ortho_scale / max(width, height)   # mesma escala dos dois eixos (BUG-20261129-ATQ5)
         else:
             per_pixel = 2.0 * self.distance * math.tan(math.radians(self.fov) / 2.0) / height
         _forward, right, up = self.basis()
@@ -123,8 +123,11 @@ class Camera:
         depth = _dot(v, forward)
         if self.projection == 'ORTHO':
             scale = max(1e-6, self.ortho_scale)
-            return (x + width / 2.0 + _dot(v, right) / scale * width,
-                    y + height / 2.0 + _dot(v, up) / scale * height, depth)
+            # ortho_scale cobre a maior dimensão (o `fit` já inclui o aspecto); o mesmo pixels/metro vale nos dois
+            # eixos, senão a malha sai esticada (BUG-20261129-ATQ5).
+            pixels_per_unit = max(width, height) / scale
+            return (x + width / 2.0 + _dot(v, right) * pixels_per_unit,
+                    y + height / 2.0 + _dot(v, up) * pixels_per_unit, depth)
         if depth <= 1e-6:
             return None
         half = math.tan(math.radians(self.fov) / 2.0)

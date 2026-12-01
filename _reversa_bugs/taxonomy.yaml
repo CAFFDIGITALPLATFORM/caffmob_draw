@@ -39,6 +39,10 @@ module:
   - move_over           # unit de _reversa_sdd/move_over/ (acrescentado em 2026-10-11)
   - measure             # unit de _reversa_sdd/measure/ (acrescentado em 2026-10-11)
   - canvas2d            # unit de _reversa_sdd/canvas2d/ (acrescentado em 2026-10-11)
+  - armario_v2          # construtor de armário v2 (features 017/023/025/026/080)
+  - target              # sessão de propriedades e transformação por seleção (feature 027)
 feature:
   - 001-addon-moveis-planejados
   - 002-editor-parede-mover-sobre
+  - 020-converter-em-armario
+  - 080-edicao-medidas-reais

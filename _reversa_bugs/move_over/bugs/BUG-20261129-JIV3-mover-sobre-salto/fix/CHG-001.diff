@@ -1,0 +1,23 @@
+diff --git a/caffmob_draw/move_over/ops_dialog.py b/caffmob_draw/move_over/ops_dialog.py
+index 415cecee..5b6fccf0 100644
+--- a/caffmob_draw/move_over/ops_dialog.py
++++ b/caffmob_draw/move_over/ops_dialog.py
+@@ -98,7 +98,7 @@ class BTM_OT_MoveOverDialog(RotateMixin, bpy.types.Operator):
+         self.mo.a.select_set(True)
+         self.mo.b.select_set(True)
+         context.view_layer.objects.active = self.mo.b          # B vira o ativo (RN-05)
+-        self.mo.preview()                                       # A assume a rotação de B (RN-08)
++        # Abrir a janela não move A (BUG-20261129-JIV3): a prévia da rotação/salto só entra com gesto explícito.
+         self.state = context.window_manager.btm_move_over
+         self.mouse = (event.mouse_region_x, event.mouse_region_y)
+         self._init_encostar(context)
+@@ -125,7 +125,8 @@ class BTM_OT_MoveOverDialog(RotateMixin, bpy.types.Operator):
+         self.gap = 0.0
+         self.side = encostar.initial_side(self.original_box, self.mo.box_b)
+         self.align = encostar.default_align(self.side)
+-        self._apply()
++        # Sem _apply() aqui: o quadro inicial mostra A onde ele está; o salto acontece no primeiro gesto ou no
++        # Encostar (BUG-20261129-JIV3). O alvo continua sendo calculado por _confirm.
+         self._init_rotate(context)          # 067 onda 6: giro, pivô, navegação e histórico local
+ 
+     def _finish(self, context):

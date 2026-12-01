@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: confere-versao-publicada
+expected_outcome: |
+  Relatório com o índice lido usando o User-Agent do Blender, as cinco plataformas na 1.38.0 e a verificação real de tamanho, sha256 e manifesto do pacote linux-x64.

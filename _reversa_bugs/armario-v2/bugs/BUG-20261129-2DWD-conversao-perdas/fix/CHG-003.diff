@@ -1,0 +1,21 @@
+diff --git a/tests/blender_012_convert_smoke.py b/tests/blender_012_convert_smoke.py
+index 44949522..9b71e67b 100644
+--- a/tests/blender_012_convert_smoke.py
++++ b/tests/blender_012_convert_smoke.py
+@@ -97,8 +97,14 @@ def main():
+     # Relatório (o operador grava em ops_standards._LAST_REPORT).
+     from caffmob_draw.operators import ops_standards
+     lines = ops_standards._LAST_REPORT['lines']
+-    check("relatório lista as gavetas perdidas", any("Gaveteiro" in line and "3" in line for line in lines),
+-          str(lines))
++    # BUG-20261129-2DWD: o teste deixa de aceitar "com perdas" no escuro. O módulo não tem gavetas (feature 013),
++    # então a perda declarada precisa ser exatamente a contagem de gavetas do herdado — nada de perda silenciosa.
++    report = next((line for line in lines if line.startswith("Gaveteiro")), "")
++    check("relatório declara só as 3 gavetas do Gaveteiro", "3" in report and "Gavetas" in report
++          and "Tipo" not in report and "Frentes" not in report, report)
++    silent = [line for line in lines if line.startswith(("Balcao A", "Balcao B", "FaceFrame", "Roupeiro"))
++              and "sem perdas" not in line]
++    check("conversão sem perdas onde o módulo representa o herdado", not silent, str(silent))
+ 
+     # Desempenho.
+     env.clean_scene()

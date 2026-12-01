@@ -1,0 +1,28 @@
+diff --git a/caffmob_draw/mesh_measure/draw.py b/caffmob_draw/mesh_measure/draw.py
+index 8b83592b..10f38b24 100644
+--- a/caffmob_draw/mesh_measure/draw.py
++++ b/caffmob_draw/mesh_measure/draw.py
+@@ -84,12 +84,19 @@ def _triangles(s, camera, rect):
+ 
+ 
+ def _fill(sh, triangles, color_of):
+-    """Desenha os triângulos agrupados por cor (um lote por cor)."""
+-    batches = {}
++    """Desenha os triângulos na ordem recebida, agrupando só cores consecutivas.
++
++    Agrupar por cor no dicionário quebrava a ordem de profundidade e deixava faces distantes por cima das próximas
++    (BUG-20261129-ATQ5). A ordem de `_triangles` (de trás para a frente) é preservada.
++    """
++    runs = []
+     for points, _depth, part, material, normal, _centroid in triangles:
+         color = color_of(part, material, normal)
+-        batches.setdefault(color, []).extend(points)
+-    for color, positions in batches.items():
++        if runs and runs[-1][0] == color:
++            runs[-1][1].extend(points)
++        else:
++            runs.append((color, list(points)))
++    for color, positions in runs:
+         sh.uniform_float("color", color)
+         batch_for_shader(sh, 'TRIS', {'pos': positions}).draw(sh)
+ 

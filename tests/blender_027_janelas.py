@@ -80,6 +80,8 @@ def _medicao():
     check("a janela de medição abre", resultado == {'FINISHED'}, str(resultado))
     session = measure_scene.sessao()
     check("sessão de medição aberta", session is not None and bool(session.malha.parts))
+    # BUG-20261129-ATQ5: sem o modal a janela abria sem órbita, zoom nem clique de medição.
+    check("modal de navegação instalado na janela de medição", bool(session.modal_on))
     check("a área da medição virou Image Editor", _area_type(session) == 'IMAGE_EDITOR', str(_area_type(session)))
     _redraw()
     for representacao in ('ARAMADO', 'LINHAS_OCULTAS', 'SOLIDO', 'RAIO_X', 'MATERIAL'):

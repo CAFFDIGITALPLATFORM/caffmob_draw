@@ -168,7 +168,12 @@ __marimo__/
 
 # Tool & Agent folders
 .agent/
-.agents/
+# .agents segue local, exceto a skill de publicação no MOBI e o zip portátil dela (versionados para todos os clones)
+.agents/*
+!.agents/skills/
+!.agents/publicar-addon-mobi.zip
+.agents/skills/*
+!.agents/skills/publicar-addon-mobi/
 .claude/
 .codex/
 .reversa/

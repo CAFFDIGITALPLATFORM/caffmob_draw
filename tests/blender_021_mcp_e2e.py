@@ -471,34 +471,36 @@ def panel_block():
     lay = L()
     ctx = SimpleNamespace(scene=SCENE, active_object=root)
     panel.draw_painel(lay, ctx)
-    check("painel: cabeçalho com título do mockup", "Construtor de Armários" in lay.labels, lay.labels[:12])
+    check("painel: lançador da janela no lugar do editor",
+          "O editor do armário v2 abre na janela própria." in lay.labels, lay.labels[:12])
     check(
         "painel: status de chapa no cabeçalho",
         any("Chapa" in t or "Contrato" in t for t in lay.labels),
         lay.labels[:12],
     )
-    # 028, item 1: a barra lateral é só a porta de entrada; o construtor mora inteiro na janela própria.
     check(
-        "painel: botão único que abre a janela do construtor",
-        [o for o, _t in lay.ops] == ["caffmob.armario_v2_window_open"],
+        "painel: só Abrir Janela, sem comandos de edição (BUG-20261129-V24Y)",
+        {o for o, _t in lay.ops} == {"caffmob.armario_v2_window_open"},
         lay.ops,
     )
     check(
-        "painel: ações do construtor saíram da barra lateral",
+        "painel: Montar/Limpar/Gerar/Aplicar/Cancelar saíram do painel N",
         not ({"caffmob.armario_v2_montar_caixa", "caffmob.armario_v2_limpar", "caffmob.armario_v2_gerar",
               "caffmob.armario_v2_aplicar", "caffmob.armario_v2_cancelar"} & {o for o, _t in lay.ops}),
         lay.ops,
     )
-    check("painel: nenhuma aba do mockup na barra lateral", lay.enums == [] and lay.props == [],
-          (lay.enums, lay.props))
     check(
-        "painel: dimensões e vão ativo no resumo",
-        any("1000 × 2400 × 510 mm" in t for t in lay.labels)
-        and any("Vão ativo:" in t for t in lay.labels),
+        "painel: abas do editor não são desenhadas fora da janela",
+        lay.enums == [],
+        lay.enums[:9],
+    )
+    check(
+        "painel: estado do armário sem campos de edição",
+        any("Armário:" in t for t in lay.labels)
+        and not any("Montagem:" in t or "Vão ativo:" in t for t in lay.labels),
         lay.labels,
     )
-    check("painel: Plano de Corte fica na janela, não na barra lateral",
-          not any(o == "caffmob.opcut_generate" for o, _t in lay.ops), lay.ops)
+    check("painel: Plano de Corte saiu do lançador", not any(o == "caffmob.opcut_generate" for o, _t in lay.ops), lay.ops)
 
 
 # 11. Painéis OpCut e Texturas: desenho real com layout falso

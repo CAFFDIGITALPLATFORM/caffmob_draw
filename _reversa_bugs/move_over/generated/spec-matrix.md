@@ -1,9 +1,11 @@
-<!-- GENERATED, DO NOT EDIT: regenerado por /reversa-debugger-graph em 2026-11-24T06:45:20+00:00 a partir de 7 bugs -->
+<!-- GENERATED, DO NOT EDIT: regenerado por /reversa-debugger-graph em 2026-11-29T14:05:01+00:00 a partir de 8 bugs -->
 
 # Bugs × specs · move_over
 
 | spec | open | active | resolved |
 |---|---|---|---|
+| `_reversa_forward/025-criacao-posicionamento-armario/requirements.md` | nenhum | nenhum | BUG-20261129-JIV3 |
+| `_reversa_forward/080-edicao-medidas-reais/requirements.md` | nenhum | nenhum | BUG-20261129-JIV3 |
 | `_reversa_sdd/move_over/edge-cases.md#EC-08` | nenhum | nenhum | BUG-20261011-CNTL |
 | `_reversa_sdd/move_over/requirements.md#RN-19` | nenhum | nenhum | BUG-20261012-DWPO |
 | `_reversa_sdd/move_over/tasks.md#DT-01` | nenhum | nenhum | BUG-20261011-CKVJ |
@@ -20,11 +22,17 @@
 
 ## Adendos de bug vigentes
 
+- `_reversa_forward/023-janela-mockup-construtor/addenda/bug-BUG-20261129-V24Y-v001.md`
+- `_reversa_forward/027-janela-plano-corte-e-medicao-malha/addenda/bug-BUG-20261129-UYGV-v001.md`
 - `_reversa_sdd/addenda/016-seletor-sobreposicao.md`
 - `_reversa_sdd/addenda/017-construtor-armario-v2.md`
 - `_reversa_sdd/addenda/021-plano-corte-camadas-gaveteiro.md`
+- `_reversa_sdd/addenda/024-materiais-uv-preferencias.md`
 - `_reversa_sdd/addenda/066-reparo-do-addon-caffmob.md`
 - `_reversa_sdd/addenda/067-propriedades-por-selecao.md`
+- `_reversa_sdd/addenda/073-texturas-pbr.md`
+- `_reversa_sdd/addenda/080-edicao-medidas-reais.md`
+- `_reversa_sdd/addenda/biblioteca-acervo-detalhe-arraste.md`
 - `_reversa_sdd/addenda/bug-BUG-20261006-KFAR-v001.md`
 - `_reversa_sdd/addenda/bug-BUG-20261006-OG3P-v001.md`
 - `_reversa_sdd/addenda/bug-BUG-20261006-QAVK-v001.md`

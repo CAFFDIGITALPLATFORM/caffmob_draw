@@ -1,0 +1,16 @@
+diff --git a/caffmob_draw/ui/context_menu.py b/caffmob_draw/ui/context_menu.py
+index 1b7c6330..bf7e5f73 100644
+--- a/caffmob_draw/ui/context_menu.py
++++ b/caffmob_draw/ui/context_menu.py
+@@ -68,6 +68,11 @@ class BTM_MT_ConvertToMenu(bpy.types.Menu):
+             layout.operator("caffmob.convert_to_drawer", text=tr("Gaveteiro"), icon='MESH_GRID')
+         if hasattr(bpy.ops.caffmob, 'armario_v2_gerar_do_modulo') and bpy.ops.caffmob.armario_v2_gerar_do_modulo.poll():
+             layout.operator("caffmob.armario_v2_gerar_do_modulo", text=tr("Armário (Construtor v2)"), icon='MESH_CUBE')
++        # BUG-20261129-G5GH: a conversão peça por peça existia só no painel lateral; passa a aparecer no botão direito
++        # quando as peças já foram marcadas. Chapa MDF e o assistente por clique ficam para a feature própria.
++        if hasattr(bpy.ops.caffmob, 'armario_v2_converter_pecas') and bpy.ops.caffmob.armario_v2_converter_pecas.poll():
++            layout.operator("caffmob.armario_v2_converter_pecas", text=tr("Armário (peça por peça)"),
++                            icon='OUTLINER_OB_EMPTY')
+ 
+ 
+ def draw_context_menu(self, context):

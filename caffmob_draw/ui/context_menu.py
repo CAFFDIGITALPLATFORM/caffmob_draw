@@ -93,7 +93,13 @@ class BTM_MT_ConvertToMenu(bpy.types.Menu):
                             icon='MESH_CUBE')
         if _registrado("caffmob.geometry_from_object"):
             layout.operator("caffmob.geometry_from_object", text=tr("Chapa MDF"), icon='MESH_PLANE')
+        # BUG-20261129-G5GH: a conversão peça por peça existia só no painel lateral; passa a aparecer no botão
+        # direito quando as peças já foram marcadas.
+        if _registrado("caffmob.armario_v2_converter_pecas") and bpy.ops.caffmob.armario_v2_converter_pecas.poll():
+            layout.operator("caffmob.armario_v2_converter_pecas", text=tr("Armário (peça por peça)"),
+                            icon='OUTLINER_OB_EMPTY')
         # Módulo de biblioteca já convertível pelo motor novo: caminho direto, sem o passo a passo.
+        # O gate por classe registrada substitui o `poll` no desenho (029): no popup não há área e o item sumia.
         if _registrado("caffmob.armario_v2_gerar_do_modulo"):
             layout.separator()
             layout.operator("caffmob.armario_v2_gerar_do_modulo", text=tr("Armário (Construtor v2)"),

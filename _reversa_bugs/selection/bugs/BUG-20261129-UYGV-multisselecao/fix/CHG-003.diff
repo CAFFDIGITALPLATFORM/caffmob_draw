@@ -1,0 +1,34 @@
+# Adendo de spec (arquivo novo): _reversa_forward/027-janela-plano-corte-e-medicao-malha/addenda/bug-BUG-20261129-UYGV-v001.md
++# Adendo de bug — BUG-20261129-UYGV, v001
++
++> Bug: `BUG-20261129-UYGV` (#171) · Veredito: **spec-desatualizada**, decidido pelo titular em 2026-11-29 · Natureza:
++> **aditivo** (retira uma superfície paralela de transformação)
++
++## Vigência
++
++Vigente desde 2026-11-29.
++
++## Seção alvo
++
++`_reversa_forward/027-janela-plano-corte-e-medicao-malha/requirements.md`, RF-04 ("Aplicar em todos os
++selecionados"), que mandava as propriedades de item mostrarem largura, altura, profundidade e espessura comuns da
++seleção múltipla, com confirmação e aplicação em lote.
++
++## O que passa a valer
++
++1. Com vários objetos selecionados, as propriedades **não mostram mais a seção "Comuns aos selecionados"** nem
++   campos de largura/altura/profundidade da seleção. A seção de seleção múltipla passa a ser só a orientação para o
++   **transformador nativo do Blender (G, R, S)**, que é quem move, gira e escala o conjunto.
++2. Acabamento e cotas da seleção continuam (não duplicam G/R/S).
++3. O operador `caffmob.target_multi_apply` e as propriedades `multi_*` permanecem registrados para compatibilidade de
++   scripts e para a espessura comum, mas deixam de ser o caminho apresentado na interface.
++4. A preferência "Aplicar transformações em todos os selecionados" continua existindo; nenhum arquivo antigo muda.
++
++Motivo: a seção paralela duplicava o transformador nativo e aplicava a medida em parte dos objetos quando o tipo
++mudava dentro da seleção (aplicação parcial silenciosa).
++
++## Evidências
++
++`caffmob_draw/target/adapters/other.py` (`sections` para `MULTIPLE`), `tests/blender_027_arestas_multiplos.py`
++(seleção múltipla sem campos `multi_*`; espessura comum continua aplicando) e `tests/blender_067_onda1_tipos.py`.
++Diffs em `fix/` do bug.

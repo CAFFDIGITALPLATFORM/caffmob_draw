@@ -157,6 +157,50 @@ def divisoes_do_modulo(modulo, espessuras):
     return saida, avisos
 
 
+def _prateleiras_do_modulo(cab, spec, divisoes):
+    """Prateleiras de `btm_cabinet.shelves` viram prateleiras horizontais do vão raiz, igualmente espaçadas.
+
+    BUG-20261129-2DWD: antes elas só geravam um aviso e a peça sumia na conversão.
+    """
+    quantidade = int(getattr(cab, 'shelves', 0) or 0)
+    if quantidade <= 0:
+        return divisoes
+    altura = spec_mod.altura_interna(spec)
+    if altura <= 0.0:
+        return divisoes
+    saida = list(divisoes)
+    for indice in range(1, quantidade + 1):
+        try:
+            saida, _prateleira = vaos_mod.inserir_horizontal(
+                saida, spec, vaos_mod.RAIZ, 'prat_s_recuo', posicao=altura * indice / (quantidade + 1))
+        except ValueError:
+            break                       # vão pequeno demais: fica o que coube, sem derrubar a conversão
+    return saida
+
+
+def gavetas_do_modulo(modulo, spec):
+    """(gavetas, quantidade lida) do módulo: as frentes de gaveta do adaptador viram um bloco no vão raiz.
+
+    BUG-20261129-2DWD: a conversão só mostrava o aviso de perda; agora as gavetas são recriadas pelo motor novo.
+    """
+    from ..customize import adapters
+    _raiz, adapter = adapters.for_object(modulo)
+    if adapter is None:
+        return [], 0
+    try:
+        leitura = adapter.read(modulo)
+    except Exception:                   # leitor herdado com dado inesperado: converte sem gavetas
+        return [], 0
+    total = sum(int(item.drawer_count or 0) for item in leitura.openings if item.front == 'DRAWERS')
+    if total <= 0:
+        return [], 0
+    try:
+        from . import gavetas as gavetas_mod
+        return gavetas_mod.bloco(spec_mod.altura_interna(spec), total, vao=vaos_mod.RAIZ), total
+    except ValueError:
+        return [], total
+
+
 def ler_modulo(modulo):
     """(spec, divisões, avisos) do módulo de biblioteca; spec `None` quando faltam as medidas."""
     medidas = medidas_do_modulo(modulo)
@@ -172,9 +216,54 @@ def ler_modulo(modulo):
     spec = spec_mod.Spec(largura=largura, altura=altura, profundidade=profundidade, tipo_montagem=montagem,
                          **espessuras, **presenca_do_modulo(modulo), porta_ativa=porta_ativa,
                          porta_folhas=folhas, porta_dobradica=dobradica)
-    if getattr(cab, 'shelves', 0):
-        avisos.append(tr("Prateleiras do módulo não são convertidas: refaça na aba Divisões"))
+    divisoes = _prateleiras_do_modulo(cab, spec, divisoes)
+    if getattr(cab, 'door_swing', 'NONE') == 'FLIP':
+        # BUG-20261129-2DWD: o motor v2 não tem basculante; a perda passa a ser declarada, não silenciosa.
+        avisos.append(tr("Porta basculante vira porta de abrir à esquerda no motor novo"))
     return spec, divisoes, avisos
+
+
+def _material_do_modulo(modulo):
+    """Material da caixa do módulo: a face da chapa no Geometry Nodes, ou o primeiro slot de malha.
+
+    A mesma procura de `scene_divisions._borrow_material`: nas bibliotecas o acabamento mora no modificador, não no
+    slot da malha.
+    """
+    from .. import compat
+    from ..customize import adapters
+    from ..customize.adapters import common
+    try:
+        partes = common.call(adapters.for_root(modulo), 'structure_parts', modulo)
+    except Exception:
+        partes = {}
+    for papel in ('LEFT', 'RIGHT', 'BOTTOM', 'TOP'):
+        if partes.get(papel):
+            mod = common.gn_modifier(partes[papel][0], 'GeoNodeCutpart')
+            fonte = compat.try_get_gn_input(mod, 'Top Surface', None) if mod is not None else None
+            if fonte is not None:
+                return fonte
+    for obj in [modulo] + list(modulo.children_recursive):
+        if obj.type == 'MESH' and obj.data.materials and obj.data.materials[0] is not None:
+            return obj.data.materials[0]
+    return None
+
+
+def _aplicar_material_do_modulo(raiz, material):
+    """Leva o material do módulo às chapas do armário v2 e grava a escolha, para o próximo Gerar mantê-la.
+
+    BUG-20261129-2DWD: sem isso a conversão trocava o acabamento pelo padrão do motor novo. O veio continua o do
+    papel (regra do motor v2); vidro e alumínio não são tocados.
+    """
+    if material is None:
+        return
+    for filho in raiz.children:
+        parte = getattr(filho, 'btm_armario_parte', None)
+        if parte is None or parte.material != 'CHAPA':
+            continue
+        if filho.type == 'MESH':
+            filho.data.materials.clear()
+            filho.data.materials.append(material)
+        parte.material = material.name
 
 
 # Aplicação na cena -------------------------------------------------------------------------------------------------
@@ -215,21 +304,36 @@ def gerar_do_modulo(context, modulo):
     if spec is None:
         return None, avisos
     raiz = raiz_do_modulo(modulo)
-    if raiz is None:
+    criada = raiz is None
+    if criada:
         raiz = build.criar_raiz(context.scene, nome=f"{modulo.name} (v2)")
-        raiz.location = modulo.matrix_world.to_translation()
+        # BUG-20261129-2DWD: posição, rotação, escala e pai do módulo seguem para a raiz nova.
+        raiz.parent = modulo.parent
+        if modulo.parent is not None:
+            raiz.matrix_parent_inverse = modulo.parent.matrix_world.inverted()
+        raiz.matrix_world = modulo.matrix_world.copy()
     armario = raiz.btm_armario
     armario.origem = modulo.name
     _gravar_spec(armario, spec)
     ops.gravar_divisoes(armario, divisoes)
+    gavetas, total_gavetas = gavetas_do_modulo(modulo, spec)
+    ops.gravar_gavetas(armario, gavetas)
+    if total_gavetas and not gavetas:
+        avisos.append(tr("O vão não comporta as {} gavetas do módulo").format(total_gavetas))
     ops.semear_contrato(context.scene)
     gerou, avisos_geracao = ops.gerar_armario(raiz, context)
     avisos = avisos + list(avisos_geracao)
     if not gerou:
         avisos.append(tr("A geração recusou o módulo: o módulo antigo continua visível"))
+        if criada:
+            # BUG-20261129-2DWD: a raiz criada nesta chamada não pode ficar órfã na cena quando a geração recusa.
+            build.limpar(raiz)
+            bpy.data.objects.remove(raiz, do_unlink=True)
+            return None, avisos
         return raiz, avisos
     raiz[PROP_MODULO] = modulo.name
     raiz[PROP_MARCADOS] = json.dumps(_marcar_modulo(modulo))
+    _aplicar_material_do_modulo(raiz, _material_do_modulo(modulo))
     armario.snapshot = ops.snapshot_de(raiz)
     return raiz, avisos
 

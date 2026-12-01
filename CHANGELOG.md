@@ -1,5 +1,80 @@
 # Changelog do CAFFMob Draw
 
+## 1.38.0 — 2026-11-29
+
+### Auditoria do editor de armário v2: oito correções e duas decisões de contrato (#164 a #172)
+
+Relato do titular sobre o construtor de armário v2, a conversão, o Mover Sobre, a seleção múltipla e a janela V-Ray.
+Cada defeito ficou registrado em `_reversa_bugs/` com reprodução, causa raiz, diff e teste de regressão.
+
+- **Segundo "Criar armário" não duplica mais a raiz (#165):** com a janela do construtor aberta, `caffmob.cabinet_editor`
+  recusa **antes** de criar raiz, semear contrato ou sobrescrever o instantâneo do Cancelar, e avisa "A janela do
+  construtor já está aberta". O `Criar armário` da Biblioteca devolve o resultado real do operador, não `FINISHED` em
+  silêncio. Reproduzido em Blender real: dois cliques, um deles sem seleção, mantêm uma raiz e a mesma sessão.
+- **Mover Sobre não move nada ao abrir (#169):** a janela não chama mais a prévia no `invoke`. A abre com o objeto onde
+  ele está; encostar, alinhar e o ímã acontecem no primeiro gesto ou no Confirmar. O salto medido era de 1,63 m com
+  troca de rotação.
+- **V-Ray Mesh Measure volta a ser utilizável (#172):** o modal de navegação é instalado na área da janela (antes ele
+  existia e nunca era chamado, então não havia órbita, zoom nem clique de medida); a leitura usa a malha **avaliada**,
+  então Espelhar/Array aparecem; a projeção ortográfica usa o mesmo pixels/metro nos dois eixos (sem esticar); e o
+  preenchimento respeita a ordem de profundidade em vez de agrupar por cor.
+- **Painel N vira lançador + estado (#164):** as sete abas e as ações Montar Caixa/Gerar/Aplicar/Cancelar/Limpar ficam
+  **só na janela própria do construtor**. O painel da Vista 3D mostra o botão de abrir, o nome do armário e o contrato
+  de chapas. Adendo `023/.../bug-BUG-20261129-V24Y-v001.md`.
+- **Seleção múltipla sem a seção paralela (#171):** "Comuns aos selecionados" saiu das propriedades; mover, girar e
+  escalar o conjunto é do transformador nativo (G/R/S). `caffmob.target_multi_apply` continua registrado para scripts e
+  para a espessura comum. Adendo `027/.../bug-BUG-20261129-UYGV-v001.md`.
+- **Conversão de módulo preserva o móvel (#168):** prateleiras (`shelves`) viram prateleiras do vão raiz; as frentes de
+  gaveta viram um bloco de gavetas do motor novo; a raiz herda posição, rotação, escala e pai; o material da face da
+  chapa é copiado e gravado nas peças, então o próximo Gerar mantém. Se a geração recusa, a raiz criada é apagada e o
+  módulo continua visível. Limitação explícita: basculante (FLIP) vira porta de abrir **com aviso**, porque o motor v2
+  não tem basculante.
+- **Menu Converter em (#166):** o submenu do botão direito oferece "Armário (peça por peça)" quando há peças marcadas.
+  A opção Chapa MDF e o assistente de papéis por clique (#167) ficam para feature própria, por decisão do titular.
+- **Grudar continua automático (#170):** a RN-STICK-12 é mantida; o salto associado ao Grudar era o #169. Encerrado
+  como comportamento especificado, sem mudança de código.
+- **Aberto:** #167 (assistente de conversão na viewport, funcionalidade nova) e #173 (adendo dos artefatos da 080 e QA
+  visual em sessão gráfica).
+
+Provas: `blender_025_place` com janela real, `blender_017_armario_smoke`, `blender_012_convert_smoke`,
+`blender_021_mcp_e2e` 52/52, `blender_026_dobradica_lista_conversao_smoke`, `blender_027_arestas_multiplos`,
+`blender_027_medicao_malha`, `blender_027_janelas` (Xvfb), `blender_bug_RQR5_janela_encostar`,
+`blender_bug_CKVJ_move_over_dialog`, `blender_003_move_over_smoke`, `blender_067_onda1_tipos`, `test_i18n_coverage` e
+`check_api.py` (649 arquivos) verdes. O portão puro segue com as 5 falhas pré-existentes da Biblioteca (categorias,
+cabeçalho e paleta), fora deste escopo.
+
+### Como a numeração foi calculada
+
+`1.37.0 + mudança de comportamento em superfícies de interface (painel N vira lançador, seção multi sai, Mover Sobre
+não aplica prévia ao abrir), sem quebra de formato = 1.38.0` (minor).
+
+## 1.37.0 — 2026-11-28
+
+### Faixa de medida única e confirmação de cota pelo que foi mostrado (080, A2 + onda B)
+
+- **Uma faixa só na edição de medidas** (`selection/module_resize.py`): a entrada de largura, altura e profundidade
+  passa a valer exatamente a faixa documentada — **10 a 10.000 mm** para largura/altura e **5 a 10.000 mm** para
+  profundidade — sem o estreitamento pelo `hard_min/hard_max` do gerador, que deixava o BTM preso a 100–3.000 mm.
+  O painel e o editor de armário mostram a mesma faixa.
+- **Nada de corte silencioso:** o que o gerador não representa continua recusado pela pós-condição, com rollback, e a
+  mensagem agora diz o quanto foi pedido, o quanto saiu e as duas faixas. Exemplo: “pedido 3500 mm, produzido
+  3000 mm. A faixa aceita é 10 mm a 10000 mm; o gerador declara 100 mm a 3000 mm. Nada foi alterado.”
+- **Cota confirmada pelo registro mostrado** (`overlays/cota_token.py`, `side_cotas.py`, `ui/object_properties.py`):
+  o popup e o campo de cota conferem identidade e pose completas do item e da referência (matriz 4x4, caixa, escopo,
+  pai, cena, altura do teto) antes de mover. Mover, girar, escalar, deformar ou apagar e recriar a referência recusa a
+  edição com aviso e sem mover nada; só renomear não invalida. A diferença aplicada sai do que estava na tela, nunca de
+  um cálculo novo.
+- Sem migração: arquivos antigos abrem iguais, nenhuma propriedade nova é gravada e o token de cota não persiste.
+- Provas: `blender_080_medidas_reais` **163 verificações OK**, `blender_080_cotas` **23 verificações OK** (popup e
+  campo), `test_080_bake_plan` com `MasterRangeEntryTest`, `test_080_cota_token` 11 testes, `test_i18n_coverage` e
+  `check_api.py` (Blender 5.2) verdes. O portão completo segue com 5 falhas puras **pré-existentes** na Biblioteca
+  (categorias, cabeçalho e paleta), reproduzidas no master anterior a esta entrega e fora do escopo da 080.
+
+### Como a numeração foi calculada
+
+`1.36.1 + mudança de comportamento na edição dimensional e nova confirmação de cota, sem quebra de formato = 1.37.0`
+(minor).
+
 ## 1.36.1 — 2026-11-26
 
 ### Criar armário abre a janela do construtor (027, correção de entrada)
