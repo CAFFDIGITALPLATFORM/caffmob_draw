@@ -15,6 +15,10 @@
   "en_US": "6 mm",
   "pt_BR": "6 mm"
  },
+ "A conversão não aceitou as peças marcadas": {
+  "pt_BR": "A conversão não aceitou as peças marcadas",
+  "en_US": "The conversion did not accept the marked parts"
+ },
  "A geração recusou a mudança: a divisória voltou ao que era": {
   "en_US": "Generation refused the change: the divider was restored",
   "pt_BR": "A geração recusou a mudança: a divisória voltou ao que era"
@@ -26,6 +30,14 @@
  "Aba do construtor": {
   "en_US": "Constructor tab",
   "pt_BR": "Aba do construtor"
+ },
+ "Aba: {}": {
+  "en_US": "Tab: {}",
+  "pt_BR": "Aba: {}"
+ },
+ "Abaixo": {
+  "en_US": "Below",
+  "pt_BR": "Abaixo"
  },
  "Abre a janela própria do construtor de armário v2": {
   "en_US": "Opens the cabinet v2 builder window",
@@ -43,9 +55,17 @@
   "en_US": "Opens or closes the selected drawer, sliding leaf or door of the cabinet v2",
   "pt_BR": "Abre ou fecha a gaveta, a folha deslizante ou a porta selecionada do armário v2"
  },
+ "Abre todas as peças animáveis; se já estão abertas, fecha todas": {
+  "en_US": "Opens all animatable parts; if already open, closes them all",
+  "pt_BR": "Abre todas as peças animáveis; se já estão abertas, fecha todas"
+ },
  "Abrir / Fechar": {
   "en_US": "Open / Close",
   "pt_BR": "Abrir / Fechar"
+ },
+ "Abrir armário v2": {
+  "en_US": "Open cabinet v2",
+  "pt_BR": "Abrir armário v2"
  },
  "Abrir Janela": {
   "en_US": "Open Window",
@@ -55,13 +75,21 @@
   "en_US": "Open Builder Window",
   "pt_BR": "Abrir Janela do Construtor"
  },
- "Abrir armário v2": {
-  "en_US": "Open cabinet v2",
-  "pt_BR": "Abrir armário v2"
- },
  "Abrir janela do construtor": {
   "en_US": "Open builder window",
   "pt_BR": "Abrir janela do construtor"
+ },
+ "Abrir/Fechar tudo": {
+  "en_US": "Open/Close all",
+  "pt_BR": "Abrir/Fechar tudo"
+ },
+ "Abrir/Fechar Tudo": {
+  "en_US": "Open/Close all",
+  "pt_BR": "Abrir/Fechar Tudo"
+ },
+ "Acima": {
+  "en_US": "Above",
+  "pt_BR": "Acima"
  },
  "Acumular": {
   "en_US": "Accumulate",
@@ -79,17 +107,25 @@
   "en_US": "Changes discarded: cabinet restored to the opening state",
   "pt_BR": "Alterações descartadas: armário voltou ao estado da abertura"
  },
+ "Alterna o tema do preview entre Light e Dark (o chrome nativo segue o tema do Blender)": {
+  "en_US": "Switches the preview theme between Light and Dark (native chrome follows the Blender theme)",
+  "pt_BR": "Alterna o tema do preview entre Light e Dark (o chrome nativo segue o tema do Blender)"
+ },
  "Alternada": {
   "en_US": "Alternating",
   "pt_BR": "Alternada"
  },
- "Alternar Exibição": {
-  "en_US": "Toggle Display",
-  "pt_BR": "Alternar Exibição"
+ "Alternar": {
+  "en_US": "Toggle",
+  "pt_BR": "Alternar"
  },
  "Alternar chapa da caixa": {
   "en_US": "Toggle box panel",
   "pt_BR": "Alternar chapa da caixa"
+ },
+ "Alternar Exibição": {
+  "en_US": "Toggle Display",
+  "pt_BR": "Alternar Exibição"
  },
  "Altura do bloco (mm)": {
   "en_US": "Block height (mm)",
@@ -107,9 +143,17 @@
   "en_US": "Delete parts",
   "pt_BR": "Apagar peças"
  },
+ "Apenas Laterais": {
+  "en_US": "Sides only",
+  "pt_BR": "Apenas Laterais"
+ },
  "Aplica mover / espelhar / apagar a todas as peças selecionadas, num passo de desfazer": {
   "en_US": "Applies move / mirror / delete to all selected parts in one undo step",
   "pt_BR": "Aplica mover / espelhar / apagar a todas as peças selecionadas, num passo de desfazer"
+ },
+ "Aproximar": {
+  "en_US": "Zoom in",
+  "pt_BR": "Aproximar"
  },
  "Armário atualizado": {
   "en_US": "Cabinet updated",
@@ -119,21 +163,61 @@
   "en_US": "Converted cabinet",
   "pt_BR": "Armário convertido"
  },
+ "Armário criado com {} peça(s)": {
+  "pt_BR": "Armário criado com {} peça(s)",
+  "en_US": "Cabinet created with {} part(s)"
+ },
  "Armário criado com {} peça(s) apontada(s). Ajuste nas abas e use Gerar quando quiser": {
   "en_US": "Cabinet created with {} part(s) picked. Adjust it in the tabs and use Generate when ready",
   "pt_BR": "Armário criado com {} peça(s) apontada(s). Ajuste nas abas e use Gerar quando quiser"
+ },
+ "Armário exportado: {}": {
+  "en_US": "Cabinet exported: {}",
+  "pt_BR": "Armário exportado: {}"
+ },
+ "Armário posicionado": {
+  "en_US": "Cabinet placed",
+  "pt_BR": "Armário posicionado"
+ },
+ "Armário posicionado no Cursor 3D": {
+  "en_US": "Cabinet placed at the 3D Cursor",
+  "pt_BR": "Armário posicionado no Cursor 3D"
  },
  "Armário: Aplicar": {
   "en_US": "Cabinet: Apply",
   "pt_BR": "Armário: Aplicar"
  },
- "Armário: OK": {
-  "en_US": "Cabinet: OK",
-  "pt_BR": "Armário: OK"
+ "Armário: arrastar peça": {
+  "en_US": "Cabinet: drag part",
+  "pt_BR": "Armário: arrastar peça"
+ },
+ "Armário: cota até o vizinho": {
+  "en_US": "Cabinet: dimension to neighbour",
+  "pt_BR": "Armário: cota até o vizinho"
+ },
+ "Armário: duplicar peça": {
+  "en_US": "Cabinet: duplicate part",
+  "pt_BR": "Armário: duplicar peça"
  },
  "Armário: edição em lote": {
   "en_US": "Cabinet: batch edit",
   "pt_BR": "Armário: edição em lote"
+ },
+ "Armário: OK": {
+  "en_US": "Cabinet: OK",
+  "pt_BR": "Armário: OK"
+ },
+ "Armário: posicionar": {
+  "en_US": "Cabinet: place",
+  "pt_BR": "Armário: posicionar"
+ },
+ "Armário: posicionar no cursor 3D": {
+  "en_US": "Cabinet: place at 3D cursor",
+  "pt_BR": "Armário: posicionar no cursor 3D"
+ },
+ "Armário: remover peça da estrutura": {
+  "en_US": "Cabinet: remove structure part",
+  "pt_BR": "Armário: remover peça da estrutura"
  },
  "Armário: {} x {} x {} mm": {
   "en_US": "Cabinet: {} x {} x {} mm",
@@ -163,6 +247,10 @@
   "en_US": "Bottom",
   "pt_BR": "Base Inferior"
  },
+ "Base inferior": {
+  "en_US": "Bottom panel",
+  "pt_BR": "Base inferior"
+ },
  "Base Sup.": {
   "en_US": "Top",
   "pt_BR": "Base Sup."
@@ -171,17 +259,13 @@
   "en_US": "Top",
   "pt_BR": "Base Superior"
  },
- "Base Superior e Fundo ou use a montagem rápida.": {
-  "en_US": "Top and Back, or use the quick build.",
-  "pt_BR": "Base Superior e Fundo ou use a montagem rápida."
- },
- "Base inferior": {
-  "en_US": "Bottom panel",
-  "pt_BR": "Base inferior"
- },
  "Base superior": {
   "en_US": "Top panel",
   "pt_BR": "Base superior"
+ },
+ "Base Superior e Fundo ou use a montagem rápida.": {
+  "en_US": "Top and Back, or use the quick build.",
+  "pt_BR": "Base Superior e Fundo ou use a montagem rápida."
  },
  "Bases cobrem as laterais": {
   "en_US": "Bases cover the sides",
@@ -203,6 +287,26 @@
   "en_US": "White",
   "pt_BR": "Branco"
  },
+ "c/ CF Cava": {
+  "en_US": "with inner front, recessed",
+  "pt_BR": "c/ CF Cava"
+ },
+ "c/ CF Gola": {
+  "en_US": "with inner front, J-profile",
+  "pt_BR": "c/ CF Gola"
+ },
+ "c/ CF Normal": {
+  "en_US": "with inner front, standard",
+  "pt_BR": "c/ CF Normal"
+ },
+ "c/ CF Reta": {
+  "en_US": "with inner front, straight",
+  "pt_BR": "c/ CF Reta"
+ },
+ "c/ CF Vidro": {
+  "en_US": "with inner front, glass",
+  "pt_BR": "c/ CF Vidro"
+ },
  "Cabideiro": {
   "en_US": "Hanger rod",
   "pt_BR": "Cabideiro"
@@ -214,6 +318,10 @@
  "Calceiro": {
   "en_US": "Shoe shelf",
   "pt_BR": "Calceiro"
+ },
+ "chapa conforme": {
+  "en_US": "panel compliant",
+  "pt_BR": "chapa conforme"
  },
  "Chapa deitada": {
   "en_US": "Panel lying down",
@@ -227,6 +335,10 @@
   "en_US": "Maximum panel: {} × {} mm",
   "pt_BR": "Chapa máxima: {} × {} mm"
  },
+ "chapa: fora da chapa — {}": {
+  "en_US": "panel: beyond the sheet — {}",
+  "pt_BR": "chapa: fora da chapa — {}"
+ },
  "Chapas da caixa": {
   "en_US": "Carcass panels",
   "pt_BR": "Chapas da caixa"
@@ -234,6 +346,10 @@
  "Cinza": {
   "en_US": "Grey",
   "pt_BR": "Cinza"
+ },
+ "Coloca o armário na posição do Cursor 3D": {
+  "en_US": "Places the cabinet at the 3D Cursor position",
+  "pt_BR": "Coloca o armário na posição do Cursor 3D"
  },
  "Colunas": {
   "en_US": "Columns",
@@ -251,6 +367,10 @@
   "en_US": "Front rail",
   "pt_BR": "Contra-frente"
  },
+ "Contrato": {
+  "en_US": "Contract",
+  "pt_BR": "Contrato"
+ },
  "Contrato de chapas": {
   "en_US": "Panel contract",
   "pt_BR": "Contrato de chapas"
@@ -263,13 +383,29 @@
   "en_US": "Panel contract without a valid maximum panel",
   "pt_BR": "Contrato de chapas sem chapa máxima válida"
  },
+ "Conversão cancelada": {
+  "pt_BR": "Conversão cancelada",
+  "en_US": "Conversion cancelled"
+ },
+ "Converte peças soltas em armário v2 com um passo a passo desenhado na vista 3D": {
+  "pt_BR": "Converte peças soltas em armário v2 com um passo a passo desenhado na vista 3D",
+  "en_US": "Turns loose parts into a v2 cabinet with a step-by-step guide drawn in the 3D viewport"
+ },
  "Converter agora": {
   "en_US": "Convert now",
   "pt_BR": "Converter agora"
  },
+ "Converter com assistente na vista": {
+  "pt_BR": "Converter com assistente na vista",
+  "en_US": "Convert with the viewport assistant"
+ },
  "Converter em armário": {
   "en_US": "Convert to cabinet",
   "pt_BR": "Converter em armário"
+ },
+ "Converter em armário (assistente)": {
+  "pt_BR": "Converter em armário (assistente)",
+  "en_US": "Convert to cabinet (assistant)"
  },
  "Converter em armário (peça por peça)": {
   "en_US": "Convert to cabinet (piece by piece)",
@@ -282,6 +418,14 @@
  "Corte Lateral": {
   "en_US": "Side cut",
   "pt_BR": "Corte Lateral"
+ },
+ "Cota aplicada: {} mm": {
+  "en_US": "Dimension applied: {} mm",
+  "pt_BR": "Cota aplicada: {} mm"
+ },
+ "Cota até o vizinho": {
+  "en_US": "Dimension to neighbour",
+  "pt_BR": "Cota até o vizinho"
  },
  "Cotas: {}": {
   "en_US": "Dimensions: {}",
@@ -298,6 +442,18 @@
  "Criar bloco de gavetas": {
   "en_US": "Create drawer block",
   "pt_BR": "Criar bloco de gavetas"
+ },
+ "Criar caixa só com laterais": {
+  "en_US": "Create carcass with sides only",
+  "pt_BR": "Criar caixa só com laterais"
+ },
+ "Cursor 3D": {
+  "en_US": "3D Cursor",
+  "pt_BR": "Cursor 3D"
+ },
+ "Dark": {
+  "en_US": "Dark",
+  "pt_BR": "Dark"
  },
  "Dentro": {
   "en_US": "Inside",
@@ -319,6 +475,14 @@
   "en_US": "Cabinet dimensions",
   "pt_BR": "Dimensões do armário"
  },
+ "Distância (mm)": {
+  "en_US": "Distance (mm)",
+  "pt_BR": "Distância (mm)"
+ },
+ "Dividida": {
+  "en_US": "Split",
+  "pt_BR": "Dividida"
+ },
  "Divisão não encontrada": {
   "en_US": "Divider not found",
   "pt_BR": "Divisão não encontrada"
@@ -335,6 +499,14 @@
   "en_US": "Duplicates the divider or shelf in the largest free bay",
   "pt_BR": "Duplica a divisória ou a prateleira no maior vão livre disponível"
  },
+ "Duplica a(s) peça(s) selecionada(s) e grava a duplicata para sobreviver ao Gerar": {
+  "en_US": "Duplicates the selected part(s) and records the duplicate to survive Generate",
+  "pt_BR": "Duplica a(s) peça(s) selecionada(s) e grava a duplicata para sobreviver ao Gerar"
+ },
+ "Duplicar peça": {
+  "en_US": "Duplicate part",
+  "pt_BR": "Duplicar peça"
+ },
  "Duplo de 30 mm": {
   "en_US": "Double, 30 mm",
   "pt_BR": "Duplo de 30 mm"
@@ -346,6 +518,18 @@
  "Enfileira um pedido do painel; quem escreve na cena é o modal (RN-02)": {
   "en_US": "Queues a panel request; the modal is what writes to the scene (RN-02)",
   "pt_BR": "Enfileira um pedido do painel; quem escreve na cena é o modal (RN-02)"
+ },
+ "Escolhe a posição do armário com a caixa de arame acompanhando o mouse": {
+  "en_US": "Chooses the cabinet position with a wire box following the mouse",
+  "pt_BR": "Escolhe a posição do armário com a caixa de arame acompanhando o mouse"
+ },
+ "Escolher na viewport": {
+  "en_US": "Pick in the viewport",
+  "pt_BR": "Escolher na viewport"
+ },
+ "Escolher posição do armário": {
+  "en_US": "Choose cabinet position",
+  "pt_BR": "Escolher posição do armário"
  },
  "Espelhar no eixo X": {
   "en_US": "Mirror on X axis",
@@ -399,9 +583,17 @@
   "en_US": "Forgets the batch manual adjustments and rebuilds the parts from the spec (T020)",
   "pt_BR": "Esquece os ajustes manuais do lote e refaz as peças a partir do spec (T020)"
  },
+ "Esquema": {
+  "en_US": "Schema",
+  "pt_BR": "Esquema"
+ },
  "Estado aplicado: este vira o ponto de retorno do Cancelar": {
   "en_US": "State applied: this becomes the Cancel restore point",
   "pt_BR": "Estado aplicado: este vira o ponto de retorno do Cancelar"
+ },
+ "Estado completo do editor": {
+  "en_US": "Full editor state",
+  "pt_BR": "Estado completo do editor"
  },
  "Este móvel é da construção antiga: recrie pelo construtor novo para editar": {
   "en_US": "This unit uses the old build: recreate it with the new builder to edit it",
@@ -410,6 +602,22 @@
  "Exclui a divisória ou a prateleira escolhida do armário": {
   "en_US": "Deletes the selected divider or shelf from the cabinet",
   "pt_BR": "Exclui a divisória ou a prateleira escolhida do armário"
+ },
+ "Exporta spec, peças e cutlist do armário para JSON": {
+  "en_US": "Exports cabinet spec, parts and cutlist to JSON",
+  "pt_BR": "Exporta spec, peças e cutlist do armário para JSON"
+ },
+ "Exportar armário em JSON": {
+  "en_US": "Export cabinet as JSON",
+  "pt_BR": "Exportar armário em JSON"
+ },
+ "Exportar cutlist JSON": {
+  "en_US": "Export cutlist JSON",
+  "pt_BR": "Exportar cutlist JSON"
+ },
+ "Exportar JSON": {
+  "en_US": "Export JSON",
+  "pt_BR": "Exportar JSON"
  },
  "Fixação": {
   "en_US": "Fixation",
@@ -430,6 +638,10 @@
  "Frente da gaveta": {
   "en_US": "Drawer front",
   "pt_BR": "Frente da gaveta"
+ },
+ "Frontal e corte lateral": {
+  "en_US": "Front and side cut",
+  "pt_BR": "Frontal e corte lateral"
  },
  "Fundo ativo": {
   "en_US": "Back on",
@@ -491,10 +703,6 @@
   "en_US": "Builds the new cabinet from the selected library module and hides the old module",
   "pt_BR": "Gera o armário novo a partir do módulo de biblioteca escolhido e oculta o módulo antigo"
  },
- "Gerar Plano de Corte": {
-  "en_US": "Generate Cut Plan",
-  "pt_BR": "Gerar Plano de Corte"
- },
  "Gerar armário": {
   "en_US": "Generate cabinet",
   "pt_BR": "Gerar armário"
@@ -502,6 +710,10 @@
  "Gerar pelo motor novo": {
   "en_US": "Generate with the new engine",
   "pt_BR": "Gerar pelo motor novo"
+ },
+ "Gerar Plano de Corte": {
+  "en_US": "Generate Cut Plan",
+  "pt_BR": "Gerar Plano de Corte"
  },
  "Gerar plano de corte": {
   "en_US": "Generate cut plan",
@@ -567,13 +779,21 @@
   "en_US": "Empty Cabinet Window",
   "pt_BR": "Janela de Armário Vazia"
  },
+ "Janela de armário vazia": {
+  "en_US": "Empty cabinet window",
+  "pt_BR": "Janela de armário vazia"
+ },
  "Janela de Armário Vazia — ative as chapas na aba Estrutura": {
   "en_US": "Empty Cabinet Window — turn on the panels in the Structure tab",
   "pt_BR": "Janela de Armário Vazia — ative as chapas na aba Estrutura"
  },
- "Janela de armário vazia": {
-  "en_US": "Empty cabinet window",
-  "pt_BR": "Janela de armário vazia"
+ "Lado": {
+  "en_US": "Side",
+  "pt_BR": "Lado"
+ },
+ "Lado de cota desconhecido: {}": {
+  "en_US": "Unknown dimension side: {}",
+  "pt_BR": "Lado de cota desconhecido: {}"
  },
  "Laterais do piso ao topo": {
   "en_US": "Sides run from floor to top",
@@ -603,9 +823,17 @@
   "en_US": "Turns on or off the box panel pointed at in the viewport switches",
   "pt_BR": "Liga ou desliga a chapa da caixa apontada nos alternadores da vista 3D"
  },
+ "Liga só as duas laterais (e desliga base/fundo), opcionalmente gerando o armário": {
+  "en_US": "Turns on only the two sides (and turns off base/back), optionally generating the cabinet",
+  "pt_BR": "Liga só as duas laterais (e desliga base/fundo), opcionalmente gerando o armário"
+ },
  "Liga/desliga Cotas ou Mostrar Portas no preview da janela": {
   "en_US": "Turns Cotas or Mostrar Portas on/off in the window preview",
   "pt_BR": "Liga/desliga Cotas ou Mostrar Portas no preview da janela"
+ },
+ "Light": {
+  "en_US": "Light",
+  "pt_BR": "Light"
  },
  "Limpar": {
   "en_US": "Clear",
@@ -651,6 +879,10 @@
   "en_US": "Mark at least one part before converting",
   "pt_BR": "Marque ao menos uma peça antes de converter"
  },
+ "Marque ao menos uma peça: clique nas peças do armário": {
+  "en_US": "Mark at least one piece: click the cabinet pieces",
+  "pt_BR": "Marque ao menos uma peça: clique nas peças do armário"
+ },
  "Material com as arestas de todos os objetos": {
   "pt_BR": "Material com as arestas de todos os objetos",
   "en_US": "Material with the edges of every object"
@@ -658,6 +890,14 @@
  "Material puro, sem linhas de aresta": {
   "pt_BR": "Material puro, sem linhas de aresta",
   "en_US": "Plain material, no edge lines"
+ },
+ "Medida": {
+  "en_US": "Measurement",
+  "pt_BR": "Medida"
+ },
+ "Medida do armário": {
+  "en_US": "Cabinet measurement",
+  "pt_BR": "Medida do armário"
  },
  "Montagem e orientações": {
   "en_US": "Assembly and orientations",
@@ -683,6 +923,14 @@
   "en_US": "Shows the doors in the preview",
   "pt_BR": "Mostra as portas no preview"
  },
+ "Mostra/oculta o painel lateral da janela (restaurável pela tecla N)": {
+  "en_US": "Shows/hides the window side panel (restore with N)",
+  "pt_BR": "Mostra/oculta o painel lateral da janela (restaurável pela tecla N)"
+ },
+ "Mouse: posicionar · setas: orientar · clique: confirmar · Esc: cancelar": {
+  "en_US": "Mouse: place · arrows: rotate · click: confirm · Esc: cancel",
+  "pt_BR": "Mouse: posicionar · setas: orientar · clique: confirmar · Esc: cancelar"
+ },
  "Mover para a direita": {
   "en_US": "Move right",
   "pt_BR": "Mover para a direita"
@@ -698,6 +946,10 @@
  "Mover para cima": {
   "en_US": "Move up",
   "pt_BR": "Mover para cima"
+ },
+ "Mínimo de {} mm de cada lado": {
+  "en_US": "At least {} mm on each side",
+  "pt_BR": "Mínimo de {} mm de cada lado"
  },
  "Módulo de biblioteca: {}": {
   "en_US": "Library module: {}",
@@ -723,13 +975,45 @@
   "en_US": "No v2 cabinet in the scene",
   "pt_BR": "Nenhum armário v2 na cena"
  },
+ "Nenhuma divisória ou prateleira selecionada": {
+  "en_US": "No divider or shelf selected",
+  "pt_BR": "Nenhuma divisória ou prateleira selecionada"
+ },
+ "Nenhuma malha sob o cursor": {
+  "pt_BR": "Nenhuma malha sob o cursor",
+  "en_US": "No mesh under the cursor"
+ },
+ "Nenhuma peça animável": {
+  "en_US": "No animatable part",
+  "pt_BR": "Nenhuma peça animável"
+ },
  "Nenhuma peça escolhida": {
   "en_US": "No part chosen",
   "pt_BR": "Nenhuma peça escolhida"
  },
+ "Nenhuma peça selecionada": {
+  "en_US": "No part selected",
+  "pt_BR": "Nenhuma peça selecionada"
+ },
+ "Não foi possível abrir o posicionamento: {}": {
+  "en_US": "Could not open placement: {}",
+  "pt_BR": "Não foi possível abrir o posicionamento: {}"
+ },
+ "Não foi possível criar a prévia: {}": {
+  "en_US": "Could not create the preview: {}",
+  "pt_BR": "Não foi possível criar a prévia: {}"
+ },
  "Não há vão livre para duplicar": {
   "en_US": "There is no free bay to duplicate",
   "pt_BR": "Não há vão livre para duplicar"
+ },
+ "O armário já está montado; escolha o ponto de entrada.": {
+  "en_US": "The cabinet is already built; choose the entry point.",
+  "pt_BR": "O armário já está montado; escolha o ponto de entrada."
+ },
+ "O assistente de conversão já está aberto": {
+  "pt_BR": "O assistente de conversão já está aberto",
+  "en_US": "The conversion assistant is already open"
  },
  "O construtor inicia vazio. Ative Laterais, Base Inferior,": {
   "en_US": "The builder starts empty. Turn on Sides, Bottom,",
@@ -743,6 +1027,14 @@
   "en_US": "The module has no measurements for the new engine",
   "pt_BR": "O módulo não tem medidas para o motor novo"
  },
+ "Onde adicionar o armário?": {
+  "en_US": "Where should the cabinet be added?",
+  "pt_BR": "Onde adicionar o armário?"
+ },
+ "Painel lateral": {
+  "en_US": "Side panel",
+  "pt_BR": "Painel lateral"
+ },
  "Passo (mm)": {
   "en_US": "Step (mm)",
   "pt_BR": "Passo (mm)"
@@ -755,9 +1047,17 @@
   "en_US": "Constructor request",
   "pt_BR": "Pedido do construtor"
  },
+ "Pergunta onde adicionar o armário: escolher na viewport ou no Cursor 3D": {
+  "en_US": "Asks where to add the cabinet: pick in the viewport or use the 3D Cursor",
+  "pt_BR": "Pergunta onde adicionar o armário: escolher na viewport ou no Cursor 3D"
+ },
  "Peça de trás": {
   "en_US": "Rear rail",
   "pt_BR": "Peça de trás"
+ },
+ "Peça do armário": {
+  "en_US": "Cabinet part",
+  "pt_BR": "Peça do armário"
  },
  "Peça escolhida: {}": {
   "en_US": "Chosen part: {}",
@@ -766,6 +1066,18 @@
  "Peça marcada como {}": {
   "en_US": "Part marked as {}",
   "pt_BR": "Peça marcada como {}"
+ },
+ "Peça não encontrada: {}": {
+  "en_US": "Part not found: {}",
+  "pt_BR": "Peça não encontrada: {}"
+ },
+ "peça {}": {
+  "en_US": "part {}",
+  "pt_BR": "peça {}"
+ },
+ "Popover de medida: altera largura/altura/profundidade do armário e regenera": {
+  "en_US": "Measurement popover: changes cabinet width/height/depth and regenerates",
+  "pt_BR": "Popover de medida: altera largura/altura/profundidade do armário e regenera"
  },
  "Porta de abrir": {
   "en_US": "Hinged door",
@@ -782,6 +1094,10 @@
  "Portas: {}": {
   "en_US": "Doors: {}",
   "pt_BR": "Portas: {}"
+ },
+ "Posicionar no Cursor 3D": {
+  "en_US": "Place at 3D Cursor",
+  "pt_BR": "Posicionar no Cursor 3D"
  },
  "Posição da base": {
   "en_US": "Base position",
@@ -843,9 +1159,41 @@
   "en_US": "Setback (mm)",
   "pt_BR": "Recuo (mm)"
  },
+ "Remove a divisória/prateleira selecionada pelo ID, sem tocar nas outras (RF-PY-06)": {
+  "en_US": "Removes the selected divider/shelf by ID, leaving the others untouched (RF-PY-06)",
+  "pt_BR": "Remove a divisória/prateleira selecionada pelo ID, sem tocar nas outras (RF-PY-06)"
+ },
+ "Remover peça da estrutura": {
+  "en_US": "Remove structure part",
+  "pt_BR": "Remover peça da estrutura"
+ },
  "Restaura o estado da abertura e fecha a janela": {
   "en_US": "Restores the opening state and closes the window",
   "pt_BR": "Restaura o estado da abertura e fecha a janela"
+ },
+ "s/ CF Cava": {
+  "en_US": "no inner front, recessed",
+  "pt_BR": "s/ CF Cava"
+ },
+ "s/ CF Gola": {
+  "en_US": "no inner front, J-profile",
+  "pt_BR": "s/ CF Gola"
+ },
+ "s/ CF Normal": {
+  "en_US": "no inner front, standard",
+  "pt_BR": "s/ CF Normal"
+ },
+ "s/ CF Reta": {
+  "en_US": "no inner front, straight",
+  "pt_BR": "s/ CF Reta"
+ },
+ "s/ CF Vidro": {
+  "en_US": "no inner front, glass",
+  "pt_BR": "s/ CF Vidro"
+ },
+ "Saia do modo de edição para converter em armário": {
+  "en_US": "Leave edit mode to convert to a cabinet",
+  "pt_BR": "Saia do modo de edição para converter em armário"
  },
  "Sapateiras": {
   "en_US": "Shoe racks",
@@ -883,6 +1231,10 @@
   "en_US": "Select a library module",
   "pt_BR": "Selecione um módulo de biblioteca"
  },
+ "Selecione uma divisória ou prateleira no preview": {
+  "en_US": "Select a divider or shelf in the preview",
+  "pt_BR": "Selecione uma divisória ou prateleira no preview"
+ },
  "Selecione uma gaveta, folha ou porta do armário v2": {
   "en_US": "Select a drawer, leaf or door of the cabinet v2",
   "pt_BR": "Selecione uma gaveta, folha ou porta do armário v2"
@@ -911,9 +1263,17 @@
   "en_US": "No interiors in this bay",
   "pt_BR": "Sem internos neste vão"
  },
+ "sem peça": {
+  "en_US": "no part",
+  "pt_BR": "sem peça"
+ },
  "Sem veio": {
   "en_US": "No grain",
   "pt_BR": "Sem veio"
+ },
+ "sem vão": {
+  "en_US": "no bay",
+  "pt_BR": "sem vão"
  },
  "Semear do Padrão de Dimensões": {
   "en_US": "Seed from the Dimensions Standard",
@@ -951,6 +1311,22 @@
   "pt_BR": "Somente textura",
   "en_US": "Texture only"
  },
+ "Spec e cutlist": {
+  "en_US": "Spec and cutlist",
+  "pt_BR": "Spec e cutlist"
+ },
+ "Só a elevação": {
+  "en_US": "Front elevation only",
+  "pt_BR": "Só a elevação"
+ },
+ "Só o corte lateral": {
+  "en_US": "Side cut only",
+  "pt_BR": "Só o corte lateral"
+ },
+ "Tema do preview": {
+  "en_US": "Preview theme",
+  "pt_BR": "Tema do preview"
+ },
  "Textura com linhas": {
   "pt_BR": "Textura com linhas",
   "en_US": "Texture with lines"
@@ -962,6 +1338,10 @@
  "Textura padrão aplicada em {} armário(s)": {
   "pt_BR": "Textura padrão aplicada em {} armário(s)",
   "en_US": "Default texture applied to {} cabinet(s)"
+ },
+ "Todas as peças já foram marcadas: Enter converte": {
+  "pt_BR": "Todas as peças já foram marcadas: Enter converte",
+  "en_US": "All parts are already marked: Enter converts"
  },
  "Travessas": {
   "en_US": "Rails",
@@ -979,6 +1359,10 @@
   "en_US": "Switches the active tab of the constructor window (and saves the choice in the scene)",
   "pt_BR": "Troca a aba ativa da janela do construtor (e grava a escolha na cena)"
  },
+ "Troca o preview entre dividido, frontal e corte lateral (toolbar do mockup)": {
+  "en_US": "Switches the preview between split, front and side cut (mockup toolbar)",
+  "pt_BR": "Troca o preview entre dividido, frontal e corte lateral (toolbar do mockup)"
+ },
  "Variante": {
   "en_US": "Variant",
   "pt_BR": "Variante"
@@ -987,9 +1371,21 @@
   "en_US": "View",
   "pt_BR": "Vista"
  },
+ "Vista do preview": {
+  "en_US": "Preview view",
+  "pt_BR": "Vista do preview"
+ },
+ "Voltar ao encaixe": {
+  "en_US": "Back to fit",
+  "pt_BR": "Voltar ao encaixe"
+ },
  "Vão ativo: {}": {
   "en_US": "Active space: {}",
   "pt_BR": "Vão ativo: {}"
+ },
+ "Vão de {} mm não comporta a margem de {} mm": {
+  "en_US": "A bay of {} mm cannot fit the {} mm margin",
+  "pt_BR": "Vão de {} mm não comporta a margem de {} mm"
  },
  "Vão desconhecido: {}": {
   "en_US": "Unknown bay: {}",
@@ -999,69 +1395,29 @@
   "en_US": "Not enough free bay to duplicate: {} mm (minimum {} mm on each side)",
   "pt_BR": "Vão livre insuficiente para duplicar: {} mm (mínimo {} mm de cada lado)"
  },
- "c/ CF Cava": {
-  "en_US": "with inner front, recessed",
-  "pt_BR": "c/ CF Cava"
+ "Zoom +": {
+  "en_US": "Zoom +",
+  "pt_BR": "Zoom +"
  },
- "c/ CF Gola": {
-  "en_US": "with inner front, J-profile",
-  "pt_BR": "c/ CF Gola"
+ "Zoom da vista": {
+  "en_US": "View zoom",
+  "pt_BR": "Zoom da vista"
  },
- "c/ CF Normal": {
-  "en_US": "with inner front, standard",
-  "pt_BR": "c/ CF Normal"
+ "Zoom e pan do preview: mais, menos e voltar ao encaixe (RF-PY-01..03)": {
+  "en_US": "Preview zoom and pan: in, out and back to fit (RF-PY-01..03)",
+  "pt_BR": "Zoom e pan do preview: mais, menos e voltar ao encaixe (RF-PY-01..03)"
  },
- "c/ CF Reta": {
-  "en_US": "with inner front, straight",
-  "pt_BR": "c/ CF Reta"
- },
- "c/ CF Vidro": {
-  "en_US": "with inner front, glass",
-  "pt_BR": "c/ CF Vidro"
- },
- "chapa conforme": {
-  "en_US": "panel compliant",
-  "pt_BR": "chapa conforme"
- },
- "chapa: fora da chapa — {}": {
-  "en_US": "panel: beyond the sheet — {}",
-  "pt_BR": "chapa: fora da chapa — {}"
- },
- "peça {}": {
-  "en_US": "part {}",
-  "pt_BR": "peça {}"
- },
- "s/ CF Cava": {
-  "en_US": "no inner front, recessed",
-  "pt_BR": "s/ CF Cava"
- },
- "s/ CF Gola": {
-  "en_US": "no inner front, J-profile",
-  "pt_BR": "s/ CF Gola"
- },
- "s/ CF Normal": {
-  "en_US": "no inner front, standard",
-  "pt_BR": "s/ CF Normal"
- },
- "s/ CF Reta": {
-  "en_US": "no inner front, straight",
-  "pt_BR": "s/ CF Reta"
- },
- "s/ CF Vidro": {
-  "en_US": "no inner front, glass",
-  "pt_BR": "s/ CF Vidro"
- },
- "sem peça": {
-  "en_US": "no part",
-  "pt_BR": "sem peça"
- },
- "sem vão": {
-  "en_US": "no bay",
-  "pt_BR": "sem vão"
+ "Zoom −": {
+  "en_US": "Zoom −",
+  "pt_BR": "Zoom −"
  },
  "{} ajuste(s) manual(is) removido(s)": {
   "en_US": "{} manual adjustment(s) removed",
   "pt_BR": "{} ajuste(s) manual(is) removido(s)"
+ },
+ "{} erro(s) de geometria": {
+  "pt_BR": "{} erro(s) de geometria",
+  "en_US": "{} geometry error(s)"
  },
  "{} fora da faixa: {} mm (use {}–{} mm)": {
   "en_US": "{} is out of range: {} mm (use {}–{} mm)",
@@ -1103,6 +1459,14 @@
   "en_US": "… and {} more part(s)",
   "pt_BR": "… e mais {} peça(s)"
  },
+ "↔ Cota esq./dir.": {
+  "en_US": "↔ Left/right dimension",
+  "pt_BR": "↔ Cota esq./dir."
+ },
+ "↕ Cota baixo/cima": {
+  "en_US": "↕ Bottom/top dimension",
+  "pt_BR": "↕ Cota baixo/cima"
+ },
  "⇆ Deslizantes": {
   "en_US": "⇆ Sliding",
   "pt_BR": "⇆ Deslizantes"
@@ -1134,361 +1498,5 @@
  "◫ Internos": {
   "en_US": "◫ Interiors",
   "pt_BR": "◫ Internos"
- },
- "Não foi possível abrir o posicionamento: {}": {
-  "en_US": "Could not open placement: {}",
-  "pt_BR": "Não foi possível abrir o posicionamento: {}"
- },
- "Onde adicionar o armário?": {
-  "en_US": "Where should the cabinet be added?",
-  "pt_BR": "Onde adicionar o armário?"
- },
- "Pergunta onde adicionar o armário: escolher na viewport ou no Cursor 3D": {
-  "en_US": "Asks where to add the cabinet: pick in the viewport or use the 3D Cursor",
-  "pt_BR": "Pergunta onde adicionar o armário: escolher na viewport ou no Cursor 3D"
- },
- "O armário já está montado; escolha o ponto de entrada.": {
-  "en_US": "The cabinet is already built; choose the entry point.",
-  "pt_BR": "O armário já está montado; escolha o ponto de entrada."
- },
- "Escolher na viewport": {
-  "en_US": "Pick in the viewport",
-  "pt_BR": "Escolher na viewport"
- },
- "Cursor 3D": {
-  "en_US": "3D Cursor",
-  "pt_BR": "Cursor 3D"
- },
- "Posicionar no Cursor 3D": {
-  "en_US": "Place at 3D Cursor",
-  "pt_BR": "Posicionar no Cursor 3D"
- },
- "Coloca o armário na posição do Cursor 3D": {
-  "en_US": "Places the cabinet at the 3D Cursor position",
-  "pt_BR": "Coloca o armário na posição do Cursor 3D"
- },
- "Armário: posicionar no cursor 3D": {
-  "en_US": "Cabinet: place at 3D cursor",
-  "pt_BR": "Armário: posicionar no cursor 3D"
- },
- "Armário posicionado no Cursor 3D": {
-  "en_US": "Cabinet placed at the 3D Cursor",
-  "pt_BR": "Armário posicionado no Cursor 3D"
- },
- "Escolher posição do armário": {
-  "en_US": "Choose cabinet position",
-  "pt_BR": "Escolher posição do armário"
- },
- "Escolhe a posição do armário com a caixa de arame acompanhando o mouse": {
-  "en_US": "Chooses the cabinet position with a wire box following the mouse",
-  "pt_BR": "Escolhe a posição do armário com a caixa de arame acompanhando o mouse"
- },
- "Não foi possível criar a prévia: {}": {
-  "en_US": "Could not create the preview: {}",
-  "pt_BR": "Não foi possível criar a prévia: {}"
- },
- "Mouse: posicionar · setas: orientar · clique: confirmar · Esc: cancelar": {
-  "en_US": "Mouse: place · arrows: rotate · click: confirm · Esc: cancel",
-  "pt_BR": "Mouse: posicionar · setas: orientar · clique: confirmar · Esc: cancelar"
- },
- "Armário: posicionar": {
-  "en_US": "Cabinet: place",
-  "pt_BR": "Armário: posicionar"
- },
- "Armário posicionado": {
-  "en_US": "Cabinet placed",
-  "pt_BR": "Armário posicionado"
- },
- "Armário: arrastar peça": {
-  "en_US": "Cabinet: drag part",
-  "pt_BR": "Armário: arrastar peça"
- },
- "Armário: duplicar peça": {
-  "en_US": "Cabinet: duplicate part",
-  "pt_BR": "Armário: duplicar peça"
- },
- "Vista do preview": {
-  "en_US": "Preview view",
-  "pt_BR": "Vista do preview"
- },
- "Troca o preview entre dividido, frontal e corte lateral (toolbar do mockup)": {
-  "en_US": "Switches the preview between split, front and side cut (mockup toolbar)",
-  "pt_BR": "Troca o preview entre dividido, frontal e corte lateral (toolbar do mockup)"
- },
- "Dividida": {
-  "en_US": "Split",
-  "pt_BR": "Dividida"
- },
- "Frontal e corte lateral": {
-  "en_US": "Front and side cut",
-  "pt_BR": "Frontal e corte lateral"
- },
- "Só a elevação": {
-  "en_US": "Front elevation only",
-  "pt_BR": "Só a elevação"
- },
- "Só o corte lateral": {
-  "en_US": "Side cut only",
-  "pt_BR": "Só o corte lateral"
- },
- "Tema do preview": {
-  "en_US": "Preview theme",
-  "pt_BR": "Tema do preview"
- },
- "Alterna o tema do preview entre Light e Dark (o chrome nativo segue o tema do Blender)": {
-  "en_US": "Switches the preview theme between Light and Dark (native chrome follows the Blender theme)",
-  "pt_BR": "Alterna o tema do preview entre Light e Dark (o chrome nativo segue o tema do Blender)"
- },
- "Light": {
-  "en_US": "Light",
-  "pt_BR": "Light"
- },
- "Dark": {
-  "en_US": "Dark",
-  "pt_BR": "Dark"
- },
- "Alternar": {
-  "en_US": "Toggle",
-  "pt_BR": "Alternar"
- },
- "Apenas Laterais": {
-  "en_US": "Sides only",
-  "pt_BR": "Apenas Laterais"
- },
- "Liga só as duas laterais (e desliga base/fundo), opcionalmente gerando o armário": {
-  "en_US": "Turns on only the two sides (and turns off base/back), optionally generating the cabinet",
-  "pt_BR": "Liga só as duas laterais (e desliga base/fundo), opcionalmente gerando o armário"
- },
- "Criar caixa só com laterais": {
-  "en_US": "Create carcass with sides only",
-  "pt_BR": "Criar caixa só com laterais"
- },
- "Abrir/Fechar tudo": {
-  "en_US": "Open/Close all",
-  "pt_BR": "Abrir/Fechar tudo"
- },
- "Abre todas as peças animáveis; se já estão abertas, fecha todas": {
-  "en_US": "Opens all animatable parts; if already open, closes them all",
-  "pt_BR": "Abre todas as peças animáveis; se já estão abertas, fecha todas"
- },
- "Nenhuma peça animável": {
-  "en_US": "No animatable part",
-  "pt_BR": "Nenhuma peça animável"
- },
- "Painel lateral": {
-  "en_US": "Side panel",
-  "pt_BR": "Painel lateral"
- },
- "Mostra/oculta o painel lateral da janela (restaurável pela tecla N)": {
-  "en_US": "Shows/hides the window side panel (restore with N)",
-  "pt_BR": "Mostra/oculta o painel lateral da janela (restaurável pela tecla N)"
- },
- "Medida do armário": {
-  "en_US": "Cabinet measurement",
-  "pt_BR": "Medida do armário"
- },
- "Popover de medida: altera largura/altura/profundidade do armário e regenera": {
-  "en_US": "Measurement popover: changes cabinet width/height/depth and regenerates",
-  "pt_BR": "Popover de medida: altera largura/altura/profundidade do armário e regenera"
- },
- "Duplicar peça": {
-  "en_US": "Duplicate part",
-  "pt_BR": "Duplicar peça"
- },
- "Duplica a(s) peça(s) selecionada(s) e grava a duplicata para sobreviver ao Gerar": {
-  "en_US": "Duplicates the selected part(s) and records the duplicate to survive Generate",
-  "pt_BR": "Duplica a(s) peça(s) selecionada(s) e grava a duplicata para sobreviver ao Gerar"
- },
- "Nenhuma peça selecionada": {
-  "en_US": "No part selected",
-  "pt_BR": "Nenhuma peça selecionada"
- },
- "Exportar armário em JSON": {
-  "en_US": "Export cabinet as JSON",
-  "pt_BR": "Exportar armário em JSON"
- },
- "Exporta spec, peças e cutlist do armário para JSON": {
-  "en_US": "Exports cabinet spec, parts and cutlist to JSON",
-  "pt_BR": "Exporta spec, peças e cutlist do armário para JSON"
- },
- "Armário exportado: {}": {
-  "en_US": "Cabinet exported: {}",
-  "pt_BR": "Armário exportado: {}"
- },
- "Peça do armário": {
-  "en_US": "Cabinet part",
-  "pt_BR": "Peça do armário"
- },
- "Contrato": {
-  "en_US": "Contract",
-  "pt_BR": "Contrato"
- },
- "Exportar JSON": {
-  "en_US": "Export JSON",
-  "pt_BR": "Exportar JSON"
- },
- "Aba: {}": {
-  "en_US": "Tab: {}",
-  "pt_BR": "Aba: {}"
- },
- "Medida": {
-  "en_US": "Measurement",
-  "pt_BR": "Medida"
- },
- "Abrir/Fechar Tudo": {
-  "en_US": "Open/Close all",
-  "pt_BR": "Abrir/Fechar Tudo"
- },
- "Exportar cutlist JSON": {
-  "en_US": "Export cutlist JSON",
-  "pt_BR": "Exportar cutlist JSON"
- },
- "{} erro(s) de geometria": {
-  "pt_BR": "{} erro(s) de geometria",
-  "en_US": "{} geometry error(s)"
- },
- "Converter com assistente na vista": {
-  "pt_BR": "Converter com assistente na vista",
-  "en_US": "Convert with the viewport assistant"
- },
- "Converter em armário (assistente)": {
-  "pt_BR": "Converter em armário (assistente)",
-  "en_US": "Convert to cabinet (assistant)"
- },
- "Converte peças soltas em armário v2 com um passo a passo desenhado na vista 3D": {
-  "pt_BR": "Converte peças soltas em armário v2 com um passo a passo desenhado na vista 3D",
-  "en_US": "Turns loose parts into a v2 cabinet with a step-by-step guide drawn in the 3D viewport"
- },
- "O assistente de conversão já está aberto": {
-  "pt_BR": "O assistente de conversão já está aberto",
-  "en_US": "The conversion assistant is already open"
- },
- "A conversão não aceitou as peças marcadas": {
-  "pt_BR": "A conversão não aceitou as peças marcadas",
-  "en_US": "The conversion did not accept the marked parts"
- },
- "Armário criado com {} peça(s)": {
-  "pt_BR": "Armário criado com {} peça(s)",
-  "en_US": "Cabinet created with {} part(s)"
- },
- "Conversão cancelada": {
-  "pt_BR": "Conversão cancelada",
-  "en_US": "Conversion cancelled"
- },
- "Nenhuma malha sob o cursor": {
-  "pt_BR": "Nenhuma malha sob o cursor",
-  "en_US": "No mesh under the cursor"
- },
- "Todas as peças já foram marcadas: Enter converte": {
-  "pt_BR": "Todas as peças já foram marcadas: Enter converte",
-  "en_US": "All parts are already marked: Enter converts"
- },
- "Abaixo": {
-  "en_US": "Below",
-  "pt_BR": "Abaixo"
- },
- "Acima": {
-  "en_US": "Above",
-  "pt_BR": "Acima"
- },
- "Aproximar": {
-  "en_US": "Zoom in",
-  "pt_BR": "Aproximar"
- },
- "Armário: cota até o vizinho": {
-  "en_US": "Cabinet: dimension to neighbour",
-  "pt_BR": "Armário: cota até o vizinho"
- },
- "Armário: remover peça da estrutura": {
-  "en_US": "Cabinet: remove structure part",
-  "pt_BR": "Armário: remover peça da estrutura"
- },
- "Cota aplicada: {} mm": {
-  "en_US": "Dimension applied: {} mm",
-  "pt_BR": "Cota aplicada: {} mm"
- },
- "Cota até o vizinho": {
-  "en_US": "Dimension to neighbour",
-  "pt_BR": "Cota até o vizinho"
- },
- "Distância (mm)": {
-  "en_US": "Distance (mm)",
-  "pt_BR": "Distância (mm)"
- },
- "Esquema": {
-  "en_US": "Schema",
-  "pt_BR": "Esquema"
- },
- "Estado completo do editor": {
-  "en_US": "Full editor state",
-  "pt_BR": "Estado completo do editor"
- },
- "Lado": {
-  "en_US": "Side",
-  "pt_BR": "Lado"
- },
- "Lado de cota desconhecido: {}": {
-  "en_US": "Unknown dimension side: {}",
-  "pt_BR": "Lado de cota desconhecido: {}"
- },
- "Mínimo de {} mm de cada lado": {
-  "en_US": "At least {} mm on each side",
-  "pt_BR": "Mínimo de {} mm de cada lado"
- },
- "Nenhuma divisória ou prateleira selecionada": {
-  "en_US": "No divider or shelf selected",
-  "pt_BR": "Nenhuma divisória ou prateleira selecionada"
- },
- "Peça não encontrada: {}": {
-  "en_US": "Part not found: {}",
-  "pt_BR": "Peça não encontrada: {}"
- },
- "Remove a divisória/prateleira selecionada pelo ID, sem tocar nas outras (RF-PY-06)": {
-  "en_US": "Removes the selected divider/shelf by ID, leaving the others untouched (RF-PY-06)",
-  "pt_BR": "Remove a divisória/prateleira selecionada pelo ID, sem tocar nas outras (RF-PY-06)"
- },
- "Remover peça da estrutura": {
-  "en_US": "Remove structure part",
-  "pt_BR": "Remover peça da estrutura"
- },
- "Selecione uma divisória ou prateleira no preview": {
-  "en_US": "Select a divider or shelf in the preview",
-  "pt_BR": "Selecione uma divisória ou prateleira no preview"
- },
- "Spec e cutlist": {
-  "en_US": "Spec and cutlist",
-  "pt_BR": "Spec e cutlist"
- },
- "Voltar ao encaixe": {
-  "en_US": "Back to fit",
-  "pt_BR": "Voltar ao encaixe"
- },
- "Vão de {} mm não comporta a margem de {} mm": {
-  "en_US": "A bay of {} mm cannot fit the {} mm margin",
-  "pt_BR": "Vão de {} mm não comporta a margem de {} mm"
- },
- "Zoom +": {
-  "en_US": "Zoom +",
-  "pt_BR": "Zoom +"
- },
- "Zoom da vista": {
-  "en_US": "View zoom",
-  "pt_BR": "Zoom da vista"
- },
- "Zoom e pan do preview: mais, menos e voltar ao encaixe (RF-PY-01..03)": {
-  "en_US": "Preview zoom and pan: in, out and back to fit (RF-PY-01..03)",
-  "pt_BR": "Zoom e pan do preview: mais, menos e voltar ao encaixe (RF-PY-01..03)"
- },
- "Zoom −": {
-  "en_US": "Zoom −",
-  "pt_BR": "Zoom −"
- },
- "↔ Cota esq./dir.": {
-  "en_US": "↔ Left/right dimension",
-  "pt_BR": "↔ Cota esq./dir."
- },
- "↕ Cota baixo/cima": {
-  "en_US": "↕ Bottom/top dimension",
-  "pt_BR": "↕ Cota baixo/cima"
  }
 }

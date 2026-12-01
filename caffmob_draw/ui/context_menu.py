@@ -48,18 +48,19 @@ def item_actions(context):
     return actions
 
 
-def _disponivel(idname):
-    """O operador existe **e** o `poll` dele aceita o contexto atual.
+def _registrado(idname):
+    """O operador está registrado neste Blender — a classe existe —, sem perguntar o `poll` dele.
 
     `hasattr(bpy.ops.caffmob, nome)` não serve de teste: a busca de operadores do `bpy.ops` é dinâmica e responde True
-    para qualquer nome, então um módulo não registrado derrubava o desenho do menu inteiro no `poll`. Foi o que
-    deixava o submenu "Converter em" sem as opções (028, itens 3 e 5).
+    para qualquer nome, então um módulo não registrado derrubava o desenho do menu inteiro no `poll` (028).
+
+    Perguntar o `poll` **durante o desenho** foi o defeito que ainda escondia o "Armário": dentro do popup do menu de
+    contexto o `context.area` é `None`, e o `poll` do assistente exigia área `VIEW_3D`, então o item nunca aparecia
+    (029). O item passa a aparecer sempre que a classe existe; quem não se aplica ao contexto da hora aparece
+    desabilitado, que é o próprio `poll` do operador decidindo no clique.
     """
-    try:
-        grupo, nome = idname.split('.', 1)
-        return bool(getattr(getattr(bpy.ops, grupo), nome).poll())
-    except (AttributeError, RuntimeError, ValueError, TypeError):
-        return False
+    grupo, nome = idname.split('.', 1)
+    return getattr(bpy.types, f"{grupo.upper()}_OT_{nome}", None) is not None
 
 
 def _legacy_menu_hidden(context, obj):
@@ -77,22 +78,23 @@ class BTM_MT_ConvertToMenu(bpy.types.Menu):
     O submenu lista as três conversões que valem para uma peça na viewport — **Gaveteiro**, **Armário** e **Chapa
     MDF**. Antes ele só mostrava o Gaveteiro para peça solta, porque o Armário dependia do `poll` de
     `armario_v2_gerar_do_modulo` (que exige módulo de biblioteca) e a Chapa não existia no menu: o usuário via um item
-    só e concluía que a conversão estava quebrada.
+    só e concluía que a conversão estava quebrada. Depois disso o `poll` do assistente do Armário (área `VIEW_3D`)
+    ainda era consultado no desenho, onde não há área, e o item continuava ausente (029).
     """
     bl_idname = "BTM_MT_ConvertToMenu"
     bl_label = "Converter em"
 
     def draw(self, context):
         layout = self.layout
-        if _disponivel("caffmob.convert_to_drawer"):
+        if _registrado("caffmob.convert_to_drawer"):
             layout.operator("caffmob.convert_to_drawer", text=tr("Gaveteiro"), icon='MESH_GRID')
-        if _disponivel("caffmob.armario_v2_converter_assistente"):
+        if _registrado("caffmob.armario_v2_converter_assistente"):
             layout.operator("caffmob.armario_v2_converter_assistente", text=tr("Armário (passo a passo)"),
                             icon='MESH_CUBE')
-        if _disponivel("caffmob.geometry_from_object"):
+        if _registrado("caffmob.geometry_from_object"):
             layout.operator("caffmob.geometry_from_object", text=tr("Chapa MDF"), icon='MESH_PLANE')
         # Módulo de biblioteca já convertível pelo motor novo: caminho direto, sem o passo a passo.
-        if _disponivel("caffmob.armario_v2_gerar_do_modulo"):
+        if _registrado("caffmob.armario_v2_gerar_do_modulo"):
             layout.separator()
             layout.operator("caffmob.armario_v2_gerar_do_modulo", text=tr("Armário (Construtor v2)"),
                             icon='FILE_REFRESH')

@@ -42,6 +42,27 @@ TITULO = "Converter em armário"
 _state = [None]               # {'passo': int, 'marcadas': [nomes], 'handler': handle}
 
 
+# Contexto ----------------------------------------------------------------------------------------------------------
+def _area_de_vista(context):
+    """Área `VIEW_3D` para o cartão: a do evento, ou a primeira da tela quando o modal nasce de um popup.
+
+    O menu de contexto desenha e executa em contexto sem área (`context.area is None`); sem esta busca o assistente
+    abria sem redesenhar a vista e o cartão só aparecia no próximo movimento do mouse (029).
+    """
+    area = getattr(context, 'area', None)
+    if area is not None and area.type == 'VIEW_3D':
+        return area
+    janela = getattr(context, 'window', None)
+    if janela is None:
+        janelas = getattr(getattr(context, 'window_manager', None), 'windows', ())
+        janela = janelas[0] if janelas else None
+    tela = getattr(janela, 'screen', None) if janela is not None else None
+    for candidata in getattr(tela, 'areas', ()) or ():
+        if candidata.type == 'VIEW_3D':
+            return candidata
+    return None
+
+
 # Estado -----------------------------------------------------------------------------------------------------------
 def marcadas():
     """Nomes das peças que o assistente marcou nesta sessão."""
@@ -79,7 +100,9 @@ def _cartao(context):
     altura = linhas * ALTURA_LINHA + 2 * ENCHIMENTO
     x_min, x_max, _y_min, y_max = get_visible_window_bounds(getattr(context, 'area', None))
     if x_max <= x_min or y_max <= 0:                 # sem área (ou desenho fora da vista): borda da região
-        regiao = context.region
+        regiao = getattr(context, 'region', None)
+        if regiao is None:                           # nem área nem região: não há onde ancorar o cartão
+            return None
         x_min, x_max, y_max = 0, regiao.width, regiao.height
     largura = min(LARGURA_CARTAO, max(120.0, x_max - x_min - 2 * MARGEM))
     return (x_min + MARGEM, y_max - MARGEM - altura, largura, altura)
@@ -94,6 +117,8 @@ def desenhar():
     if getattr(getattr(context, 'space_data', None), 'type', None) != 'VIEW_3D':
         return
     retangulo = _cartao(context)
+    if retangulo is None:
+        return
     sh = draw.begin()
     try:
         draw.rect(sh, retangulo, draw.COLORS['panel'])
@@ -134,11 +159,18 @@ class BTM_OT_ArmarioV2ConverterAssistente(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        if context.area is None or context.area.type != 'VIEW_3D':
+        """Só exige o modo objeto: o assistente se abre pelo menu de contexto, onde `context.area` é `None`.
+
+        Exigir `VIEW_3D` no `poll` era o que mantinha o item "Armário" fora do submenu "Converter em" (029); a vista
+        para desenhar o cartão é resolvida no `invoke`, por `_area_de_vista`.
+        """
+        if context.mode != 'OBJECT':
+            cls.poll_message_set(tr("Saia do modo de edição para converter em armário"))
             return False
-        return context.mode == 'OBJECT'
+        return True
 
     def invoke(self, context, event):
+        self._area = _area_de_vista(context)
         if _state[0] is not None:
             self.report({'WARNING'}, tr("O assistente de conversão já está aberto"))
             return {'CANCELLED'}
@@ -150,9 +182,13 @@ class BTM_OT_ArmarioV2ConverterAssistente(bpy.types.Operator):
         # Timer próprio (028, item 9): sem ele o modal só terminava no próximo evento da janela, e um estado já
         # encerrado por outra via deixava o operador pendurado na sessão.
         self._timer = context.window_manager.event_timer_add(0.25, window=context.window)
-        if context.area is not None:
-            context.area.tag_redraw()
+        self._redesenhar()
         return {'RUNNING_MODAL'}
+
+    def _redesenhar(self):
+        area = getattr(self, '_area', None) or _area_de_vista(bpy.context)
+        if area is not None:
+            area.tag_redraw()
 
     def _parar_timer(self, context):
         if self._timer is None:
@@ -183,7 +219,7 @@ class BTM_OT_ArmarioV2ConverterAssistente(bpy.types.Operator):
 
     def _pick(self, context, event):
         """Malha sob o cursor, pelo raio da vista."""
-        coord = (event.mouse_region_x, event.mouse_region_y)
+        coord = (getattr(event, 'mouse_region_x', 0), getattr(event, 'mouse_region_y', 0))
         try:
             origem = view3d_utils.region_2d_to_origin_3d(context.region, context.region_data, coord)
             direcao = view3d_utils.region_2d_to_vector_3d(context.region, context.region_data, coord)
@@ -205,8 +241,11 @@ class BTM_OT_ArmarioV2ConverterAssistente(bpy.types.Operator):
             context.area.tag_redraw()
 
     def _converter(self, context):
-        """Converte com o que está marcado e fecha; sem nenhuma peça marcada, não faz nada."""
+        """Converte com o que está marcado e fecha; sem nenhuma peça marcada, avisa e continua aberto."""
         nomes = marcadas()
+        if not nomes:
+            self.report({'WARNING'}, tr("Marque ao menos uma peça: clique nas peças do armário"))
+            return {'RUNNING_MODAL'}
         _state[0]['marcadas'] = []          # as marcas agora são do operador de conversão, não do assistente
         try:
             resultado = bpy.ops.caffmob.armario_v2_converter_pecas()
@@ -247,8 +286,7 @@ class BTM_OT_ArmarioV2ConverterAssistente(bpy.types.Operator):
             return self._converter(context)
         if event.type == 'SPACE' and event.value == 'PRESS':
             estado['passo'] += 1
-            if context.area is not None:
-                context.area.tag_redraw()
+            self._redesenhar()
             return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
             obj = self._pick(context, event)
@@ -258,8 +296,7 @@ class BTM_OT_ArmarioV2ConverterAssistente(bpy.types.Operator):
             papel = self._marcar(context, obj)
             if papel is None:
                 self.report({'INFO'}, tr("Todas as peças já foram marcadas: Enter converte"))
-            if context.area is not None:
-                context.area.tag_redraw()
+            self._redesenhar()
             return {'RUNNING_MODAL'}
         return {'PASS_THROUGH'}
 
