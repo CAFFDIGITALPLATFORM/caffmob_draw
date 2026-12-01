@@ -1,5 +1,103 @@
 # Changelog do CAFFMob Draw
 
+## 1.39.0 — 2026-12-01
+
+### Auditoria 028/029: conversões, desfazer, câmeras e a interação do editor de armário v2
+
+Rodada de auditoria conduzida na sessão real do Blender 5.2 (MCP, porta 9877) e coberta por ensaios headless.
+Cada item foi medido antes de ser corrigido — causa raiz registrada, não deduzida.
+
+- **Submenu "Converter em" completo no botão direito** (`ui/context_menu.py`): o menu listava só o Gaveteiro, porque o
+  item do Armário dependia do `poll` de um operador de módulo de biblioteca e a Chapa MDF não existia. Agora são
+  **Gaveteiro**, **Armário (passo a passo)**, **Chapa MDF**, **Armário (peça por peça)** e **Armário (Construtor v2)**.
+  O gate trocou de `poll` para **classe registrada** (`_registrado`): no popup do menu de contexto o `context.area` é
+  `None`, e consultar o `poll` do assistente ali (que exige área `VIEW_3D`) apagava o item inteiro. `hasattr(bpy.ops...)`
+  não serve de teste porque a busca de operadores do `bpy.ops` é dinâmica e responde True para qualquer nome.
+- **Assistente de conversão na própria vista 3D** (`armario_v2/wizard.py`, novo): "Converter em → Armário (passo a
+  passo)" abre um cartão no canto da viewport com o papel da vez, os seis papéis com ✓ nos já marcados e a dica dos
+  atalhos. Clique esquerdo marca a malha sob o cursor e avança, **Espaço** pula o papel (armário sem fundo ou sem porta
+  é válido), **Enter** converte chamando o mesmo operador da aba do painel e **Esc** cancela. O assistente só escreve a
+  marca de papel (`ponte.PROP_PAPEL`); a conversão continua no operador da ponte, que não gera peça nem move nada. Ao
+  sair por qualquer caminho, as marcas que ele pôs são limpas e o handler de desenho é removido.
+- **Desfazer da conversão devolve as peças** (`armario_v2/ponte.py`): as peças de origem voltavam ocultas e fora do
+  corte. Duas causas medidas: (1) o desfazer não devolve `btm_cut_exclude` nem as flags de visibilidade que a conversão
+  escreve; (2) o registro de "quem devolver" guardado numa propriedade da cena não sobrevive ao passo que o desfazer
+  desfaz — o handler encontrava a lista vazia. Agora a ocultação é pelo **olho** (`hide_set`, fora do desfazer), o estado
+  anterior fica no **módulo** (`_ORIGENS`), e o handler `undo_post` + a confirmação no tick seguinte (`_segunda_passada`,
+  repete até assentar) devolvem cada peça ao estado de antes. Medido na sessão real: desfazer devolve as 5 peças
+  visíveis, `btm_cut_exclude` limpo, registro esvaziado e a contagem de objetos de volta ao valor anterior.
+- **Câmera nova na coleção da casa** (`promob/cameras.py`): o add-on criava uma coleção `CAMERAS` paralela e a câmera
+  nova caía num grupo vazio, fora de onde a pessoa organiza (no projeto real, `07 | CAMERAS`). `_colecao_da_casa`
+  reaproveita a coleção de câmeras existente, `_camada` libera o caminho inteiro (coleção dentro de coleção excluída
+  também sumia) e o novo **"Mostrar na lista"** (`caffmob.camera_revelar`) age na coleção em que a câmera realmente vive
+  e usa `show_active` para abrir o Outliner até ela.
+- **Peça escolhida ↔ divisória** (`armario_v2/props.py`, `armario_v2/build.py`, `armario_v2/window.py`): o `uid` da
+  chapa na cena é estrutural (`raiz/PAPEL/índice`) e nunca casava com o `uid` da linha do armário — a cota respondia
+  "Selecione uma divisória" mesmo com a peça escolhida. A chapa agora carrega o `origem` (uid da divisão/prateleira que
+  a gerou) e o editor usa esse campo; para armários gerados antes dele, a ordem das chapas do mesmo papel faz o papel
+  da peça.
+- **Janela do editor: sessão órfã e navegação** (`armario_v2/window.py`, `armario_v2/ops_window.py`): fechar a janela
+  pelo botão do sistema não devolve evento ao modal, e a sessão ficava pendurada — abrir, fechar, clicar de novo e
+  nada acontecer. `janela_existe(context)` confere a área na cena e `descartar_sessao_morta` limpa a sessão órfã.
+  O estado de foco de aba e arraste passou a ser por execução, e a janela ganhou **zoom e pan por vista** (roda e botão
+  central, independentes entre frontal e corte lateral).
+- **Interação do mockup PySide6 portada** (`armario_v2/interacao.py`, novo; `armario_v2/panel_window.py`): snap de
+  10 mm, maior vão livre para inserir prateleira, distância até a peça vizinha e commit de cota com margem de 40 mm de
+  cada lado. Núcleo puro, importável sem `bpy`, coberto por `tests/test_interacao_armario.py`. A peça escolhida também
+  leva para a aba coerente com o papel dela (divisória → Divisões, porta → Portas).
+- **Payload v2 do armário** (`armario_v2/parity_core.py`): `payload_v2` escreve o schema do mockup
+  (`caff_mob_armario_v2`) em milímetros, com `dimensions_mm`, `vertical_dividers`, `shelves`, `drawer_banks`, `internos` e
+  portas. O `payload` antigo (`caffmob.armario.v1`) continua existindo para não quebrar quem já lê o cutlist.
+- **Painel lateral recomposto** (`armario_v2/panel.py`): o merge "pegou o remoto" e as linhas de **medidas**
+  (`{} × {} × {} mm`), **Peça escolhida** e **Vão ativo** sumiram do painel. Voltaram, junto com o ramo "sem armário na
+  cena", que passa a chamar `ponte.desenhar_conversao` de novo.
+- **Cotas por aresta no V-Ray Mesh Measure** (`mesh_measure/draw.py`, `mesh_measure/window.py`): as três medidas ficavam
+  num rótulo único no centro da caixa, sem dizer a que aresta cada número pertence e por cima da própria peça. Agora
+  cada medida fica sobre a sua aresta, deslocada para fora, e a parte escolhida (ou a sob o cursor) ganha destaque com
+  traços de extremidade. O snap da medida manual passou a ser **em duas passadas** (vértices da malha e, se nenhum
+  estiver perto, os cantos das partes soltas) com o raio **em pixels da tela** — o encaixe acompanha o zoom — e o Ctrl
+  mostra a prévia da extremidade que vai receber a medida.
+- **Medida digitada na seleção múltipla em um passo de Desfazer** (`ui/object_properties.py`): o campo abria
+  `caffmob.target_multi_apply` por um timer; o diálogo precisa de contexto de janela e o timer não tem, então a
+  exceção era engolida e **nada acontecia**. A aplicação é direta agora, num `undo_push` só ("Medida na seleção"). O
+  operador `caffmob.target_multi_apply` saiu do registro (`target/ops.py`): o transformador paralelo do add-on foi
+  descontinuado em favor do nativo (G/R/S).
+- **Seleção por componente sem travar** (`selection/component.py`, `selection/component_select.py`): clicar numa peça
+  de biblioteca não subia para o controlador (o `Empty` que segura os filhos) porque só as raízes com marca própria
+  contavam. `controller_root` reconhece o vazio controlador; e o handler do grafo **não mexe mais na seleção** —
+  ele só agenda um timer (`_aplicar`) de intervalo zero, porque mudar a seleção dentro de `depsgraph_update_post`
+  reavaliava o grafo no meio da própria avaliação, de onde vinham os travamentos.
+- **Chapa MDF a partir da malha** (`geometry_free/ops_create.py`, novo `caffmob.geometry_from_object`): converte a malha
+  selecionada em chapa do CAFFMob com MDF claro, no mesmo lugar, com a espessura no eixo mais fino; a malha de origem
+  fica, só oculta.
+
+### Provas
+
+Portão puro: **1695 testes, 0 erros, 6 falhas** — as mesmas 6 do baseline da 1.38.0 (5 da Biblioteca: categorias,
+cabeçalho e paleta; 1 de POSIX do Windows em `test_sessao_mobi.test_permissao_e_endereco`), reproduzidas em worktree
+do tag anterior, fora deste escopo. Portão Blender 5/5: `blender_mobi_operadores`, `blender_smoke`,
+`blender_078_openings_and_replace`, `blender_080_medidas_reais`, `blender_080_cotas`. Ensaios extras verdes (exit 0):
+`blender_021_mcp_e2e`, `blender_029_conversao_undo_smoke`, `blender_012_convert_smoke`, `blender_017_armario_smoke`,
+`blender_027_arestas_multiplos`, `blender_025_place`, `blender_cameras_colecao`, `blender_026_dobradica_lista_conversao_smoke`
+(30 OK), `blender_002_smoke`, `blender_010_openings_smoke`, `blender_011_drag_probe`, `blender_009_skp_smoke`,
+`blender_010_skp_tree_smoke`, `blender_065_cena_v2`, `blender_065_baixar_v2`. `check_api.py` sem API desconhecida e
+`test_i18n_coverage` 3/3.
+
+Três ensaios foram corrigidos **no teste**, sem tocar no pacote: `tests/test_conversao_menu.py` passou a devolver o
+`sys.modules` (o isolamento faltava e derrubava 154 testes da suíte), `tests/blender_026_dobradica_lista_conversao_smoke.py`
+ganhou o `separator()` no stub de layout e passou a conferir `hide_get()` (a ocultação pelo olho é a mudança
+intencional do desfazer), e `tests/blender_065_baixar_v2.py` consome a fila de timers (`drain()`) antes da resposta
+atrasada (o timer de normalização da seleção é legítimo desde a 028).
+
+`tests/blender_065_ida_e_volta.py` não roda fora do MOBI de ensaio: por contrato ele exige `CAFFMOB_BASE` em
+`127.0.0.1` e `--online-mode`, então fica de fora do portão nesta máquina.
+
+### Como a numeração foi calculada
+
+`1.38.0 + mudança de comportamento (submenu "Converter em" completo, desfazer da conversão, câmera na coleção da casa,
+editor com zoom/pan/cotas e interação do mockup) + recurso novo (Chapa MDF pela malha e assistente de conversão na
+viewport), sem quebra de formato = 1.39.0` (minor).
+
 ## 1.38.0 — 2026-11-29
 
 ### Auditoria do editor de armário v2: oito correções e duas decisões de contrato (#164 a #172)

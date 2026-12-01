@@ -26,6 +26,13 @@ def _dublar(nome, **atributos):
     return modulo
 
 
+# Nomes que este ensaio substitui no `sys.modules` só enquanto importa os módulos sob teste. Sem a devolução, os
+# dublês vazavam para o resto da suíte (imports de `i18n`, `selection` e `canvas2d` quebravam em OTHERs testes).
+_DUBLADOS = ('bpy', 'bpy_extras', 'caffmob_draw.data.i18n', 'caffmob_draw.ui.sidebar_vocab',
+             'caffmob_draw.selection.classify', 'caffmob_draw.selection', 'caffmob_draw.canvas2d.draw',
+             'caffmob_draw.canvas2d', 'caffmob_draw.hb_gpu_draw', 'caffmob_draw.armario_v2.ponte')
+
+
 class _Operador:
     @classmethod
     def poll(cls, context):
@@ -41,6 +48,9 @@ class _Menu:
 
 
 _tipos = types.SimpleNamespace(Operator=_Operador, Menu=_Menu)
+_bootstrap._stub('caffmob_draw.armario_v2', _bootstrap.PACKAGE / 'armario_v2')
+
+_ANTERIORES = {nome: sys.modules.get(nome) for nome in _DUBLADOS}
 _bpy = _dublar('bpy', types=_tipos)
 _bpy.props = types.SimpleNamespace()
 _dublar('bpy_extras', view3d_utils=types.SimpleNamespace())
@@ -53,10 +63,16 @@ _dublar('caffmob_draw.canvas2d.draw', begin=lambda: None, rect=lambda *a: None, 
 _dublar('caffmob_draw.canvas2d', draw=sys.modules['caffmob_draw.canvas2d.draw'])
 _dublar('caffmob_draw.hb_gpu_draw', get_visible_window_bounds=lambda area: (0, 800, 0, 600))
 _dublar('caffmob_draw.armario_v2.ponte', PROP_PAPEL='btm_papel_conversao')
-_bootstrap._stub('caffmob_draw.armario_v2', _bootstrap.PACKAGE / 'armario_v2')
 
 CONTEXTO_MENU = importlib.import_module('caffmob_draw.ui.context_menu')
 WIZARD = importlib.import_module('caffmob_draw.armario_v2.wizard')
+
+# Devolve o `sys.modules`: os módulos sob teste já guardaram os dublês nos próprios nomes, então seguem funcionando.
+for _nome, _modulo in _ANTERIORES.items():
+    if _modulo is None:
+        sys.modules.pop(_nome, None)
+    else:
+        sys.modules[_nome] = _modulo
 
 OPERADORES = ('CAFFMOB_OT_convert_to_drawer', 'CAFFMOB_OT_armario_v2_converter_assistente',
               'CAFFMOB_OT_geometry_from_object', 'CAFFMOB_OT_armario_v2_gerar_do_modulo')

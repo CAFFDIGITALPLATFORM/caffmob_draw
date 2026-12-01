@@ -243,6 +243,9 @@ def run_conversao(ctx):
             operadores.append(idname)
             return self
 
+        def separator(self):                    # 029: o submenu separa os itens com um separador
+            return self
+
     context_menu.BTM_MT_ConvertToMenu.draw(SimpleNamespace(layout=_Layout()), ctx)
     check("submenu Converter em oferece a conversão peça por peça",
           'caffmob.armario_v2_converter_pecas' in operadores, str(operadores))
@@ -271,8 +274,9 @@ def run_conversao(ctx):
           armario.lateral_esq_ativa and armario.lateral_dir_ativa and armario.base_inf_ativa
           and armario.base_sup_ativa and armario.porta_ativa and not armario.fundo_ativo)
     check("conversão não gera peça nenhuma", not pecas(root), f"{len(pecas(root))} peça(s)")
+    # 029: a ocultação é a do olho (`hide_set`), não a flag do dado, para o desfazer devolver as peças.
     check("originais ficam ocultas e fora do corte",
-          all(obj.hide_viewport and obj.btm_cut_exclude for obj in (esquerda, direita, base, topo, porta)))
+          all(obj.hide_get() and obj.btm_cut_exclude for obj in (esquerda, direita, base, topo, porta)))
     check("as marcas da conversão são limpas", not ponte.pecas_marcadas(ctx.scene))
 
     selecionar(root)

@@ -227,6 +227,10 @@ try:
         bpy.ops.caffmob.mobi_baixar_ambiente(ambiente_id=DOC['id'], schema=DOC['schema'])
         atrasado = pedidos[-1]['callback']
         bpy.ops.caffmob.mobi_cancelar()
+        # 028: a normalização da seleção por componente virou timer de intervalo zero, então depois de qualquer
+        # atualização do grafo pode sobrar um `_aplicar` pendente. Consumir antes da resposta atrasada: o que
+        # importa é que a resposta tardia não reagende nada.
+        drain()
         atrasado(200, copy.deepcopy(DOC), {'ETag':'"7"'})
         conferir(snapshot()==before and contagens()==counts and not queue, 'Resposta após Cancelar é ignorada')
         # Sucesso seguinte move o local para fora da coleção substituída.
