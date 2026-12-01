@@ -65,6 +65,7 @@ PROP_MARCADOS = 'btm_armario_marcados'  # nomes dos objetos que o Gerar ocultou 
 PROP_PAPEL = 'btm_conversao_papel'      # papel que a peça recebeu para a conversão peça por peça
 
 
+
 # Leitura -----------------------------------------------------------------------------------------------------------
 def modulo_da_selecao(context):
     """Raiz do módulo de biblioteca da seleção (subindo a hierarquia), ou `None`."""
@@ -271,7 +272,11 @@ def _caixa_mundo(obj):
 
 
 def _marcar_pecas(objetos):
-    """Oculta e marca o corte das peças de origem, sem apagar nada; devolve os nomes marcados (RN-02)."""
+    """Oculta e marca o corte das peças de origem, sem apagar nada; devolve os nomes marcados (RN-02).
+
+    A ocultação é a do olho (`hide_set`, por camada de vista), não `hide_viewport` (flag do dado): o desfazer
+    devolve as flags do dado e as peças voltavam ocultas, enquanto o olho não faz parte do desfazer (029).
+    """
     marcados = []
     for obj in objetos:
         if obj is None:
@@ -279,8 +284,138 @@ def _marcar_pecas(objetos):
         if not getattr(obj, 'btm_cut_exclude', False):
             obj.btm_cut_exclude = True
             marcados.append(obj.name)
-        obj.hide_viewport = True
+        try:
+            obj.hide_set(True)
+        except RuntimeError:           # objeto fora do view layer (coleção excluída): só resta a flag do dado
+            obj.hide_viewport = True
     return marcados
+
+
+# {nome da cena: {nome do objeto: [hide_viewport, hide_set]}} do que a conversão ocultou.
+# Fica no módulo, e não numa propriedade da cena: o desfazer apaga as propriedades escritas dentro do passo que ele
+# desfaz, então o handler não achava nada para devolver (medido na sessão real).
+_ORIGENS = {}
+
+
+def _registro(scene):
+    return _ORIGENS.setdefault(scene.name, {})
+
+
+def anotar_origens(scene, estados):
+    """Guarda o estado de visibilidade de antes de cada peça que a conversão vai ocultar."""
+    if not estados:
+        return
+    registro = _registro(scene)
+    for nome, estado in estados.items():
+        registro.setdefault(str(nome), [bool(estado[0]), bool(estado[1])])
+
+
+def _nomes_absorvidos(scene):
+    """Nomes ainda reivindicados por uma raiz de conversão viva (o desfazer leva a raiz junto)."""
+    nomes = set()
+    for obj in scene.objects:
+        bruto = obj.get(PROP_MARCADOS)
+        if not bruto:
+            continue
+        try:
+            nomes.update(json.loads(bruto))
+        except (TypeError, ValueError):
+            continue
+    return nomes
+
+
+def devolver_origens(scene, confirmar=False):
+    """Devolve a visibilidade das peças que uma conversão ocultou e cuja raiz não existe mais.
+
+    O desfazer do Blender devolve os objetos, mas **não** as flags que a conversão escreveu
+    (`btm_cut_exclude` continua ligado, medido na sessão real): as peças voltavam ocultas e fora do corte.
+    O registro fica no módulo (fora do desfazer), então o `undo_post` reconcilia: raiz viva mantém a conversão;
+    raiz sumida devolve as peças ao estado de antes.
+
+    `confirmar` manda tirar do registro o que foi devolvido. A primeira passada não confirma porque o desfazer
+    reaplica as flags logo depois do handler (medido na sessão real); quem confirma é a passada do tick seguinte.
+    Devolve os nomes devolvidos.
+    """
+    registro = _registro(scene)
+    if not registro:
+        return []
+    absorvidos = _nomes_absorvidos(scene)
+    devolvidas, restantes = [], {}
+    for nome, estado in registro.items():
+        obj = bpy.data.objects.get(nome)
+        if obj is None:
+            continue                        # a peça saiu da cena de verdade: não há o que devolver
+        if nome in absorvidos:
+            restantes[nome] = estado        # a raiz continua de pé: a conversão vale, nada a mexer
+            continue
+        escondido, olho = (list(estado) + [False, False])[:2]
+        obj.hide_viewport = bool(escondido)
+        try:
+            obj.hide_set(bool(olho))
+        except RuntimeError:
+            pass
+        obj.btm_cut_exclude = False
+        devolvidas.append(nome)
+        if not confirmar:
+            restantes[nome] = estado        # só a passada do tick seguinte tira do registro
+    if restantes:
+        _ORIGENS[scene.name] = restantes
+    else:
+        _ORIGENS.pop(scene.name, None)
+    return devolvidas
+
+
+def _ainda_pendentes(scene):
+    """Peças devolvidas que o desfazer reaplicou: continuam ocultas ou fora do corte sem raiz que as use."""
+    registro = _registro(scene)
+    if not registro:
+        return False
+    absorvidos = _nomes_absorvidos(scene)
+    for nome, estado in registro.items():
+        obj = bpy.data.objects.get(nome)
+        if obj is None or nome in absorvidos:
+            continue
+        escondido, olho = (list(estado) + [False, False])[:2]
+        if obj.hide_viewport != bool(escondido) or getattr(obj, 'btm_cut_exclude', False):
+            return True
+    return False
+
+
+def _segunda_passada(tentativa=0):
+    """Confirma a devolução depois que o desfazer terminou de reaplicar as flags.
+
+    O desfazer reaplica `hide_viewport`/`btm_cut_exclude` um instante depois do handler, então o tick reescreve o
+    estado de antes e **confere**: enquanto alguma peça continuar oculta ou fora do corte, o timer se repete.
+    """
+    pendentes = False
+    for scene in bpy.data.scenes:
+        try:
+            devolver_origens(scene)
+            pendentes = pendentes or _ainda_pendentes(scene)
+        except Exception as exc:            # o tick não pode derrubar nada
+            print('caffmob: falha ao devolver as peças da conversão:', exc)
+    if pendentes and tentativa < 10:
+        return 0.25                         # repete até o desfazer parar de reaplicar
+    for scene in bpy.data.scenes:
+        try:
+            devolver_origens(scene, confirmar=True)
+        except Exception as exc:
+            print('caffmob: falha ao confirmar as peças da conversão:', exc)
+    return None                             # não repetir o timer
+
+
+def ao_desfazer(*_args):
+    """Handler de `undo_post`: o desfazer não restaura as flags da conversão, então devolvemos aqui."""
+    for scene in bpy.data.scenes:
+        try:
+            devolver_origens(scene)
+        except Exception as exc:            # o handler nunca pode atrapalhar o desfazer
+            print('caffmob: falha ao devolver as peças da conversão:', exc)
+    try:
+        if not bpy.app.timers.is_registered(_segunda_passada):
+            bpy.app.timers.register(_segunda_passada, first_interval=0.1)
+    except (AttributeError, ValueError):
+        pass
 
 
 class BTM_OT_ArmarioV2SepararPecas(bpy.types.Operator):
@@ -420,7 +555,10 @@ class BTM_OT_ArmarioV2ConverterPecas(bpy.types.Operator):
         armario = raiz.btm_armario
         _gravar_spec(armario, spec)
         ops.semear_contrato(context.scene)
-        raiz[PROP_MARCADOS] = json.dumps(_marcar_pecas(papeis.values()))
+        antes = {obj.name: [bool(obj.hide_viewport), bool(obj.hide_get())] for obj in papeis.values()}
+        marcados = _marcar_pecas(papeis.values())
+        raiz[PROP_MARCADOS] = json.dumps(marcados)
+        anotar_origens(context.scene, antes)
         for obj in papeis.values():
             if PROP_PAPEL in obj:
                 del obj[PROP_PAPEL]
@@ -533,9 +671,19 @@ classes = (BTM_OT_ArmarioV2GerarDoModulo, BTM_OT_ArmarioV2RecriarDoModulo, BTM_O
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
+    if ao_desfazer not in bpy.app.handlers.undo_post:
+        bpy.app.handlers.undo_post.append(ao_desfazer)
 
 
 def unregister():
+    for handler in list(bpy.app.handlers.undo_post):
+        if handler == ao_desfazer:
+            bpy.app.handlers.undo_post.remove(handler)
+    try:
+        if bpy.app.timers.is_registered(_segunda_passada):
+            bpy.app.timers.unregister(_segunda_passada)
+    except (AttributeError, ValueError):
+        pass
     for cls in reversed(classes):
         if cls.is_registered:
             bpy.utils.unregister_class(cls)

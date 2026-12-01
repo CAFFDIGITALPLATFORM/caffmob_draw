@@ -162,6 +162,36 @@ try:
           and bpy.context.scene.camera.name == 'Vista dinâmica')
     check("as câmeras importadas foram para a coleção",
           all(c.name in colecoes_com(cameras.COLECAO)[0].objects for c in importadas))
+
+    # -- 8. a câmera nasce na coleção que a pessoa já usa (029, item do gerenciador de câmeras) ---------------------
+    # O projeto real tem as câmeras em "07 | CAMERAS"; o add-on criava uma "CAMERAS" paralela, vazia, e a câmera
+    # nova aparecia fora do grupo de sempre (ou nem aparecia, se a camada da coleção-mãe estivesse excluída).
+    limpar()
+    da_casa = bpy.data.collections.new("07 | CAMERAS")
+    bpy.context.scene.collection.children.link(da_casa)
+    dados = bpy.data.cameras.new("CAM.001")
+    existente = bpy.data.objects.new("CAM.001", dados)
+    da_casa.objects.link(existente)
+    bpy.ops.caffmob.camera_nova()
+    nova_da_casa = [c for c in cameras.todas(bpy.context.scene) if c != existente][0]
+    check("a câmera nova entra na coleção que a pessoa já usa",
+          [c.name for c in nova_da_casa.users_collection] == [da_casa.name],
+          [c.name for c in nova_da_casa.users_collection])
+    check("nenhuma coleção CAMERAS paralela é criada", not colecoes_com(cameras.COLECAO),
+          [c.name for c in bpy.data.collections])
+    camada = bpy.context.view_layer.layer_collection.children.get(da_casa.name)
+    check("a camada da coleção fica liberada na lista", camada is not None and not camada.exclude
+          and not camada.hide_viewport, camada and (camada.exclude, camada.hide_viewport))
+
+    camada = bpy.context.view_layer.layer_collection.children.get(da_casa.name)
+    camada.exclude = True
+    bpy.context.window_manager.btm_cameras.indice = cameras.todas(bpy.context.scene).index(nova_da_casa)
+    check("mostrar na lista executa", bpy.ops.caffmob.camera_revelar() == {'FINISHED'})
+    camada = bpy.context.view_layer.layer_collection.children.get(da_casa.name)
+    check("mostrar na lista libera a camada da própria câmera",
+          not camada.exclude and not camada.hide_viewport, (camada.exclude, camada.hide_viewport))
+    check("mostrar na lista deixa a câmera ativa", bpy.context.view_layer.objects.active == nova_da_casa,
+          bpy.context.view_layer.objects.active and bpy.context.view_layer.objects.active.name)
 except Exception:  # noqa: BLE001
     traceback.print_exc()
     FAIL.append("exceção")

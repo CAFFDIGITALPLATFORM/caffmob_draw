@@ -53,6 +53,25 @@ def _reorganizar(context, colecao, antiga):
         bpy.data.collections.remove(antiga)
 
 
+def _colecao_da_casa(context):
+    """Coleção onde as câmeras da pessoa já moram (ex.: "07 | CAMERAS"), se houver uma.
+
+    Criar uma coleção "CAMERAS" ao lado da que a pessoa organizou escondia a câmera nova num grupo vazio: no
+    Outliner dela a câmera aparecia fora do lugar de sempre (029, item do gerenciador de câmeras).
+    """
+    cena = context.scene
+    candidatas = []
+    for cam in todas(cena):
+        for col in cam.users_collection:
+            if col is cena.collection or col.name in (COLECAO_ANTIGA,):
+                continue
+            if any(palavra in col.name.casefold() for palavra in ('camera', 'câmera')):
+                candidatas.append(col)
+    if not candidatas:
+        return None
+    return max(candidatas, key=lambda c: sum(1 for o in c.objects if o.type == 'CAMERA'))
+
+
 def _colecao(context):
     colecao = bpy.data.collections.get(COLECAO)
     antiga = bpy.data.collections.get(COLECAO_ANTIGA)
@@ -60,7 +79,7 @@ def _colecao(context):
         antiga.name = COLECAO        # a coleção antiga é reaproveitada, não duplicada
         colecao = antiga
     if colecao is None:
-        colecao = bpy.data.collections.new(COLECAO)
+        colecao = _colecao_da_casa(context) or bpy.data.collections.new(COLECAO)
     if colecao.name not in context.scene.collection.children:
         context.scene.collection.children.link(colecao)
     if getattr(colecao, 'color_tag', 'NONE') == 'NONE':
@@ -81,25 +100,27 @@ def _camada(context, colecao):
     if view_layer is None:
         return None
 
-    def procurar(layer):
+    def procurar(layer, caminho=()):
         if layer.collection == colecao:
-            return layer
+            return caminho + (layer,)
         for filho in layer.children:
-            achado = procurar(filho)
+            achado = procurar(filho, caminho + (layer,))
             if achado is not None:
                 return achado
         return None
 
-    camada = procurar(view_layer.layer_collection)
-    if camada is None:
+    caminho = procurar(view_layer.layer_collection)
+    if caminho is None:
         try:
-            camada = view_layer.layer_collection.children[colecao.name]
+            caminho = (view_layer.layer_collection, view_layer.layer_collection.children[colecao.name])
         except (KeyError, AttributeError, TypeError):
             return None
-    camada.exclude = False
-    camada.hide_viewport = False
+    # O caminho inteiro é liberado: coleção dentro de coleção excluída também sumia da lista.
+    for camada in caminho:
+        camada.exclude = False
+        camada.hide_viewport = False
     colecao.hide_viewport = False
-    return camada
+    return caminho[-1]
 
 
 def _apontar(cam, alvo):
@@ -384,7 +405,9 @@ class CAFFMOB_OT_camera_revelar(bpy.types.Operator):
         cam = ativa(context)
         if cam is None:
             return {'CANCELLED'}
-        _camada(context, _colecao(context))
+        # A camada da coleção em que a câmera realmente vive, não a do add-on: era essa a coleção que ficava
+        # liberada enquanto a câmera morava em outra.
+        _camada(context, next(iter(cam.users_collection), None) or _colecao(context))
         cam.hide_set(False)
         cam.hide_viewport = False
         cam.hide_select = False

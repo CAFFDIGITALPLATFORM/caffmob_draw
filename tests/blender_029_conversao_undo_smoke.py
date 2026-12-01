@@ -9,7 +9,9 @@ usuário em produção — aqui a cena é descartável.
 1. cinco chapas de 600 × 500 × 800 mm marcadas com os papéis;
 2. `Converter em armário` cria a raiz com as medidas da caixa envolvente;
 3. as peças de origem continuam na cena, ocultas e fora do corte, sem cópia nenhuma;
-4. o operador declara `UNDO` (o desfazer em si é provado na sessão real: em `--background` o Blender recusa).
+4. o operador declara `UNDO` (o desfazer em si é provado na sessão real: em `--background` o Blender recusa);
+5. o desfazer leva a raiz mas não devolve as flags da conversão (medido na sessão real), então o handler
+   `undo_post` devolve as peças: aqui ele é chamado com a raiz removida, como o desfazer faria.
 """
 
 import sys
@@ -81,10 +83,37 @@ def executar():
         check('raiz sem chapas geradas ainda', not raiz.btm_armario.gerado)
     check('sem duplicata de peça', len(bpy.data.objects) == antes + 1, '%d -> %d' % (antes, len(bpy.data.objects)))
     check('origens preservadas', all(o.name in bpy.data.objects for o in pecas.values()))
-    check('origens ocultas e fora do corte', all(o.hide_viewport and o.btm_cut_exclude for o in pecas.values()))
+    check('origens ocultas e fora do corte', all(o.hide_get() and o.btm_cut_exclude for o in pecas.values()),
+          str([(o.name, o.hide_get(), o.btm_cut_exclude) for o in pecas.values()]))
 
     check('operador guarda passo de desfazer', 'UNDO' in ponte.BTM_OT_ArmarioV2ConverterPecas.bl_options,
           str(ponte.BTM_OT_ArmarioV2ConverterPecas.bl_options))
+    check('handler de desfazer registrado', ponte.ao_desfazer in bpy.app.handlers.undo_post)
+
+    # Devolver as peças (029): o desfazer do Blender devolve os objetos e apaga a raiz, mas mantém `hide_viewport`
+    # e `btm_cut_exclude` ligados — as peças voltavam ocultas. O registro na cena sobrevive ao desfazer.
+    nomes = sorted(o.name for o in pecas.values())
+    registro = dict(ponte._registro(cena))
+    check('registro das origens guardado', sorted(registro) == nomes, str(registro))
+    check('registro guarda o estado de antes de cada peça',
+          all(list(estado) == [False, False] for estado in registro.values()), str(registro))
+    check('com a raiz viva nada é devolvido',
+          ponte.devolver_origens(cena) == [] and all(o.hide_get() for o in pecas.values()))
+    if raiz is not None:
+        bpy.data.objects.remove(raiz, do_unlink=True)      # é o que o desfazer faz com a raiz
+    ponte.ao_desfazer()                                    # o mesmo handler que roda no desfazer de verdade
+    # O desfazer real reaplica `hide_viewport` e `btm_cut_exclude` depois do handler (medido na sessão): imitamos
+    # isso aqui antes do tick que confirma, senão o ensaio passaria por um caminho que não acontece.
+    for objeto in pecas.values():
+        objeto.hide_set(True)
+        objeto.btm_cut_exclude = True
+    ponte._segunda_passada()                               # tick seguinte: devolve de vez e confirma
+    check('desfazer devolve as peças visíveis',
+          all((not o.hide_viewport) and (not o.hide_get()) for o in pecas.values()),
+          str([(o.name, o.hide_viewport, o.hide_get()) for o in pecas.values()]))
+    check('desfazer limpa o corte das peças', all(not o.btm_cut_exclude for o in pecas.values()))
+    check('registro esvaziado depois de devolver', not ponte._registro(cena), str(ponte._registro(cena)))
+    check('peças continuam na cena', sorted(o.name for o in cena.objects if o.type == 'MESH') == nomes)
     # O desfazer de verdade não roda em `--background`: sem janela, `bpy.ops.ed.undo` recusa o contexto ("Undo
     # disabled at startup in background-mode"). Ele é provado na sessão real, com um passo empilhado antes.
 

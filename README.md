@@ -41,6 +41,40 @@ UI labels are in Portuguese, as they appear in Blender.
   - **Atualizar revestimento** updates only the affected pieces, and manually edited pieces are kept;
   - a deleted host wall leaves a broken link with an offer to reassociate.
 
+## Estado da auditoria 029 (conversão em armário e gerenciador de câmeras)
+
+Registro para o próximo agente. Tudo abaixo foi medido na sessão real do Blender 5.2 via MCP (porta 9877) e coberto
+por ensaios headless.
+
+**Fechado nesta rodada**
+
+- **Desfazer da conversão** (`caffmob.armario_v2_converter_pecas`): as peças de origem voltavam ocultas e fora do
+  corte. Duas causas medidas, não deduzidas:
+  1. o desfazer do Blender não devolve `btm_cut_exclude` nem as flags de visibilidade que a conversão escreve;
+  2. o registro de "quem devolver" guardado numa propriedade da cena **não sobrevive** ao passo que o desfazer
+     desfaz — o handler encontrava a lista vazia.
+  Correção em `caffmob_draw/armario_v2/ponte.py`: ocultação pelo olho (`hide_set`, fora do desfazer), registro do
+  estado anterior no **módulo** (`_ORIGENS`, fora do desfazer), handler `undo_post` + confirmacão num tick
+  (`_segunda_passada`, repete até assentar) que devolve cada peça ao estado de antes da conversão.
+- **Gerenciador de câmeras**: o add-on criava uma coleção `CAMERAS` paralela e a câmera nova caía nela, fora do grupo
+  que a pessoa organiza (o projeto real usa `07 | CAMERAS`). Agora `_colecao_da_casa` reaproveita a coleção de
+  câmeras existente, `_camada` libera o caminho inteiro (coleção dentro de coleção excluída também sumia) e
+  **Mostrar na lista** age na coleção em que a câmera realmente vive.
+
+**Provado por execução** (números da sessão real): desfazer devolve as 5 peças visíveis, `btm_cut_exclude` limpo,
+registro esvaziado, contagem de objetos de volta a 2446; câmera nova `CAM 0015` nasceu em `07 | CAMERAS` sem criar
+coleção paralela, camada `Scene Collection → 07 | CAMERAS` com `exclude=False`.
+
+**Ensaios**: `tests/blender_029_conversao_undo_smoke.py` (desfazer, medidas da caixa envolvente, peças sem duplicata),
+`tests/test_conversao_spec.py` (matemática da spec, inclusive peças descentralizadas),
+`tests/blender_cameras_colecao.py` (seção 8: coleção da casa, camada liberada, Mostrar na lista).
+
+**Ainda aberto da auditoria** (itens da missão não tocados nesta rodada): janela do editor v2 abrindo uma vez só;
+submenu "Converter em" em popup (regressão coberta em `tests/test_conversao_menu.py`, falta o clique humano);
+componentes legados travando a seleção por componente; editor de transformação nativo × sessão do add-on; snap e
+medidas por aresta no editor VRAY. O armário "Armário v2" do arquivo do usuário segue como foi encontrado
+(largura 1000 mm, 0 divisões) — não restaurar sem pedido.
+
 ## Blender API Knowledge Base (RAG)
 
 `docs/rag/` contains the full Blender 5.2 Python API reference as searchable Markdown plus curated, project-specific
