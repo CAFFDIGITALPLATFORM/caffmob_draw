@@ -285,17 +285,55 @@ def aplicar_pan(s, x0, y0, x1, y1, region):
         area.tag_redraw()
 
 
+def _indice_da_peca(parte):
+    """Índice da chapa na ordem de criação (`raiz/PAPEL/índice`), ou None quando o uid não segue esse formato."""
+    try:
+        return int(str(parte.uid).rsplit('/', 1)[-1])
+    except (TypeError, ValueError):
+        return None
+
+
 def uid_selecionado(s):
-    """uid da peça da estrutura (divisória/prateleira) escolhida no preview; vazio quando não há."""
+    """uid da divisória/prateleira do armário correspondente à peça escolhida no preview, ou ''.
+
+    O `uid` da chapa na cena é estrutural (`raiz/PAPEL/índice`) e nunca casa com o `uid` da linha do armário — foi
+    o defeito que fazia a cota responder "Selecione uma divisória" com a peça escolhida. A ligação certa é o campo
+    `origem` (029); para armários gerados antes dele, a ordem das chapas do mesmo papel: o Gerar percorre as divisões
+    na ordem em que estão gravadas no armário.
+    """
     if s is None or s.armario_root is None:
         return ''
     nomes = {item.get('nome') for item in (s.selecionados or ()) if item.get('nome')}
     if not nomes:
         return ''
-    for filho in s.armario_root.children:
+    armario = s.armario_root.btm_armario
+    uids = {item.uid for item in armario.divisoes}
+    partes = [filho for filho in s.armario_root.children if filho.name in nomes]
+    for filho in partes:
         parte = getattr(filho, 'btm_armario_parte', None)
-        if parte is not None and filho.name in nomes and parte.uid:
+        if parte is None:
+            continue
+        if getattr(parte, 'origem', '') in uids:
+            return parte.origem
+        if parte.uid in uids:
             return parte.uid
+    for filho in partes:
+        parte = getattr(filho, 'btm_armario_parte', None)
+        if parte is None or parte.papel not in ('DIVISORIA', 'PRATELEIRA'):
+            continue
+        eixo = 'VERTICAL' if parte.papel == 'DIVISORIA' else 'HORIZONTAL'
+        indice = _indice_da_peca(parte)
+        if indice is None:
+            continue
+        familia = sorted(f for f in s.armario_root.children
+                         if getattr(f, 'btm_armario_parte', None) is not None
+                         and f.btm_armario_parte.papel == parte.papel
+                         and _indice_da_peca(f.btm_armario_parte) is not None)
+        ordem = [f for f in familia if _indice_da_peca(f.btm_armario_parte) <= indice]
+        divisoes = [d for d in armario.divisoes if d.eixo == eixo]
+        posicao = max(0, len(ordem) - 1)
+        if posicao < len(divisoes):
+            return divisoes[posicao].uid
     return ''
 
 

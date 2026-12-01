@@ -75,10 +75,15 @@ ACABAMENTOS = {
 
 
 def _peca(papel, nome, box, espessura, *, veio='NONE', fitas=SEM_FITA, material='CHAPA',
-          movel=False, curso=0.0, eixo='Y'):
+          movel=False, curso=0.0, eixo='Y', origem_uid=''):
+    """Uma chapa em mm. `origem_uid` é o `uid` da divisão/prateleira do armário que a gerou (029).
+
+    O `uid` da peça na cena é estrutural (`raiz/PAPEL/índice`) e não serve para achar a linha do armário que a
+    editou; a origem vai num campo próprio, para o editor ligar a peça clicada à divisória certa.
+    """
     return {'papel': papel, 'componente': COMPONENTES.get(papel, 'ESP'), 'nome': nome, 'box': box,
             'espessura': espessura, 'veio': veio, 'fitas': fitas, 'material': material,
-            'movel': movel, 'curso': curso, 'eixo': eixo}
+            'movel': movel, 'curso': curso, 'eixo': eixo, 'origem_uid': origem_uid}
 
 
 def _caixa(x0, x1, y0, y1, z0, z1):
@@ -166,13 +171,13 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             itens.append(_peca('DIVISORIA', "Divisória" if divisao.tipo != vaos_mod.ESPACADOR else "Distanciador",
                                _caixa(px, px + divisao.espessura, py0, py1,
                                       z_interno0 + reg_z, z_interno0 + reg_z + reg_altura),
-                               divisao.espessura, veio='VERTICAL', fitas=FITA_FRENTE))
+                               divisao.espessura, veio='VERTICAL', fitas=FITA_FRENTE, origem_uid=divisao.uid))
         else:
             pz = z_interno0 + reg_z + divisao.posicao
             itens.append(_peca('PRATELEIRA', "Prateleira",
                                _caixa(x_interno0 + reg_x, x_interno0 + reg_x + reg_largura, py0, py1,
                                       pz, pz + divisao.espessura),
-                               divisao.espessura, veio='HORIZONTAL', fitas=FITA_FRENTE))
+                               divisao.espessura, veio='HORIZONTAL', fitas=FITA_FRENTE, origem_uid=divisao.uid))
 
     # Internos: prateleira na altura escolhida dentro do vão (RN-13).
     for interno in lista_internos:
@@ -673,6 +678,7 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             parte.veio = dados.get('veio') or 'NONE'
             parte.fita_l1, parte.fita_l2, parte.fita_w1, parte.fita_w2 = dados.get('fitas') or SEM_FITA
             parte.uid = uid
+            parte.origem = dados.get('origem_uid') or ''
             parte.movel = dados['movel']
             parte.curso_mm = dados['curso']
             parte.eixo = dados['eixo']

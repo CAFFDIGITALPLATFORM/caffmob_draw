@@ -298,6 +298,9 @@ class BTM_PG_ArmarioParte(bpy.types.PropertyGroup):
     fita_w1: bpy.props.BoolProperty(default=False)  # type: ignore
     fita_w2: bpy.props.BoolProperty(default=False)  # type: ignore
     uid: bpy.props.StringProperty()  # type: ignore
+    # (029) `uid` da divisão/prateleira do armário que gerou esta peça; o `uid` acima é estrutural
+    # (raiz/PAPEL/índice) e não identifica a linha de onde a chapa veio.
+    origem: bpy.props.StringProperty()  # type: ignore
     movel: bpy.props.BoolProperty(default=False)  # type: ignore
     curso_mm: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
     eixo: bpy.props.EnumProperty(items=AXIS_ITEMS, default='Y')  # type: ignore
