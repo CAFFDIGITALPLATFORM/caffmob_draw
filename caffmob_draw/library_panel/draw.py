@@ -154,15 +154,18 @@ def label_rect(context, area, nav_right):
 
 
 def max_rect(context, area, state=None):
-    """Retângulo do MAX já limitado à região visível e fora do HUD (sem gravar no estado)."""
+    """Retângulo do MAX: quando ainda não foi ajustado, abre no tamanho inicial dentro do maior espaço livre (fora
+    do HUD); senão usa o gravado, sempre limitado à região visível e fora do HUD (sem gravar no estado)."""
     state = state or context.window_manager.btm_library
     scale = _scale(context)
     x_min, x_max, y_min, y_max = get_visible_window_bounds(area)
     bounds = (x_min, y_min, x_max - x_min, y_max - y_min)
+    hud = hud_rects(context, area)
     rect = tuple(state.rect)
     if rect[2] <= 0 or rect[3] <= 0:
-        rect = grid_core.initial_rect(bounds, scale)
-    return grid_core.clamp_rect(rect, bounds, hud_rects(context, area), scale)
+        livre = grid_core.free_rect(bounds, hud, scale)
+        rect = grid_core.initial_rect(livre, scale) if livre else grid_core.initial_rect(bounds, scale)
+    return grid_core.clamp_rect(rect, bounds, hud, scale)
 
 
 def _account():

@@ -7,7 +7,9 @@ medidas são em pixels de escala 1 e multiplicadas pela escala da interface (`sc
 - Três estados (`next_mode`): MIN (só o rótulo), OPEN (coluna de categorias) e MAX (retângulo com a grade). Fixo, o
   MAX não fecha com clique fora nem com Esc.
 - O retângulo fica dentro da região visível e fora dos retângulos proibidos (HUD, navegação, avisos), movendo-se
-  para o lado livre mais próximo ou encolhendo até o mínimo (`clamp_rect`).
+  para o lado livre mais próximo ou encolhendo até o mínimo (`clamp_rect`). O estado zerado do MAX escolhe o maior
+  retângulo livre (`free_rect`) e abre nele no tamanho inicial: maximizar não cobre os botões nem perde a folga do
+  arraste (T032).
 - A grade preenche colunas pela largura, rola pela altura do conteúdo e devolve só as células visíveis.
 """
 
@@ -88,6 +90,68 @@ def clamp_rect(rect, bounds, forbidden, scale):
         if best is not None:
             return best[1]
     return rect                              # sem lugar livre: fica onde dá (região menor que o HUD)
+
+
+def _subtrair(intervalos, inicio, fim):
+    """Intervalos de `intervalos` sem a faixa `[inicio, fim]`."""
+    livres = []
+    for y0, y1 in intervalos:
+        if fim <= y0 or inicio >= y1:
+            livres.append((y0, y1))
+            continue
+        if inicio > y0:
+            livres.append((y0, inicio))
+        if fim < y1:
+            livres.append((fim, y1))
+    return livres
+
+
+def free_rect(bounds, forbidden, scale):
+    """Maior retângulo livre dentro de `bounds`, fora de `forbidden`, ou None se nada couber no mínimo.
+
+    O MAX usa este retângulo como área para abrir o painel sem cobrir o HUD (T032). As bordas do resultado encostam
+    em `bounds` ou na borda de um retângulo proibido; por isso bastam as colunas dessas bordas: para cada par, os
+    obstáculos que atravessam a faixa definem as alturas livres.
+    """
+    s = float(scale)
+    bx, by, bw, bh = (float(valor) for valor in bounds)
+    margem = MARGIN * s
+    x0, y0 = bx + margem, by + margem
+    x1, y1 = bx + bw - margem, by + bh - margem
+    min_w, min_h = MIN_W * s, MIN_H * s
+    if x1 - x0 < min_w or y1 - y0 < min_h:       # região pequena: usa a área inteira e deixa o mínimo para o clamp
+        x0, y0, x1, y1 = bx, by, bx + bw, by + bh
+    if x1 - x0 <= 0 or y1 - y0 <= 0:
+        return None
+    gap = GAP * s
+    blocos = []
+    for fx, fy, fw, fh in forbidden:
+        if float(fw) <= 0.0 or float(fh) <= 0.0:
+            continue
+        ax0, ay0 = max(float(fx) - gap, x0), max(float(fy) - gap, y0)
+        ax1, ay1 = min(float(fx) + float(fw) + gap, x1), min(float(fy) + float(fh) + gap, y1)
+        if ax1 - ax0 > 1e-9 and ay1 - ay0 > 1e-9:
+            blocos.append((ax0, ay0, ax1, ay1))
+    colunas = sorted({x0, x1} | {b[0] for b in blocos} | {b[2] for b in blocos})
+    melhor = None
+    for indice, esquerda in enumerate(colunas):
+        for direita in colunas[indice + 1:]:
+            largura = direita - esquerda
+            if largura < min_w - 1e-9:
+                continue
+            livres = [(y0, y1)]
+            for ax0, ay0, ax1, ay1 in blocos:
+                if ax1 > esquerda + 1e-9 and ax0 < direita - 1e-9:
+                    livres = _subtrair(livres, ay0, ay1)
+                    if not livres:
+                        break
+            for baixo, cima in livres:
+                altura = cima - baixo
+                if altura < min_h - 1e-9:
+                    continue
+                if melhor is None or largura * altura > melhor[2] * melhor[3]:
+                    melhor = (esquerda, baixo, largura, altura)
+    return melhor
 
 
 def initial_rect(bounds, scale):

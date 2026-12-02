@@ -7,9 +7,11 @@ continua).
 - MIN e OPEN (012): o rótulo abre e fecha a coluna; o botão de maximizar abre o retângulo (feature 014).
 - MAX (feature 014, RN-09): botões fechar, minimizar e fixar; arrastar o cabeçalho move e arrastar a borda
   redimensiona (o clique vira um modal curto até soltar o botão); a roda rola a grade; abas, fabricantes e coleções
-  filtram; a célula seleciona e, arrastada, entra no arraste (T032). Fixo, um clique fora segue para a cena sem
+  filtram; a célula seleciona e, arrastada, entra no arraste. Fixo, um clique fora segue para a cena sem
   fechar; solto, fecha como hoje. Esc fecha o retângulo solto.
 - O retângulo gravado em `btm_library.rect` passa por `grid_core.clamp_rect` com as áreas ocupadas do HUD (T029).
+  Zerado, o MAX escolhe o maior espaço livre da região (`grid_core.free_rect`) e abre nele no tamanho inicial, sem
+  cobrir os botões e com folga para arrastar (T032).
 """
 
 import bpy  # type: ignore
@@ -74,6 +76,7 @@ def dispatch(context, key):
         return
     if key == 'MAXIMIZE':
         state.mode = 'MAX'
+        state.rect = (0.0, 0.0, 0.0, 0.0)      # o MAX escolhe a maior área livre, fora do HUD (T032)
         return
     state.open = False
     if key == layout_core.CREATE_CABINET:

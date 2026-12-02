@@ -31,6 +31,22 @@
   "en_US": "The builder window is already open",
   "pt_BR": "A janela do construtor já está aberta"
  },
+ "A peça girada não cabe no vão de destino": {
+  "en_US": "The rotated part does not fit in the target bay",
+  "pt_BR": "A peça girada não cabe no vão de destino"
+ },
+ "A peça já está encostada: não há folga para fechar": {
+  "en_US": "The part is already touching: there is no gap left to close",
+  "pt_BR": "A peça já está encostada: não há folga para fechar"
+ },
+ "A peça não cabe no vão: {} mm disponíveis": {
+  "en_US": "The part does not fit in the bay: {} mm available",
+  "pt_BR": "A peça não cabe no vão: {} mm disponíveis"
+ },
+ "A peça tem subdivisões dependentes: remova-as antes de girar": {
+  "en_US": "The part has dependent subdivisions: remove them before rotating",
+  "pt_BR": "A peça tem subdivisões dependentes: remova-as antes de girar"
+ },
  "Aba do construtor": {
   "en_US": "Constructor tab",
   "pt_BR": "Aba do construtor"
@@ -42,6 +58,10 @@
  "Abaixo": {
   "en_US": "Below",
   "pt_BR": "Abaixo"
+ },
+ "Abaixo da espessura mínima de {} mm": {
+  "en_US": "Below the minimum thickness of {} mm",
+  "pt_BR": "Abaixo da espessura mínima de {} mm"
  },
  "Abre a janela própria do construtor de armário v2": {
   "en_US": "Opens the cabinet v2 builder window",
@@ -207,9 +227,17 @@
   "en_US": "Cabinet: duplicate part",
   "pt_BR": "Armário: duplicar peça"
  },
+ "Armário: editar peça": {
+  "en_US": "Cabinet: edit part",
+  "pt_BR": "Armário: editar peça"
+ },
  "Armário: edição em lote": {
   "en_US": "Cabinet: batch edit",
   "pt_BR": "Armário: edição em lote"
+ },
+ "Armário: fixar largura": {
+  "en_US": "Cabinet: fix width",
+  "pt_BR": "Armário: fixar largura"
  },
  "Armário: posicionar": {
   "en_US": "Cabinet: place",
@@ -222,6 +250,10 @@
  "Armário: remover peça da estrutura": {
   "en_US": "Cabinet: remove structure part",
   "pt_BR": "Armário: remover peça da estrutura"
+ },
+ "Armário: rotacionar peça": {
+  "en_US": "Cabinet: rotate part",
+  "pt_BR": "Armário: rotacionar peça"
  },
  "Armário: {}": {
   "en_US": "Cabinet: {}",
@@ -398,6 +430,14 @@
  "Corte Lateral": {
   "en_US": "Side cut",
   "pt_BR": "Corte Lateral"
+ },
+ "Corte direito": {
+  "en_US": "Right section",
+  "pt_BR": "Corte direito"
+ },
+ "Corte esquerdo": {
+  "en_US": "Left section",
+  "pt_BR": "Corte esquerdo"
  },
  "Cota aplicada: {} mm": {
   "en_US": "Dimension applied: {} mm",
@@ -599,6 +639,14 @@
   "en_US": "Export cutlist JSON",
   "pt_BR": "Exportar cutlist JSON"
  },
+ "Fecha a folga até a lateral ou a peça vizinha, sem mudar a espessura da divisória (RN-09)": {
+  "en_US": "Closes the gap up to the side or the neighbour part, without changing the divider thickness (RN-09)",
+  "pt_BR": "Fecha a folga até a lateral ou a peça vizinha, sem mudar a espessura da divisória (RN-09)"
+ },
+ "Fixar largura": {
+  "en_US": "Fix width",
+  "pt_BR": "Fixar largura"
+ },
  "Fixação": {
   "en_US": "Fixation",
   "pt_BR": "Fixação"
@@ -618,6 +666,10 @@
  "Frente da gaveta": {
   "en_US": "Drawer front",
   "pt_BR": "Frente da gaveta"
+ },
+ "Frontal e corte direito": {
+  "en_US": "Front and right section",
+  "pt_BR": "Frontal e corte direito"
  },
  "Frontal e corte lateral": {
   "en_US": "Front and side cut",
@@ -699,6 +751,10 @@
   "en_US": "Generate cut plan",
   "pt_BR": "Gerar plano de corte"
  },
+ "Gira a peça 90°, trocando o papel entre prateleira e divisória (RN-07)": {
+  "en_US": "Rotates the part 90°, swapping the role between shelf and divider (RN-07)",
+  "pt_BR": "Gira a peça 90°, trocando o papel entre prateleira e divisória (RN-07)"
+ },
  "Grava um passo de desfazer e fixa o estado atual como ponto de retorno, sem fechar": {
   "en_US": "Pushes an undo step and sets the current state as the return point, without closing",
   "pt_BR": "Grava um passo de desfazer e fixa o estado atual como ponto de retorno, sem fechar"
@@ -746,6 +802,10 @@
  "Interação da janela do construtor: timer, seleção, ESC e fechamento": {
   "en_US": "Builder window interaction: timer, selection, ESC and closing",
   "pt_BR": "Interação da janela do construtor: timer, seleção, ESC e fechamento"
+ },
+ "Interação da janela: timer do toque longo, seleção, menu de 4 s, edição pelo núcleo, ESC e fechamento": {
+  "en_US": "Window interaction: long-press timer, selection, 4 s menu, core editing, ESC and close",
+  "pt_BR": "Interação da janela: timer do toque longo, seleção, menu de 4 s, edição pelo núcleo, ESC e fechamento"
  },
  "Interno a inserir": {
   "en_US": "Interior to insert",
@@ -803,6 +863,18 @@
   "en_US": "Turns on or off the box panel pointed at in the viewport switches",
   "pt_BR": "Liga ou desliga a chapa da caixa apontada nos alternadores da vista 3D"
  },
+ "Liga ou desliga a planta": {
+  "en_US": "Turns the floor plan on or off",
+  "pt_BR": "Liga ou desliga a planta"
+ },
+ "Liga ou desliga o corte direito": {
+  "en_US": "Turns the right section on or off",
+  "pt_BR": "Liga ou desliga o corte direito"
+ },
+ "Liga ou desliga o corte esquerdo": {
+  "en_US": "Turns the left section on or off",
+  "pt_BR": "Liga ou desliga o corte esquerdo"
+ },
  "Liga só as duas laterais (e desliga base/fundo), opcionalmente gerando o armário": {
   "en_US": "Turns on only the two sides (and turns off base/back), optionally generating the cabinet",
   "pt_BR": "Liga só as duas laterais (e desliga base/fundo), opcionalmente gerando o armário"
@@ -810,6 +882,10 @@
  "Liga/desliga Cotas ou Mostrar Portas no preview da janela": {
   "en_US": "Turns Cotas or Mostrar Portas on/off in the window preview",
   "pt_BR": "Liga/desliga Cotas ou Mostrar Portas no preview da janela"
+ },
+ "Liga/desliga as vistas do preview: SPLIT/FRONTAL/LATERAL e planta, corte direito e esquerdo (RN-13)": {
+  "en_US": "Turns the preview views on and off: SPLIT/FRONTAL/LATERAL plus plan, right and left section (RN-13)",
+  "pt_BR": "Liga/desliga as vistas do preview: SPLIT/FRONTAL/LATERAL e planta, corte direito e esquerdo (RN-13)"
  },
  "Light": {
   "en_US": "Light",
@@ -1159,6 +1235,14 @@
   "en_US": "Restores the opening state and closes the window",
   "pt_BR": "Restaura o estado da abertura e fecha a janela"
  },
+ "Rotacionar": {
+  "en_US": "Rotate",
+  "pt_BR": "Rotacionar"
+ },
+ "Rotacionar peça": {
+  "en_US": "Rotate part",
+  "pt_BR": "Rotacionar peça"
+ },
  "Saia do modo de edição para converter em armário": {
   "en_US": "Leave edit mode to convert to a cabinet",
   "pt_BR": "Saia do modo de edição para converter em armário"
@@ -1207,6 +1291,18 @@
   "en_US": "Select a drawer, leaf or door of the cabinet v2",
   "pt_BR": "Selecione uma gaveta, folha ou porta do armário v2"
  },
+ "Seleção desatualizada: a peça não corresponde mais à estrutura do armário": {
+  "en_US": "Outdated selection: the part no longer matches the cabinet structure",
+  "pt_BR": "Seleção desatualizada: a peça não corresponde mais à estrutura do armário"
+ },
+ "Seleção desatualizada: a peça {} não corresponde mais à estrutura do armário": {
+  "en_US": "Outdated selection: part {} no longer matches the cabinet structure",
+  "pt_BR": "Seleção desatualizada: a peça {} não corresponde mais à estrutura do armário"
+ },
+ "Seleção desatualizada: nenhuma peça da seleção corresponde à estrutura do armário": {
+  "en_US": "Outdated selection: no part in the selection matches the cabinet structure",
+  "pt_BR": "Seleção desatualizada: nenhuma peça da seleção corresponde à estrutura do armário"
+ },
  "Sem armário na cena: abrir cria um armário vazio.": {
   "en_US": "No cabinet in the scene: opening creates an empty cabinet.",
   "pt_BR": "Sem armário na cena: abrir cria um armário vazio."
@@ -1222,6 +1318,10 @@
  "Sem divisórias neste vão": {
   "en_US": "No dividers in this bay",
   "pt_BR": "Sem divisórias neste vão"
+ },
+ "Sem espaço no vão para mover a peça": {
+  "en_US": "No room in the bay to move the part",
+  "pt_BR": "Sem espaço no vão para mover a peça"
  },
  "Sem estado guardado: nada para cancelar": {
   "en_US": "No stored state: nothing to cancel",
@@ -1358,6 +1458,10 @@
  "Vão livre insuficiente para duplicar: {} mm (mínimo {} mm de cada lado)": {
   "en_US": "Not enough free bay to duplicate: {} mm (minimum {} mm on each side)",
   "pt_BR": "Vão livre insuficiente para duplicar: {} mm (mínimo {} mm de cada lado)"
+ },
+ "Vão livre insuficiente para duplicar: {} mm (mínimo {} mm mais a espessura)": {
+  "en_US": "Not enough free space to duplicate: {} mm (minimum {} mm plus the thickness)",
+  "pt_BR": "Vão livre insuficiente para duplicar: {} mm (mínimo {} mm mais a espessura)"
  },
  "Zoom +": {
   "en_US": "Zoom +",

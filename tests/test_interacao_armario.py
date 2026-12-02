@@ -26,10 +26,11 @@ class InteracaoBase(unittest.TestCase):
 
 
 class TestSnapEZoom(InteracaoBase):
-    def test_snap_arredonda_para_dez(self):
-        self.assertEqual(interacao.snap(13.7), 10.0)
-        self.assertEqual(interacao.snap(16.0), 20.0)
-        self.assertEqual(interacao.snap(485.0), 480.0)
+    def test_snap_arredonda_para_cinco(self):
+        # Feature 029 (RN-03): a grade de edição passou de 10 mm para 5 mm.
+        self.assertEqual(interacao.snap(13.7), 15.0)
+        self.assertEqual(interacao.snap(16.0), 15.0)
+        self.assertEqual(interacao.snap(485.0), 485.0)
         self.assertEqual(interacao.snap(487.0, 0.0), 487.0)
 
     def test_zoom_tem_piso_e_teto(self):
@@ -85,7 +86,7 @@ class TestDistanciasECota(InteracaoBase):
 
     def test_cota_move_a_peca(self):
         _novas, movida = interacao.posicao_com_distancia(self.divisoes, self.spec, 'd1', 'dir', 300.0)
-        self.assertEqual(movida.posicao, 660.0)   # 970 - 300 - 15 = 655 mm, com snap de 10 mm
+        self.assertEqual(movida.posicao, 655.0)   # 970 - 300 - 15 = 655 mm, na grade de 5 mm
         novas, _movida = interacao.posicao_com_distancia(self.divisoes, self.spec, 'd1', 'esq', 200.0)
         self.assertEqual(next(d for d in novas if d.uid == 'd1').posicao, 200.0)
 
@@ -112,7 +113,7 @@ class TestDistanciasECota(InteracaoBase):
     def test_vizinha_limita_a_cota(self):
         divisoes = [_divisao('d1', 300.0), _divisao('d2', 700.0)]
         _novas, movida = interacao.posicao_com_distancia(divisoes, self.spec, 'd2', 'esq', 500.0)
-        self.assertEqual(movida.posicao, 820.0)   # 315 do fim da vizinha + 500 mm, com snap de 10 mm
+        self.assertEqual(movida.posicao, 815.0)   # 315 do fim da vizinha + 500 mm, na grade de 5 mm
         _novas, apertada = interacao.posicao_com_distancia(divisoes, self.spec, 'd2', 'esq', 0.0)
         self.assertEqual(apertada.posicao, 315.0 + interacao.MARGEM)
 

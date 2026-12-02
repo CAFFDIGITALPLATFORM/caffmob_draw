@@ -200,3 +200,16 @@ def unregister():
         bpy.app.timers.unregister(_aplicar)
     _pending[0] = False
     forget()
+
+
+def expandir_componente(hits, item):
+    """Itens do componente que a peça clicada representa, para o destaque dos filhos (RN-12, 029).
+
+    No armário v2 as peças são filhas diretas da raiz do módulo e o preview desenha cada uma em cada vista; o
+    componente visível de uma peça é, portanto, o conjunto das peças da mesma vista. A ação continua sendo uma só,
+    resolvida pelo `uid` da peça ativa.
+    """
+    if not item:
+        return []
+    vista = item.get('vista')
+    return [hit for hit in hits or () if hit.get('vista') == vista]

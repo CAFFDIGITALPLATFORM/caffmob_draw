@@ -159,23 +159,31 @@ def _cor_do_papel(papel):
     }.get(papel, COR_WOOD_FILL)
 
 
-def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=()):
-    """Fundo, grade e peças de uma vista; devolve os retângulos desenhados (para o clique escolher a peça)."""
+def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), eixo_vertical='z',
+           deslocamento_vertical=0.0, espelhar=False):
+    """Fundo, grade e peças de uma vista; devolve os retângulos desenhados (para o clique escolher a peça).
+
+    `eixo` é a horizontal da vista ('x' na frontal e na planta, 'y' nos cortes) e `eixo_vertical` a vertical
+    ('z' em todas menos a planta, que desenha a profundidade). `espelhar` rebate a vista no eixo horizontal,
+    para o corte esquerdo.
+    """
     x0, y0, largura, altura = caixa
     _retangulo(shader, x0, y0, x0 + largura, y0 + altura, COR_SURFACE)
     _grade(shader, x0, y0, largura, altura, ESPACO_DA_GRADE * escala)
     hits = []
     for peca in pecas:
         (ax0, ay0, az0), (ax1, ay1, az1) = peca['box']
-        # O X da peça é centrado no módulo (−largura/2 a +largura/2), então as duas vistas recebem o mesmo
-        # deslocamento para caírem dentro do retângulo da vista.
         inicio, fim = (ax0 + deslocamento, ax1 + deslocamento) if eixo == 'x' else (ay0 + deslocamento,
                                                                                  ay1 + deslocamento)
-        if fim - inicio <= 0.0 or az1 - az0 <= 0.0:
+        vertice0, vertice1 = ((az0, az1) if eixo_vertical == 'z'
+                              else (ay0 + deslocamento_vertical, ay1 + deslocamento_vertical))
+        if fim - inicio <= 0.0 or vertice1 - vertice0 <= 0.0:
             continue
         cor = COR_FERRAGEM if peca.get('ferragem') else _cor_do_papel(peca['papel'])
-        px0, py0 = x0 + inicio * escala, y0 + az0 * escala
-        px1, py1 = x0 + fim * escala, y0 + az1 * escala
+        px0, py0 = x0 + inicio * escala, y0 + vertice0 * escala
+        px1, py1 = x0 + fim * escala, y0 + vertice1 * escala
+        if espelhar:
+            px0, px1 = x0 + largura - (px1 - x0), x0 + largura - (px0 - x0)
         _retangulo(shader, px0, py0, px1, py1, cor)
         escolhida = (peca['nome'], vista) in chaves
         _contorno(shader, px0, py0, px1, py1, COR_SELECAO if escolhida else COR_WOOD_STROKE)
@@ -195,8 +203,22 @@ def _rotulo(texto, x, y, cor, tamanho=12):
     blf.draw(0, texto)
 
 
+VISTAS_DO_PREVIEW = ('FRONTAL', 'PLANTA', 'DIREITA', 'ESQUERDA')
+ROTULOS_DE_VISTA = {'FRONTAL': 'Frontal', 'PLANTA': 'Planta baixa', 'DIREITA': 'Corte direito',
+                    'ESQUERDA': 'Corte esquerdo'}
+
+
+def vistas_da_sessao(sessao):
+    """Vistas a desenhar: as da sessão (frontal obrigatória) ou só a frontal (RN-13)."""
+    if sessao is None:
+        return ('FRONTAL',)
+    from . import interacao
+
+    return interacao.vistas_ativas(sessao)
+
+
 def desenhar_preview(region, raiz, area=None, sessao=None):
-    """Desenha o preview dividido (frontal + corte lateral) na região WINDOW da área."""
+    """Desenha N vistas em grade — frontal fixa, planta e cortes opcionais — na região WINDOW da área."""
     if region is None or region.width <= 0 or region.height <= 0:
         return
     try:
@@ -223,67 +245,53 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
         largura_area = canvas_window.visible_width(area, region)
 
     # Fundo do viewport, como o `.viewport-frame` do mockup.
-    _retangulo(shader, 0.0, 0.0, float(region.width), altura_area, COR_BG)
+    _retangulo(shader, 0.0, 0.0, float(region.width), float(region.height), COR_BG)
 
-    margem = 18.0
-    vista = getattr(sessao, 'vista', 'SPLIT') if sessao is not None else 'SPLIT'
-    mostrar_f = vista in ('SPLIT', 'FRONTAL')
-    mostrar_l = vista in ('SPLIT', 'LATERAL')
-    if mostrar_f and mostrar_l:
-        meio = (largura_area - 3.0 * margem) / 2.0
-    else:
-        meio = largura_area - 2.0 * margem
-    if meio <= 0.0:
+    from . import interacao
+
+    vistas = vistas_da_sessao(sessao)
+    caixas = interacao.layout_em_grade(len(vistas), largura_area, altura_area)
+    if len(caixas) != len(vistas):
         return
-    util_altura = altura_area - 2.0 * margem
     selecionados = getattr(sessao, 'selecionados', ()) or ()
     chaves = {(item.get('nome'), item.get('vista')) for item in selecionados}
     if not chaves:
         unico = getattr(sessao, 'selecionado', None)
         chaves = {(unico.get('nome'), unico.get('vista'))} if unico else set()
 
-    # ---- Elevação frontal (X × Z): o X da peça entra centrado na largura ----
     hits = []
-    ox_f = margem
-    oy_f = altura_area - margem
-    escala_f = 1.0
-    if mostrar_f:
-        zoom_f = getattr(sessao, 'zoom_frontal', 1.0) if sessao is not None else 1.0
-        escala_f = min(meio / max(1.0, spec.largura), util_altura / max(1.0, spec.altura)) * zoom_f
-        largura_f, altura_f = spec.largura * escala_f, spec.altura * escala_f
-        pan_f = getattr(sessao, 'pan_frontal', (0.0, 0.0)) if sessao is not None else (0.0, 0.0)
-        ox_f, oy_f = margem + pan_f[0], altura_area - margem - altura_f + pan_f[1]
-        hits += _vista(shader, pecas, (ox_f, oy_f, largura_f, altura_f), 'x', spec.largura / 2.0, escala_f,
-                       'FRONTAL', chaves)
-        _rotulo(tr("Frontal"), ox_f, oy_f + altura_f + 5.0, COR_ACCENT, 12)
-
-    # ---- Corte lateral (Y × Z): Y da frente (−profundidade) para trás (0), a frente à esquerda ----
-    ox_l = margem
-    oy_l = altura_area - margem
-    escala_l = 1.0
-    if mostrar_l:
-        zoom_l = getattr(sessao, 'zoom_lateral', 1.0) if sessao is not None else 1.0
-        escala_l = min(meio / max(1.0, spec.profundidade), util_altura / max(1.0, spec.altura)) * zoom_l
-        largura_l, altura_l = spec.profundidade * escala_l, spec.altura * escala_l
-        pan_l = getattr(sessao, 'pan_lateral', (0.0, 0.0)) if sessao is not None else (0.0, 0.0)
-        ox_l = (margem if not mostrar_f else largura_area - margem - largura_l) + pan_l[0]
-        oy_l = altura_area - margem - altura_l + pan_l[1]
-        hits += _vista(shader, pecas, (ox_l, oy_l, largura_l, altura_l), 'y', spec.profundidade, escala_l,
-                       'LATERAL', chaves)
-        _rotulo(tr("Corte Lateral"), ox_l, oy_l + altura_l + 5.0, COR_ACCENT, 12)
+    rects = []
+    escalas = {}
+    for vista, caixa in zip(vistas, caixas):
+        eixo = 'y' if vista in ('DIREITA', 'ESQUERDA') else 'x'
+        largura_vista = spec.profundidade if eixo == 'y' else spec.largura
+        altura_vista = spec.profundidade if vista == 'PLANTA' else spec.altura
+        zoom = interacao.zoom_da_vista(sessao, vista) if sessao is not None else 1.0
+        escala = min(caixa[2] / max(1.0, largura_vista), caixa[3] / max(1.0, altura_vista)) * zoom
+        largura_desenho, altura_desenho = largura_vista * escala, altura_vista * escala
+        pan = interacao.pan_da_vista(sessao, vista) if sessao is not None else (0.0, 0.0)
+        ox = caixa[0] + (caixa[2] - largura_desenho) / 2.0 + pan[0]
+        oy = caixa[1] + (caixa[3] - altura_desenho) / 2.0 + pan[1]
+        deslocamento = spec.profundidade if eixo == 'y' else spec.largura / 2.0
+        hits += _vista(shader, pecas, (ox, oy, largura_desenho, altura_desenho), eixo, deslocamento, escala,
+                       vista, chaves, 'y' if vista == 'PLANTA' else 'z',
+                       spec.profundidade if vista == 'PLANTA' else 0.0, vista == 'ESQUERDA')
+        _rotulo(tr(ROTULOS_DE_VISTA.get(vista, vista)), ox, oy + altura_desenho + 5.0, COR_ACCENT, 12)
+        rects.append((vista, (ox, oy, ox + largura_desenho, oy + altura_desenho)))
+        escalas[vista] = escala
 
     if sessao is not None:
         sessao.hits = hits
-        sessao.escala_frontal = escala_f
-        sessao.escala_lateral = escala_l
+        sessao.vistas_rects = rects
+        sessao.escala_frontal = escalas.get('FRONTAL', 1.0)
+        sessao.escala_lateral = escalas.get('DIREITA', escalas.get('FRONTAL', 1.0))
         if sessao.mostrar_cotas:
-            if mostrar_f:
-                _rotulo(tr("{} × {} mm").format(f"{spec.largura:g}", f"{spec.altura:g}"), ox_f, oy_f - 14.0,
-                        COR_MUTED, 11)
-            if mostrar_l:
-                _rotulo(tr("{} mm").format(f"{spec.profundidade:g}"), ox_l, oy_l - 14.0, COR_MUTED, 11)
+            x0, y0, _largura, _altura = caixas[0]
+            _rotulo(tr("{} × {} × {} mm").format(f"{spec.largura:g}", f"{spec.altura:g}", f"{spec.profundidade:g}"),
+                    x0, max(2.0, y0 - 4.0), COR_MUTED, 11)
 
     # Empty state do mockup: nenhuma chapa da caixa ligada.
     if not tem_estrutura(spec):
-        _rotulo(tr("Janela de Armário Vazia — ative as chapas na aba Estrutura"), ox_f + 8.0,
-                oy_f + altura_f / 2.0, COR_MUTED, 12)
+        x0, y0, largura, altura = caixas[0]
+        _rotulo(tr("Janela de Armário Vazia — ative as chapas na aba Estrutura"), x0 + 8.0, y0 + altura / 2.0,
+                COR_MUTED, 12)

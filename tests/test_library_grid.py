@@ -10,6 +10,36 @@ def overlap(a, b):
     return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
 
 
+class FreeRectTest(unittest.TestCase):
+    def test_maior_retangulo_livre_fora_do_hud(self):
+        """T032/RF-12: a maior área livre entre a região e os retângulos proibidos."""
+        bounds = (0.0, 0.0, 1600.0, 900.0)
+        hud = [(0.0, 820.0, 400.0, 80.0), (1500.0, 0.0, 100.0, 900.0)]
+        rect = gc.free_rect(bounds, hud, 1.0)
+        self.assertEqual(rect, (12.0, 12.0, 1480.0, 800.0))
+        self.assertFalse(any(overlap(rect, item) for item in hud))
+        self.assertGreaterEqual(rect[2], gc.MIN_W)
+        self.assertGreaterEqual(rect[3], gc.MIN_H)
+
+    def test_max_abre_na_area_livre_com_folga_para_arrastar(self):
+        bounds = (0.0, 0.0, 1600.0, 900.0)
+        hud = [(0.0, 820.0, 400.0, 80.0)]
+        livre = gc.free_rect(bounds, hud, 1.0)
+        rect = gc.initial_rect(livre, 1.0)
+        self.assertFalse(any(overlap(rect, item) for item in hud))
+        self.assertTrue(livre[0] <= rect[0] and rect[0] + rect[2] <= livre[0] + livre[2])
+        self.assertTrue(livre[1] <= rect[1] and rect[1] + rect[3] <= livre[1] + livre[3])
+        self.assertGreater(livre[0] + livre[2] - (rect[0] + rect[2]), 0.0)   # ainda há folga para arrastar
+        self.assertGreater(livre[1] + livre[3] - (rect[1] + rect[3]), 0.0)
+
+    def test_sem_obstaculo_usa_a_area_util(self):
+        self.assertEqual(gc.free_rect((0.0, 0.0, 1600.0, 900.0), [], 1.0),
+                         (gc.MARGIN, gc.MARGIN, 1600.0 - 2 * gc.MARGIN, 900.0 - 2 * gc.MARGIN))
+
+    def test_sem_area_livre_devolve_none(self):
+        self.assertIsNone(gc.free_rect((0.0, 0.0, 1200.0, 700.0), [(0.0, 0.0, 1200.0, 700.0)], 1.0))
+
+
 class GridTest(unittest.TestCase):
     def test_colunas_pela_largura(self):
         """RF-09: maximizado numa tela de 1.920 px cabem pelo menos 4 colunas."""

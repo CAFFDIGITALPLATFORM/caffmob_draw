@@ -23,6 +23,7 @@ import bpy  # type: ignore
 
 from ..data.i18n import N_, tr
 from ..canvas2d import draw
+from ..canvas2d import window as canvas_window
 from ..canvas2d.view import View2D
 from ..data import units
 from ..hb_gpu_draw import point_in_rect
@@ -61,6 +62,83 @@ def _dashed_rect(r):
     return [p for i, c in enumerate(corners) for p in draw.dashed(c, corners[(i + 1) % 4], 5.0, 4.0)]
 
 
+def _space_do_desenho(tipo):
+    """Classe do espaço dono do handler: a janela própria do diálogo é um Image Editor; o fallback é a viewport."""
+    return bpy.types.SpaceImageEditor if tipo == 'IMAGE_EDITOR' else bpy.types.SpaceView3D
+
+
+class _SessaoJanela:
+    """Ponteiros da janela própria do diálogo (o mesmo contrato de `canvas2d.window.open_window`)."""
+
+    def __init__(self):
+        self.window_ptr = 0
+        self.area_ptr = 0
+        self.region_ptr = 0
+        self.restore_area_type = None
+
+
+_SESSAO = _SessaoJanela()
+_ATIVO = []                 # instância viva do diálogo (um por vez, numa janela só)
+_ABRIR_JANELA = canvas_window.open_window      # trocável nos testes/ensaio gráfico
+
+
+def dialogo_ativo():
+    """Instância viva do diálogo, ou None (conferência gráfica e guarda de fechamento)."""
+    return _ATIVO[0] if _ATIVO else None
+
+
+def _reset_sessao():
+    _SESSAO.window_ptr = _SESSAO.area_ptr = _SESSAO.region_ptr = 0
+    _SESSAO.restore_area_type = None
+
+
+def _descartar_orfao():
+    """Esquece um diálogo cuja janela o usuário fechou pelo botão do sistema (o modal não recebe esse evento)."""
+    ativo = dialogo_ativo()
+    if ativo is not None and canvas_window.editor_area(bpy.context, _SESSAO)[1] is None:
+        _ATIVO.remove(ativo)
+        ativo._handle = None
+        _reset_sessao()
+
+
+def _abrir_janela(context, operador, mensagem):
+    """Abre a janela própria e reabre o diálogo **dentro dela**; False quando não há como abrir.
+
+    O modal do Blender só entrega eventos à janela em que foi lançado: mover só o desenho deixaria o painel surdo
+    (mouse, roda e Esc iriam para a viewport). Por isso o operador é reaberto na janela nova por `temp_override`, e é
+    essa instância — com `janela_propria=True` — que captura os eventos de lá.
+    """
+    _descartar_orfao()
+    if context.area is None or context.area.type != 'VIEW_3D' or context.window is None or _ATIVO:
+        return False
+    try:
+        janela, area, regiao = _ABRIR_JANELA(context, _SESSAO, mensagem)
+    except RuntimeError:
+        return False
+    if _SESSAO.restore_area_type:
+        # Sem janela nova, `open_window` teria convertido a viewport atual: o diálogo segue sobre ela, como antes.
+        canvas_window.back_to_3d(area)
+        _reset_sessao()
+        return False
+    espaco = area.spaces.active
+    espaco.show_region_ui = False          # o diálogo não tem painel lateral
+    area.tag_redraw()
+    try:
+        with context.temp_override(window=janela, area=area, region=regiao):
+            bpy.ops.caffmob.move_over_dialog('INVOKE_DEFAULT', a_name=operador.a_name, b_name=operador.b_name,
+                                             from_drag=operador.from_drag, skip_front=operador.skip_front,
+                                             janela_propria=True)
+    except RuntimeError:
+        pass
+    if dialogo_ativo() is None:
+        # O diálogo recusou (sem A/B, frente ambígua): a janela nova não pode ficar órfã, e quem chamou
+        # continua na viewport, como antes.
+        canvas_window.close_later(_SESSAO.window_ptr, _SESSAO.area_ptr, _SESSAO.restore_area_type)
+        _reset_sessao()
+        return False
+    return True
+
+
 class BTM_OT_MoveOverDialog(RotateMixin, bpy.types.Operator):
     """Alinha o objeto arrastado ao objeto de referência pelas vistas frontal e planta baixa"""
     bl_idname = "caffmob.move_over_dialog"
@@ -71,15 +149,20 @@ class BTM_OT_MoveOverDialog(RotateMixin, bpy.types.Operator):
     b_name: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})  # type: ignore
     from_drag: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})  # type: ignore
     skip_front: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})  # type: ignore
+    janela_propria: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})  # type: ignore
 
     _handle = None
 
     @classmethod
     def poll(cls, context):
-        return context.area is not None and context.area.type == 'VIEW_3D'
+        # IMAGE_EDITOR é a área da janela própria; VIEW_3D é a viewport do fallback.
+        return context.area is not None and context.area.type in ('VIEW_3D', 'IMAGE_EDITOR')
 
     # Ciclo ------------------------------------------------------------------------------------------------
     def invoke(self, context, event):
+        if not self.janela_propria and _abrir_janela(
+                context, self, tr("O Mover Sobre precisa de uma janela do Blender aberta.")):
+            return {'FINISHED'}
         objects = context.scene.objects
         a, b = objects.get(self.a_name), objects.get(self.b_name)
         try:
@@ -104,7 +187,10 @@ class BTM_OT_MoveOverDialog(RotateMixin, bpy.types.Operator):
         self._init_encostar(context)
         self._layout(context)
         self._fit_views()
-        self._handle = bpy.types.SpaceView3D.draw_handler_add(self._draw, (), 'WINDOW', 'POST_PIXEL')
+        self._superficie = context.area.type if context.area is not None else 'VIEW_3D'
+        self._area_ptr = context.area.as_pointer() if context.area is not None else 0
+        self._handle = _space_do_desenho(self._superficie).draw_handler_add(self._draw, (), 'WINDOW', 'POST_PIXEL')
+        _ATIVO.append(self)
         context.window_manager.modal_handler_add(self)
         context.workspace.status_text_set(
             tr("Encostar  |  Arraste o laranja nas vistas (Shift solta o ímã)  |  Clique perto de um lado  |  "
@@ -131,8 +217,14 @@ class BTM_OT_MoveOverDialog(RotateMixin, bpy.types.Operator):
 
     def _finish(self, context):
         if self._handle is not None:
-            bpy.types.SpaceView3D.draw_handler_remove(self._handle, 'WINDOW')
+            _space_do_desenho(getattr(self, '_superficie', 'VIEW_3D')).draw_handler_remove(self._handle, 'WINDOW')
             self._handle = None
+        if self in _ATIVO:
+            _ATIVO.remove(self)
+        if getattr(self, '_superficie', '') == 'IMAGE_EDITOR' and _SESSAO.window_ptr:
+            # Fechar a janela de dentro do próprio modal não é permitido: o timer fecha depois.
+            canvas_window.close_later(_SESSAO.window_ptr, _SESSAO.area_ptr, _SESSAO.restore_area_type)
+            _reset_sessao()
         try:
             context.workspace.status_text_set(None)
         except (AttributeError, RuntimeError):
@@ -467,6 +559,9 @@ class BTM_OT_MoveOverDialog(RotateMixin, bpy.types.Operator):
                   L['teal_ink'], L['paper'], size=self._font(11))
 
     def _draw(self):
+        area = getattr(bpy.context, 'area', None)
+        if self._area_ptr and (area is None or area.as_pointer() != self._area_ptr):
+            return                    # handler global: só desenha na área que abriu o diálogo
         sh = draw.begin()
         s = self.s
         x, y, w, h = self.panel
@@ -695,7 +790,8 @@ class BTM_OT_MoveOverDialog(RotateMixin, bpy.types.Operator):
         return None
 
     def modal(self, context, event):
-        context.area.tag_redraw()
+        if context.area is not None:      # evento sem área (janela fechando) não pode derrubar o modal
+            context.area.tag_redraw()
         pixel = (event.mouse_region_x, event.mouse_region_y)
         over_panel = point_in_rect(pixel[0], pixel[1], self.panel)
         if event.type in NAV_EVENTS and not over_panel:
@@ -841,6 +937,19 @@ def register():
         bpy.utils.register_class(cls)
 
 
+def fechar_dialogo():
+    """Desfaz um diálogo aberto (handler, janela própria e ponteiros) — recarregamento do add-on ou unregister."""
+    while _ATIVO:
+        ativo = _ATIVO.pop()
+        if ativo._handle is not None:
+            _space_do_desenho(getattr(ativo, '_superficie', 'VIEW_3D')).draw_handler_remove(ativo._handle, 'WINDOW')
+            ativo._handle = None
+    if _SESSAO.window_ptr:
+        canvas_window.close_later(_SESSAO.window_ptr, _SESSAO.area_ptr, _SESSAO.restore_area_type)
+        _reset_sessao()
+
+
 def unregister():
+    fechar_dialogo()
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

@@ -1,136 +1,190 @@
 # Cross-check — 028 Painel, janela e conversões
 
-**Data:** 2026-11-30 · **Feature:** `028-painel-janela-e-conversoes`
+**Data:** 2026-12-01 (terceira passada; HEAD `d4972d4c`, release 1.39.0) ·
+**Feature:** `028-painel-janela-e-conversoes`
 **Artefatos analisados:** [requirements.md](../requirements.md) · [roadmap.md](../roadmap.md) ·
 [actions.md](../actions.md) · [debugger.md](../debugger.md)
+**Evidência:** [sessão real de 2026-11-30](evidence/prova-sessao-real-2026-11-30.txt) ·
+[assistente de ponta a ponta](evidence/prova-assistente-armario-2026-11-30.txt) ·
+capturas `01_assistente_papel_da_vez.png` … `04_depois_do_enter_convertido.png` (mesma pasta).
+
+> Esta passada não confia no commit da rodada anterior: compara os três artefatos com o **HEAD**, que recebeu a 029
+> depois do último cross-check. O comportamento da 028 continua de pé; o que envelheceu foram trechos das decisões,
+> das ações e das provas citadas.
 
 ## Resumo
 
-| Severidade | Quantidade |
+| Severidade | Abertos |
 | :--- | :--- |
 | CRITICAL | 0 |
-| HIGH | 0 |
-| MEDIUM | 3 |
-| LOW | 3 |
+| HIGH | 4 |
+| MEDIUM | 2 |
+| LOW | 6 |
+| Resolvidos nesta feature | 2 (A001, A003) |
 
 ## Achados
 
 | ID | Severidade | Eixo | Descrição | Onde está |
 | :--- | :--- | :--- | :--- | :--- |
-| A001 | ~~MEDIUM~~ **RESOLVIDO** | Cobertura | RF-04 (assistente) só tinha prova de **máquina de estados**. Provado em sessão gráfica real (2026-11-30): cartão desenhado e clique por `_pick`/`ray_cast`. Ver "Rodada de prova" abaixo. | actions.md T004 · requirements.md RF-04 |
-| A002 | MEDIUM **MEDIDO, ABERTO** | Cobertura | RF-06 promete "sem travar". Medido na cena real (2 446 objetos): `on_depsgraph_update` custa ~0,00 ms (só agenda), `_aplicar` 0,008 ms sem seleção, 3,8 ms com 200 objetos selecionados e 45 ms na primeira passada fria; isso é o caminho do componente e ele não trava mais. O que pesa é o conjunto: **os 14 handlers de `depsgraph_update_post` custam ~14 ms por atualização** (18,9 ms com eles, 4,7 ms sem nenhum), sem um culpado único. | requirements.md RF-06 · debugger.md §4 |
-| A003 | ~~MEDIUM~~ **RESOLVIDO** | Consistência | `BTM_OT_TargetMultiApply` (`caffmob.target_multi_apply`) estava registrado e sem uso. **Removido**: a D-07 já tirou o diálogo do caminho do produto e um operador sem chamada só polui o `F3`. Os dois ensaios que o cobriam (`blender_027_arestas_multiplos`, `blender_067_onda1_tipos`) passaram a exercitar o mesmo caminho do campo da seleção múltipla (`target.multi_apply.apply` + um `undo_push`). | roadmap.md D-07 |
-| A004 | LOW | Sanidade | `wizard.PAPEIS` repete os seis papéis de `converter.PAPEIS`/`ponte` numa quarta lista. Hoje as quatro concordam; uma mudança de papel exige tocar em todas. | armario_v2/wizard.py |
-| A005 | LOW | Cobertura | `outliner.show_active` do **Mostrar na lista** não roda em headless nem no ensaio de câmeras (não há área de Outliner); o caminho foi pulado, não provado. | promob/cameras.py |
-| A006 | LOW | Consistência | A suíte pura tem 6 falhas pré-existentes (paleta da biblioteca, categorias, cabeçalho da biblioteca, permissão POSIX) que não pertencem à 028 e seguem abertas; o relatório do debugger as atribui ao `HEAD` com prova em worktree. | debugger.md · "Placar medido" |
+| A001 | ~~MEDIUM~~ **RESOLVIDO** | Cobertura | RF-04 (assistente) provado na sessão gráfica real: cartão desenhado, clique por `_pick`, Espaço/Esc/Enter e conversão completa. As capturas e o log estão na evidência. | `actions.md` T004 · `evidence/01…04_*.png` |
+| A002 | MEDIUM **ABERTO** | Cobertura | RF-06 promete "sem travar". O caminho do componente não trava mais, mas o custo do conjunto continua: **14 handlers de `depsgraph_update_post` somam ~14 ms por atualização** numa cena de 2 446 objetos (18,9 ms com eles, 4,7 ms sem nenhum). A leitura da sessão aberta confirma que os 14 são do próprio `caffmob_draw` — não de terceiros. Não há culpado único; a dívida é de arquitetura. | `requirements.md` RF-06 · `selection/component_select.py` · `debugger.md` §4 |
+| A003 | ~~MEDIUM~~ **RESOLVIDO** | Consistência | `BTM_OT_TargetMultiApply` (`caffmob.target_multi_apply`) foi removido em `0e75d73a`; os ensaios 027/067 passaram a exercitar `target.multi_apply.apply` + um `undo_push`. O comentário de `tests/blender_027_arestas_multiplos.py:83` ficou para trás e ainda diz que o operador continua — ver A008. | `roadmap.md` D-07 · `target/ops.py` |
+| A004 | LOW | Consistência | `wizard.PAPEIS` repete os seis papéis de `converter.PAPEIS` e os rótulos de `ponte.ROTULOS_DOS_PAPEIS` numa terceira lista. Hoje as três concordam; uma mudança de papel exige tocar em todas. | `armario_v2/wizard.py:26` · `converter.py:14` · `ponte.py:359` |
+| A005 | LOW | Cobertura | `outliner.show_active` do **Mostrar na lista** não tem prova automatizada: o ensaio de câmeras roda sem área de Outliner. A sessão real **provou** o caminho (item 8 da segunda rodada), mas o ensaio continua pulando. | `promob/cameras.py:418-426` · evidência item 8 |
+| A006 | LOW | Consistência | A suíte pura tem **5 falhas pré-existentes** no HEAD (paleta da biblioteca, três de categorias, cabeçalho da biblioteca), todas alheias à 028. A sexta citada antes (permissão POSIX) passou; o total cresceu para 1 695 ensaios com os testes da 029. | `debugger.md` "Placar medido" · suíte em `d4972d4c` |
+| A007 | **HIGH** | Consistência | D-01 afirma que `panel.py` perdeu as funções de desenho e que `ABAS` é reexportação de `window.ABAS`. No HEAD as sete abas e os desenhos (`_estrutura`, `_divisoes`, `_gavetas`, `_internos`, `_portas`, `_deslizantes`, `_fundos`, `_cabecalho`, `_acoes`) voltaram e `ABAS` é um dicionário de funções. O commit da 028 os havia removido; o merge `0a2ec7c3` trouxe o `panel.py` remoto e a recomposição de `c945350c` os manteve de propósito, "sem remover código morto". | `roadmap.md` D-01 · `armario_v2/panel.py:214-377` |
+| A008 | **HIGH** | Consistência | D-07 diz que o operador `caffmob.target_multi_apply` "continua registrado (API publicada e ensaios)". Ele não existe mais — foi removido na própria 028 (A003), e RF-07 pede "sem transformador paralelo no add-on". A decisão contradiz o requisito e o código; o comentário de 027:83 repete a afirmação velha. | `roadmap.md` D-07 · `requirements.md` RF-07 · `tests/blender_027_arestas_multiplos.py:83` |
+| A009 | **HIGH** | Consistência | D-03 e T003 descrevem `_disponivel(idname)`, que faz o `poll` dentro de `try`. O código usa `_registrado(idname)`, que só pergunta se a classe existe; o `poll` durante o desenho foi **justamente o defeito** que a 029 corrigiu (no popup não há área e o "Armário" sumia). O identificador citado não existe. | `roadmap.md` D-03 · `actions.md` T003 · `ui/context_menu.py:51-72` |
+| A010 | **HIGH** | Legado | A regra 🟢 **RN-22 da 017** diz que o construtor vive no painel da vista 3D, com as sete abas e o inspetor. RF-01 e D-01 mudam isso para uma janela própria, mas a revisão não está registrada em requisito: `requirements.md` não cita RN-22 nem a 017. O cross-check anterior afirmou que estava "registrada em requisito"; a busca no arquivo não confirma. | `requirements.md` RF-01 · `roadmap.md` D-01 · `_reversa_forward/017-construtor-armario-v2/requirements.md#RN-22` |
+| A011 | MEDIUM | Cobertura | `probe_028.py`, citado como prova por T003, T004, T005 e T010, **quebra no HEAD** na linha 101: `AttributeError: module 'caffmob_draw.ui.context_menu' has no attribute '_disponivel'`. As conferências 1 e 2 (janela e componente) passam; as de menu, assistente e cotas não chegam a rodar. O ensaio puro da 029 cobre menu e assistente, mas `actions.md` não o cita. | `actions.md` T003/T004/T005/T010 · `probe_028.py:101` |
+| A012 | LOW | Cobertura | O submenu hoje oferece até cinco itens: os três da RF-03 mais **Armário (peça por peça)** e **Armário (Construtor v2)**. D-03 fala em "três conversões" e só prevê o caminho do módulo; a conversão peça por peça (BUG-20261129-G5GH) não aparece nos artefatos da 028. A RF-03 continua satisfeita (os três estão lá). | `requirements.md` RF-03 · `roadmap.md` D-03 · `ui/context_menu.py:96-105` |
+| A013 | LOW | Cobertura | O desfazer de verdade (`bpy.ops.ed.undo`) não roda em `--background`: os ensaios 029/067 provam o `undo_push` e o handler, não o passo de desfazer. A sessão real registrou o `undo_push`, mas o ensaio 067 gráfico segue pendente. | `requirements.md` RN-02 · `tests/blender_029_conversao_undo_smoke.py` · `tests/_janela_067.py` |
+| A014 | LOW | Consistência | Os placares envelheceram: o ensaio 021 está em **54/54** (não 52), as câmeras em **33/33** (não 27), a suíte em **1 695** com 5 falhas (não 1 649 com 6) e o `ruff` no HEAD tem **4 erros** (não "limpo"). Três erros já existiam no commit da 028; o quarto (`panel.py:141 F841`) nasceu do código morto recolocado pela 029. | `actions.md` T001/T011/T012 · `debugger.md` "Placar medido" |
 
-## Rodada de prova na sessão real (2026-11-30)
+## Impacto dos achados HIGH e MEDIUM
 
-Log completo: [audit/evidence/prova-sessao-real-2026-11-30.txt](evidence/prova-sessao-real-2026-11-30.txt).
-O painel, o menu e as cotas do V-Ray foram exercitados desenhando com um layout que registra as chamadas; a janela,
-o componente, o transform nativo e a câmera foram executados pelo `bpy.ops` real na sessão do usuário.
+**A007 — o painel voltou a ter duas implementações no mesmo arquivo.** O `draw_painel` continua enxuto (RF-01 de pé:
+021 em 54/54 e a evidência do item 1), mas as funções antigas do editor ficaram no arquivo e o `ABAS` voltou a ser um
+dicionário local. Quem implementar a partir de D-01 acredita que o código antigo não existe mais; a próxima alteração
+pode religá-lo sem perceber. O `F841` de `panel.py:141` é só o sintoma visível. A direção é uma de duas, decisão do
+titular: remover o código morto (preferível, era o que a 028 tinha feito) ou registrar em D-01 que ele ficou de
+propósito na resolução do merge. Isso é edição de código/decisão, não deste relatório.
 
-O add-on corrigido foi instalado sobre a extensão da sessão aberta (`mobi_caff_digital/caffmob_draw`) e recarregado por
-`addon_disable` + limpeza de `sys.modules` + `addon_enable`. Nada foi salvo; a cena do usuário voltou a 2 440 objetos
-com toda peça temporária (`ZZ_TESTE_028_*`, `Armário convertido`, coleção `ZZ_TESTE_028_COL`) removida.
+**A008 — a decisão manda manter um operador que o requisito proíbe.** D-07 descreve o `caffmob.target_multi_apply`
+como "API publicada" viva; o operador foi removido e os ensaios usam o módulo. Além de fantasma, o texto contraria
+RF-07 ("sem transformador paralelo no add-on"). Um leitor que siga D-07 recria o diálogo que a 028 tirou do caminho.
+A direção é reescrever D-07 (e a prova de T008) pelo `/reversa-clarify`; o comentário de 027:83 é edição manual.
 
-| Item | O que foi provado | Como |
-| :--- | :--- | :--- |
-| 1 (A001) | Cartão do assistente desenhado na vista, legível | capturas `evidence/01_assistente_papel_da_vez.png`, `02_assistente_quadro_fresco.png`, `02_zoom_cartao.png`, `03_assistente_card_corrigido.png`, `03_zoom_cartao.png`, `04_depois_do_enter_convertido.png` |
-| 2 | Abrir → fechar por `wm.window_close` → `janela_existe: false` → `poll` volta a `true` → reabrir, 4 ciclos, `area_ptr` novo | sessão real |
-| 3 | `_disponivel` true para Gaveteiro/Armário/Chapa; menu desenha as 3 conversões; `convert_to_drawer` e `geometry_from_object` em `{'FINISHED'}` | sessão real |
-| 4 | `invoke` `RUNNING_MODAL` → SPACE → clique por `_pick` marca `base_inf` → Esc `CANCELLED` sem resíduo; Enter com medidas reprovadas `CANCELLED` sem exceção; Enter válido `FINISHED` com root "Armário convertido", `btm_marcados` das 3 peças e marcas limpas | sessão real |
+**A009 — a decisão descreve o mecanismo que a 029 precisou abandonar.** D-03 e T003 citam `_disponivel` e o `poll`
+dentro de `try`; o código usa `_registrado` porque perguntar o `poll` durante o desenho escondia o "Armário" dentro do
+popup. O requisito RF-03 (o menu desenha mesmo com módulo não registrado) continua atendido; o que não confere é o
+nome e o critério. A direção é atualizar D-03 e T003 para `_registrado` e para a regra nova (item sempre listado,
+desabilitado quando o `poll` não se aplica), pelo `/reversa-clarify`.
 
-Bugs reais encontrados e corrigidos nesta rodada (`caffmob_draw/armario_v2/wizard.py`):
+**A010 — a revisão de uma regra 🟢 não está registrada onde a regra mora.** RN-22 da 017 é explícita: o construtor
+vive no painel da vista. A 028 o leva para uma janela e deixa o painel como porta de entrada. A decisão é deliberada
+(D-01), mas `requirements.md` não a registra nem cita a 017; quem cruzar os dois documentos vê duas verdades. A
+direção é acrescentar um requisito de revisão ("RN-22 da 017 revista: construtor na janela, painel como lançador") e
+citar a regra em D-01, pelo `/reversa-clarify`. Não é para reverter o produto.
 
-- o cartão era ancorado na borda crua da região e o título e o começo das linhas ficavam sob o cabeçalho e a barra —
-  passou a usar `hb_gpu_draw.get_visible_window_bounds` (o padrão do projeto);
-- `RuntimeError` de `bpy.ops.caffmob.armario_v2_converter_pecas()` não era tratado e prendia o assistente em "já está
-  aberto" — passou a `try/except` com `_encerrar` e `report({'ERROR'})`.
+**A011 — a prova citada por quatro ações não roda mais.** O `probe_028` era a única prova nomeada de T003, T004, T005
+e T010; no HEAD ele aborta no menu, antes de conferir assistente e cotas. O ensaio puro da 029 (`test_conversao_menu`)
+cobre menu e máquina de estados e passa, e os ensaios 027 cobrem a medição; o que falta é a citação correta. A direção
+é atualizar o `probe_028` para `_registrado` (ou trocar a prova em `actions.md` pelo ensaio novo). Edição de teste,
+fora dos três artefatos.
 
-Segunda rodada, mesmos recursos (peças em `ZZ_TESTE_028_COL`, removidas ao fim, cena de volta a 2 446 objetos):
-
-| Item | O que foi provado | Medição |
-| :--- | :--- | :--- |
-| 5 | selecionar uma peça de componente legado sobe para o `Empty` controlador, tanto por `normalize` quanto pelo caminho do timer (`_aplicar`), com o controlador ativo | `item5_sel`/`item5_ativo` = controlador |
-| 6 | campo da seleção múltipla com 15/15/18 divergentes, `?` no campo, digitar 18 escreve nas três e o campo fica comum | 3 × 18 mm, um `undo_push` |
-| 7 | malha com duas partes soltas: uma cota por parte, `pick_point` acha a extremidade de verdade na 2ª passada (canto da caixa fora dos vértices) e o encaixe de 20 mm pega o canto | 2 partes; `pick` = canto; `snap` ok; candidatos 16 (partes) / 8 (objeto) |
-| 8 | **Mostrar na lista**: câmera selecionada e ativa, camada da coleção sem `exclude` e sem `hide_viewport`, com área de Outliner presente | `{'FINISHED'}` |
-| 9 / A002 | custo dos handlers na cena de 2 446 objetos | handler 0,00 ms · `_aplicar` 0,008 ms vazio / 3,8 ms com 200 selecionados · 14 handlers = 14,2 ms de sobrecarga por atualização; depois de todas as sondas: 14 handlers, sem timer de componente e sem modal pendurado |
-| 1 | painel N desenhado com layout que registra chamadas: título, medidas, chapa e o botão da janela, sem nenhum campo do editor | 6 chamadas, 0 props de editor |
-| 2 | três ciclos abrir → fechar pelo sistema → reabrir; nenhum modal do construtor sobrevive ao fechamento e sessão órfã é descartada | cada ciclo com `area_ptr` novo; `janela_existe` False e `poll` True depois de fechar |
-| 3 | menu "Converter em:" desenhado no contexto real da vista 3D | Gaveteiro, Armário (passo a passo) e Chapa MDF, os três com `poll` True |
-| 4 | assistente conduzido de ponta a ponta na sessão real (menu → passos → cliques nas três peças → Enter) e objeto resultante validado; depois: sem modal, sem timer, handlers iguais, painel e Editor v2 ainda abrindo | `{'FINISHED'}`, raiz `Armário convertido` (EMPTY), spec 610×720×600, 3 marcas existentes e ocultas, 0 duplicados, 0 papel sobrando; `MODAIS []`, timer `False`, 14 handlers, Editor v2 `{'FINISHED'}` — `evidence/prova-assistente-armario-2026-11-30.txt` |
-| 6 | duas peças com a mesma medida: campo mostra `18 mm`, digitar `25` escreve 25 mm nas duas; resize e translate nativos movem as duas igualmente | 2 × 25 mm; escala 2,0 e +0,1 nos dois |
-| 7 | duas partes soltas com três cotas cada, uma por aresta; clique na extremidade de um cilindro (canto sem vértice) acha o canto | 6 rótulos (300/500/20 por parte); pick e snap no canto |
-
-O item 9 fecha a pergunta do travamento com um número e um diagnóstico: não é um handler sozinho, é o **conjunto** —
-quatorze `depsgraph_update_post` da extensão somando ~14 ms por atualização numa cena grande. A direção (não executada
-nesta rodada) é um despachante único com marcas de sujeira, em vez de quatorze varreduras independentes.
-
-O item 4 só fecha por execução, então foi provado assim, na cena do usuário (`evidence/prova-assistente-armario-2026-11-30.txt`):
-três chapas de 0,6 m em `ZZ_TESTE_028_COL`, vista enquadrada no canto vazio, alvo de cada pixel conferido por
-`ray_cast` antes do clique (`pick_dry` = a peça esperada nos três), dois `LEFTMOUSE` marcando base inferior e superior,
-dois `SPACE` pulando fundo e porta e `RET` devolvendo `{'FINISHED'}` com a mensagem "Armário criado com 3 peça(s)
-apontada(s)". A raiz `Armário convertido` nasceu como `Empty` ativo, com as três peças marcadas, `btm_cut_exclude` e
-`hide_viewport` ligados (RN-02: a origem sai do corte sem ser apagada), spec 610×720×600 dentro das faixas, snapshot
-gravado e nenhum papel sobrando — e o painel N passou a mostrar as medidas novas. Na chamada seguinte, com o laço de
-eventos já rodado: `MODAIS []`, timer do componente `False`, 14 handlers, cena com os mesmos 2 445 objetos, Editor v2
-abrindo e fechando. As duas tentativas anteriores desta rodada foram reprovadas pelo próprio operador (peças de 68 mm e
-um clique que pegou objeto do usuário) e não deixaram lixo — o que também é prova de que a recusa é limpa.
-
-Correção de vazamento encontrada nesta rodada: o modal do assistente (`armario_v2_converter_assistente`) não tinha timer
-e só terminava no próximo evento da janela; encerrado o estado por outra via, o operador ficava pendurado em
-`window.modal_operators`. Passou a ter timer de 0,25 s e `_parar_timer` em todos os caminhos de saída — na sessão, depois
-das sondas, a lista de modais ficou vazia sem evento nenhum.
-
-## Impacto dos achados MEDIUM
-
-- **A001** — O usuário pode abrir o assistente e descobrir na prática o que não funciona no cartão. A direção é abrir
-  T033 (paridade visual/UI em sessão gráfica) para o cartão e para o clique; sem isso, a 028 entrega a lógica e a
-  porta de entrada, não a prova visual.
-- **A002** — Sem número, "não trava mais" é afirmação de causa, não de efeito. A direção é medir, na cena real do
-  usuário, o tempo de uma sequência de cliques com `btm_component_select` ligado antes e depois — não é trabalho de
-  código.
-- **A003** — Um operador registrado e não usado é dívida de interface (aparece em `bpy.ops`, em menus de busca e no
-  `F3`). A direção é decidir entre remover (com o ensaio que o cobre) ou religar num ponto de entrada — decisão do
-  titular, registrada no `/reversa-clarify`.
+**A002 — o número do travamento existe, a dívida não foi paga.** O handler do componente custa quase nada e não
+escreve mais no grafo; o peso é o conjunto de 14 varreduras independentes por atualização. A direção registrada é um
+despachante único com marcas de sujeira — trabalho de arquitetura, não de auditoria. Enquanto isso, RF-06 está
+atendida no que promete (não escrever no grafo durante a avaliação), mas "não travar" numa cena grande segue sem
+prova de fluidez.
 
 ## Verificado e OK
 
 **Cobertura**
 
-- RF-01 → D-01 → T001 → ensaio 021 reescrito (52/52).
-- RF-02 → D-02 → T002 → `probe_028` + `blender_023_janela_open`.
-- RF-03 → D-03 → T003/T005 → `probe_028` (três itens no submenu, desenho sem exceção).
-- RF-05 → D-05 → T006 → `test_component_core` 14/14 + `probe_028`.
-- RF-07 → D-07 → T008 → revisão de código (o caminho do timer saiu) + suíte pura.
-- RF-08/RF-09 → D-08 → T009/T010 → `probe_028` + ensaios 027.
-- RF-10 → D-09 → T011 → `blender_cameras_colecao` 27/27.
+- RF-01 → D-01 → T001: o `draw_painel` do HEAD mostra medidas, peça escolhida, vão ativo e o botão da janela, sem
+  campos do editor; `blender_021_mcp_e2e` 54/54 (duas asserções novas da 029) e evidência item 1. A consequência de
+  arquivo de D-01 é o A007.
+- RF-02 → D-02 → T002: `janela_existe` consulta a área viva, `descartar_sessao_morta` limpa a órfã e o `poll` passa o
+  contexto; `blender_023_janela_open` OK e três ciclos abrir/fechar/reabrir na sessão real.
+- RF-03 → D-03 → T003/T005: o menu desenha Gaveteiro, Armário (passo a passo) e Chapa MDF; `_registrado` não derruba
+  o desenho com módulo ausente; os ensaios puros da 029 (menu, spec e componente) somam 24 e passam. O texto de D-03 é A009;
+  a prova citada é A011.
+- RF-04 → D-04 → T004: assistente no viewport, seis papéis, Espaço/Esc/Enter e conversão completa na sessão real; o
+  ensaio puro cobre a máquina de estados e o `poll` sem área.
+- RF-05 → D-05 → T006: `controller_root` sobe a peça para o `Empty` controlador e o deixa ativo; `test_component_core`
+  (14 ensaios) e item 5 da sessão real.
+- RF-06 → D-06 → T007: `depsgraph_update_post` só agenda; `_aplicar` seleciona fora da avaliação; o caminho do timer
+  foi exercitado no item 5. O custo do conjunto é A002.
+- RF-07 → D-07 → T008: o campo da seleção múltipla chama `target.multi_apply.apply` direto, com um `undo_push`; 15/15/18
+  viram 18 nas três na sessão real e no ensaio 067 (23 OK, o desfazer pulado em fundo). O texto de D-07 é A008.
+- RF-08/RF-09 → D-08 → T009/T010: `pick_point` acha o canto da caixa sem vértice (cilindro), o snap de 20 mm pega o
+  canto e há três cotas por parte; `blender_027_medicao_malha` OK e `blender_027_arestas_multiplos` OK.
+- RF-10 → D-09 → T011: `_camada` libera o caminho inteiro da coleção e `camera_revelar` seleciona, ativa e desoculta;
+  `blender_cameras_colecao` 33/33 e item 8 da sessão real.
+- Cenários Gherkin: os cinco (reabrir, converter pelo assistente, componente com `Empty`, medida em dois objetos,
+  extremidade marcada) têm ação e decisão correspondentes; nenhum ficou sem cobertura.
 
 **Consistência**
 
-- Os dez itens do relato do usuário aparecem em RF numerados; nenhum item ficou sem requisito.
-- Identificadores citados no roadmap (`janela_existe`, `descartar_sessao_morta`, `_disponivel`, `controller_root`,
-  `_aplicar`, `_request_multi_apply`, `part_dimensions`, `_edge_measure`, `snap_preview`, `_camada`, `camera_revelar`)
-  existem no código entregue.
-- Vocabulário estável: "assistente", "passo a passo", "chapa MDF", "controlador" usados com o mesmo sentido nos três
-  documentos.
+- Identificadores citados que existem no HEAD: `janela_existe`, `descartar_sessao_morta`, `controller_root`, `_aplicar`,
+  `_request_multi_apply`, `pick_point`, `box_corners`, `_part_dimensions`, `_edge_measure`, `snap_preview`, `_camada`,
+  `camera_revelar`, `_registrado`.
+- Identificadores fantasmas: `_disponivel` (A009) e `target_multi_apply` como operador (A008).
+- Vocabulário estável entre os três documentos: "assistente", "passo a passo", "chapa MDF", "controlador" e "vazio
+  controlador" usados no mesmo sentido; "Empty" e "vazio" são o mesmo objeto do Blender, não dois conceitos.
+- `interfaces/` não existe nesta feature; não há contrato externo a conferir.
 
 **Coerência com o legado**
 
-- RN-02 da 020 preservado: a conversão continua sem gerar peças nem mover nada; o assistente só grava
-  `ponte.PROP_PAPEL`.
-- RN-22 da 017 revisada de forma explícita (D-01) e registrada em requisito, não silenciosa.
-- Componentes legados continuam convertíveis e separáveis; a regra nova só acrescenta a raiz `Empty` à precedência.
+- RN-02 da 020 (peças originais não são apagadas) preservada: a conversão marca, oculta e exclui do corte, e o
+  handler de `undo_post` devolve as peças; `blender_029_conversao_undo_smoke` OK.
+- RN-21/RN-23 da 017 preservadas: o móvel da construção antiga continua só com o aviso; a conversão não mexe nele.
+- RN-22 da 017 é a exceção deliberada da 028 e está sem registro em requisito (A010). O `domain.md` não repete a regra
+  do construtor; a referência é a 017.
+- O `Empty` controlador entra na precedência de `component_root` sem remover as raízes com marca própria nem o grupo
+  livre; a separação da malha continua possível por Alt + clique e modo de edição.
 
 **Sanidade das ações**
 
-- Sem ciclo de dependência: T001→T012 é a única cadeia (o ensaio depende do painel).
-- Nenhum par `[//]` compartilha arquivo: T002 (`window.py`/`ops_window.py`) e T003 (`context_menu.py`) não se cruzam.
-- T004, T006, T008 e T010 tocam arquivos exclusivos cada uma.
+- Nenhum par `[//]` declarado e nenhum arquivo alvo compartilhado entre as ações; T002 (`window.py`/`ops_window.py`),
+  T003 (`context_menu.py`), T004 (`wizard.py`), T006 (`component.py`), T008 (`object_properties.py`) e T010 (`draw.py`)
+  tocam arquivos distintos.
+- A única dependência de conteúdo é T012 ← T001 (o ensaio 021 afirma o painel). Não há ciclo.
+- `actions.md` não usa as colunas "Dependências"/"Paralelismo" do template; a checagem acima é por conteúdo e por
+  arquivo alvo, não por grafo declarado.
+
+## Rodada de 2026-12-01 (HEAD `d4972d4c`)
+
+O que foi executado nesta passada, sem salvar a cena do usuário:
+
+| Verificação | Resultado |
+| :--- | :--- |
+| `blender_021_mcp_e2e.py` | **54/54** (a rodada anterior registrava 52) |
+| `blender_023_janela_open.py` | OK |
+| `blender_017_reabrir_smoke.py` | OK |
+| `blender_027_medicao_malha.py` | OK |
+| `blender_027_arestas_multiplos.py` | OK |
+| `blender_cameras_colecao.py` | **33/33** (a rodada anterior registrava 27) |
+| `blender_029_conversao_undo_smoke.py` | OK (8 conferências; o desfazer real fica para a janela) |
+| `probe_028.py` | **FALHA**: 8 OK, depois `AttributeError: _disponivel` na linha 101 — A011 |
+| `python3 -m unittest discover -s tests` | **1 695 ensaios, 5 falhas, 5 pulados**, em 245 s — A006 |
+| `ruff check` nos diretórios da 028 | **4 erros**: `panel.py:141 F841` (novo, do código morto) + 3 pré-existentes (`drawer_detect_core.py:22`, `target/adapters/__init__.py:8`, `ui/panels.py:347`) — A014 |
+| `python3 docs/rag/tools/check_api.py` | 651 arquivos, **nenhum símbolo fora do 5.2** |
+| Sessão aberta, leitura sem alteração | **14 handlers** de `depsgraph_update_post`, todos de `caffmob_draw`; 6 de `undo_post` (5 do pacote); cena não foi salva — confirma o A002 |
+
+Os 4 erros de `ruff` não são do texto novo da 028: três já falhavam no commit `6f67ce06` e o quarto é o `F841` da
+função `_cabecalho` restaurada pela 029. Nenhum é de linha longa; RN-04 (português, 120 colunas, API 5.2) segue
+atendida.
+
+## Rodada de prova de 2026-11-30 (histórico)
+
+Logs completos: [sessão real](evidence/prova-sessao-real-2026-11-30.txt) e
+[assistente de ponta a ponta](evidence/prova-assistente-armario-2026-11-30.txt). Nada foi salvo; as peças de teste
+(`ZZ_TESTE_028_*`) foram removidas ao fim de cada sonda.
+
+| Item | O que foi provado | Como |
+| :--- | :--- | :--- |
+| 1 | painel N enxuto: título, medidas, chapa e o botão da janela, sem campos do editor | desenho real com layout que registra chamadas; 6 chamadas, 0 props de editor |
+| 2 | abrir → fechar pelo sistema → reabrir, 4 ciclos, `area_ptr` novo e sessão órfã descartada | sessão real; `janela_existe` False e `poll` True depois de fechar |
+| 3 | menu "Converter em" com Gaveteiro, Armário (passo a passo) e Chapa MDF | desenho no contexto real da vista; os três com `poll` True |
+| 4 | assistente: cartão desenhado, clique por `_pick`, Espaço/Esc/Enter, conversão com raiz `Armário convertido` | capturas `01…04` e log do assistente; 3 peças marcadas, spec 610×720×600, marcas limpas |
+| 5 | peça de componente legado sobe para o `Empty` controlador, ativo | sessão real; `normalize` e caminho do timer |
+| 6 | campo da seleção múltipla: 15/15/18, digitar 18 escreve nas três, um `undo_push` | sessão real; campo comum depois |
+| 7 | duas partes soltas: uma cota por aresta, `pick_point` acha o canto sem vértice e o snap de 20 mm pega | sessão real; 6 rótulos (300/500/20 por parte) |
+| 8 | **Mostrar na lista**: câmera selecionada e ativa, camada da coleção sem `exclude`/`hide_viewport`, Outliner presente | sessão real; `{'FINISHED'}` |
+| 9 | nada pendurado: sem modal, sem timer do componente, 14 handlers, cena intacta | sessão real, chamada seguinte ao laço de eventos |
+
+Dois defeitos reais do assistente foram corrigidos nessa rodada: o cartão ancorado na borda crua da região (passou a
+usar `get_visible_window_bounds`) e o `RuntimeError` que prendia o assistente em "já está aberto". O modal ganhou
+timer próprio com `_parar_timer` em todos os caminhos de saída, porque um estado encerrado por outra via deixava o
+operador pendurado em `window.modal_operators`.
+
+O ensaio 067 em fundo imprime 23 conferências e uma pulada ("um Desfazer volta as três"); a pulada é o A013.
 
 ## Aviso
 
 Nenhum dos artefatos analisados (`requirements.md`, `roadmap.md`, `actions.md`, `debugger.md`) foi alterado por este
-ciclo. As correções dos achados são do humano, pelo `/reversa-clarify` ou por edição manual.
+ciclo. As correções dos achados são do humano, pelo `/reversa-clarify` ou por edição manual. Este relatório é a única
+escrita: substitui o cross-check anterior, preservando os IDs A001–A006 e a evidência das rodadas de 2026-11-30.

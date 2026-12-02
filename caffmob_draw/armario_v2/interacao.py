@@ -1,9 +1,9 @@
 """Interação do editor de armário v2 portada do mockup PySide6 (adendo RF-PY-01 a RF-PY-12).
 
-Núcleo puro, importável sem `bpy`. O mockup guardava estas contas no `Core` e nos `QGraphicsView`: snap de 10 mm,
-maior vão livre, distância até a peça vizinha e o commit de uma cota com margem de segurança. O app Qt em si não entra
-no addon — o Blender 5.2 não embarca PySide6 —, mas o **comportamento** dele entra: é esta a parte corrigida que o
-editor antigo não tinha.
+Núcleo puro, importável sem `bpy`. O mockup guardava estas contas no `Core` e nos `QGraphicsView`: snap de 5 mm
+(feature 029; o mockup usava 10 mm), maior vão livre, distância até a peça vizinha e o commit de uma cota com margem de
+segurança. O app Qt em si não entra no addon — o Blender 5.2 não embarca PySide6 —, mas o **comportamento** dele entra:
+é esta a parte corrigida que o editor antigo não tinha.
 
 Convenção de posição: `vaos.Divisao.posicao` é o início da peça dentro do vão (em mm), e a peça ocupa
 `posicao .. posicao + espessura`. As distâncias devolvidas são sempre livres (já descontadas as vizinhas), como as
@@ -15,7 +15,7 @@ from dataclasses import replace
 from ..data.i18n import tr
 from . import vaos as vaos_mod
 
-PASSO = 10.0            # snap do mockup (`state.passo`)
+PASSO = 5.0             # grade de edição (RN-03; o mockup usava 10 mm)
 MARGEM = 40.0           # margem mínima de cada lado no commit de uma cota
 ZOOM_MIN, ZOOM_MAX = 0.25, 8.0
 ZOOM_FATOR = 1.15
@@ -42,7 +42,7 @@ LADOS = ('esq', 'dir', 'baixo', 'cima')
 
 
 def snap(valor, passo=PASSO):
-    """Valor arredondado para o múltiplo de `passo` mais próximo (10 mm por padrão)."""
+    """Valor arredondado para o múltiplo de `passo` mais próximo (5 mm por padrão, RN-03)."""
     valor = float(valor)
     if passo <= 0.0:
         return valor
@@ -98,7 +98,7 @@ def faixas_livres(divisoes, spec, vao, eixo):
 def maior_vao_livre(divisoes, spec, vao, eixo, espessura):
     """(posição, tamanho) da peça nova no maior espaço livre do vão, ou None (RF-PY-10).
 
-    A posição sai no meio do maior vão livre, com snap de 10 mm, e nunca a menos de `MARGEM` das bordas — a mesma
+    A posição sai no meio do maior vão livre, com snap de 5 mm, e nunca a menos de `MARGEM` das bordas — a mesma
     conta do "adicionar prateleira" do mockup.
     """
     faixas = faixas_livres(divisoes, spec, vao, eixo)
@@ -144,7 +144,7 @@ def distancias_adjacentes(divisoes, spec, uid):
 def posicao_com_distancia(divisoes, spec, uid, lado, distancia):
     """(lista nova, divisão movida) com a cota `lado` valendo `distancia` mm (RF-PY-09).
 
-    O commit respeita as vizinhas e a margem de `MARGEM` mm de cada lado; o valor sai com snap de 10 mm. Levanta
+    O commit respeita as vizinhas e a margem de `MARGEM` mm de cada lado; o valor sai com snap de 5 mm. Levanta
     `ValueError` quando não há espaço para a margem — nada é alterado nesse caso.
     """
     if lado not in LADOS:
@@ -171,3 +171,129 @@ def lado_do_eixo(eixo, primeiro=True):
     if eixo == VERTICAL:
         return 'esq' if primeiro else 'dir'
     return 'baixo' if primeiro else 'cima'
+
+
+def layout_em_grade(quantidade, largura, altura, margem=18.0, espaco=18.0):
+    """[(x0, y0, largura, altura)] das vistas no preview, em grade de até duas colunas (RN-13).
+
+    A primeira vista fica no topo à esquerda e a grade desce em ordem de leitura. O resultado nunca passa da largura
+    visível da região — o painel lateral do Blender continua livre por cima à direita (A006 da 023).
+    """
+    quantidade = max(1, int(quantidade))
+    colunas = 1 if quantidade == 1 else 2
+    linhas = (quantidade + colunas - 1) // colunas
+    util_largura = float(largura) - 2.0 * margem - espaco * (colunas - 1)
+    util_altura = float(altura) - 2.0 * margem - espaco * (linhas - 1)
+    if util_largura <= 0.0 or util_altura <= 0.0:
+        return []
+    celula_largura = util_largura / colunas
+    celula_altura = util_altura / linhas
+    caixas = []
+    for indice in range(quantidade):
+        linha, coluna = divmod(indice, colunas)
+        x0 = margem + coluna * (celula_largura + espaco)
+        y0 = margem + (linhas - 1 - linha) * (celula_altura + espaco)
+        caixas.append((x0, y0, celula_largura, celula_altura))
+    return caixas
+
+
+VISTAS_OBRIGATORIA = 'FRONTAL'
+VISTAS_CORTE = ('FRONTAL', 'PLANTA', 'DIREITA', 'ESQUERDA')
+# Atalho da toolbar antiga (023) para o conjunto de vistas da 029 (data-delta §3).
+ATALHOS_DE_VISTA = {'SPLIT': ('FRONTAL', 'DIREITA'), 'FRONTAL': ('FRONTAL',),
+                    'LATERAL': ('FRONTAL', 'DIREITA')}
+
+
+def _lista_de_vistas(vistas):
+    validas = [v for v in VISTAS_CORTE if v in tuple(vistas or ())]
+    return (VISTAS_OBRIGATORIA,) + tuple(v for v in validas if v != VISTAS_OBRIGATORIA)
+
+
+def vistas_ativas(sessao):
+    """Vistas ligadas, sempre com a frontal na frente (RN-13)."""
+    return _lista_de_vistas(getattr(sessao, 'vistas_ativas', ()) or ())
+
+
+def definir_vistas(sessao, vistas):
+    """Troca o conjunto inteiro de vistas; a frontal entra sempre."""
+    ativas = _lista_de_vistas(vistas)
+    sessao.vistas_ativas = ativas
+    return ativas
+
+
+def adicionar_vista(sessao, vista):
+    """Liga uma vista de corte; devolve o conjunto novo."""
+    if vista not in VISTAS_CORTE:
+        return vistas_ativas(sessao)
+    return definir_vistas(sessao, vistas_ativas(sessao) + (vista,))
+
+
+def remover_vista(sessao, vista):
+    """Desliga uma vista de corte. A frontal não pode ser removida (RN-13)."""
+    if vista == VISTAS_OBRIGATORIA or vista not in VISTAS_CORTE:
+        return vistas_ativas(sessao)
+    return definir_vistas(sessao, tuple(v for v in vistas_ativas(sessao) if v != vista))
+
+
+def alternar_vista(sessao, vista):
+    """Liga/desliga uma vista; devolve o conjunto novo."""
+    if vista in vistas_ativas(sessao):
+        return remover_vista(sessao, vista)
+    return adicionar_vista(sessao, vista)
+
+
+def atalho_de_vista(sessao, atalho):
+    """Atalho SPLIT/FRONTAL/LATERAL da toolbar antiga (data-delta §3)."""
+    return definir_vistas(sessao, ATALHOS_DE_VISTA.get(str(atalho or '').upper(), ('FRONTAL',)))
+
+
+def zoom_da_vista(sessao, vista):
+    """Zoom próprio da vista; FRONTAL e DIREITA herdam os campos antigos quando o dicionário está vazio."""
+    tabela = getattr(sessao, 'zoom_por_vista', None)
+    if isinstance(tabela, dict) and vista in tabela:
+        return float(tabela[vista])
+    legado = {'FRONTAL': 'zoom_frontal', 'DIREITA': 'zoom_lateral'}.get(vista)
+    return float(getattr(sessao, legado, 1.0)) if legado else 1.0
+
+
+def definir_zoom(sessao, vista, valor):
+    """Grava o zoom da vista, mantendo os campos antigos em sincronia (preview e ensaio 023)."""
+    tabela = getattr(sessao, 'zoom_por_vista', None)
+    if not isinstance(tabela, dict):
+        tabela = {}
+        sessao.zoom_por_vista = tabela
+    tabela[vista] = float(valor)
+    legado = {'FRONTAL': 'zoom_frontal', 'DIREITA': 'zoom_lateral'}.get(vista)
+    if legado:
+        setattr(sessao, legado, float(valor))
+    return float(valor)
+
+
+def pan_da_vista(sessao, vista):
+    """(x, y) do deslocamento próprio da vista."""
+    tabela = getattr(sessao, 'pan_por_vista', None)
+    if isinstance(tabela, dict) and vista in tabela:
+        return tuple(tabela[vista])
+    legado = {'FRONTAL': 'pan_frontal', 'DIREITA': 'pan_lateral'}.get(vista)
+    return tuple(getattr(sessao, legado, (0.0, 0.0))) if legado else (0.0, 0.0)
+
+
+def definir_pan(sessao, vista, pan):
+    """Grava o deslocamento da vista, mantendo os campos antigos em sincronia."""
+    tabela = getattr(sessao, 'pan_por_vista', None)
+    if not isinstance(tabela, dict):
+        tabela = {}
+        sessao.pan_por_vista = tabela
+    tabela[vista] = (float(pan[0]), float(pan[1]))
+    legado = {'FRONTAL': 'pan_frontal', 'DIREITA': 'pan_lateral'}.get(vista)
+    if legado:
+        setattr(sessao, legado, (float(pan[0]), float(pan[1])))
+    return tabela[vista]
+
+
+def vista_no_ponto(rects, x, y):
+    """Vista cujo retângulo contém (x, y) em coordenadas da região do preview, ou None."""
+    for vista, (x0, y0, x1, y1) in rects or ():
+        if x0 <= x <= x1 and y0 <= y <= y1:
+            return vista
+    return None

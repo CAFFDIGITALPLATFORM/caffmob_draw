@@ -1,0 +1,42 @@
+{"ts": "2026-12-02T13:47:22Z", "action": "T001", "status": "done", "files": ["tests/_fixtures_029.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T002", "status": "done", "files": ["_reversa_forward/029-interacao-editor-e-atualizacao/investigation.md"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T003", "status": "done", "files": ["tests/test_029_identidade.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T004", "status": "done", "files": ["tests/test_029_vaos_edicao.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T005", "status": "done", "files": ["tests/test_029_vistas.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T006", "status": "done", "files": ["caffmob_draw/armario_v2/vaos.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T007", "status": "done", "files": ["caffmob_draw/armario_v2/vaos.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T008", "status": "done", "files": ["caffmob_draw/armario_v2/vaos.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T009", "status": "done", "files": ["caffmob_draw/armario_v2/vaos.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T010", "status": "done", "files": ["caffmob_draw/armario_v2/vaos.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T011", "status": "done", "files": ["caffmob_draw/armario_v2/interacao.py", "tests/test_interacao_armario.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T012", "status": "done", "files": ["caffmob_draw/armario_v2/window.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T013", "status": "done", "files": ["caffmob_draw/armario_v2/menu.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T014", "status": "done", "files": ["caffmob_draw/armario_v2/window.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T015", "status": "done", "files": ["caffmob_draw/armario_v2/preview.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T016", "status": "done", "files": ["caffmob_draw/armario_v2/window.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T017", "status": "done", "files": ["caffmob_draw/armario_v2/menu.py", "caffmob_draw/armario_v2/window.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T018", "status": "done", "files": ["caffmob_draw/armario_v2/window.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T019", "status": "done", "files": ["caffmob_draw/armario_v2/ops_window.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T020", "status": "done", "files": ["caffmob_draw/selection/component_select.py", "caffmob_draw/armario_v2/window.py"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T021", "status": "done", "files": ["caffmob_draw/data/translations/armario_v2.json"]}
+{"ts": "2026-12-02T13:47:22Z", "action": "T022", "status": "done", "files": ["tests/blender_029_janela.py"]}
+{"ts": "2026-12-02T14:54:02Z", "action": "T023", "status": "done", "files": ["tests/fixtures/mobi_index_029.json", "tests/fixtures/mobi_index_029_sem_plataforma.json", "tests/fixtures/mobi_index_029_hash_divergente.json"]}
+{"ts": "2026-12-02T14:54:02Z", "action": "T024", "status": "done", "files": ["tests/test_029_updater_indice.py"]}
+{"ts": "2026-12-02T14:54:02Z", "action": "T025", "status": "done", "files": ["tests/test_029_updater_instalacao.py", "tests/_bootstrap.py"]}
+{"ts": "2026-12-02T14:54:02Z", "action": "T026", "status": "done", "files": ["caffmob_draw/updater/index.py"]}
+{"ts": "2026-12-02T14:54:02Z", "action": "T027", "status": "done", "files": ["caffmob_draw/updater/download.py"]}
+{"ts": "2026-12-02T14:54:02Z", "action": "T028", "status": "done", "files": ["caffmob_draw/updater/install.py"]}
+{"ts": "2026-12-02T14:54:02Z", "action": "T029", "status": "done", "files": ["caffmob_draw/updater/props.py"]}
+{"ts": "2026-12-02T14:54:02Z", "action": "T035", "status": "done", "files": ["caffmob_draw/updater/ui.py"]}
+{"ts": "2026-12-02T14:54:02Z", "action": "T036", "status": "done", "files": ["caffmob_draw/updater/restart.py"]}
+{"ts": "2026-12-02T14:54:02Z", "action": "T037", "status": "done", "files": ["caffmob_draw/updater/__init__.py", "caffmob_draw/__init__.py"]}
+{"ts": "2026-12-02T14:54:02Z", "action": "T041", "status": "done", "files": ["tests/blender_029_updater.py"]}
+{"ts": "2026-12-02T14:54:02Z", "action": "T008", "status": "corrected", "files": ["caffmob_draw/armario_v2/vaos.py"], "note": "varredura mantém o nome da coluna de largura zero: prateleira não some mais quando a divisória encosta"}
+{"ts": "2026-12-02T14:54:02Z", "action": "T017", "status": "corrected", "files": ["caffmob_draw/armario_v2/menu.py"], "note": "campo inline ancorado na peça em edição"}
+{"ts": "2026-12-02T14:54:02Z", "action": "T021", "status": "corrected", "files": ["caffmob_draw/data/translations/armario_v2.json"], "note": "chave \"Rotacionar\" que faltava no catálogo"}
+{"ts": "2026-12-02T14:54:02Z", "action": "T022", "status": "corrected", "files": ["caffmob_draw/armario_v2/window.py", "tests/_gui_029_probe.py"], "note": "sessão gráfica: raiz re-resolvida por nome depois do desfazer"}
+{"ts": "2026-12-02T15:14:56Z", "action": "T030", "status": "done", "files": ["caffmob_draw/move_over/ops_dialog.py", "caffmob_draw/canvas2d/window.py", "tests/_gui_029_mover_sobre.py"], "note": "janela pr\u00f3pria com o modal reaberto nela por temp_override; 12 verifica\u00e7\u00f5es gr\u00e1ficas"}
+{"ts": "2026-12-02T15:14:56Z", "action": "T031", "status": "done", "files": ["caffmob_draw/move_over/ops_dialog.py"], "note": "fechar_dialogo() no unregister: handler, janela pr\u00f3pria e ponteiros desfeitos"}
+{"ts": "2026-12-02T15:41:33Z", "action": "T030", "status": "corrected", "files": ["caffmob_draw/move_over/ops_dialog.py", "tests/_gui_029_mover_sobre.py"], "note": "revisão: janela órfã quando o diálogo reaberto recusa, diálogo órfão quando o usuário fecha a janela pelo sistema, modal sem área não derruba, e os dois fallbacks (sem janela nova e área convertida) cobertos no ensaio gráfico"}
+{"ts": "2026-12-02T15:41:33Z", "action": "T032", "status": "failed", "files": ["_reversa_forward/029-interacao-editor-e-atualizacao/investigation.md"], "note": "bloqueado: o modal do Blender só recebe eventos da janela em que roda, o keymap da Biblioteca é do tipo VIEW_3D e o ray_cast do arraste depende de RegionView3D; não existe API de drag-and-drop entre janelas em Python — decisão do titular necessária"}
+{"ts": "2026-12-02T20:10:20Z", "action": "T032", "status": "done", "files": ["caffmob_draw/library_panel/grid_core.py", "caffmob_draw/library_panel/draw.py", "caffmob_draw/library_panel/ops_click.py", "tests/test_library_grid.py", "_reversa_forward/029-interacao-editor-e-atualizacao/actions.md", "_reversa_forward/029-interacao-editor-e-atualizacao/investigation.md"], "note": "opção A do titular: MAX continua na viewport, posicionado na maior área livre fora do HUD e no tamanho inicial (grid_core.free_rect, 4 testes puros); substitui o registro failed de 2026-12-02"}

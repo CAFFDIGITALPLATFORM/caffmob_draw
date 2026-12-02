@@ -130,6 +130,11 @@ def _close(window_ptr, area_ptr, restore_area_type):
     return None
 
 
+def back_to_3d(area):
+    """Devolve a área ao estado de viewport 3D (quando a janela própria não pôde ser criada)."""
+    _back_to_3d(area)
+
+
 def close_later(window_ptr, area_ptr, restore_area_type):
     """Fecha a janela (ou devolve o tipo da área) num timer, fora do modal que está rodando nela."""
     bpy.app.timers.register(lambda: _close(window_ptr, area_ptr, restore_area_type), first_interval=0.05)

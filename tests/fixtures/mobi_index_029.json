@@ -1,0 +1,171 @@
+{
+  "version": "v1",
+  "blocklist": [],
+  "data": [
+    {
+      "schema_version": "1.0.0",
+      "id": "caffmob_draw",
+      "name": "CAFFMob Draw",
+      "tagline": "Parametric cabinetry and interior design CAD tools for Blender",
+      "version": "1.39.0",
+      "type": "add-on",
+      "maintainer": "TheLeoInfo",
+      "license": [
+        "SPDX:GPL-3.0-or-later",
+        "SPDX:CC0-1.0"
+      ],
+      "blender_version_min": "5.2.0",
+      "permissions": {
+        "files": "Save projects and export cut plans, PDFs and layouts",
+        "network": "Sync environments, models and textures with CAFF MOBI"
+      },
+      "tags": [
+        "3D View",
+        "Add Mesh",
+        "Modeling",
+        "Scene"
+      ],
+      "platforms": [
+        "linux-x64"
+      ],
+      "python_versions": [
+        "3.13"
+      ],
+      "archive_url": "./caffmob_draw-1.39.0-linux_x64.zip",
+      "archive_size": 168488102,
+      "archive_hash": "sha256:15b96d1f3da428841c40bf1db627f1448f9e90163f5ba7deca2faf02b6e95b8b"
+    },
+    {
+      "schema_version": "1.0.0",
+      "id": "caffmob_draw",
+      "name": "CAFFMob Draw",
+      "tagline": "Parametric cabinetry and interior design CAD tools for Blender",
+      "version": "1.39.0",
+      "type": "add-on",
+      "maintainer": "TheLeoInfo",
+      "license": [
+        "SPDX:GPL-3.0-or-later",
+        "SPDX:CC0-1.0"
+      ],
+      "blender_version_min": "5.2.0",
+      "permissions": {
+        "files": "Save projects and export cut plans, PDFs and layouts",
+        "network": "Sync environments, models and textures with CAFF MOBI"
+      },
+      "tags": [
+        "3D View",
+        "Add Mesh",
+        "Modeling",
+        "Scene"
+      ],
+      "platforms": [
+        "macos-arm64"
+      ],
+      "python_versions": [
+        "3.13"
+      ],
+      "archive_url": "./caffmob_draw-1.39.0-macos_arm64.zip",
+      "archive_size": 167763136,
+      "archive_hash": "sha256:f42bb403b52ab096e61bd8f3c29901196cc465e356619c3bcf954c6a1a3e8bf3"
+    },
+    {
+      "schema_version": "1.0.0",
+      "id": "caffmob_draw",
+      "name": "CAFFMob Draw",
+      "tagline": "Parametric cabinetry and interior design CAD tools for Blender",
+      "version": "1.39.0",
+      "type": "add-on",
+      "maintainer": "TheLeoInfo",
+      "license": [
+        "SPDX:GPL-3.0-or-later",
+        "SPDX:CC0-1.0"
+      ],
+      "blender_version_min": "5.2.0",
+      "permissions": {
+        "files": "Save projects and export cut plans, PDFs and layouts",
+        "network": "Sync environments, models and textures with CAFF MOBI"
+      },
+      "tags": [
+        "3D View",
+        "Add Mesh",
+        "Modeling",
+        "Scene"
+      ],
+      "platforms": [
+        "windows-x64"
+      ],
+      "python_versions": [
+        "3.13"
+      ],
+      "archive_url": "./caffmob_draw-1.39.0-windows_x64.zip",
+      "archive_size": 168181810,
+      "archive_hash": "sha256:1d42148d742b6188802ca18d953679530bf03e9b1f0d3b634b230fdeb2c8ca46"
+    },
+    {
+      "schema_version": "1.0.0",
+      "id": "caffmob_draw",
+      "name": "CAFFMob Draw",
+      "tagline": "Parametric cabinetry and interior design CAD tools for Blender",
+      "version": "1.39.0",
+      "type": "add-on",
+      "maintainer": "TheLeoInfo",
+      "license": [
+        "SPDX:GPL-3.0-or-later",
+        "SPDX:CC0-1.0"
+      ],
+      "blender_version_min": "5.2.0",
+      "permissions": {
+        "files": "Save projects and export cut plans, PDFs and layouts",
+        "network": "Sync environments, models and textures with CAFF MOBI"
+      },
+      "tags": [
+        "3D View",
+        "Add Mesh",
+        "Modeling",
+        "Scene"
+      ],
+      "platforms": [
+        "macos-x64"
+      ],
+      "python_versions": [
+        "3.13"
+      ],
+      "archive_url": "./caffmob_draw-1.39.0-macos_x64.zip",
+      "archive_size": 167966719,
+      "archive_hash": "sha256:6d858608ad901445652b67c5154dfa9550620845cff7aad087b1c423a47c0953"
+    },
+    {
+      "schema_version": "1.0.0",
+      "id": "caffmob_draw",
+      "name": "CAFFMob Draw",
+      "tagline": "Parametric cabinetry and interior design CAD tools for Blender",
+      "version": "1.39.0",
+      "type": "add-on",
+      "maintainer": "TheLeoInfo",
+      "license": [
+        "SPDX:GPL-3.0-or-later",
+        "SPDX:CC0-1.0"
+      ],
+      "blender_version_min": "5.2.0",
+      "permissions": {
+        "files": "Save projects and export cut plans, PDFs and layouts",
+        "network": "Sync environments, models and textures with CAFF MOBI"
+      },
+      "tags": [
+        "3D View",
+        "Add Mesh",
+        "Modeling",
+        "Scene"
+      ],
+      "platforms": [
+        "linux-arm64"
+      ],
+      "python_versions": [
+        "3.13"
+      ],
+      "archive_url": "./caffmob_draw-1.39.0-linux_arm64.zip",
+      "archive_size": 168360674,
+      "archive_hash": "sha256:712470e66fb923a246ce3b8d0cd0575d4d61502f72e14dd8f2e9d8537f0f23c8"
+    }
+  ]
+}

@@ -25,6 +25,7 @@ from . import interacao
 from . import ops as ops_v2
 from . import parity_core
 from . import validar
+from . import vaos as vaos_mod
 from . import window as win_mod
 
 TIMER_STEP = 0.1
@@ -233,7 +234,7 @@ class BTM_OT_ArmarioV2WindowPedido(bpy.types.Operator):
 
 
 class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
-    """Interação da janela do construtor: timer, seleção, ESC e fechamento"""
+    """Interação da janela: timer do toque longo, seleção, menu de 4 s, edição pelo núcleo, ESC e fechamento"""
     bl_idname = "caffmob.armario_v2_window_modal"
     bl_label = "Construtor de Armários"
     bl_options = {'REGISTER', 'INTERNAL'}
@@ -243,14 +244,28 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
     _drag = None
     _pan = None
 
+    ACOES_DE_OPERADOR = {
+        'ROTACIONAR': 'caffmob.armario_v2_window_rotacionar',
+        'FIXAR_LARGURA': 'caffmob.armario_v2_window_fixar_largura',
+        'MEDIDA': 'caffmob.armario_v2_window_medida',
+    }
+    TECLAS_NUMERICAS = {'ZERO': '0', 'ONE': '1', 'TWO': '2', 'THREE': '3', 'FOUR': '4', 'FIVE': '5',
+                        'SIX': '6', 'SEVEN': '7', 'EIGHT': '8', 'NINE': '9', 'PERIOD': '.',
+                        'NUMPAD_0': '0', 'NUMPAD_1': '1', 'NUMPAD_2': '2', 'NUMPAD_3': '3', 'NUMPAD_4': '4',
+                        'NUMPAD_5': '5', 'NUMPAD_6': '6', 'NUMPAD_7': '7', 'NUMPAD_8': '8', 'NUMPAD_9': '9',
+                        'NUMPAD_PERIOD': '.'}
+
     def invoke(self, context, event):
-        if win_mod.sessao() is None:
+        s = win_mod.sessao()
+        if s is None:
             return {'CANCELLED'}
         # Estado por execução: atributo de classe sobrevive à janela anterior e deixava o foco da aba "pronto" antes
-        # da nova janela existir (028, item 2).
+        # da nova janela existir (028, item 2). O menu e a edição também são reiniciados aqui (data-delta §3).
         self._tab_pronta = False
         self._drag = None
         self._pan = None
+        s.menu = win_mod._menu_vazio()
+        s.edicao = None
         self._timer = context.window_manager.event_timer_add(TIMER_STEP, window=context.window)
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
@@ -264,6 +279,8 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
             self._timer = None
         s = win_mod.sessao()
         if s is not None:
+            s.menu = win_mod._menu_vazio()
+            s.edicao = None
             win_mod.gravar_memoria(context.scene, s)
         if not keep and s is not None:
             if s.suja:
@@ -278,6 +295,48 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
         win_mod.close_window(s)
         win_mod.encerrar_sessao()
 
+    def _avisar(self, avisos):
+        for aviso in avisos:
+            self.report({'WARNING'}, aviso)
+
+    def _despachar_menu(self, context, s, acao):
+        """Executa a ação escolhida no menu de toque longo (RN-04, RN-07, RN-09)."""
+        if not acao:
+            return
+        win_mod.fechar_menu(s)
+        if acao in ('MOVER', 'REDIMENSIONAR', 'DUPLICAR'):
+            ok, motivo = win_mod.iniciar_edicao(s, acao)
+            if not ok and motivo:
+                self.report({'WARNING'}, motivo)
+            return
+        idname = self.ACOES_DE_OPERADOR.get(acao)
+        if not idname:
+            return
+        grupo, nome = idname.split('.', 1)
+        operador = getattr(getattr(bpy.ops, grupo), nome)
+        try:
+            if acao == 'MEDIDA':
+                operador('INVOKE_DEFAULT')
+            else:
+                operador()
+        except RuntimeError as erro:
+            self.report({'WARNING'}, str(erro))
+
+    def _delta_do_arraste(self, s, event):
+        """Delta em mm desde o início da pressão, no eixo da peça em edição."""
+        ed = getattr(s, 'edicao', None)
+        if not ed or self._drag is None:
+            return 0.0
+        dx_px = float(event.mouse_x - self._drag['x'])
+        dy_px = float(event.mouse_y - self._drag['y'])
+        alvo = next((d for d in ed['base'] if d.uid == ed['uid']), None)
+        vertical = True if alvo is None else alvo.eixo == 'VERTICAL'
+        # Na frontal a divisória anda em X e a prateleira em Z; nos cortes e na planta o avanço é o X do desenho.
+        if self._drag.get('vista') in ('DIREITA', 'ESQUERDA', 'PLANTA'):
+            return dx_px / max(1e-6, s.escala_lateral)
+        escala = max(1e-6, s.escala_frontal)
+        return dx_px / escala if vertical else dy_px / escala
+
     def modal(self, context, event):
         s = win_mod.sessao()
         if s is None or not win_mod.janela_ativa(context, s):
@@ -287,13 +346,38 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
         if event.type == 'TIMER':
             if not self._tab_pronta:
                 self._tab_pronta = win_mod.focar_categoria(context, s)
+            if win_mod.toque_expirou(s):
+                self._drag = None
+                win_mod.abrir_menu(s)
             for aviso in win_mod.processar_fila(s):
                 self.report({'WARNING'}, aviso)
             return {'PASS_THROUGH'}
 
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
+            x, y = win_mod._coordenada_do_mouse(event)
+            if win_mod.menu_aberto(s):
+                from . import menu as menu_mod
+                acao = menu_mod.acao_no_ponto(s.menu.get('rects', ()), x, y, s.menu.get('disponiveis'))
+                if acao:
+                    self._despachar_menu(context, s, acao)
+                else:
+                    win_mod.fechar_menu(s)      # clique fora fecha sem alterar o armário (RN-04)
+                if s.edicao is not None:
+                    # O arraste do modo escolhido parte do ponto do clique no item do menu.
+                    self._drag = {'obj': None, 'x': event.mouse_x, 'y': event.mouse_y, 'loc': None,
+                                  'vista': win_mod.vista_do_ponteiro(s, x, y), 'dx': 0.0, 'dy': 0.0, 'dz': 0.0,
+                                  'moved': True}
+                return {'RUNNING_MODAL'}
             escolhido = win_mod.selecionar_no_ponto(context, s, event.mouse_x, event.mouse_y,
-                                                    acumular=bool(event.shift or event.ctrl))
+                                                    acumular=bool(event.shift or event.ctrl),
+                                                    componente=False if event.alt else None)
+            if s.edicao is not None:
+                ok, avisos = win_mod.encerrar_edicao(s, context, confirmar=True)
+                self._avisar(avisos)
+                self._drag = None
+                return {'RUNNING_MODAL'}
+            if escolhido is not None:
+                win_mod.iniciar_toque(s, x, y)
             alvos = win_mod.objetos_da_selecao(s.armario_root, s) if escolhido is not None else []
             if alvos:
                 obj = alvos[-1]
@@ -302,16 +386,33 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
                               'dx': 0.0, 'dy': 0.0, 'dz': 0.0, 'moved': False}
             return {'PASS_THROUGH'}
 
+        # Números digitados vão para o campo inline do modo corrente (RN-03, RN-08, RN-10).
+        if event.value == 'PRESS' and s.edicao is not None:
+            if event.type in self.TECLAS_NUMERICAS:
+                win_mod.digitar_valor(s, self.TECLAS_NUMERICAS[event.type])
+                return {'RUNNING_MODAL'}
+            if event.type == 'BACK_SPACE':
+                win_mod.apagar_digito(s)
+                return {'RUNNING_MODAL'}
+            if event.type in ('RET', 'NUMPAD_ENTER'):
+                campo = (s.edicao or {}).get('campo')
+                if campo:
+                    win_mod.editar_por_valor(s, float(campo))
+                    s.edicao['campo'] = ''
+                ok, avisos = win_mod.encerrar_edicao(s, context, confirmar=True)
+                self._avisar(avisos)
+                self._drag = None
+                return {'RUNNING_MODAL'}
+
         # RF-PY-01: roda do mouse dá zoom só na vista sob o ponteiro, sem mexer nas medidas.
         if event.type in ('WHEELUPMOUSE', 'WHEELDOWNMOUSE'):
-            _janela, area, region = win_mod._area_da_sessao()
-            if area is not None and region is not None:
-                win_mod.aplicar_zoom(s, event.mouse_x, region, 1 if event.type == 'WHEELUPMOUSE' else -1)
+            x, y = win_mod._coordenada_do_mouse(event)
+            win_mod.aplicar_zoom(s, x, y, 1 if event.type == 'WHEELUPMOUSE' else -1)
             return {'RUNNING_MODAL'}
 
         # RF-PY-02: botão central arrasta a cena da vista, sem mover peça nenhuma.
         if event.type == 'MIDDLEMOUSE' and event.value == 'PRESS':
-            self._pan = (event.mouse_x, event.mouse_y)
+            self._pan = win_mod._coordenada_do_mouse(event)
             return {'RUNNING_MODAL'}
 
         if event.type == 'MIDDLEMOUSE' and event.value == 'RELEASE' and self._pan is not None:
@@ -319,10 +420,13 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
             return {'RUNNING_MODAL'}
 
         if event.type == 'MOUSEMOVE' and self._pan is not None:
-            _janela, area, region = win_mod._area_da_sessao()
-            if area is not None and region is not None:
-                win_mod.aplicar_pan(s, self._pan[0], self._pan[1], event.mouse_x, event.mouse_y, region)
-                self._pan = (event.mouse_x, event.mouse_y)
+            x, y = win_mod._coordenada_do_mouse(event)
+            win_mod.aplicar_pan(s, self._pan[0], self._pan[1], x, y)
+            self._pan = (x, y)
+            return {'RUNNING_MODAL'}
+
+        if event.type == 'MOUSEMOVE' and s.edicao is not None and self._drag is not None:
+            win_mod.editar_por_delta(s, self._delta_do_arraste(s, event))
             return {'RUNNING_MODAL'}
 
         if event.type == 'MOUSEMOVE' and self._drag is not None:
@@ -350,16 +454,25 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
             obj.location.z = drag['loc'].z + dz_mm * 0.001
             return {'PASS_THROUGH'}
 
-        if event.type == 'LEFTMOUSE' and event.value == 'RELEASE' and self._drag is not None:
-            drag = self._drag
-            self._drag = None
-            if drag['moved']:
-                win_mod.registrar_movimento(s.armario_root, drag['obj'], drag['dx'], drag['dz'], drag['dy'])
-                s.suja = True
-                bpy.ops.ed.undo_push(message="Armário: arrastar peça")
-                _janela, area, _region = win_mod._area_da_sessao()
-                if area is not None:
-                    area.tag_redraw()
+        if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
+            if s.menu.get('solta_ignorada'):
+                # A soltura que abriu o menu não ativa item nenhum (RN-04).
+                s.menu['solta_ignorada'] = False
+                self._drag = None
+                return {'RUNNING_MODAL'}
+            if s.edicao is not None:
+                ok, avisos = win_mod.encerrar_edicao(s, context, confirmar=True)
+                self._avisar(avisos)
+                self._drag = None
+                return {'RUNNING_MODAL'}
+            if self._drag is not None:
+                drag = self._drag
+                self._drag = None
+                if drag['moved']:
+                    win_mod.registrar_movimento(s.armario_root, drag['obj'], drag['dx'], drag['dz'], drag['dy'])
+                    s.suja = True
+                    bpy.ops.ed.undo_push(message="Armário: arrastar peça")
+                    win_mod._redesenhar()
             return {'PASS_THROUGH'}
 
         if event.type == 'RIGHTMOUSE' and event.value == 'PRESS':
@@ -374,6 +487,12 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
             return {'RUNNING_MODAL'}
 
         if event.type == 'ESC' and event.value == 'PRESS':
+            if s.edicao is not None:
+                win_mod.encerrar_edicao(s, context, confirmar=False)
+                return {'RUNNING_MODAL'}
+            if win_mod.menu_aberto(s):
+                win_mod.fechar_menu(s)
+                return {'RUNNING_MODAL'}
             self._end(context, keep=False)
             return {'CANCELLED'}
 
@@ -438,24 +557,29 @@ class BTM_OT_ArmarioV2WindowToggle(bpy.types.Operator):
 
 
 class BTM_OT_ArmarioV2WindowVista(_WindowOperator, bpy.types.Operator):
-    """Troca o preview entre dividido, frontal e corte lateral (toolbar do mockup)"""
+    """Liga/desliga as vistas do preview: SPLIT/FRONTAL/LATERAL e planta, corte direito e esquerdo (RN-13)"""
     bl_idname = "caffmob.armario_v2_window_vista"
     bl_label = "Vista do preview"
 
     vista: bpy.props.EnumProperty(
         name="Vista",
-        items=[('SPLIT', "Dividida", "Frontal e corte lateral"), ('FRONTAL', "Frontal", "Só a elevação"),
-               ('LATERAL', "Lateral", "Só o corte lateral")],
+        items=[('SPLIT', "Dividida", "Frontal e corte direito"), ('FRONTAL', "Frontal", "Só a elevação"),
+               ('LATERAL', "Lateral", "Frontal e corte direito"),
+               ('PLANTA', "Planta baixa", "Liga ou desliga a planta"),
+               ('DIREITA', "Corte direito", "Liga ou desliga o corte direito"),
+               ('ESQUERDA', "Corte esquerdo", "Liga ou desliga o corte esquerdo")],
         default='SPLIT')  # type: ignore
 
     def execute(self, context):
         s = win_mod.sessao()
         if s is None:
             return {'CANCELLED'}
-        s.vista = parity_core.vista_valida(self.vista)
-        _janela, area, _region = win_mod._area_da_sessao()
-        if area is not None:
-            area.tag_redraw()
+        if self.vista in ('SPLIT', 'FRONTAL', 'LATERAL'):
+            s.vista = parity_core.vista_valida(self.vista)
+            win_mod.definir_atalho_de_vista(s, s.vista)
+        else:
+            win_mod.alternar_vista(s, self.vista)
+        _redesenhar()
         return {'FINISHED'}
 
 
@@ -816,6 +940,64 @@ class BTM_OT_ArmarioV2WindowRemover(_WindowOperator, bpy.types.Operator):
         return {'FINISHED'}
 
 
+class BTM_OT_ArmarioV2WindowRotacionar(_WindowOperator, bpy.types.Operator):
+    """Gira a peça 90°, trocando o papel entre prateleira e divisória (RN-07)"""
+    bl_idname = "caffmob.armario_v2_window_rotacionar"
+    bl_label = "Rotacionar peça"
+
+    def execute(self, context):
+        s = win_mod.sessao()
+        root, item, alvo = _estrutura_da_selecao(s)
+        if root is None or item is None or alvo is None:
+            self.report({'WARNING'}, tr("Selecione uma divisória ou prateleira no preview"))
+            return {'CANCELLED'}
+        anteriores = ops_v2.divisoes_do_armario(root.btm_armario)
+        novas, girada, motivo = vaos_mod.trocar_eixo(anteriores, ops_v2.spec_do_armario(root), item.uid)
+        if girada is None:
+            self.report({'WARNING'}, motivo)
+            return {'CANCELLED'}
+        ops_v2.gravar_divisoes(root.btm_armario, novas)
+        s.suja = True
+        bpy.ops.ed.undo_push(message="Armário: rotacionar peça")
+        if root.btm_armario.gerado:
+            gerou, avisos = ops_v2.gerar_armario(root, context)
+            self._avisar(avisos)
+            if not gerou:
+                ops_v2.gravar_divisoes(root.btm_armario, anteriores)
+                return {'CANCELLED'}
+        _redesenhar()
+        return {'FINISHED'}
+
+
+class BTM_OT_ArmarioV2WindowFixarLargura(_WindowOperator, bpy.types.Operator):
+    """Fecha a folga até a lateral ou a peça vizinha, sem mudar a espessura da divisória (RN-09)"""
+    bl_idname = "caffmob.armario_v2_window_fixar_largura"
+    bl_label = "Fixar largura"
+
+    def execute(self, context):
+        s = win_mod.sessao()
+        root, item, alvo = _estrutura_da_selecao(s)
+        if root is None or item is None or alvo is None:
+            self.report({'WARNING'}, tr("Selecione uma divisória ou prateleira no preview"))
+            return {'CANCELLED'}
+        anteriores = ops_v2.divisoes_do_armario(root.btm_armario)
+        novas, fixada, motivo = vaos_mod.fixar_largura(anteriores, ops_v2.spec_do_armario(root), item.uid)
+        if fixada is None:
+            self.report({'WARNING'}, motivo)
+            return {'CANCELLED'}
+        ops_v2.gravar_divisoes(root.btm_armario, novas)
+        s.suja = True
+        bpy.ops.ed.undo_push(message="Armário: fixar largura")
+        if root.btm_armario.gerado:
+            gerou, avisos = ops_v2.gerar_armario(root, context)
+            self._avisar(avisos)
+            if not gerou:
+                ops_v2.gravar_divisoes(root.btm_armario, anteriores)
+                return {'CANCELLED'}
+        _redesenhar()
+        return {'FINISHED'}
+
+
 class BTM_OT_ArmarioV2WindowAplicar(_WindowOperator, bpy.types.Operator):
     """Grava um passo de desfazer e fixa o estado atual como ponto de retorno, sem fechar"""
     bl_idname = "caffmob.armario_v2_window_aplicar"
@@ -915,6 +1097,8 @@ classes = (
     BTM_OT_ArmarioV2WindowZoom,
     BTM_OT_ArmarioV2WindowCota,
     BTM_OT_ArmarioV2WindowRemover,
+    BTM_OT_ArmarioV2WindowRotacionar,
+    BTM_OT_ArmarioV2WindowFixarLargura,
     BTM_OT_ArmarioV2WindowDuplicar,
     BTM_OT_ArmarioV2WindowExportJson,
     BTM_MT_ArmarioV2WindowContext,

@@ -52,6 +52,7 @@ from . import legacy
 from . import library_panel
 from . import texture_library
 from . import mobi
+from . import updater  # feature 029: verificação de atualização uma vez por sessão
 from . import promob  # feature 071: projeto do Promob no Blender
 from . import stairs  # feature 071: editor de escadas
 from . import drawers  # feature 072: construtor de gavetas
@@ -339,6 +340,15 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
         layout.prop(self, "obstacle_color")
 
 
+@persistent
+def _updater_load_post(_dummy=None):
+    """Verificação de atualização depois de abrir um arquivo: uma vez por sessão, em thread (029, T037)."""
+    try:
+        updater.iniciar_verificacao_no_startup()
+    except Exception as erro:                          # noqa: BLE001 - startup nunca pode falhar por causa disso
+        print('[CAFFMob] verificação de atualização falhou:', erro)
+
+
 def register():
     # Register assets first
     hb_assets.register()
@@ -407,6 +417,7 @@ def register():
     stairs.register()  # feature 071: editor de escadas
     drawers.register()  # feature 072: construtor de gavetas
     mesh_measure.register()  # feature 027: janela de medição de malha
+    updater.register()  # feature 029 onda 2: preferências, diálogo e reinício
 
     # Register legacy UI
     view3d_sidebar.register()
@@ -427,6 +438,10 @@ def register():
     hb_assets.ensure_asset_libraries()
     if load_file_post not in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.append(load_file_post)
+    if _updater_load_post not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(_updater_load_post)
+    # Sem arquivo aberto o `load_post` não dispara: agenda uma vez no fim do registro (RN-17).
+    bpy.app.timers.register(updater.iniciar_verificacao_no_startup, first_interval=2.0)
 
     import inspect
     from . import hb_driver_functions
@@ -454,7 +469,14 @@ def unregister():
     menu_apend.unregister()
     view3d_sidebar.unregister()
 
+    if _updater_load_post in bpy.app.handlers.load_post:
+        try:
+            bpy.app.handlers.load_post.remove(_updater_load_post)
+        except Exception:
+            pass
+
     # Unregister modern UI, operators & draw handlers
+    updater.unregister()
     mesh_measure.unregister()
     drawers.unregister()
     stairs.unregister()

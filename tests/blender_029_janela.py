@@ -1,0 +1,237 @@
+"""Onda 1 do editor de armário v2 no Blender: identidade, menu de 4 s, vistas, edição e desfazer (029, T022).
+
+    blender --background --factory-startup --python-exit-code 1 --python tests/blender_029_janela.py
+
+Sem sessão gráfica o ensaio cobre a máquina de estados da janela (sessão, toque longo, vistas, edição pelo núcleo e
+cancelamento), como já acontece na 028. A aparência do menu e das vistas não é conferida aqui: para isso, abrir a janela
+com interface e olhar a tela.
+
+Cobre: exclusão de peça selecionada resolvida por `origem`, menu de 4 s com as seis ações, as quatro vistas e o
+desfazer de um passo por gesto.
+"""
+
+import sys
+import traceback
+from pathlib import Path
+
+import bpy  # type: ignore
+
+RAIZ_PROJETO = str(Path(__file__).resolve().parents[1])
+if RAIZ_PROJETO not in sys.path:
+    sys.path.insert(0, RAIZ_PROJETO)
+
+from caffmob_draw.armario_v2 import build  # noqa: E402
+from caffmob_draw.armario_v2 import interacao  # noqa: E402
+from caffmob_draw.armario_v2 import menu  # noqa: E402
+from caffmob_draw.armario_v2 import ops  # noqa: E402
+from caffmob_draw.armario_v2 import props as props_mod  # noqa: E402
+from caffmob_draw.armario_v2 import vaos  # noqa: E402
+from caffmob_draw.armario_v2 import window  # noqa: E402
+from caffmob_draw.selection import component_props, component_select  # noqa: E402
+
+FALHAS = []
+
+
+def check(nome, ok, detalhe=''):
+    print(('OK   ' if ok else 'FALHA ') + nome + (f' ({detalhe})' if detalhe and not ok else ''), flush=True)
+    if not ok:
+        FALHAS.append(nome)
+
+
+def _contexto():
+    """Contexto de uma área qualquer com janela, para os operadores nativos do Blender."""
+    janela = bpy.context.window_manager.windows[0] if bpy.context.window_manager.windows else None
+    if janela is None:
+        return None
+    area = next(iter(janela.screen.areas), None)
+    if area is None:
+        return None
+    regiao = next((r for r in area.regions if r.type == 'WINDOW'), None)
+    return bpy.context.temp_override(window=janela, area=area, region=regiao)
+
+
+def registrar_propriedades():
+    """Registra os grupos de propriedades que o ensaio usa (com --factory-startup o add-on não está ligado)."""
+    if not hasattr(bpy.types.Object, 'btm_armario'):
+        props_mod.register()
+    if not hasattr(bpy.types.Scene, 'btm_component_select'):
+        component_props.register()
+
+
+def montar_armario():
+    """Armário de 1000 × 2000 × 560 mm com uma divisória e uma prateleira, já gerado."""
+    registrar_propriedades()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    cena = bpy.context.scene
+    raiz = build.criar_raiz(cena)
+    armario = raiz.btm_armario
+    armario.largura = 1000.0
+    armario.altura = 2000.0
+    armario.profundidade = 560.0
+    armario.lateral_esq_ativa = True
+    armario.lateral_dir_ativa = True
+    armario.base_inf_ativa = True
+    armario.base_sup_ativa = True
+    ops.semear_contrato(cena, forcar=True)
+    ops.gravar_divisoes(armario, [vaos.Divisao('div-1', vaos.VERTICAL, 's0', 400.0, vaos.MOVEL, 15.0),
+                                  vaos.Divisao('prat-1', vaos.HORIZONTAL, 's0.b', 650.0, vaos.MOVEL, 15.0)])
+    gerou, avisos = ops.gerar_armario(raiz, bpy.context)
+    check('armário gerado com as duas peças', gerou, '; '.join(avisos))
+    return raiz
+
+
+def peca_com_origem(raiz, uid):
+    """Objeto de chapa cuja `origem` é o `uid` da divisão."""
+    for filho in raiz.children:
+        parte = getattr(filho, 'btm_armario_parte', None)
+        if parte is not None and getattr(parte, 'origem', '') == uid:
+            return filho
+    return None
+
+
+def ensaio_identidade(raiz, sessao):
+    objeto = peca_com_origem(raiz, 'div-1')
+    check('a chapa da divisória traz a origem', objeto is not None)
+    if objeto is None:
+        return
+    item = {'nome': objeto.name, 'vista': 'FRONTAL', 'papel': objeto.btm_armario_parte.papel}
+    window.definir_selecao(sessao, [item])
+    check('uid_selecionado resolve pelo origem', window.uid_selecionado(sessao) == 'div-1',
+          window.uid_selecionado(sessao))
+    check('os objetos da seleção são resolvidos', [o.name for o in window.objetos_da_selecao(raiz, sessao)] ==
+          [objeto.name])
+
+
+def ensaio_exclusao(raiz, sessao):
+    objeto = peca_com_origem(raiz, 'div-1')
+    if objeto is None:
+        check('exclusão da peça selecionada', False, 'peça da divisória ausente')
+        return
+    armario = raiz.btm_armario
+    antes = len(armario.divisoes)
+    ops.gravar_divisoes(armario, vaos.remover(ops.divisoes_do_armario(armario), 'div-1'))
+    gerou, avisos = ops.gerar_armario(raiz, bpy.context)
+    check('exclusão por uid remove só a divisória', gerou and len(armario.divisoes) == antes - 1,
+          '; '.join(avisos))
+    check('a chapa da divisória sumiu da cena', peca_com_origem(raiz, 'div-1') is None)
+    check('a seleção obsoleta tem mensagem própria', bool(window.recusa_da_selecao(raiz, sessao)))
+    check('a seleção obsoleta não devolve uid', window.uid_selecionado(sessao) == '')
+
+
+def ensaio_menu(sessao):
+    window.iniciar_toque(sessao, 40.0, 40.0, agora=100.0)
+    check('o menu ainda não abriu antes dos 4 s', not window.toque_expirou(sessao, agora=103.9))
+    check('o menu abre aos 4 s', window.toque_expirou(sessao, agora=104.0))
+    window.abrir_menu(sessao)
+    acoes = {acao for acao, _rect in sessao.menu.get('rects', ())}
+    esperadas = {'DUPLICAR', 'MEDIDA', 'MOVER', 'ROTACIONAR', 'REDIMENSIONAR', 'FIXAR_LARGURA'}
+    check('o menu traz as seis ações', acoes == esperadas, str(sorted(acoes)))
+    check('a soltura que abriu o menu não ativa item', bool(sessao.menu.get('solta_ignorada')))
+    rects = sessao.menu.get('rects', ())
+    if rects:
+        acao, (x0, y0, x1, y1) = rects[0]
+        check('o hit test acerta o primeiro item',
+              menu.acao_no_ponto(rects, (x0 + x1) / 2.0, (y0 + y1) / 2.0) == acao)
+        check('clique fora do menu não escolhe ação', menu.acao_no_ponto(rects, -10.0, -10.0) == '')
+    window.fechar_menu(sessao)
+    check('o menu fecha sem alterar a sessão', not window.menu_aberto(sessao))
+
+
+def ensaio_vistas(sessao):
+    check('a frontal é a única no começo', window.vistas_da_sessao(sessao) == ('FRONTAL',))
+    for vista in ('PLANTA', 'DIREITA', 'ESQUERDA'):
+        window.alternar_vista(sessao, vista)
+    quatro = window.vistas_da_sessao(sessao)
+    check('as quatro vistas ficam ligadas', quatro == ('FRONTAL', 'PLANTA', 'DIREITA', 'ESQUERDA'), str(quatro))
+    caixas = interacao.layout_em_grade(len(quatro), 900.0, 600.0)
+    check('a grade desenha as quatro vistas', len(caixas) == 4)
+    window.alternar_vista(sessao, 'FRONTAL')
+    check('a frontal não pode ser removida', window.vistas_da_sessao(sessao)[0] == 'FRONTAL')
+    window.definir_atalho_de_vista(sessao, 'SPLIT')
+    check('o atalho SPLIT volta a frontal + direita',
+          window.vistas_da_sessao(sessao) == ('FRONTAL', 'DIREITA'), str(window.vistas_da_sessao(sessao)))
+
+
+def ensaio_edicao(raiz, sessao):
+    objeto = next((f for f in raiz.children
+                   if getattr(f, 'btm_armario_parte', None) is not None
+                   and f.btm_armario_parte.papel == 'PRATELEIRA'), None)
+    if objeto is None:
+        check('edição da prateleira', False, 'prateleira ausente')
+        return
+    window.definir_selecao(sessao, [{'nome': objeto.name, 'vista': 'FRONTAL', 'papel': 'PRATELEIRA'}])
+    ok, motivo = window.iniciar_edicao(sessao, 'MOVER')
+    check('Mover começa na peça escolhida', ok, motivo)
+    antes = next((d.posicao for d in ops.divisoes_do_armario(raiz.btm_armario) if d.uid == 'prat-1'), 0.0)
+    ok, motivo = window.editar_por_delta(sessao, 25.0)
+    depois = next((d.posicao for d in ops.divisoes_do_armario(raiz.btm_armario) if d.uid == 'prat-1'), 0.0)
+    check('Mover anda na grade de 5 mm', ok and abs((depois - antes) - 25.0) < 1e-6, f'{antes} -> {depois} {motivo}')
+    contexto = _contexto()
+    if contexto is None:
+        check('confirmação num passo de desfazer', False, 'sem janela para o desfazer')
+        return
+    with contexto:
+        ok, avisos = window.encerrar_edicao(sessao, bpy.context, confirmar=True)
+    check('soltar confirma a edição', ok and sessao.edicao is None, '; '.join(avisos))
+
+    ok, motivo = window.iniciar_edicao(sessao, 'MOVER')
+    check('a segunda edição começa', ok, motivo)
+    window.editar_por_delta(sessao, 50.0)
+    window.encerrar_edicao(sessao, bpy.context, confirmar=False)
+    voltou = next((d.posicao for d in ops.divisoes_do_armario(raiz.btm_armario) if d.uid == 'prat-1'), 0.0)
+    check('Esc devolve a posição da partida', abs(voltou - depois) < 1e-6, f'{voltou} != {depois}')
+
+    with contexto:
+        try:
+            resultado = bpy.ops.ed.undo()
+        except RuntimeError as erro:
+            resultado = str(erro)
+    if bpy.app.background:
+        # O desfazer do Blender não roda em `--background` (poll exige janela com interface): o passo de desfazer é
+        # empilhado por `encerrar_edicao`, mas só a execução com interface prova o Ctrl+Z.
+        print('PULADO desfazer do Blender: indisponível em --background; conferir com a janela aberta', flush=True)
+    else:
+        check('o desfazer do Blender responde', resultado == {'FINISHED'}, str(resultado))
+
+
+def ensaio_componente(raiz, sessao):
+    cena = bpy.context.scene
+    cena.btm_component_select = True
+    hits = [{'nome': f.name, 'vista': 'FRONTAL', 'papel': f.btm_armario_parte.papel}
+            for f in raiz.children if getattr(f, 'btm_armario_parte', None) is not None]
+    expandidos = component_select.expandir_componente(hits, hits[0] if hits else None)
+    check('a seleção por componente inscreve os descendentes', len(expandidos) == len(hits),
+          f'{len(expandidos)} != {len(hits)}')
+    cena.btm_component_select = False
+
+
+def main():
+    registrar_propriedades()
+    raiz = montar_armario()
+    sessao = window.JanelaSessao()
+    sessao.armario_root = raiz
+    window.iniciar_sessao(sessao)
+    try:
+        ensaio_identidade(raiz, sessao)
+        ensaio_menu(sessao)
+        ensaio_vistas(sessao)
+        ensaio_edicao(raiz, sessao)
+        ensaio_exclusao(raiz, sessao)
+        ensaio_componente(raiz, sessao)
+    finally:
+        window.encerrar_sessao()
+        if hasattr(bpy.types.Scene, 'btm_component_select'):
+            component_props.unregister()
+        if hasattr(bpy.types.Object, 'btm_armario'):
+            props_mod.unregister()
+    print(f'\n{len(FALHAS)} falha(s)' + (': ' + ', '.join(FALHAS) if FALHAS else ''), flush=True)
+    if FALHAS:
+        sys.exit(1)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception:
+        traceback.print_exc()
+        sys.exit(1)

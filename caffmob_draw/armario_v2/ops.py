@@ -102,6 +102,26 @@ def divisoes_do_armario(armario):
             for item in _itens(armario.divisoes, CAMPOS_DIVISAO)]
 
 
+def descritores_das_pecas(root):
+    """Chapas da cena em ordem de criação: nome, papel e `origem` gravada pelo Gerar (RN-11).
+
+    A ordem é a do índice estrutural do `uid` (`raiz/PAPEL/índice`); a peça sem esse formato entra no começo.
+    """
+    pares = []
+    for filho in root.children:
+        parte = getattr(filho, 'btm_armario_parte', None)
+        if parte is None:
+            continue
+        try:
+            indice = int(str(parte.uid).rsplit('/', 1)[-1])
+        except (TypeError, ValueError):
+            indice = 0
+        pares.append((indice, {'nome': filho.name, 'papel': parte.papel or '',
+                               'origem': getattr(parte, 'origem', '') or ''}))
+    pares.sort(key=lambda par: par[0])
+    return [descritor for _indice, descritor in pares]
+
+
 def gavetas_do_armario(armario):
     """`gavetas.Gaveta` de cada gaveta gravada, com o separador, os afastadores e a corrediça 3D."""
     return [gavetas_mod.Gaveta(**item) for item in _itens(armario.gavetas, CAMPOS_GAVETA)]
