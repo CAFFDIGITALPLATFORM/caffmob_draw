@@ -338,6 +338,14 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
             box.operator("caffmob.onboarding_premium", text=tr("Ativar chave premium"), icon='KEY_HLT')
         box.operator("caffmob.onboarding", text=tr("Abrir tela inicial"), icon='HOME')
 
+        box = layout.box()
+        box.label(text=tr("Atualizações"), icon='IMPORT')
+        updater_prefs = getattr(self, "btm_updater", None)
+        if updater_prefs is not None:
+            box.prop(updater_prefs, "verificar_no_startup")
+            box.prop(updater_prefs, "canal")
+            box.operator("caffmob.updater_check", text=tr("Verificar agora"), icon='FILE_REFRESH')
+
         layout.separator()
 
         box = layout.box()

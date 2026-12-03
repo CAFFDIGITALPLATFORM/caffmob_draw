@@ -171,6 +171,7 @@ def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), e
     _retangulo(shader, x0, y0, x0 + largura, y0 + altura, COR_SURFACE)
     _grade(shader, x0, y0, largura, altura, ESPACO_DA_GRADE * escala)
     hits = []
+    selecionados = []
     for peca in pecas:
         (ax0, ay0, az0), (ax1, ay1, az1) = peca['box']
         inicio, fim = (ax0 + deslocamento, ax1 + deslocamento) if eixo == 'x' else (ay0 + deslocamento,
@@ -186,9 +187,16 @@ def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), e
             px0, px1 = x0 + largura - (px1 - x0), x0 + largura - (px0 - x0)
         _retangulo(shader, px0, py0, px1, py1, cor)
         escolhida = (peca['nome'], vista) in chaves
-        _contorno(shader, px0, py0, px1, py1, COR_SELECAO if escolhida else COR_WOOD_STROKE)
+        _contorno(shader, px0, py0, px1, py1, COR_WOOD_STROKE)
+        if escolhida:
+            selecionados.append((px0, py0, px1, py1))
         hits.append({'nome': peca['nome'], 'papel': peca['papel'], 'ferragem': bool(peca.get('ferragem')),
-                     'vista': vista, 'rect': (px0, py0, px1, py1)})
+                     'vista': vista, 'componente': peca.get('componente', ''),
+                     'rect': (px0, py0, px1, py1)})
+    # O contorno da seleção é uma segunda passada: desenhado junto da peça, ele era coberto pelas peças
+    # seguintes (porta sobre prateleira), e o usuário via só a raiz selecionada.
+    for px0, py0, px1, py1 in selecionados:
+        _contorno(shader, px0, py0, px1, py1, COR_SELECAO)
     _contorno(shader, x0, y0, x0 + largura, y0 + altura, COR_ACCENT)
     return hits
 

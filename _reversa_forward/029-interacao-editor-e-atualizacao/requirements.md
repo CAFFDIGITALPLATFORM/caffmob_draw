@@ -7,7 +7,7 @@
 
 ## 1. Resumo executivo
 
-O editor de armário v2 passa a entregar o contrato de interação dos três documentos de referência na janela nativa do Blender: menu de toque longo, duplicação com distância inline, rotação, redimensionamento e "fixar largura" com grade de 5 mm, movimentação de divisórias e prateleiras com parada no limite e cotas editáveis. A janela ganha planta baixa, corte direito e corte esquerdo, mantendo a frontal fixa; a exclusão resolve a peça por identificador estável e a seleção por componente destaca o pai e os filhos. "Mover sobre" e a janela de texturas deixam de ficar presos à viewport, o arraste de textura minimiza a janela e contorna o alvo. O add-on ainda verifica atualização no startup, baixa com progresso e reinicia o Blender com segurança. O objetivo é eliminar a distância entre o mockup e a janela nativa e os defeitos de campo: exclusão falsa, botões cobertos e ausência de canal de atualização.
+O editor de armário v2 passa a entregar o contrato de interação dos três documentos de referência na janela nativa do Blender: menu de toque longo, duplicação com distância inline, rotação, redimensionamento e "fixar largura" com grade de 5 mm, movimentação de divisórias e prateleiras com parada no limite e cotas editáveis. A janela ganha planta baixa, corte direito e corte esquerdo, mantendo a frontal fixa; a exclusão resolve a peça por identificador estável e a seleção por componente destaca o pai e os filhos. "Mover sobre" e a janela de texturas deixam de ficar presos à viewport, a aplicação de textura em duas etapas minimiza a janela, mostra uma prévia fantasma e contorna o alvo. O add-on ainda verifica atualização no startup, baixa com progresso e reinicia o Blender com segurança. O objetivo é eliminar a distância entre o mockup e a janela nativa e os defeitos de campo: exclusão falsa, botões cobertos e ausência de canal de atualização.
 
 ## 2. Contexto a partir do legado
 
@@ -50,7 +50,7 @@ O estado atual já entrega zoom e pan por vista, seleção por clique, cotas adj
 |---------|----------|---------------|
 | Marceneiro ou projetista de móveis | Ajustar o armário com gestos diretos, sem procurar botão no painel | Segura a divisória, escolhe Mover no menu, arrasta com snap de 5 mm e digita a distância livre entre as divisões |
 | Usuário vindo do Promob | Reproduzir o menu de contexto e as cotas inline do construtor | Toca longo na prateleira, escolhe Rotacionar ou Redimensionar e confirma o valor na própria peça |
-| Aplicador de texturas | Aplicar uma textura sem que a janela cubra a superfície-alvo | Arrasta a textura; a janela minimiza, a face sob o cursor é contornada e o soltar aplica só ali |
+| Aplicador de texturas | Aplicar uma textura sem que a janela cubra a superfície-alvo | Escolhe a textura; a janela minimiza, uma prévia fantasma acompanha o cursor, a face é contornada e o clique aplica só ali |
 | Suporte ou instalador | Manter o add-on atualizado sem reinstalar o ZIP à mão | Inicia o Blender, aceita a atualização, acompanha o progresso e reinicia com o mesmo arquivo |
 
 ## 4. Regras de negócio novas ou alteradas
@@ -67,7 +67,7 @@ O estado atual já entrega zoom e pan por vista, seleção por clique, cotas adj
 4. **RN-04 — Toque longo de 4 s abre o menu contextual.** Com o botão ainda pressionado, o menu abre ancorado no ponto de pressão com seis ações: Duplicar, Medida do armário, Mover, Rotacionar, Redimensionar e Fixar largura; itens inválidos para a peça ou para o estado ficam desabilitados com o motivo; a soltura logo após a abertura não ativa item nenhum — só um novo clique ou toque escolhe; clique fora ou Esc fecha sem alterar o armário. 🟢
    - Origem no legado: `analise_requisitos_caff_mob.md#3.3` (long-press de aproximadamente 520 ms); `mockup_construtor_armarios.py#Core` (menu contextual).
    - Tipo: alterada (520 ms → 4 s; menu com seis ações, incluindo Mover).
-5. **RN-05 — Mover é uma ação do menu.** Escolher **Mover** inicia a movimentação da peça no eixo dela — vertical para a prateleira, horizontal para a divisória; a peça acompanha o ponteiro em múltiplos de 5 mm e para no limite ou na peça vizinha; o valor inline entre as peças vizinhas é editável durante o movimento; soltar confirma e Esc cancela. Não existe limiar próprio de 5 s: o gesto de entrada é o toque longo de 4 s de RN-04. 🟢
+5. **RN-05 — Mover é uma ação do menu.** Escolher **Mover** inicia a movimentação da peça no eixo dela — vertical para a prateleira, horizontal para a divisória; a peça acompanha o ponteiro em múltiplos de 5 mm e para no limite ou na peça vizinha; o valor inline entre as peças vizinhas é editável durante o movimento; soltar confirma e Esc cancela. Não existe limiar próprio de 5 s: o gesto de entrada é o toque longo de 4 s de RN-04; um toque de 5 s não inicia movimento por si só. 🟢
    - Origem no legado: `analise_requisitos_caff_mob.md#3.3` (arraste com snap); `elicitacao_requisitos_caff_mob_pyside6_adendo.md#RF-PY-09` (cotas adjacentes).
    - Tipo: alterada (arraste direto → opção Mover do menu de 4 s; 10 mm → 5 mm).
 6. **RN-06 — Medida do armário no menu.** O item "Medida do armário" abre o editor inline da dimensão geral da vista ativa: largura na frontal, altura nas vistas laterais, profundidade na planta ou no corte lateral; o campo vem preenchido com o valor atual; o commit respeita a faixa de medidas e regenera as peças; valor inválido não altera o estado. 🟢
@@ -85,25 +85,25 @@ O estado atual já entrega zoom e pan por vista, seleção por clique, cotas adj
 10. **RN-10 — Duplicação com distância inline.** A duplicata nasce na posição da original e entra em modo de movimento; o número começa em 0 e representa a distância entre as duas peças; digitar define a distância entre divisórias no eixo X ou entre prateleiras no eixo Z; soltar sem digitar mantém o deslocamento snapado; sem folga mínima de 80 mm mais a espessura, a duplicação é recusada com mensagem. 🟢
     - Origem no legado: `analise_requisitos_caff_mob.md#3.3` (duplicação só com 80 mm mais a espessura); `mockup_construtor_armarios.py#Core` (duplicação e IDs).
     - Tipo: alterada (deslocamento fixo → distância inline; 10 mm → 5 mm).
-11. **RN-11 — Exclusão determinística por identificador estável.** Excluir pelo botão, por Delete/Backspace ou pelo menu resolve a peça pelo identificador estável que liga a chapa à divisória/prateleira, em qualquer vista; com peça selecionada, nunca responde "Nenhuma peça encontrada" nem "Nenhuma peça selecionada"; seleção obsoleta é re-resolvida ou recebe mensagem específica sem alterar o armário; a exclusão limpa a seleção, redesenha todas as vistas e é um passo de desfazer. 🟢
+11. **RN-11 — Exclusão determinística por identificador estável.** Excluir pelo botão, por Delete/Backspace ou pelo menu resolve a peça pelo identificador estável que liga a chapa à divisória/prateleira, em qualquer vista; com peça selecionada, nunca responde "Nenhuma peça encontrada" nem "Nenhuma peça selecionada"; seleção obsoleta é re-resolvida ou recebe mensagem específica sem alterar o armário; a exclusão limpa a seleção, redesenha todas as vistas e é um passo de desfazer; a primeira exclusão de uma divisória recém-gerada, na vista frontal, é o caso mínimo de aceite e não pode responder "Nenhuma peça encontrada". 🟢
     - Origem no legado: `elicitacao_requisitos_caff_mob_pyside6_adendo.md#RF-PY-06`; `_reversa_sdd/domain.md#selection` (RN-SELECTION-06); defeito atual em `caffmob_draw/armario_v2/window.py#aplicar_lote` (busca por nome).
     - Tipo: alterada (correção de contrato).
-12. **RN-12 — Seleção por componente com destaque dos filhos.** Com a opção "Seleção por componente" ligada, clicar em qualquer descendente seleciona a raiz do componente como peça ativa e destaca visualmente todos os descendentes; as ações valem uma única vez para o conjunto, não uma vez por filho; Alt+clique isenta a peça; desligar a opção volta à seleção individual. 🟢
+12. **RN-12 — Seleção por componente com destaque dos filhos.** Com a opção "Seleção por componente" ligada, clicar em qualquer descendente seleciona a raiz do componente como peça ativa e destaca visualmente todos os descendentes da subárvore do módulo — não o conjunto de peças da mesma vista; as ações valem uma única vez para o conjunto, não uma vez por filho; Alt+clique isenta a peça; desligar a opção volta à seleção individual. 🟢
     - Origem no legado: `_reversa_sdd/domain.md#selection` (RN-SELECTION-04, RN-SELECTION-06, RN-SELECTION-09, RN-SELECTION-10); `caffmob_draw/selection/component_select.py`.
     - Tipo: alterada (a raiz já sobe; o destaque dos filhos e a ação atômica são novos).
 13. **RN-13 — Vistas de corte: frontal fixa, planta, direita e esquerda opcionais.** A vista frontal sempre existe e não pode ser removida; o usuário adiciona ou remove planta baixa, corte direito e corte esquerdo; cada vista tem zoom e pan próprios; o layout reflui sem cobrir o painel lateral; remover uma vista não altera o armário; a seleção é compartilhada entre as vistas pelo mesmo identificador. 🟢
     - Origem no legado: `elicitacao_requisitos_caff_mob_pyside6_adendo.md#RF-PY-01` e `#RF-PY-03`; `caffmob_draw/armario_v2/preview.py` (frontal e corte lateral).
     - Tipo: alterada (uma vista lateral → três vistas de corte; frontal fixa).
-14. **RN-14 — Janelas flutuantes fora da viewport.** "Mover sobre" e a janela principal de texturas são janelas flutuantes arrastáveis pelo título para qualquer área do Blender, inclusive para fora da área 3D View, sem serem presas ao retângulo da região; a posição é lembrada por sessão ou workspace; "restaurar posição" volta ao padrão; ao abrir, elas não cobrem os botões OK/Aplicar/Cancelar do editor. 🟡
+14. **RN-14 — Janelas flutuantes fora da viewport.** "Mover sobre" e a janela principal de texturas (Biblioteca em MAX) são janelas flutuantes arrastáveis pelo título para qualquer área do Blender, inclusive para fora da área 3D View, sem serem presas ao retângulo da região; a posição é lembrada por sessão ou workspace; "restaurar posição" volta ao padrão; ao abrir, elas não cobrem os botões OK/Aplicar/Cancelar do editor. 🟡
     - Origem no legado: `_reversa_sdd/domain.md#move_over`; `_reversa_sdd/library_panel/requirements.md#Regras de Negócio`; `caffmob_draw/move_over/ops_dialog.py#_layout` (limite atual).
     - Tipo: alterada (janela presa à região → janela flutuante).
-15. **RN-15 — Arraste de textura minimiza a janela.** Ao iniciar o arraste de uma textura, a janela de texturas minimiza para uma aba ou thumbnail compacta; o arraste continua sem perder a textura; ao soltar ou cancelar, a janela restaura o estado anterior; Esc cancela e restaura sem aplicar. 🟢
+15. **RN-15 — Aplicação de textura em duas etapas minimiza a janela.** Ao escolher uma textura na janela flutuante, a janela minimiza para uma aba ou thumbnail compacta e a textura entra em modo de aplicação; uma prévia fantasma acompanha o cursor na viewport; o clique aplica e o Esc cancela, restaurando a janela e o estado anterior. 🟢
     - Origem no legado: `_reversa_sdd/addenda/biblioteca-acervo-detalhe-arraste.md#Vigência`; `caffmob_draw/library_panel/ops_drag.py`.
-    - Tipo: alterada (minimização automática durante o arraste).
-16. **RN-16 — Alvo de textura contornado.** Durante o arraste, a superfície sob o cursor que pode receber a textura é contornada e identificada com o nome da face ou do objeto; alvo inválido não recebe contorno ou recebe marca de recusa; soltar aplica a textura somente no alvo contornado; o contorno desaparece ao soltar ou cancelar. 🟡
+    - Tipo: alterada (arraste contínuo → aplicação em duas etapas com prévia fantasma).
+16. **RN-16 — Alvo de textura contornado e identificado.** Durante a aplicação, a superfície sob o cursor que pode receber a textura é contornada e recebe um rótulo curto com o nome da face ou do objeto; a prévia fantasma acompanha o cursor; alvo inválido não recebe contorno ou recebe marca de recusa; o clique aplica a textura somente no alvo contornado; o contorno e o rótulo desaparecem ao aplicar ou cancelar. 🟡
     - Origem no legado: pedido do titular; `_reversa_sdd/library_panel/requirements.md#Regras de Negócio` (arraste do detalhe).
     - Tipo: nova.
-17. **RN-17 — Verificação de atualização no startup.** Ao iniciar o Blender, uma vez por sessão, o add-on compara a versão do manifesto local com a versão publicada no repositório oficial de extensões; se houver versão maior, mostra um diálogo Sim/Não com a versão atual, a versão nova e um resumo; "Não" dispensa a pergunta naquela sessão; falha de rede ou de índice não bloqueia o startup; a verificação manual fica nas preferências do add-on. 🟡
+17. **RN-17 — Verificação de atualização no startup.** Ao iniciar o Blender, uma vez por sessão, o add-on compara a versão do manifesto local com a versão publicada no repositório oficial de extensões; se houver versão maior, mostra um diálogo com Aceitar e Recusar, a versão atual, a versão nova e um resumo; "Recusar" dispensa a pergunta naquela sessão; falha de rede ou de índice não bloqueia o startup; e um botão **Verificar agora** nas preferências dispara a mesma checagem, com feedback de versão disponível ou erro. 🟡
     - Origem no legado: `caffmob_draw/blender_manifest.toml`; `_reversa_sdd/deployment.md#Re-extração 2026-10-10` (distribuição manual); `.agents/skills/publicar-addon-mobi/references/runbook-mobi.md` (canal oficial).
     - Tipo: nova.
 18. **RN-18 — Download com progresso e reinício seguro.** O download mostra uma barra estilo slide: indeterminada enquanto o tamanho não é conhecido e determinada de 0 a 100% depois, com bytes quando disponíveis; o download é cancelável e não bloqueia a interface; ao concluir, o add-on oferece "Reiniciar agora" e "Depois"; "Reiniciar agora" salva o arquivo atual com confirmação se houver alterações, fecha o Blender e o relança com o mesmo arquivo; se o relançamento falhar, o Blender permanece aberto e mostra a instrução manual. 🟡
@@ -127,14 +127,14 @@ O estado atual já entrega zoom e pan por vista, seleção por clique, cotas adj
 | RF-05 | Redimensionar parcialmente a peça pela extremidade livre, com snap de 5 mm, valor inline na extremidade e edição absoluta. | Must | Arrastar a extremidade muda só aquele lado; o lado oposto fica ancorado; o valor encaixa em 5 mm e aparece na extremidade; digitar o valor absoluto confirma; valor fora do vão ou abaixo do mínimo não altera; um passo de desfazer. | 🟡 |
 | RF-06 | Fixar largura fechando o vão disponível: a prateleira cresce até a lateral, o topo ou a peça vizinha; a divisória se desloca até encostar, sem mudar a espessura. | Must | Na prateleira o comprimento cresce com o lado oposto ancorado; na divisória só a posição muda e a espessura fica igual; a folga zera na grade de 5 mm, respeitando a margem mínima; vão que não comporta ou folga já nula: recusa com motivo e nada muda; um passo de desfazer. | 🟢 |
 | RF-07 | Duplicar a peça com distância inline começando em 0 e digitação da distância entre as peças. | Must | A cópia nasce sobre a original e o campo mostra 0 mm; digitar 250 posiciona a cópia a 250 mm; sem folga de 80 mm mais a espessura, a duplicação é recusada com mensagem; um passo de desfazer. | 🟢 |
-| RF-08 | Excluir a peça selecionada por identificador estável, em qualquer vista, sem falso "Nenhuma peça encontrada". | Must | Selecionar uma divisória na frontal ou no corte e excluir remove a peça, limpa a seleção e redesenha as vistas; com peça selecionada, a mensagem "Nenhuma peça encontrada" não aparece; seleção obsoleta recebe mensagem específica sem apagar outra peça; um passo de desfazer. | 🟢 |
-| RF-09 | Com a seleção por componente ativa, selecionar a raiz e destacar todos os descendentes ao clicar em qualquer parte do componente. | Must | Clicar em um filho deixa a raiz ativa e contorna todos os descendentes; excluir, mover e duplicar agem uma única vez no conjunto; Alt+clique seleciona só a peça; desligar a opção volta à seleção individual. | 🟢 |
+| RF-08 | Excluir a peça selecionada por identificador estável, em qualquer vista, sem falso "Nenhuma peça encontrada". | Must | Selecionar uma divisória na frontal ou no corte e excluir remove a peça, inclusive na primeira exclusão de uma divisória recém-gerada na vista frontal, limpa a seleção e redesenha as vistas; com peça selecionada, a mensagem "Nenhuma peça encontrada" não aparece; seleção obsoleta recebe mensagem específica sem apagar outra peça; um passo de desfazer. | 🟢 |
+| RF-09 | Com a seleção por componente ativa, selecionar a raiz e destacar todos os descendentes ao clicar em qualquer parte do componente. | Must | Clicar em um filho deixa a raiz ativa e contorna todos os descendentes da subárvore do módulo, não todas as peças da vista; excluir, mover e duplicar agem uma única vez no conjunto; Alt+clique seleciona só a peça; desligar a opção volta à seleção individual. | 🟢 |
 | RF-10 | Manter a vista frontal fixa e permitir adicionar ou remover planta baixa, corte direito e corte esquerdo. | Must | A frontal não pode ser removida; as outras três aparecem e somem sob comando; cada uma tem zoom e pan próprios; o layout não cobre o painel lateral; remover vista não altera o armário; a seleção é a mesma por ID. | 🟢 |
 | RF-11 | Tornar a janela "Mover sobre" flutuante e arrastável para fora da área 3D View. | Must | A janela é arrastada pelo título para qualquer área do Blender e não fica presa ao retângulo da viewport; a posição é lembrada; "restaurar posição" volta ao padrão; ela não cobre os botões do editor ao abrir. | 🟡 |
 | RF-12 | Tornar a janela principal de texturas flutuante e arrastável para fora da área 3D View. | Must | A janela de texturas tem o mesmo comportamento de arraste e memória de posição da "Mover sobre"; ao abrir, não cobre OK/Aplicar/Cancelar; "restaurar posição" volta ao padrão. | 🟡 |
-| RF-13 | Minimizar a janela de texturas durante o arraste e restaurá-la ao soltar ou cancelar. | Must | Iniciar o arraste minimiza a janela; o arraste continua; soltar ou cancelar restaura o estado anterior; Esc cancela sem aplicar. | 🟢 |
-| RF-14 | Contornar a superfície que receberá a textura durante o arraste. | Must | A face sob o cursor que pode receber a textura é contornada e identificada; alvo inválido não recebe contorno ou recebe marca de recusa; soltar aplica só no alvo contornado; o contorno some ao soltar ou cancelar. | 🟡 |
-| RF-15 | Verificar atualização no startup, uma vez por sessão, com diálogo Sim/Não e opção manual nas preferências. | Must | A verificação compara a versão local com a publicada; se houver versão maior, mostra Sim/Não com as duas versões e um resumo; "Não" não instala e não repete na sessão; falha de rede não bloqueia o startup; a verificação manual existe nas preferências. | 🟡 |
+| RF-13 | Minimizar a janela de texturas durante a aplicação de textura e restaurá-la ao aplicar ou cancelar. | Must | Escolher a textura minimiza a janela e inicia o modo de aplicação com prévia fantasma; o clique aplica; aplicar ou cancelar restaura o estado anterior; Esc cancela sem aplicar. | 🟢 |
+| RF-14 | Contornar e identificar a superfície que receberá a textura durante a aplicação. | Must | A face sob o cursor que pode receber a textura é contornada e recebe um rótulo curto com o nome da face/objeto; a prévia fantasma acompanha o cursor; alvo inválido não recebe contorno ou recebe marca de recusa; o clique aplica só no alvo contornado; o contorno e o rótulo somem ao aplicar ou cancelar. | 🟡 |
+| RF-15 | Verificar atualização no startup, uma vez por sessão, com diálogo Aceitar/Recusar e botão **Verificar agora** nas preferências. | Must | A verificação compara a versão local com a publicada; se houver versão maior, mostra Aceitar/Recusar com as duas versões e um resumo; "Recusar" não instala e não repete na sessão; falha de rede não bloqueia o startup; o botão **Verificar agora** dispara a mesma checagem e mostra versão disponível ou erro. | 🟡 |
 | RF-16 | Exibir o download da atualização com barra de progresso estilo slide, cancelável e sem bloquear a interface. | Must | A barra é indeterminada até o tamanho ser conhecido e depois vai de 0 a 100%, com bytes quando disponíveis; cancelar interrompe e mantém a versão atual; a interface continua respondendo durante o download. | 🟡 |
 | RF-17 | Oferecer o reinício do Blender após a instalação, com salvamento e relançamento seguro. | Must | Ao concluir, oferece "Reiniciar agora" e "Depois"; "Reiniciar agora" salva o arquivo com confirmação, fecha e relança com o mesmo arquivo; se o relançamento falhar, o Blender permanece aberto e mostra a instrução manual. | 🟡 |
 | RF-18 | Instalar atualização somente de fonte oficial e verificada, com backup e rollback. | Must | Usa HTTPS e o índice oficial; confere identificador, versão, tamanho e sha256; recusa versão igual ou menor; guarda a versão anterior e restaura se a instalação falhar; verificação falha não instala nada. | 🟡 |
@@ -246,17 +246,18 @@ Cenário: Mover sobre fora da viewport
   Então a janela continua visível sobre a outra área do Blender, sem ser presa ao retângulo da viewport
   E ao reabrir, a posição é lembrada; "restaurar posição" volta ao padrão
 
-Cenário: Arraste de textura
-  Dado a janela de texturas aberta e uma textura escolhida
-  Quando inicio o arraste para uma face do armário
-  Então a janela minimiza, a face sob o cursor é contornada e identificada
-  E ao soltar, a textura é aplicada só na face contornada e a janela restaura; Esc cancela e restaura sem aplicar
+Cenário: Aplicação de textura em duas etapas
+  Dado a janela de texturas flutuante aberta e uma textura escolhida
+  Quando inicio a aplicação e movo o cursor para uma face do armário
+  Então a janela minimiza, uma prévia fantasma acompanha o cursor e a face é contornada e identificada com o nome do objeto
+  E ao clicar, a textura é aplicada só na face contornada e a janela restaura; Esc cancela e restaura sem aplicar
 
 Cenário: Atualização disponível
   Dado o Blender iniciado com a versão 1.39.0 e o índice publicado com 1.40.0
   Quando a verificação de startup termina
-  Então aparece o diálogo Sim/Não com as duas versões
-  E "Não" dispensa a pergunta nesta sessão; "Sim" inicia o download com barra de progresso
+  Então aparece o diálogo com Aceitar e Recusar e as duas versões
+  E "Recusar" dispensa a pergunta nesta sessão; "Aceitar" inicia o download com barra de progresso
+  E o botão "Verificar agora" nas preferências dispara a mesma checagem e mostra o resultado
 
 Cenário: Falha de atualização
   Dado o download concluído com hash divergente
@@ -286,9 +287,9 @@ Rastreabilidade dos requisitos funcionais para os cenários:
 | RF-09 | Seleção por componente. |
 | RF-10 | Vistas de corte. |
 | RF-11 | Mover sobre fora da viewport. |
-| RF-12 | Arraste de textura (janela de texturas) e Mover sobre fora da viewport (comportamento comum). |
-| RF-13 | Arraste de textura. |
-| RF-14 | Arraste de textura. |
+| RF-12 | Aplicação de textura em duas etapas (janela de texturas) e Mover sobre fora da viewport (comportamento comum). |
+| RF-13 | Aplicação de textura em duas etapas. |
+| RF-14 | Aplicação de textura em duas etapas. |
 | RF-15 | Atualização disponível; Falha de atualização. |
 | RF-16 | Atualização disponível. |
 | RF-17 | Reinício após atualizar. |
@@ -314,8 +315,8 @@ A feature é ampla: o editor, as janelas e o updater podem ser entregues em duas
 | RF-10 | Must | As vistas de planta, direita e esquerda são o núcleo da paridade visual pedida. |
 | RF-11 | Must | A janela "Mover sobre" presa à viewport cobre os botões e impede o fluxo. |
 | RF-12 | Must | A janela de texturas presa à viewport tem o mesmo problema. |
-| RF-13 | Must | Sem a minimização, a janela cobre o alvo do arraste. |
-| RF-14 | Must | Sem o contorno, o usuário não sabe qual face receberá a textura. |
+| RF-13 | Must | Sem a minimização, a janela cobre o alvo da aplicação. |
+| RF-14 | Must | Sem o contorno e o rótulo, o usuário não sabe qual face receberá a textura. |
 | RF-15 | Must | A verificação no startup é o canal de atualização pedido. |
 | RF-16 | Must | O progresso é a única forma de o usuário saber que o download está vivo. |
 | RF-17 | Must | Instalar sem reiniciar deixa a versão nova inativa. |
@@ -323,7 +324,7 @@ A feature é ampla: o editor, as janelas e o updater podem ser entregues em duas
 | RF-19 | Should | Melhora a experiência e a acessibilidade, mas não bloqueia o fluxo principal. |
 | RF-20 | Should | A memória de vistas e posições é conveniência; o padrão atende o primeiro uso. |
 | Notas de versão detalhadas no diálogo de atualização | Could | O resumo de uma linha basta para decidir; notas completas podem vir depois. |
-| Atualização automática sem confirmação | Won't | O titular pediu Sim/Não; instalar sozinho contraria o controle do usuário. |
+| Atualização automática sem confirmação | Won't | O titular pediu confirmação com Aceitar/Recusar; instalar sozinho contraria o controle do usuário. |
 | PySide6/Qt dentro do add-on | Won't | O Blender 5.2 não embarca PySide6; o contrato é de comportamento, não de tecnologia. |
 | Histórico undo/redo multi-passo no editor | Won't | O editor usa o passo único do Blender por gesto; multi-passo é evolução separada. |
 
@@ -347,15 +348,40 @@ A feature é ampla: o editor, as janelas e o updater podem ser entregues em duas
   vizinha, com o lado oposto ancorado; a divisória **não estica a espessura** — ela se desloca até zerar a folga
   contra a lateral ou a vizinha. Reescritas RN-09 e RF-06; cenário novo "Fixar largura em uma divisória".
 
+### Sessão 2026-12-03
+
+- **Q:** O gesto de 5 s para mover substitui o menu de 4 s?
+  **R:** Não. Mantém-se RN-05: o menu abre aos 4 s e Mover é um item; não há segundo limiar de 5 s.
+- **Q:** A janela principal de texturas deve sair da viewport?
+  **R:** Sim. A Biblioteca em MAX é uma janela flutuante, arrastável para fora da 3D View e com posição lembrada; a redação antiga da T032 deve ser alinhada a RF-12/RN-14.
+- **Q:** O que é um "componente" na seleção por componente?
+  **R:** A subárvore do módulo: a raiz e todos os descendentes reais. Não é o conjunto de peças da mesma vista.
+- **Q:** Qual é o cenário mínimo do erro de exclusão?
+  **R:** Divisória recém-gerada, na vista frontal, na primeira exclusão. A peça deve ser removida sem "Nenhuma peça encontrada".
+- **Q:** Quais rótulos o diálogo de atualização deve usar?
+  **R:** Manter os atuais: "Aceitar/Recusar" e "Reiniciar agora/Depois".
+
+**Segunda rodada (auditoria):**
+
+- **Q:** Como o usuário dispara a verificação manual de atualização?
+  **R:** Por um botão **Verificar agora** nas preferências do add-on, com o mesmo contrato da verificação de startup e feedback de versão disponível ou erro.
+- **Q:** Como a textura é aplicada com a Biblioteca em janela própria?
+  **R:** Em duas etapas, com prévia fantasma: escolher a textura na janela flutuante, a janela minimiza, a prévia acompanha o cursor na viewport e o clique aplica na face contornada. O arraste direto entre janelas fica descartado.
+- **Q:** Como a face-alvo é identificada?
+  **R:** Além do contorno, recebe um rótulo curto com o nome da face ou do objeto ao lado da borda.
+
 ## 10. Lacunas
 
-Nenhuma lacuna em aberto: as três dúvidas (D-01 a D-03) foram fechadas na sessão de 2026-12-02 e viraram RN-04, RN-05, RN-07 e RN-09.
+Nenhuma lacuna em aberto: as três dúvidas (D-01 a D-03) foram fechadas em 2026-12-02 e as oito decisões de 2026-12-03 estão registradas na seção de esclarecimentos.
 
 **Fora de escopo por decisão:**
 
 - PySide6/Qt dentro do add-on: o contrato de interação dos três documentos vale para a janela nativa; a tecnologia do mockup não é importada.
 - Histórico undo/redo com vários passos: cada gesto continua sendo um passo do Blender; multi-passo é feature separada.
-- Atualização automática sem confirmação e reinstalação silenciosa: o fluxo é sempre Sim/Não e o reinício é oferecido, não imposto.
+- Atualização automática sem confirmação e reinstalação silenciosa: o fluxo é sempre Aceitar/Recusar e o reinício é oferecido, não imposto.
+- Gesto separado de 5 s para mover: descartado; Mover é um item do menu de 4 s.
+- Janela de texturas presa à viewport: descartada; a Biblioteca em MAX é uma janela flutuante fora da 3D View.
+- Arraste direto de textura entre janelas: descartado; a aplicação é em duas etapas, com prévia fantasma e clique.
 - Janela sempre-no-topo do sistema operacional: "fora da viewport" significa fora da área 3D View, sobre qualquer área do Blender ou da tela, não uma janela que flutua sobre outros aplicativos.
 - Assinatura criptográfica do pacote: a verificação desta feature é HTTPS mais `archive_hash`; assinatura é endurecimento futuro.
 
@@ -365,3 +391,5 @@ Nenhuma lacuna em aberto: as três dúvidas (D-01 a D-03) foram fechadas na sess
 |------|-----------|-------|
 | 2026-12-02 | Versão inicial gerada por `/reversa-requirements` | reversa |
 | 2026-12-02 | `/reversa-clarify`: D-01, D-02 e D-03 fechadas; RN-04, RN-05, RN-07, RN-09, RF-02 a RF-06, cenários, rastreabilidade e MoSCoW atualizados | reversa |
+| 2026-12-03 | `/reversa-clarify`: mantidos 4 s + menu, janela de texturas flutuante, componente como subárvore, exclusão de divisória recém-gerada e rótulos Aceitar/Recusar no updater | reversa |
+| 2026-12-03 | `/reversa-clarify` (2ª rodada): botão Verificar agora, aplicação de textura em duas etapas com prévia fantasma e rótulo da face junto ao contorno | reversa |

@@ -21,7 +21,7 @@ from . import detail_core, draw, draw_kit as kit, style, thumbs_gpu
 
 EMPTY_DROP = N_("Solte sobre uma peça, frente, módulo ou objeto")
 BLOCK_HINT = N_("Solte na cena para inserir")
-TEXTURE_HINT = N_("Solte sobre a peça para aplicar a textura")
+TEXTURE_HINT = N_("Clique sobre a peça para aplicar a textura")
 
 
 def _inside(rect, x, y):
@@ -40,18 +40,34 @@ def _entry(context, key):
 
 
 def ray_hit(context, x, y):
-    """(objeto, ponto) sob o pixel da região, ou (None, ponto no piso z=0 / None)."""
+    """(objeto, ponto, polígono) sob o pixel da região; (None, piso, -1) quando não acerta geometria."""
     region, rv3d = context.region, context.region_data
     if region is None or rv3d is None:
-        return None, None
+        return None, None, -1
     origin = view3d_utils.region_2d_to_origin_3d(region, rv3d, (x, y))
     direction = view3d_utils.region_2d_to_vector_3d(region, rv3d, (x, y))
-    hit, location, _normal, _index, obj, _matrix = context.scene.ray_cast(context.evaluated_depsgraph_get(), origin,
-                                                                          direction)
+    hit, location, _normal, index, obj, _matrix = context.scene.ray_cast(context.evaluated_depsgraph_get(), origin,
+                                                                         direction)
     if hit:
-        return obj, location
+        return obj, location, index
     floor = geometry.intersect_line_plane(origin, origin + direction * 1000.0, Vector((0, 0, 0)), Vector((0, 0, 1)))
-    return None, floor
+    return None, floor, -1
+
+
+def _face_points(obj, index, region, rv3d):
+    """Pontos da face atingida, em pixels da região, para o contorno do alvo."""
+    try:
+        poly = obj.data.polygons[index]
+        pontos = []
+        for vi in poly.vertices:
+            co = obj.matrix_world @ obj.data.vertices[vi].co
+            ponto = view3d_utils.location_3d_to_region_2d(region, rv3d, co)
+            if ponto is None:
+                return []
+            pontos.append((ponto.x, ponto.y))
+        return pontos
+    except (AttributeError, IndexError, ReferenceError, TypeError):
+        return []
 
 
 class BTM_OT_LibraryDrag(bpy.types.Operator):
@@ -83,12 +99,14 @@ class BTM_OT_LibraryDrag(bpy.types.Operator):
         self.pos = (self.start_x, self.start_y)
         self.panel = draw.max_rect(context, context.area)
         self.region = context.region
+        self._mode_anterior = context.window_manager.btm_library.mode
+        context.window_manager.btm_library.mode = 'MIN'      # T033: some com o painel durante a aplicação
         draw._selected['id'] = self.key
         self._handle = bpy.types.SpaceView3D.draw_handler_add(self._draw, (), 'WINDOW', 'POST_PIXEL')
         context.window.cursor_modal_set('HAND')
         context.area.header_text_set(tr("{}  ·  Esc: cancelar").format(tr(BLOCK_HINT if self.block else TEXTURE_HINT)))
         context.window_manager.modal_handler_add(self)
-        context.area.tag_redraw()
+        draw.tag_redraw(context)
         return {'RUNNING_MODAL'}
 
     # Miniatura sob o cursor ------------------------------------------------------------------------------------------
@@ -106,19 +124,37 @@ class BTM_OT_LibraryDrag(bpy.types.Operator):
             path = catalog.thumb_path(self.entry)
         tex = thumbs_gpu.texture(self.key, path) if path else None
         if tex is not None:
-            kit.image(tex, x, y, side, side, src_size=self.entry.get("px"))
+            kit.image(tex, x, y, side, side, src_size=self.entry.get("px"), dim=0.55)   # prévia fantasma
         kit.outline(x, y, side, side, style.ACCENT, (self.region.width, self.region.height), style.RADIUS_CELL * s,
                     2.0)
+        if not self.block and not _inside(self.panel, *self.pos):
+            from ..texture_library import apply
+            obj, _ponto, face = ray_hit(bpy.context, self.pos[0], self.pos[1])
+            valido = obj is not None and apply.targets(obj)
+            pontos = _face_points(obj, face, self.region, bpy.context.region_data) if valido else []
+            if len(pontos) >= 3:
+                kit.polyline(pontos + [pontos[0]], style.ACCENT, 2.0 * s,
+                             (self.region.width, self.region.height))
+                rotulo = tr("Aplicar em: {}").format(obj.name)
+                kit.text(rotulo, min(self.pos[0] + 12 * s, self.region.width - 190 * s), self.pos[1] + 10 * s,
+                         style.FONT_LABEL * s, style.ACCENT_INK, max_w=180 * s)
+            elif obj is not None:
+                kit.text(tr("Alvo inválido"), min(self.pos[0] + 12 * s, self.region.width - 120 * s),
+                         self.pos[1] + 10 * s, style.FONT_LABEL * s, style.ERROR, max_w=120 * s)
         gpu.state.blend_set('NONE')
 
     def _cleanup(self, context):
         if self._handle is not None:
             bpy.types.SpaceView3D.draw_handler_remove(self._handle, 'WINDOW')
             self._handle = None
+        estado = getattr(context.window_manager, 'btm_library', None)
+        if estado is not None and getattr(self, '_mode_anterior', None) is not None:
+            estado.mode = self._mode_anterior                  # T033: restaura o painel
+            self._mode_anterior = None
         try:
             context.window.cursor_modal_restore()
             context.area.header_text_set(None)
-            context.area.tag_redraw()
+            draw.tag_redraw(context)
         except (AttributeError, ReferenceError):
             pass
 
@@ -154,9 +190,9 @@ class BTM_OT_LibraryDrag(bpy.types.Operator):
 
     def drop(self, context, x, y):
         """Soltura em (x, y) da região (também chamado pelos testes)."""
-        if _inside(self.panel, x, y):
+        if self.block and _inside(self.panel, x, y):
             return {'CANCELLED'}                          # voltou para o painel: nada muda
-        obj, point = ray_hit(context, x, y)
+        obj, point, _face = ray_hit(context, x, y)
         if self.block:
             return self._drop_model(context, point)
         from ..texture_library import apply

@@ -1,6 +1,6 @@
 # Investigation — 029 interação do editor, janelas e atualização
 
-> Data: `2026-12-02`
+> Data: `2026-12-02` · revisão `2026-12-03`
 > Requirements: `_reversa_forward/029-interacao-editor-e-atualizacao/requirements.md`
 > Objetivo: registrar as alternativas avaliadas para os cinco pontos onde a solução não estava óbvia.
 
@@ -143,6 +143,8 @@ da janela (`WINDOW`/`POST_PIXEL`), como D-02 decidiu.
 
 ## 9. Onda 2 — Biblioteca MAX: por que a janela própria foi recusada (2026-12-02)
 
+> **Superada em 2026-12-03:** o titular reviu a opção A. A Biblioteca MAX volta a ser janela própria; o arraste direto entre janelas continua inviável, então o gesto passa a ser em duas etapas. Ver §10.
+
 O T030 mostrou a saída para o "Mover sobre": um modal do Blender só recebe eventos da janela em que foi lançado, então
 o diálogo é **reaberto** dentro da janela duplicada (`temp_override`) e é essa instância que captura mouse e Esc. A
 mesma receita não serve para a Biblioteca no modo MAX, porque o gesto exigido é um arrasto **entre janelas**:
@@ -167,3 +169,51 @@ Alternativas avaliadas:
 na maior área livre, no tamanho inicial, descontando os retângulos do HUD (`grid_core.free_rect`). As opções B e C
 foram recusadas porque nenhuma preserva o arraste da Biblioteca para a cena, que é o gesto principal da feature.
 T033/T034 (minimização e contorno durante o arraste) seguem na viewport, sem depender da máquina de janelas.
+
+## 10. Revisão 2026-12-03 — janela própria, gesto em duas etapas e seleção
+
+A sessão de `/reversa-clarify` de 2026-12-03 fechou cinco decisões que alteram o plano:
+
+1. **Menu de 4 s + Mover como item.** O pedido de 5 s foi descartado: não há segundo limiar no mesmo alvo.
+2. **Biblioteca MAX em janela própria.** A opção A da §9 fica superada. A janela sai da 3D View e lembra a posição.
+3. **Componente é a subárvore do módulo.** A seleção por componente destaca a raiz e todos os descendentes reais, não
+   todas as peças da mesma vista.
+4. **Exclusão de divisória recém-gerada.** O caso mínimo é a primeira exclusão na vista frontal; não pode responder
+   "Nenhuma peça encontrada".
+5. **Rótulos do updater.** Manter "Aceitar/Recusar" e "Reiniciar agora/Depois".
+
+### 10.1 Por que a aplicação vira duas etapas com prévia fantasma
+
+A §9 provou que o modal só recebe eventos da janela em que foi lançado, que o keymap da Biblioteca é `VIEW_3D` e que
+o ray-cast exige `RegionView3D`. Com a Biblioteca em janela própria, o arraste direto entre janelas continua
+impossível em Python. A solução é preservar o **resultado** e mudar o **gesto**:
+
+1. O usuário escolhe a textura na janela flutuante e clica em **Aplicar** (ou **Arrastar**).
+2. A janela minimiza; um modal nasce na viewport com a textura escolhida, segue o mouse e faz ray-cast da face.
+3. A prévia fantasma da textura acompanha o cursor, a face válida é contornada e recebe um rótulo curto com o nome
+   do objeto/face; o clique aplica, o Esc cancela e a janela volta ao estado anterior.
+
+Isso mantém RF-13/RF-14 (minimizar, contornar, identificar e aplicar só no alvo) e atende RF-12 (janela fora da 3D
+View). A contrapartida é que o gesto deixa de ser um arraste contínuo entre janelas; o onboarding e o ensaio de
+janelas devem dizer isso explicitamente.
+
+### 10.2 Impacto no código e nos testes
+
+- `library_panel/draw.py`: o MAX passa a usar `canvas2d.window.open_window`; a posição vai para o `WindowManager`.
+- `library_panel/ops_drag.py`: o `ray_hit` devolve face/polígono; o modal de aplicação na viewport desenha a prévia
+  fantasma, o contorno e o rótulo da face e aplica no clique; a janela flutuante minimiza ao entrar no modo.
+- `selection/component_select.py#expandir_componente`: trocar o filtro por `vista` pela subárvore real do módulo.
+- `armario_v2/window.py`/`menu.py`: a exclusão por `origem` precisa cobrir a divisória recém-gerada; teste de
+  regressão com a primeira exclusão na frontal.
+- `updater/ui.py`: manter "Aceitar/Recusar" e "Reiniciar agora/Depois"; acrescentar o botão **Verificar agora** nas
+  preferências, reutilizando a mesma checagem do startup.
+
+### 10.3 Verificação manual e identificação da face
+
+A verificação manual não é um campo persistente: é um operador **Verificar agora** nas preferências que reutiliza o
+mesmo índice, o mesmo timeout e o mesmo diálogo do startup. O estado `dispensada_versao` não é limpo por ela; a
+checagem manual só força uma nova leitura e mostra o resultado.
+
+O rótulo da face é derivado do objeto/face atingidos pelo `ray_hit` e desenhado junto do contorno. Em alvo inválido,
+o contorno e o rótulo não aparecem (ou recebem a marca de recusa), para não prometer uma aplicação que não vai
+acontecer.

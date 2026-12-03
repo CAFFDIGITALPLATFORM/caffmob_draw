@@ -325,8 +325,14 @@ class BTM_PG_ContratoChapas(bpy.types.PropertyGroup):
     configurado: bpy.props.BoolProperty(default=False)  # type: ignore
 
 
+class BTM_PG_ArmarioSessao(bpy.types.PropertyGroup):
+    """Estado de sessão que precisa sobreviver ao fechamento da janela (029, T038)."""
+
+    vistas_ativas: bpy.props.StringProperty(default='FRONTAL')  # type: ignore
+
+
 classes = (BTM_PG_ArmarioDivisao, BTM_PG_ArmarioGaveta, BTM_PG_ArmarioInterno, BTM_PG_ArmarioAjuste,
-           BTM_PG_ArmarioV2, BTM_PG_ArmarioParte, BTM_PG_ContratoChapas)
+           BTM_PG_ArmarioV2, BTM_PG_ArmarioParte, BTM_PG_ContratoChapas, BTM_PG_ArmarioSessao)
 
 
 def register():
@@ -335,11 +341,13 @@ def register():
     bpy.types.Object.btm_armario = bpy.props.PointerProperty(type=BTM_PG_ArmarioV2)
     bpy.types.Object.btm_armario_parte = bpy.props.PointerProperty(type=BTM_PG_ArmarioParte)
     bpy.types.Scene.btm_armario_contrato = bpy.props.PointerProperty(type=BTM_PG_ContratoChapas)
+    if not hasattr(bpy.types.WindowManager, 'btm_armario_sessao'):
+        bpy.types.WindowManager.btm_armario_sessao = bpy.props.PointerProperty(type=BTM_PG_ArmarioSessao)
 
 
 def unregister():
-    for owner, name in ((bpy.types.Scene, 'btm_armario_contrato'), (bpy.types.Object, 'btm_armario_parte'),
-                        (bpy.types.Object, 'btm_armario')):
+    for owner, name in ((bpy.types.WindowManager, 'btm_armario_sessao'), (bpy.types.Scene, 'btm_armario_contrato'),
+                        (bpy.types.Object, 'btm_armario_parte'), (bpy.types.Object, 'btm_armario')):
         if hasattr(owner, name):
             delattr(owner, name)
     for cls in reversed(classes):

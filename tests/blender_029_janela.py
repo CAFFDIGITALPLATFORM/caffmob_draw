@@ -102,6 +102,23 @@ def ensaio_identidade(raiz, sessao):
           [objeto.name])
 
 
+def ensaio_exclusao_fresca(raiz, sessao):
+    """T043: a divisória recém-gerada resolve pelo `origem` antes de qualquer edição."""
+    from caffmob_draw.armario_v2 import ops_window
+
+    objeto = peca_com_origem(raiz, 'div-1')
+    if objeto is None:
+        check('exclusão de divisória recém-gerada', False, 'peça da divisória ausente')
+        return
+    item = {'nome': objeto.name, 'vista': 'FRONTAL', 'papel': objeto.btm_armario_parte.papel}
+    window.definir_selecao(sessao, [item])
+    root, alvo, _divisao = ops_window._estrutura_da_selecao(sessao)
+    check('a divisória recém-gerada resolve para a estrutura', root is raiz and alvo is not None
+          and alvo.uid == 'div-1', f'{root} {alvo}')
+    check('o uid da divisória recém-gerada é o esperado', window.uid_selecionado(sessao) == 'div-1',
+          window.uid_selecionado(sessao))
+
+
 def ensaio_exclusao(raiz, sessao):
     objeto = peca_com_origem(raiz, 'div-1')
     if objeto is None:
@@ -197,11 +214,13 @@ def ensaio_edicao(raiz, sessao):
 def ensaio_componente(raiz, sessao):
     cena = bpy.context.scene
     cena.btm_component_select = True
-    hits = [{'nome': f.name, 'vista': 'FRONTAL', 'papel': f.btm_armario_parte.papel}
+    hits = [{'nome': f.name, 'vista': 'FRONTAL', 'modulo': 'm1',
+             'papel': f.btm_armario_parte.papel}
             for f in raiz.children if getattr(f, 'btm_armario_parte', None) is not None]
+    hits.append({'nome': 'fora-do-modulo', 'vista': 'FRONTAL', 'modulo': 'm2', 'papel': 'PRATELEIRA'})
     expandidos = component_select.expandir_componente(hits, hits[0] if hits else None)
-    check('a seleção por componente inscreve os descendentes', len(expandidos) == len(hits),
-          f'{len(expandidos)} != {len(hits)}')
+    check('a seleção por componente inscreve a subárvore do módulo', len(expandidos) == len(hits) - 1,
+          f'{len(expandidos)} != {len(hits) - 1}')
     cena.btm_component_select = False
 
 
@@ -213,6 +232,7 @@ def main():
     window.iniciar_sessao(sessao)
     try:
         ensaio_identidade(raiz, sessao)
+        ensaio_exclusao_fresca(raiz, sessao)
         ensaio_menu(sessao)
         ensaio_vistas(sessao)
         ensaio_edicao(raiz, sessao)

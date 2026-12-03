@@ -59,9 +59,9 @@ atributo de classe — o defeito de estado que sobrevive à janela já foi corri
 | Chave | Onde | Antes | Depois |
 |---|---|---|---|
 | `WindowManager.btm_library.mode` | `library_panel/props.py` | `MIN` / `OPEN` / `MAX` | mesmo enum; durante o arraste o valor vai para `MIN` e o anterior é restaurado no fim |
-| Alvo do arraste | não persiste | não existia | `{'objeto', 'face', 'valido', 'poligono'}` em memória do modal, para o contorno e para a aplicação |
+| Alvo da aplicação | não persiste | não existia | `{'objeto', 'face', 'poligono', 'valido', 'textura', 'rotulo'}` em memória do modal, para a prévia fantasma, o contorno, o rótulo e a aplicação |
 
-Sem campo novo de preferência: a minimização é comportamento, não configuração.
+Sem campo novo de preferência: a minimização é comportamento, não configuração. A verificação manual é um operador (`Verificar agora`) que reutiliza `verificar_no_startup` e o mesmo estado de sessão; não cria campo persistente. Na revisão de 2026-12-03, o alvo da aplicação é preenchido pelo modal na viewport depois que a textura é escolhida na janela flutuante.
 
 ## 5. Updater
 
@@ -104,3 +104,16 @@ Nenhuma. A lista abaixo é o que **não** precisa ser feito, e por quê:
 | Converter `sessao.vista` para `vistas_ativas` | não | sessão é transiente e o atalho `SPLIT` mantém o comportamento |
 | Reescrever coleção de divisórias | não | nenhum campo novo em `Divisao` |
 | Renomear objetos de peça | não | a identificação deixa de depender do nome |
+
+## 8. Revisão 2026-12-03
+
+Nenhum campo novo. A Biblioteca MAX continua usando `WindowManager.btm_library.mode` e a posição da janela continua
+no `WindowManager`; o gesto em duas etapas usa o estado transiente do modal (textura escolhida, face, polígono)
+descrito em §4. A exclusão por `origem` e o destaque da subárvore são comportamento, não schema. O payload
+`caff_mob_armario_v2` segue inalterado.
+
+## 9. Revisão 2026-12-03 (2ª rodada)
+
+Nenhum campo persistente novo. O botão **Verificar agora** é um operador que reutiliza o índice e o estado de
+sessão do updater. A prévia fantasma usa a textura escolhida e o alvo transitório (`objeto`, `face`, `poligono`,
+`rotulo`), sem gravar nada no `.blend`. O payload `caff_mob_armario_v2` segue inalterado.

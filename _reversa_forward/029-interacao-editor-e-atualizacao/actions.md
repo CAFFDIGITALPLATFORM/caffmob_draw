@@ -1,20 +1,21 @@
 # Actions: Interação do editor de armário v2, vistas, janelas flutuantes e atualização
 
 > Identificador: `029-interacao-editor-e-atualizacao`
-> Data: `2026-12-02`
+> Data: `2026-12-02` · revisão `2026-12-03`
 > Roadmap: `_reversa_forward/029-interacao-editor-e-atualizacao/roadmap.md`
 
 ## Resumo
 
 | Métrica | Valor |
 |---------|-------|
-| Total de ações | 41 |
-| Paralelizáveis (`[//]`) | 11 |
+| Total de ações | 45 |
+| Paralelizáveis (`[//]`) | 14 |
 | Maior cadeia de dependência | 11 |
 
 A entrega está partida em **duas ondas**, como pedido no roadmap §8: a onda 1 fecha interação, exclusão e vistas; a
 onda 2 é um **bloco separado** para janelas flutuantes, texturas e updater. Os IDs são sequenciais e atravessam as
-ondas: `T001`–`T022` são da onda 1, `T023`–`T041` da onda 2. Nenhum ID é reciclado.
+ondas: `T001`–`T022` são da onda 1, `T023`–`T041` da onda 2. A revisão de 2026-12-03 reabriu a T032 e
+acrescentou T042–T045; nenhum ID foi reciclado.
 
 A regra de corte de cada ação: o cálculo puro (`vaos.py`, `interacao.py`, `updater/index.py`) é provado em teste
 unitário; a janela e os handlers só traduzem evento em chamada e desenho.
@@ -24,14 +25,14 @@ unitário; a janela e os handlers só traduzem evento em chamada e desenho.
 | RF | Ações | RF | Ações |
 |----|-------|----|-------|
 | RF-01 | T014, T015, T017 | RF-11 | T030, T031 |
-| RF-02 | T016, T017 | RF-12 | T032 |
-| RF-03 | T006, T011, T018 | RF-13 | T033 |
-| RF-04 | T007, T019 | RF-14 | T034 |
-| RF-05 | T006, T011, T018 | RF-15 | T023, T026, T037 |
+| RF-02 | T016, T017 | RF-12 | T032, T042 |
+| RF-03 | T006, T011, T018 | RF-13 | T033, T042 |
+| RF-04 | T007, T019 | RF-14 | T034, T042 |
+| RF-05 | T006, T011, T018 | RF-15 | T023, T026, T037, T045 |
 | RF-06 | T008, T019 | RF-16 | T027, T035 |
 | RF-07 | T009, T018 | RF-17 | T036, T037 |
-| RF-08 | T010, T012, T013 | RF-18 | T025, T028 |
-| RF-09 | T020 | RF-19 | T021, T039 |
+| RF-08 | T010, T012, T013, T043 | RF-18 | T025, T028 |
+| RF-09 | T020, T044 | RF-19 | T021, T039 |
 | RF-10 | T005, T014, T015 | RF-20 | T038 |
 
 ---
@@ -127,21 +128,25 @@ onda 1.
 |----|-----------|--------------|-------------|--------------|-------------|--------|
 | T030 | Levar o diálogo de "Mover sobre" para janela própria via `canvas2d.window.open_window`, com fallback para a área atual e remoção do handler no fechamento | - | - | `caffmob_draw/move_over/ops_dialog.py` | 🟡 | `[X]` |
 | T031 | Ajustar o registro do módulo para a janela nova, desfazendo tudo em `unregister` sem deixar handler órfão | T030 | - | `caffmob_draw/move_over/__init__.py` | 🟡 | `[X]` |
-| T032 | Manter o modo MAX da Biblioteca na viewport e posicioná-lo na maior área livre fora do HUD, no tamanho inicial (opção A do titular; preserva o arraste para a cena) | - | - | `caffmob_draw/library_panel/draw.py` | 🟢 | `[X]` |
-| T033 | Baixar `btm_library.mode` para `MIN` no início do arraste e restaurar o valor anterior em soltar, cancelar e `unregister` | - | - | `caffmob_draw/library_panel/ops_drag.py` | 🟢 | `[ ]` |
-| T034 | Fazer `ray_hit` devolver também a face e o polígono atingidos, e desenhar o contorno do alvo por overlay `POST_PIXEL` (recusa em outra cor), removido ao soltar | T033 | - | `caffmob_draw/library_panel/ops_drag.py` | 🟡 | `[ ]` |
-| T035 | Criar o diálogo Sim/Não do startup e a barra desenhada por `canvas2d.draw`, com estados indeterminado e determinado e sem `wm.progress_*` | T028, T029 | `[//]` | `caffmob_draw/updater/ui.py` | 🟡 | `[X]` |
+| T032 | Levar o modo MAX da Biblioteca para janela própria via `canvas2d.window.open_window`, com fallback para a área atual, posição lembrada e restauração; a opção A (MAX na viewport) fica superada pela revisão de 2026-12-03 | - | - | `caffmob_draw/library_panel/draw.py` | 🟡 | `[X]` |
+| T033 | Baixar `btm_library.mode` para `MIN` no início da aplicação de textura (janela flutuante ou viewport) e restaurar o valor anterior em soltar, cancelar e `unregister` | - | - | `caffmob_draw/library_panel/ops_drag.py` | 🟢 | `[X]` |
+| T034 | Fazer `ray_hit` devolver também a face e o polígono atingidos, e desenhar o contorno do alvo e o rótulo curto com o nome do objeto/face por overlay `POST_PIXEL` (recusa em outra cor), removidos ao aplicar ou cancelar; o modal de aplicação roda na viewport depois que a janela flutuante minimiza | T033 | - | `caffmob_draw/library_panel/ops_drag.py` | 🟡 | `[X]` |
+| T035 | Criar o diálogo Aceitar/Recusar do startup e a barra desenhada por `canvas2d.draw`, com estados indeterminado e determinado e sem `wm.progress_*` | T028, T029 | `[//]` | `caffmob_draw/updater/ui.py` | 🟡 | `[X]` |
 | T036 | Criar o reinício: salvar com confirmação, reiniciar por `wm.quit_blender` com relançamento e, se falhar, manter o Blender aberto com instrução manual | T028 | `[//]` | `caffmob_draw/updater/restart.py` | 🟡 | `[X]` |
 | T037 | Registrar o módulo `updater` no add-on e disparar a verificação única por sessão após `load_post`, em thread, com falha registrada no console e sem bloquear o startup | T035, T036 | - | `caffmob_draw/__init__.py` | 🟡 | `[X]` |
-| T038 | Guardar no `WindowManager` as vistas ativas e a posição das janelas flutuantes, restaurando-as ao reabrir sem gravar nada no `.blend` | T030 | - | `caffmob_draw/armario_v2/window.py` | 🟢 | `[ ]` |
+| T038 | Guardar no `WindowManager` as vistas ativas e a posição das janelas flutuantes, incluindo a Biblioteca MAX, restaurando-as ao reabrir sem gravar nada no `.blend` | T030 | - | `caffmob_draw/armario_v2/window.py` | 🟢 | `[X]` |
 
 ## Fase 5, Polimento
 
 | ID | Descrição | Dependências | Paralelismo | Arquivo alvo | Confidência | Status |
 |----|-----------|--------------|-------------|--------------|-------------|--------|
-| T039 | Criar o catálogo do updater e acrescentar as chaves de arraste e janela aos catálogos existentes, em vez de literais no código | T034, T035, T036 | - | `caffmob_draw/data/translations/updater.json` | 🟢 | `[ ]` |
-| T040 | Escrever o ensaio de janelas: "Mover sobre" em janela própria com posição lembrada, MAX da Biblioteca na viewport na maior área livre, minimização durante o arraste e contorno apenas no alvo válido | T034, T038 | - | `tests/blender_029_janelas.py` | 🟡 | `[ ]` |
+| T039 | Criar o catálogo do updater e acrescentar as chaves da aplicação em duas etapas e da janela aos catálogos existentes, em vez de literais no código | T034, T035, T036 | - | `caffmob_draw/data/translations/updater.json` | 🟢 | `[X]` |
+| T040 | Escrever o ensaio de janelas: "Mover sobre" em janela própria com posição lembrada, MAX da Biblioteca em janela própria, aplicação de textura em duas etapas com prévia fantasma, minimização, contorno e rótulo apenas no alvo válido | T034, T038, T042 | - | `tests/blender_029_janelas.py` | 🟡 | `[X]` |
 | T041 | Escrever o ensaio do updater contra índice falso local: verificação, download, hash divergente, versão igual e pacote de outro `id` recusados, sem oferecer reinício | T037 | - | `tests/blender_029_updater.py` | 🟡 | `[X]` |
+| T042 | Implementar o modo de aplicação em duas etapas: escolher a textura na Biblioteca flutuante, minimizar a janela e abrir um modal na viewport que segue o mouse, desenha a prévia fantasma da textura e o rótulo da face, faz ray-cast e aplica no clique; Esc cancela e restaura | T032, T034 | - | `caffmob_draw/library_panel/ops_drag.py` | 🟡 | `[X]` |
+| T043 | Cobrir a regressão da exclusão de uma divisória recém-gerada na vista frontal no ensaio de janela, garantindo que a mensagem "Nenhuma peça encontrada" não apareça | T013 | `[//]` | `tests/blender_029_janela.py` | 🟢 | `[X]` |
+| T044 | Corrigir o destaque da seleção por componente para usar a subárvore do módulo, não todas as peças da mesma vista; cobrir com teste/ensaio | T020 | `[//]` | `caffmob_draw/selection/component_select.py` | 🟢 | `[X]` |
+| T045 | Criar o operador **Verificar agora** nas preferências do updater, reutilizando a checagem do índice, o timeout e o diálogo Aceitar/Recusar; mostrar versão disponível ou erro sem bloquear a interface | T026, T029, T035 | `[//]` | `caffmob_draw/updater/props.py` | 🟡 | `[X]` |
 
 ---
 
@@ -219,8 +224,34 @@ Implementação:
   segue como rede de segurança.
 - T033 (minimizar durante o arraste) e T034 (contorno do alvo) deixam de depender da máquina de janelas.
 
+### Revisão 2026-12-03 — T032 reaberta, gesto em duas etapas e regressões
+
+- **T032 reaberta**: a opção A (MAX na viewport) foi revista pelo titular. A Biblioteca MAX passa a ser janela
+  própria (D-09) e a posição é lembrada (T038).
+- **T042**: como o Blender 5.2 não tem drag-and-drop entre janelas em Python, o gesto de textura vira duas etapas:
+  escolher a textura na janela flutuante, minimizar a janela e aplicar na viewport com um modal que contorna a face.
+  O resultado de RF-13/RF-14 é preservado; o gesto direto entre janelas não é prometido.
+- **T033/T034** continuam necessárias e passam a valer para a janela flutuante e para o modal de aplicação.
+- **T043** cobre a primeira exclusão de uma divisória recém-gerada na vista frontal.
+- **T044** corrige o destaque da seleção por componente para a subárvore do módulo.
+- **T035/T039/T040** passam a usar os rótulos Aceitar/Recusar e o ensaio do gesto em duas etapas.
+- **T045 (nova)**: botão **Verificar agora** nas preferências, reutilizando a checagem do startup e o diálogo.
+- Contagem após a revisão: **45 concluídas, 0 abertas**.
+
+### Rodada de 2026-12-03 — T032–T034, T038–T040, T042–T045
+
+- **T032:** a Biblioteca MAX abre numa janela própria de `VIEW_3D` (`library_panel/window.py`), com fallback para a viewport quando `screen.area_dupli` não pode criar a janela; a viewport principal deixa de desenhar o MAX.
+- **T033/T034/T042:** o arraste baixa a Biblioteca para `MIN`, desenha a prévia fantasma, devolve face/polígono no `ray_hit`, contorna a face e mostra o rótulo com o nome do objeto; ao soltar/cancelar, o painel restaura.
+- **T038:** vistas ativas persistidas em `WindowManager.btm_armario_sessao`; o retângulo da Biblioteca continua em `btm_library.rect`.
+- **T039:** `updater.json` e as chaves novas de aplicação/janela em `library.json`.
+- **T040/T043/T044/T045:** ensaio headless de janelas, regressão da divisória recém-gerada, subárvore da seleção e botão **Verificar agora** nas preferências.
+- Testes: 67 puros da 029, `test_i18n_coverage` (3), `blender_029_janela.py` (0 falhas), `blender_029_janelas.py` (0 falhas), `check_api.py` OK. A abertura real da janela foi exercitada com `xvfb-run` (2 janelas, `area_ptr` preenchido); a conferência visual do contorno/rótulo fica no onboarding.
+
 ## Histórico de alterações
 
 | Data | Alteração | Autor |
 |------|-----------|-------|
 | 2026-12-02 | Versão inicial gerada por `/reversa-to-do`, em duas ondas | reversa |
+| 2026-12-03 | Revisão pós-clarify: T032 reaberta (janela própria), T042 (aplicação em duas etapas), T043 (exclusão de divisória recém-gerada), T044 (subárvore); T033/T034/T038/T039/T040 atualizadas | reversa |
+| 2026-12-03 | 2ª rodada: T045 (Verificar agora), T034/T040/T042 com prévia fantasma e rótulo da face | reversa |
+| 2026-12-03 | Execução T032–T034, T038–T040, T042–T045; 45/45 ações concluídas | reversa |

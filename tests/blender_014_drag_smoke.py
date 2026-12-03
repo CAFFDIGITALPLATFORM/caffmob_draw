@@ -120,7 +120,7 @@ def script():
                 if ops_drag._inside(panel, x, y):
                     continue
                 with ctx.temp_override(window=win, area=area, region=region):
-                    obj, loc = ops_drag.ray_hit(ctx, x, y)
+                    obj, loc, _face = ops_drag.ray_hit(ctx, x, y)
                 if obj is target and (not want_top or loc.z > top - 0.003):
                     hits.append((x, y))
         if not hits:

@@ -70,7 +70,7 @@ lugar sem reencaixar.
 
 ## 6. Onda 1 — excluir de verdade (RF-08) — o defeito de campo
 
-1. Selecione uma divisória **na vista frontal** → **Excluir peça**.
+1. Selecione uma divisória **recém-gerada, na vista frontal** → **Excluir peça**.
 2. Esperado: a divisória some, a seleção é limpa e as vistas redesenham. **Não** aparece "Nenhuma peça encontrada".
 3. Gere o armário de novo (OK), selecione outra divisória e exclua.
 4. Esperado: mesmo resultado. Se a peça selecionada for de um armário regerado, a mensagem é específica e nada é
@@ -81,7 +81,7 @@ lugar sem reencaixar.
 ## 7. Onda 1 — seleção por componente e vistas de corte (RF-09, RF-10)
 
 1. Ligue **Seleção por componente** e clique numa peça filha de um módulo.
-2. Esperado: a raiz fica ativa e **todos os descendentes** aparecem destacados; excluir age uma vez no conjunto.
+2. Esperado: a raiz fica ativa e **todos os descendentes da subárvore do módulo** aparecem destacados (não todas as peças da vista); excluir age uma vez no conjunto.
    Alt+clique seleciona só a peça.
 3. Na toolbar de vistas, adicione **planta baixa**, **corte direito** e **corte esquerdo**.
 4. Esperado: as quatro vistas convivem, cada uma com zoom e pan próprios, sem cobrir o painel lateral; a frontal não
@@ -92,25 +92,29 @@ lugar sem reencaixar.
 1. Abra **Mover sobre** e arraste a janela pelo título para fora da área 3D View (sobre outra área do Blender).
 2. Esperado: a janela sai da viewport e continua utilizável; a posição é lembrada ao reabrir; **restaurar posição**
    volta ao padrão.
-3. Repita com a **Biblioteca** no modo maximizado.
+3. Repita com a **Biblioteca** no modo maximizado: a janela da Biblioteca sai da viewport e a posição é lembrada.
 
 **Defeito se:** a janela parar na borda da viewport (é o clamp atual de `_layout`) ou desaparecer ao sair da área.
 
-## 9. Onda 2 — arraste de textura (RF-13, RF-14)
+## 9. Onda 2 — aplicação de textura em duas etapas (RF-13, RF-14)
 
-1. Na Biblioteca, escolha uma textura baixada e comece a arrastar.
-2. Esperado: o painel **minimiza** e o arraste continua.
+> O Blender 5.2 não suporta arraste entre janelas em Python. Com a Biblioteca em janela própria, o gesto direto vira
+> duas etapas; o resultado é o mesmo: a textura é aplicada só na face contornada.
+
+1. Na Biblioteca flutuante, escolha uma textura baixada e clique em **Aplicar**.
+2. Esperado: a janela **minimiza**, uma **prévia fantasma** da textura acompanha o cursor e o modo de aplicação
+   começa na viewport.
 3. Passe o mouse sobre a frente do armário.
-4. Esperado: a face sob o cursor fica **contornada** e identificada. Sobre o vazio: sem contorno (ou marca de
-   recusa).
-5. Solte sobre a face contornada → a textura é aplicada só ali e o painel volta ao estado anterior. Repita e cancele
-   com **Esc** → nada é aplicado e o painel volta.
+4. Esperado: a face sob o cursor fica **contornada** e recebe um **rótulo curto com o nome do objeto/face**. Sobre o
+   vazio: sem contorno (ou marca de recusa).
+5. Clique na face contornada → a textura é aplicada só ali e a janela volta ao estado anterior. Repita e cancele
+   com **Esc** → nada é aplicado e a janela volta.
 
 ## 10. Onda 2 — atualização (RF-15 a RF-18)
 
-1. Com o Blender já aberto, force a verificação pelas **preferências** do add-on.
-2. Esperado: se o índice publicado tiver versão maior, aparece o diálogo com versão atual, versão nova e **Sim/Não**;
-   **Não** não instala e não pergunta de novo na sessão.
+1. Com o Blender já aberto, clique em **Verificar agora** nas **preferências** do add-on.
+2. Esperado: se o índice publicado tiver versão maior, aparece o diálogo com versão atual, versão nova e **Aceitar/Recusar**;
+   **Recusar** não instala e não pergunta de novo na sessão.
 3. Aceite → a barra aparece em formato de **slide** (indeterminada até o tamanho, depois 0–100%, com bytes), com
    cancelar.
 4. Ao concluir: **Reiniciar agora** / **Depois**. **Reiniciar agora** salva com confirmação e relança o Blender com o

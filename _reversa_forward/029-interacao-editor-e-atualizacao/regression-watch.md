@@ -1,7 +1,7 @@
 # Regression Watch: Interação do editor de armário v2 (onda 1)
 
 > Identificador: `029-interacao-editor-e-atualizacao`
-> Data: `2026-12-02`
+> Data: `2026-12-02` · revisão `2026-12-03`
 > Fonte: `_reversa_sdd/domain.md` e `_reversa_sdd/addenda/017-construtor-armario-v2.md` (regras 🟢) e o
 > `legacy-impact.md` desta feature
 
@@ -32,6 +32,13 @@
 
 | W019 | `move_over/ops_dialog.py`, fallback | Sem janela nova (ou com a área convertida) o diálogo continua na viewport, a área volta ao tipo `VIEW_3D` e nenhum ponteiro de janela fica pendurado | presença | Diálogo preso numa área convertida, ou `_SESSAO` com `window_ptr` diferente de zero depois do fallback |
 
+| W020 | `library_panel/window.py`, `draw.py`, `ops_click.py` | O MAX abre em janela própria de `VIEW_3D`; a viewport principal não desenha o MAX enquanto `area_ptr` existe; sem janela nova, o MAX fica na viewport; fechar/minimizar/Esc limpam a janela | presença | MAX cobrindo a viewport principal, janela órfã ou painel sumindo sem fallback |
+| W021 | `library_panel/ops_drag.py` | A aplicação baixa a Biblioteca para `MIN` e restaura; a prévia fantasma acompanha o cursor; o contorno e o rótulo aparecem só no alvo válido; `ray_hit` devolve face/polígono | presença | Painel cobrindo o alvo durante a aplicação, contorno sem face ou rótulo em alvo inválido |
+| W022 | `armario_v2/preview.py`, `selection/component_select.py` | O contorno dos selecionados é desenhado depois de todas as peças; o agrupamento usa `modulo` quando existe e a subárvore da vista como fallback | presença | Filho selecionado escondido sob a porta, ou peça de outro módulo entrando na seleção |
+| W023 | `armario_v2/window.py`, `props.py` | As vistas ativas são gravadas em `WindowManager.btm_armario_sessao` e restauradas ao reabrir; o retângulo da Biblioteca continua em `btm_library.rect` | automática | Reabrir a janela voltar sempre para FRONTAL, ou perder o retângulo do MAX |
+| W024 | `caffmob_draw/__init__.py`, `updater/ui.py` | O botão **Verificar agora** aparece nas preferências e dispara a mesma checagem do startup, com versão/erro | presença | Preferências sem o botão, ou verificação manual não reutilizar o diálogo/índice |
+| W025 | `library_panel/window.py`, `props.py` | Os ponteiros de janela/área são string (64 bits); `area_ptr` fica vazio no fallback e ao fechar; nenhum `IntProperty` trunca o ponteiro | automática | `ValueError` de faixa do `IntProperty`, ou `area_ptr` apontando para janela morta |
+
 ## 2. Histórico de re-extrações
 
 _(vazio: o adendo de `/reversa-sync` ainda não foi gerado)_
@@ -43,6 +50,9 @@ Sem peso de regressão, mas registradas para a próxima rodada:
 - O ensaio `tests/blender_029_janela.py` roda com `--background` (máquina de estados). A passada gráfica foi feita
   em 2026-12-02 com `tests/_gui_029_probe.py` (janela real, quatro vistas, menu, zoom/pan, edição e Ctrl+Z):
   0 falhas, três defeitos corrigidos e as capturas em `%TEMP%/gui029_*.png`.
+- Em 2026-12-03 a janela própria da Biblioteca foi exercitada com `xvfb-run` (`windows 2`, `area_ptr` preenchido);
+  o contorno/rótulo da textura e a posição do sistema ainda pedem uma passada visual no onboarding. A posição do
+  sistema é somente leitura no Blender 5.2: o que persiste é o retângulo interno (`btm_library.rect`).
 - A ordem das vistas no desenho (frontal, planta, direita, esquerda) e o enquadramento por vista não foram olhados em
   tela; só o layout puro (`interacao.layout_em_grade`) está coberto por teste.
 - `ruff check caffmob_draw/` continua com 2 avisos antigos em `caffmob_draw/armario_v2/panel.py` (import

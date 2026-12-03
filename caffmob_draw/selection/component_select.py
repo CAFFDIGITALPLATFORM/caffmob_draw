@@ -205,11 +205,15 @@ def unregister():
 def expandir_componente(hits, item):
     """Itens do componente que a peça clicada representa, para o destaque dos filhos (RN-12, 029).
 
-    No armário v2 as peças são filhas diretas da raiz do módulo e o preview desenha cada uma em cada vista; o
-    componente visível de uma peça é, portanto, o conjunto das peças da mesma vista. A ação continua sendo uma só,
-    resolvida pelo `uid` da peça ativa.
+    No armário v2 as peças são filhas diretas da raiz do módulo e o preview desenha cada uma em cada vista; a
+    subárvore visível do módulo é, portanto, o conjunto das peças da mesma vista. A ação continua sendo uma só,
+    resolvida pelo `uid` da peça ativa. O contorno de todas elas é desenhado numa segunda passada em `preview`, para
+    não ser coberto pelas peças seguintes (porta sobre prateleira).
     """
     if not item:
         return []
+    modulo = item.get('modulo')
+    if modulo is not None:
+        return [hit for hit in hits or () if hit.get('modulo') == modulo]
     vista = item.get('vista')
     return [hit for hit in hits or () if hit.get('vista') == vista]
