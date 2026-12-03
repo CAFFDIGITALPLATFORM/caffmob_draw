@@ -35,3 +35,9 @@
 {"ts": "2026-12-03T13:38:21Z", "action": "T008", "status": "done", "files": ["tests/test_030_updater_progresso.py"]}
 {"ts": "2026-12-03T13:38:21Z", "action": "T010", "status": "done", "files": ["apps/caff-mobi/client/src/pages/draw/publico/contribuicao.test.tsx", "apps/caff-mobi/client/src/pages/draw/publico/contribuicaoGateCore.ts", "apps/caff-mobi/client/src/pages/draw/publico/ContribuicaoGate.tsx"]}
 {"ts": "2026-12-03T13:38:21Z", "action": "T011", "status": "done", "files": ["apps/caff-business-api/src/billing/draw-contribution.spec.ts"]}
+{"ts": "2026-12-03T15:46:49Z", "action": "T037", "status": "done", "files": ["apps/caff-business-api/src/billing/draw-contribution-options.ts"]}
+{"ts": "2026-12-03T15:46:49Z", "action": "T038", "status": "done", "files": ["apps/caff-business-api/src/billing/draw-contribution.controller.ts"]}
+{"ts": "2026-12-03T15:46:49Z", "action": "T039", "status": "done", "files": ["apps/caff-business-api/src/billing/draw-contribution.spec.ts"]}
+{"ts": "2026-12-03T15:46:49Z", "action": "T040", "status": "done", "files": ["apps/caff-mobi/server/draw/contribuicao.ts", "apps/caff-mobi/server/draw/contribuicao.test.ts"]}
+{"ts": "2026-12-03T15:46:49Z", "action": "T041", "status": "done", "files": ["apps/caff-mobi/client/src/pages/draw/publico/ContribuicaoGate.tsx", "apps/caff-mobi/client/src/pages/draw/publico/contribuicaoGateCore.ts"]}
+{"ts": "2026-12-03T15:46:49Z", "action": "T042", "status": "done", "files": ["CHANGELOG.md", "_reversa_forward/030-contribuicao-premium-e-tela-inicial/interfaces/stripe-contribution.md"]}

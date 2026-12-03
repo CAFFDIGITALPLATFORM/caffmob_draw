@@ -4,7 +4,26 @@
 > Consumidor: `caff-mobi` (proxy server-side e página pública)
 > Regra: o Stripe vive no núcleo. O MOBI não importa SDK, não guarda `sk_`/`whsec_` e não cria webhook próprio.
 
-## 1. Criar contribuição
+## 1. Ler as opções de contribuição
+
+`GET /api/public/draw/contribution-options`
+
+```json
+{
+  "currency": "BRL",
+  "default_amount_cents": 8700,
+  "amounts_cents": [0, 4700, 8700, 32000],
+  "min_custom_cents": 100,
+  "max_custom_cents": 100000,
+  "free_label": "Gratuito"
+}
+```
+
+- O gate do MOBI lê esta resposta e não mantém uma lista hardcoded.
+- O contrato deriva do pricing aprovado; valores fora de `amounts_cents` só são aceitos pelo campo livre entre mínimo e máximo.
+- Falha ao ler o contrato impede o gate de exibir valores inventados; o usuário recebe mensagem acionável.
+
+## 2. Criar contribuição
 
 `POST /api/public/draw/contributions`
 
@@ -18,7 +37,8 @@
 
 - `amount_brl = 0`: não chama Stripe; cria registro `free` e devolve o token de status.
 - `amount_brl` positivo: cria Checkout Session `mode=payment`, com `price_data` em BRL, `customer_email` e metadata.
-- Valores aceitos: R$ 0,00, R$ 47,00, R$ 87,00, R$ 320,00 e o valor livre dentro da faixa permitida pelo produto.
+- Valores aceitos: R$ 0,00, R$ 47,00, R$ 87,00, R$ 320,00 e o valor livre entre R$ 1,00 e R$ 1.000,00.
+- O núcleo valida o valor de novo; o cliente não é a única barreira.
 
 Resposta:
 
@@ -33,7 +53,7 @@ Resposta:
 
 `checkout_url` só existe para valor positivo. O token de status é opaco e não reutiliza o `session_id` do Stripe. O Checkout volta para `/draw?contribuicao=ok&token=...` (sucesso) ou `/draw?contribuicao=cancelada&token=...` (cancelamento), onde o gate consulta o status.
 
-## 2. Consultar status
+## 3. Consultar status
 
 `GET /api/public/draw/contributions/:status_token`
 
@@ -50,7 +70,7 @@ Resposta:
 - `premium_key` só aparece após `confirmed` e é exibida uma vez; o envio por e-mail é a recuperação.
 - `pending` não libera; a página pode consultar novamente com intervalo curto.
 
-## 3. Webhook
+## 4. Webhook
 
 `POST /api/v1/webhooks/stripe` (endpoint existente do núcleo)
 
@@ -64,7 +84,7 @@ Resposta:
 - Em confirmação: gerar a chave, gravar o hash, enviar e-mail e marcar a contribuição como `confirmed`.
 - Logs contêm id técnico, tipo, status e motivo; nunca cartão, token ou chave completa.
 
-## 4. Ativação no addon
+## 5. Ativação no addon
 
 `POST /api/public/draw/premium/validate`
 
@@ -80,7 +100,7 @@ Resposta:
 
 A chave não expira, é vinculada ao pagamento e pode ser revogada. A recuperação é feita pelo mesmo e-mail do pagamento, sem devolver a chave na resposta HTTP.
 
-## 5. Timeouts e retentativas
+## 6. Timeouts e retentativas
 
 - O checkout deve responder em até 3 s; falha do Stripe vira erro acionável, não cobrança duplicada.
 - O webhook responde 200 depois de persistir o evento, mesmo se o processamento falhar; a falha fica registrada para reentrega.

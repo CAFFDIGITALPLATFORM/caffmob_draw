@@ -6,6 +6,7 @@
 
 - **Tela inicial no addon** (`onboarding/`): modelos puros para o plano gratuito, o formulário de bug e o emblema premium; o popup nativo abre uma vez por sessão e pode ser reaberto nas preferências.
 - **Contribuição e chave premium** (`premium/`): o addon guarda a chave no estado local e valida no núcleo; o botão de contribuir continua visível para usuários premium.
+- **Escada e valor livre no gate**: o MOBI lê `contribution-options` do núcleo (0/47/87/320, default 87, faixa livre de R$ 1,00 a R$ 1.000,00) e não mantém uma lista hardcoded; a oferta pública continua sendo o gate antes do arraste.
 - **Formulário de bug** (`onboarding/bug_form.py`, `bug_client.py`): campos obrigatórios, envio com timeout e protocolo devolvido pelo MOBI.
 - **Checkout público no núcleo** (`caff-business-api`): contribuição guest sem login no hub, Checkout Stripe hospedado com Pix/cartão e webhook idempotente.
 - **Gate antes do arraste** (`mobi.caff.digital`): R$ 0,00 libera localmente; valor positivo só libera depois da confirmação do Stripe.

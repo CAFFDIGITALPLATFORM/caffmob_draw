@@ -42,13 +42,28 @@ O Checkout usa `price_data` de uma compra avulsa em BRL, com `product_data.name`
 
 | Entidade | Campos novos ou relevantes | Regra |
 |---|---|---|
-| `bug_reports` | protocolo, título, descrição, passos, addon version, OS, contato opcional, status, timestamps | Envio inicial sem autenticação; protocolo retornado ao usuário. |
+| `drawBugReports` | protocolo, título, descrição, passos, addon version, OS, contato opcional, status, timestamps | Envio inicial sem autenticação; protocolo retornado ao usuário. |
 
 O MOBI não guarda chave privada do Stripe, segredo de webhook, dados de cartão nem o hash da chave premium. Ele mantém apenas o estado público da sessão de contribuição e o protocolo de bug.
 
-## 4. Migração e compatibilidade
+## 4. Contrato de preços públicos
 
-## 3. Migração e compatibilidade
+O gate não mantém a escada em código. O núcleo publica um contrato derivado de
+`_reversa_sdd/_pricing/product/product.json`:
+
+| Campo | Exemplo | Papel |
+|---|---|---|
+| `currency` | `BRL` | Moeda do Checkout. |
+| `default_amount_cents` | `8700` | Valor pré-selecionado. |
+| `amounts_cents` | `[0, 4700, 8700, 32000]` | Escada fixa exibida em botões. |
+| `min_custom_cents` | `100` | Piso do valor livre. |
+| `max_custom_cents` | `100000` | Teto do valor livre. |
+| `free_label` | `Gratuito` | Rótulo do plano zero. |
+
+O valor efetivamente pago continua sendo gravado em `draw_contributions.amount_cents`;
+o contrato não cria tabela nova e não altera o schema do `.blend`.
+
+## 5. Migração e compatibilidade
 
 - Nenhuma alteração no schema do `.blend` ou no payload `caff_mob_armario_v2`.
 - Preferências ausentes recebem defaults na instalação/atualização.

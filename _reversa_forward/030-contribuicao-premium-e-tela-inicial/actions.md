@@ -8,8 +8,8 @@
 
 | Métrica | Valor |
 |---------|-------|
-| Total de ações | 36 |
-| Paralelizáveis (`[//]`) | 11 |
+| Total de ações | 42 |
+| Paralelizáveis (`[//]`) | 13 |
 | Maior cadeia de dependência | 8 |
 
 A feature cruza três superfícies: o addon (`caffmob_draw`), o MOBI (`caff_systems/apps/caff-mobi`) e o núcleo (`caff_systems/apps/caff-business-api`). O Stripe **não** entra no addon nem no MOBI: o núcleo já tem `BillingService`, `StripeWebhookController`, `stripe_settings`, `stripe_precos` e `stripe_webhook_events`. O MOBI é apenas a página pública que chama o checkout guest do núcleo; o addon é apenas o cliente que ativa a chave. O updater já existe desde a 029: esta feature **substitui o indicador de bytes** pelo gráfico slide e mantém a validação já implementada. A tela inicial e o estado premium são novos no addon.
@@ -26,6 +26,7 @@ A feature cruza três superfícies: o addon (`caffmob_draw`), o MOBI (`caff_syst
 | RF-06 | T010, T019, T028, T035 | RF-14 | T008, T024, T025, T032 |
 | RF-07 | T005, T011, T020, T022 | RF-15 | T026, T031, T032 |
 | RF-08 | T009, T012, T027 | - | - |
+| RF-16 | T037, T041 | RF-17 | T037, T038, T040, T041 |
 
 ## Fase 1, Preparação
 
@@ -88,6 +89,17 @@ A feature cruza três superfícies: o addon (`caffmob_draw`), o MOBI (`caff_syst
 | T035 | Implementar o gate público da página com estados zero/positivo/pendente/confirmado e link para o Checkout do núcleo | T010, T019 | - | `caff_systems/apps/caff-mobi/client/src/pages/draw/publico/ContribuicaoGate.tsx` | 🟡 | `[X]` |
 | T036 | Testar Pix de ponta a ponta no modo de teste e confirmar `payment_method_configurations` do modo live antes do deploy | T018, T020 | - | `caff_systems/apps/caff-business-api/src/billing/draw-contribution.pix.spec.ts` | 🟢 | `[X]` |
 
+## Fase 6, Delta pós-auditoria
+
+| ID | Descrição | Dependências | Paralelismo | Arquivo alvo | Confidência | Status |
+|----|-----------|--------------|-------------|--------------|-------------|--------|
+| T037 | Criar o contrato `contribution-options` no núcleo com moeda, default 87, escada 0/47/87/320, faixa livre 1–1.000 e rótulo Gratuito | - | `[//]` | `caff_systems/apps/caff-business-api/src/billing/draw-contribution-options.ts` | 🟢 | `[X]` |
+| T038 | Expor `GET /api/public/draw/contribution-options` no controller público e incluir a rota exata na lista pública do tenant | T037 | `[//]` | `caff_systems/apps/caff-business-api/src/billing/draw-contribution.controller.ts` | 🟢 | `[X]` |
+| T039 | Testar o contrato de opções e o valor livre no núcleo, incluindo recusa de 0,99 e 1.000,01 | T037 | - | `caff_systems/apps/caff-business-api/src/billing/draw-contribution.spec.ts` | 🟢 | `[X]` |
+| T040 | Expor `opcoes` no proxy do MOBI, consumindo `contribution-options` sem hardcode de valores | T038 | - | `caff_systems/apps/caff-mobi/server/draw/contribuicao.ts` | 🟢 | `[X]` |
+| T041 | Fazer o gate ler as opções do núcleo e adicionar campo de valor livre validado entre mínimo e máximo; cobrir zero, 150 e inválidos | T039, T040 | - | `caff_systems/apps/caff-mobi/client/src/pages/draw/publico/ContribuicaoGate.tsx` | 🟢 | `[X]` |
+| T042 | Atualizar onboarding, contrato e CHANGELOG com valor livre e fonte única dos preços | T041 | - | `CHANGELOG.md` | 🟢 | `[X]` |
+
 ## Notas de execução
 
 ### Rodada de 2026-12-03 — núcleo e gate público
@@ -99,7 +111,8 @@ A feature cruza três superfícies: o addon (`caffmob_draw`), o MOBI (`caff_syst
 - Addon: implementados T006, T007, T009, T012–T017 e T023–T034. O popup nativo, o progresso em slide, o zip slip, o i18n e o CHANGELOG estão ligados; 22 testes puros passam e `test_i18n_coverage` agora passa.
 - MOBI: T021 criou `drawBugReports`, a migração 0032 e a rota pública com rate limit/protocolo.
 - T036: `draw-contribution.pix.spec.ts` cobre o contrato do Checkout (BRL, metadata e métodos dinâmicos) e passa. No sandbox real, o cartão `pi_3UiZy1KdBTP5gzIQ1Sq5dZdr` e o Pix `pi_3UiZyDKdBTP5gzIQ1Xr1Pz4D` terminaram `succeeded`/`paid`/`captured` em BRL 87,00; as sessões abertas foram expiradas. Evidência em `audit/pix-e2e.md`. A configuração live não foi consultada por API (chave de teste); o titular confirmou que produção usa o mesmo padrão, e a conferência final fica no deploy.
-- T001–T005, T008, T010 e T011 concluídos: `model.py` com serialização, citações no `investigation.md`, fixtures de contribuição/Stripe/índice, testes do updater (6), do gate MOBI (3) e do núcleo (6, incluindo repetição sem duplicar chave). **Todas as 36 ações estão `[X]`.**
+- T001–T005, T008, T010 e T011 concluídos: `model.py` com serialização, citações no `investigation.md`, fixtures de contribuição/Stripe/índice, testes do updater (6), do gate MOBI (3) e do núcleo (6, incluindo repetição sem duplicar chave). **As 36 ações originais estão `[X]`.**
+- Delta pós-auditoria: T037–T042 concluídas. O núcleo expõe `contribution-options`; o MOBI faz proxy; o gate aceita valor livre e lê a escada/default do núcleo. Testes: 11 no núcleo e 9 no MOBI/gate.
 
 ## Como reconferir
 

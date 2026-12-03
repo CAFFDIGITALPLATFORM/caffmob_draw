@@ -49,8 +49,8 @@ Glossário mínimo: **tela inicial** é a primeira superfície do addon apresent
 3. **RN-03 — Mensagem da opção gratuita.** A opção R$ 0,00 deve ser apresentada como um presente e informar que o usuário pode ajudar no desenvolvimento quando tiver condições, sem impedir a continuação. 🟢
    - Origem no legado: `_reversa_sdd/_pricing/product/product.md#Cenário de contribuição opcional antes do arraste`.
    - Tipo: nova.
-4. **RN-04 — Valor de referência.** A tela de contribuição deve mostrar um valor padrão de referência de **R$ 87,00**, mantendo alternativas de R$ 47,00, R$ 320,00 e R$ 0,00, além de permitir que o usuário defina outro valor aceito pelo produto. 🟡
-   - Origem no legado: `_reversa_sdd/_pricing/product/product.md#Entradas` e `#Como escolher`.
+4. **RN-04 — Valor de referência e valor livre.** A tela de contribuição deve mostrar um valor padrão de referência de **R$ 87,00**, mantendo alternativas de R$ 47,00, R$ 320,00 e R$ 0,00, além de permitir que o usuário digite outro valor entre **R$ 1,00 e R$ 1.000,00**. 🟢
+   - Origem no legado: `_reversa_sdd/_pricing/product/product.md#Entradas` e `#Como escolher`; decisão do titular em 2026-12-03.
    - Tipo: nova.
 5. **RN-05 — Concessão de premium.** Uma contribuição positiva confirmada concede uma chave premium; R$ 0,00 não concede premium. A mesma confirmação não pode criar benefícios duplicados. 🟡
    - Origem no legado: `_reversa_sdd/_pricing/product/product.md#Cenário de contribuição opcional antes do arraste`; `/home/dev/workspace/caff_systems/_reversa_sdd/security/requirements.md#SEC-04`.
@@ -64,8 +64,8 @@ Glossário mínimo: **tela inicial** é a primeira superfície do addon apresent
 8. **RN-08 — Formulário de bugs.** A tela inicial oferece um formulário próprio do CAFF MOBI para relatar bugs. Título, descrição, passos para reproduzir, versão do addon e sistema operacional são obrigatórios; o envio registra o relato no sistema de bugs, fornece um protocolo e confirma sucesso ou explica como corrigir o erro. O formulário não exige autenticação para o envio inicial. 🟢
    - Origem no legado: `_reversa_sdd/architecture.md#Limites e organização`.
    - Tipo: nova.
-9. **RN-09 — Gate do arraste no MOBI.** Antes de exibir ou executar o arraste do pacote, a página pública deve apresentar a escolha de contribuição, o valor, a opção gratuita e o estado do pagamento. 🟢
-   - Origem no legado: `.agents/skills/publicar-addon-mobi/references/runbook-mobi.md#6-Arrastar para o Blender`.
+9. **RN-09 — Gate do arraste no MOBI.** Antes de exibir ou executar o arraste do pacote, a página pública deve apresentar a escolha de contribuição, o valor, a opção gratuita e o estado do pagamento. O gate é a única superfície pública de oferta; não existe página separada de planos nesta feature. 🟢
+   - Origem no legado: `.agents/skills/publicar-addon-mobi/references/runbook-mobi.md#6-Arrastar para o Blender`; decisão do titular em 2026-12-03.
    - Tipo: nova.
 10. **RN-10 — Métodos de pagamento.** A página deve aceitar Pix e cartão por integração com Stripe, apresentar o valor escolhido em reais e permitir R$ 0,00 sem iniciar cobrança. 🟡
     - Origem no legado: `_reversa_sdd/_pricing/product/product.md#Entradas`; decisão explícita desta feature.
@@ -91,6 +91,12 @@ Glossário mínimo: **tela inicial** é a primeira superfície do addon apresent
 17. **RN-17 — Integridade e conclusão da atualização.** O addon só oferece a instalação após conferir versão, tamanho e hash do pacote oficial; ao concluir, informa o resultado e oferece reiniciar o Blender com segurança. Falha, cancelamento ou hash divergente preservam a versão atual. 🟢
     - Origem no legado: `_reversa_forward/029-interacao-editor-e-atualizacao/interfaces/mobi-index.md#Erros e o que fazer` e `#Idempotência, repetição e cache`.
     - Tipo: reutilizada.
+18. **RN-18 — Fonte única dos valores.** A escada R$ 0,00, R$ 47,00, R$ 87,00 e R$ 320,00 e o valor padrão R$ 87,00 devem vir de um contrato do núcleo; a UI do MOBI e o addon não podem manter uma segunda cópia divergente. 🟢
+    - Origem no legado: `_reversa_sdd/_pricing/product/product.json#inputs.price_ladders`; decisão do titular em 2026-12-03.
+    - Tipo: nova.
+19. **RN-19 — Linguagem pública da oferta.** A oferta continua apresentada como **contribuição** e **chave premium**, não como “licença perpétua”; o modelo comercial do pricing é interno e não renomeia a experiência pública nesta feature. 🟢
+    - Origem no legado: `_reversa_sdd/_pricing/advisor.json#selected_models`; decisão do titular em 2026-12-03.
+    - Tipo: nova.
 
 ## 5. Requisitos Funcionais
 
@@ -111,6 +117,8 @@ Glossário mínimo: **tela inicial** é a primeira superfície do addon apresent
 | RF-13 | Detectar uma nova versão compatível no startup e alertar o usuário. | Must | Ao abrir o Blender, uma verificação por sessão compara a versão local com o índice oficial; quando existe versão maior compatível, o alerta mostra a versão nova e oferece aceitar ou recusar a atualização; falha de rede não bloqueia o addon. | 🟢 |
 | RF-14 | Baixar a atualização com gráfico em slide e barra creme de 0% a 100%. | Must | Após aceitar, o gráfico substitui o status textual antigo de bytes, mostra percentual legível e a linha/barra creme avança de 0% a 100%; o usuário pode cancelar sem interromper o uso do Blender. | 🟡 |
 | RF-15 | Validar e concluir a atualização com instalação e reinício seguros. | Must | O addon valida id, versão, tamanho e SHA-256 antes de instalar; pacote inválido não substitui a versão atual; após sucesso oferece reiniciar agora ou depois. | 🟢 |
+| RF-16 | Permitir valor livre entre R$ 1,00 e R$ 1.000,00 no gate, além da escada fixa. | Must | O usuário consegue digitar um valor, o valor é validado no cliente e no núcleo e o Checkout cobra exatamente o valor escolhido; zero continua gratuito. | 🟢 |
+| RF-17 | Fornecer a escada de valores e o default a partir do núcleo. | Must | A UI não contém uma segunda lista hardcoded; uma alteração no contrato do núcleo muda a escada exibida e os testes comparam UI e núcleo. | 🟢 |
 
 ## 6. Requisitos Não Funcionais
 
@@ -128,7 +136,8 @@ Glossário mínimo: **tela inicial** é a primeira superfície do addon apresent
 | Observabilidade | Pagamentos, webhooks e concessões devem registrar identificadores técnicos, status, assinatura validada e motivo de falha sem registrar chaves, tokens ou dados de cartão. | `/home/dev/workspace/caff_systems/_reversa_sdd/security/requirements.md#SEC-02`; decisão desta sessão. | 🟢 |
 | Acessibilidade | A tela inicial, os estados de contribuição e o emblema premium devem ser operáveis por teclado, ter foco visível e não depender apenas de cor ou ícone. | Convenções de UI existentes e necessidade de estados equivalentes. | 🟡 |
 | Internacionalização | Textos novos devem seguir o mecanismo i18n existente do addon e ter pt-BR e en-US. | `_reversa_forward/029-interacao-editor-e-atualizacao/requirements.md#6-Requisitos Não Funcionais`. | 🟢 |
-| Testabilidade | O fluxo deve permitir testes de contrato para zero, valores positivos, estados Stripe, idempotência, chave inválida e recuperação do arraste. | RN-05, RN-07, RN-12 e RN-13. | 🟡 |
+| Testabilidade | O fluxo deve permitir testes de contrato para zero, valores positivos, valor livre, estados Stripe, idempotência, chave inválida e recuperação do arraste. | RN-05, RN-07, RN-12, RN-13 e RN-18. | 🟡 |
+| Consistência | A escada 0/47/87/320 e o default 87 devem ser lidos de um contrato do núcleo, sem cópia divergente na UI. | RN-18; `_reversa_sdd/_pricing/product/product.json#inputs.price_ladders`. | 🟢 |
 
 ## 7. Critérios de Aceitação
 
@@ -213,6 +222,18 @@ Cenário: Pacote de atualização inválido
   Então o addon recusa a instalação
   E preserva a versão atual
   E informa o motivo do erro
+
+Cenário: Valor livre no gate
+  Dado o gate de contribuição aberto no MOBI
+  Quando o usuário digita R$ 150,00
+  Então o gate aceita o valor e o Checkout cobra R$ 150,00
+  E valores menores que R$ 1,00 ou maiores que R$ 1.000,00 são recusados com mensagem
+
+Cenário: Escada de valores vinda do núcleo
+  Dado o contrato do núcleo com a escada 0/47/87/320 e default 87
+  Quando a página pública carrega o gate
+  Então os valores exibidos são os do contrato
+  E não existe lista hardcoded divergente no cliente
 ```
 
 ## 8. Prioridade MoSCoW
@@ -225,6 +246,7 @@ Cenário: Pacote de atualização inválido
 | RF-02 | Must | O relato de bugs é uma função explícita da tela inicial. |
 | RF-10, RF-11, RF-13, RF-14, RF-15 | Must | Evitam liberação indevida, preservam a distribuição e entregam a atualização solicitada. |
 | RF-12 | Should | Torna pendências e falhas recuperáveis para o usuário. |
+| RF-16, RF-17 | Must | Completam o valor livre e eliminam a duplicação da escada de preços. |
 | Segurança e idempotência | Must | Pagamentos e chaves não podem gerar concessão duplicada ou vazamento de segredo. |
 | Acessibilidade e internacionalização | Should | Mantêm a feature utilizável e coerente com o addon existente. |
 
@@ -241,6 +263,17 @@ Cenário: Pacote de atualização inválido
 - **Q:** Como a chave premium deve ser entregue e recuperada?
   **R:** A chave é exibida uma vez após o pagamento e enviada por e-mail. A recuperação posterior usa o mesmo e-mail.
 
+### Sessão 2026-12-03 — decisões pós-auditoria
+
+- **Q:** O valor livre de RN-04 continua no escopo?
+  **R:** Sim. O gate aceita valor digitado entre R$ 1,00 e R$ 1.000,00, além da escada fixa e do Gratuito.
+- **Q:** O que “ofertas e preços” deve significar nas páginas públicas?
+  **R:** Apenas o gate atual antes do arraste; não haverá página separada de planos nesta feature.
+- **Q:** Como o produto deve se apresentar ao público?
+  **R:** Mantém “contribuição” e “chave premium”; “licença perpétua” fica como modelo interno do pricing e não renomeia a experiência pública.
+- **Q:** Qual deve ser a fonte única dos valores 47/87/320 e do default 87?
+  **R:** O contrato do núcleo é a fonte única; a UI não mantém lista hardcoded divergente.
+
 ## 10. Lacunas
 
 - Nenhuma lacuna de requisitos registrada após a sessão de esclarecimento de 2026-12-03.
@@ -251,3 +284,4 @@ Cenário: Pacote de atualização inválido
 |------|-----------|-------|
 | 2026-12-03 | Versão inicial gerada por `/reversa-requirements` | reversa |
 | 2026-12-03 | Acrescentada detecção de atualização no startup e progresso visual em gráfico slide | reversa |
+| 2026-12-03 | Esclarecimentos pós-auditoria: valor livre, gate como única oferta, linguagem de contribuição e fonte única dos preços | reversa |

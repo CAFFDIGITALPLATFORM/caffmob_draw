@@ -30,7 +30,8 @@
 | `tests/_bootstrap.py` | Harness de testes | regra-alterada | LOW | Registra os novos pacotes puros `onboarding` e `premium` sem importar `bpy`. |
 | `tests/test_030_onboarding_model.py`, `tests/test_030_tela_inicial.py`, `tests/test_030_premium_local.py`, `tests/test_030_updater_progresso.py` | Harness de testes | componente-novo | LOW | Cobertura pura dos modelos locais e do progresso do updater. |
 | `caff_systems/apps/caff-business-api/src/billing/draw-contribution.service.ts` | Cobrança da plataforma (`caff_systems/_reversa_sdd/security/requirements.md#SEC-04`) | componente-novo | HIGH | Checkout guest, chave premium e idempotência no núcleo. |
-| `.../draw-contribution.controller.ts` | Cobrança da plataforma | contrato-novo | HIGH | Endpoints públicos de contribuição, status, validação e recuperação. |
+| `.../draw-contribution.controller.ts` | Cobrança da plataforma | contrato-novo | HIGH | Endpoints públicos de contribuição, opções, status, validação e recuperação. |
+| `.../draw-contribution-options.ts` | Cobrança da plataforma | componente-novo | HIGH | Fonte única em runtime da escada 0/47/87/320, default 87 e faixa livre. |
 | `.../draw-contribution.pix.spec.ts` | Cobrança da plataforma | componente-novo | MEDIUM | Contrato do Checkout em BRL, metadata e métodos dinâmicos; live ainda bloqueado. |
 | `.../stripe-webhook.controller.ts` | Cobrança da plataforma | regra-alterada | HIGH | Ramo `draw_contribution` e Pix assíncrono no webhook existente. |
 | `.../stripe.types.ts` | Cobrança da plataforma | contrato-alterado | MEDIUM | Campos de `payment_intent` e total da sessão. |
@@ -53,7 +54,7 @@ O addon ganhou modelos puros para a tela inicial, o plano gratuito e o estado pr
 
 ### Núcleo — cobrança
 
-A cobrança da plataforma deixou de ser uma hipótese no MOBI: o `caff-business-api` ganhou o serviço guest e o controller público, e o webhook central passou a reconhecer `caff_purpose=draw_contribution`. O `stripe_webhook_events` existente continua sendo a trava de idempotência. A chave é guardada por hash e referência ao cofre, nunca em texto no banco.
+A cobrança da plataforma deixou de ser uma hipótese no MOBI: o `caff-business-api` ganhou o serviço guest, o controller público e o contrato `contribution-options`; o webhook central passou a reconhecer `caff_purpose=draw_contribution`. O `stripe_webhook_events` existente continua sendo a trava de idempotência. A chave é guardada por hash e referência ao cofre, nunca em texto no banco. O gate do MOBI lê a escada/default do contrato e aceita valor livre entre R$ 1,00 e R$ 1.000,00.
 
 ### MOBI — distribuição
 
@@ -72,7 +73,7 @@ O MOBI passou a ser somente a página pública e o proxy server-side. O gate lib
 - O addon deixa de ter apenas a sidebar como entrada: passa a ter tela inicial nativa, estado premium e formulário de bug (T012–T017 + T027).
 - O núcleo passa a aceitar contribuição pública sem `accountId` e sem `ensureCustomer`; o checkout autenticado do hub continua intacto.
 - O webhook central passa a tratar contribuição e Pix assíncrono, além dos eventos de fatura/assinatura.
-- O MOBI passa a exibir o gate antes do arraste; o link de arraste só aparece depois de gratuito/confirmado.
+- O MOBI passa a exibir o gate antes do arraste; o link de arraste só aparece depois de gratuito/confirmado. A escada e o default vêm do núcleo, e o campo livre aceita R$ 1,00–R$ 1.000,00.
 
 ## 5. Observações de fronteira
 
