@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-12-01T22:42:06Z",
+  "answers": {
+    "software_type": "app_desktop",
+    "origin": "muitos",
+    "payer": "ambos",
+    "hosting": "cliente_instala",
+    "monthly_recurring_cost": 200,
+    "recurring_cost_known": true,
+    "income_preference": "unico"
+  },
+  "recommendations": [
+    {
+      "model": "loja_de_apps",
+      "viable": true,
+      "score": 4,
+      "reason_pt_br": "apps mobile e desktop sao distribuidos por lojas; pessoas fisicas compram em loja; feito para muitos, e a loja alcanca muitos",
+      "risks_pt_br": [
+        "a loja cobra comissao sobre cada venda; ver tabela em store-commissions.md",
+        "A loja pode rejeitar ou remover o app por regra propria, e a revisao atrasa lancamentos.",
+        "O preco fica exposto e comparado com concorrentes na mesma vitrine."
+      ]
+    },
+    {
+      "model": "licenca_perpetua",
+      "viable": true,
+      "score": 3,
+      "reason_pt_br": "o cliente instala e usa por conta propria; voce aceita pagamento unico",
+      "risks_pt_br": [
+        "venda unica nao cobre custo mensal continuo",
+        "Depois da venda, cada atualizacao e suporte sao custo seu sem receita nova.",
+        "Copia e uso alem do combinado sao dificeis de controlar quando o cliente instala."
+      ]
+    },
+    {
+      "model": "aluguel",
+      "viable": true,
+      "score": 3,
+      "reason_pt_br": "o cliente instala, entao a licenca pode ter prazo e renovacao; ha custo mensal, e a renovacao ajuda a cobrir",
+      "risks_pt_br": [
+        "O cliente pode nao renovar, e a receita cai sem aviso.",
+        "Voce precisa de um jeito de bloquear o uso quando a licenca vence, e isso exige trabalho tecnico.",
+        "Dar suporte a varias versoes instaladas em maquinas diferentes custa tempo."
+      ]
+    },
+    {
+      "model": "servico_sob_medida",
+      "viable": true,
+      "score": 1,
+      "reason_pt_br": "empresas costumam contratar desenvolvimento e evolucao",
+      "risks_pt_br": [
+        "A renda para quando o projeto acaba: voce precisa de novos clientes o tempo todo.",
+        "Mudanca de escopo sem aditivo vira trabalho de graca.",
+        "Depender de um cliente grande deixa voce vulneravel se ele for embora."
+      ]
+    },
+    {
+      "model": "assinatura",
+      "viable": true,
+      "score": 1,
+      "reason_pt_br": "ha custo mensal, e a cobranca recorrente cobre esse custo",
+      "risks_pt_br": [
+        "Servidor, APIs e suporte sao conta sua todo mes, mesmo com poucos assinantes.",
+        "Cancelamentos corroem a receita: e preciso repor clientes sempre.",
+        "Qualquer queda do servico vira reclamacao imediata de todos os assinantes."
+      ]
+    }
+  ],
+  "selected_models": [
+    "licenca_perpetua"
+  ],
+  "forced_models": [],
+  "store_choice": {
+    "store": null,
+    "store_billing": null
+  },
+  "tracks": {
+    "service": false,
+    "product": true
+  },
+  "notes_pt_br": ""
+}

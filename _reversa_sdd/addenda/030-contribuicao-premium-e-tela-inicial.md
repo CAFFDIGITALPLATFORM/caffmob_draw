@@ -57,3 +57,17 @@ W001–W017 em [`regression-watch.md`](../../_reversa_forward/030-contribuicao-p
 Regra nova sob vigilância: **W018** em [`regression-watch.md`](../../_reversa_forward/030-contribuicao-premium-e-tela-inicial/regression-watch.md).
 
 O código foi implementado e testado localmente; o deploy desta atualização ainda está pendente. A versão publicada anteriormente continua com o gate de valores fixos até o próximo deploy.
+
+## Atualização 2026-12-03 — deploy em produção
+
+**Publicação:** deploy concluído em 2026-12-03, revisão `f77a6730a4e0accf934007abb9b28a5616155876` (`caff_systems` PR #537). `caff-business-api` e `caff-mobi` ficaram saudáveis na mesma revisão, e o marcador `.git/caff-deployed-revision` avançou de `b91c8c42` para `f77a6730a`.
+
+**Validação em produção:**
+- `GET https://api.caff.digital/api/public/draw/contribution-options` devolve `amounts_cents: [0, 4700, 8700, 32000]`, `default_amount_cents: 8700`, faixa `100–100000` e `free_label: Gratuito`.
+- O proxy `drawContribuicao.opcoes` do MOBI devolve o mesmo contrato; o gate em `/draw` exibe a escada e o campo “Outro valor”.
+- R$ 150,00 recalcula o botão de contribuição; R$ 0,50 é recusado com “O valor deve ficar entre R$ 1,00 e R$ 1.000,00, ou ser R$ 0,00.”
+- A escuta do webhook de deploy segue online (pm2 `deploy`, porta 9000).
+
+Esta atualização é operacional e não acrescenta impacto novo à extração além dos já registrados na atualização anterior. A regra **W018** continua sob vigilância.
+
+**Evidência:** `/var/log/caff-deploy/20261203-175504-552709.log` (código de saída 0, 221s).

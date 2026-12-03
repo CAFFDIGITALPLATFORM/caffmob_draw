@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "kind": "hourly_rate",
+  "created_at": "2026-12-01T23:31:03Z",
+  "available": false,
+  "reason": "busca_falhou",
+  "inputs": {
+    "country": "BR",
+    "currency": "BRL",
+    "seniority": "junior",
+    "region": {
+      "city": "Brasilia",
+      "state": "DF"
+    },
+    "description": null,
+    "model": null,
+    "store": null,
+    "store_billing": null
+  },
+  "level_used": null,
+  "levels_tried": [
+    "cidade",
+    "estado",
+    "pais"
+  ],
+  "queries_run": [
+    "valor hora desenvolvedor junior Brasilia DF 2026 freelance",
+    "salario desenvolvedor junior Distrito Federal glassdoor salario.com.br",
+    "freelancer desenvolvedor junior valor hora Brasil workana 99freelas"
+  ],
+  "sources": [],
+  "skipped_sources": [],
+  "faixa_min": null,
+  "faixa_max": null,
+  "faixa_mediana": null,
+  "confidence": null,
+  "weak": true,
+  "disclaimer_pt_br": "Referencia de mercado coletada na web em 2026-12-01, nao recomendacao de preco nem aconselhamento financeiro, juridico ou tributario. As fontes mudam e podem estar desatualizadas; confira a URL antes de decidir. Nenhum markup, imposto ou comissao foi somado aqui. O valor so entra no profile ou no product quando voce confirmar no agente chamador. Este arquivo pode conter dados de precificacao sensiveis; recomenda-se adicionar `_reversa_sdd/_pricing/research/` ao `.gitignore`."
+}

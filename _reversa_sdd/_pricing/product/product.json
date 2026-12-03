@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "formula_version": "1.0",
+  "created_at": "2026-12-02T10:30:56Z",
+  "advisor_ref": "_reversa_sdd/_pricing/advisor.json",
+  "profile_ref": "_reversa_sdd/_pricing/profile.json",
+  "research_ref": null,
+  "currency": "BRL",
+  "inputs": {
+    "monthly_recurring_cost": 550.0,
+    "monthly_target_income": 9000.0,
+    "development_cost_to_recover": 0.0,
+    "recovery_horizon_months": 12,
+    "tax_factor": 0.06,
+    "custo_mensal_total": 550.0,
+    "custo_horizonte": 6600.0,
+    "price_ladders": {
+      "licenca": {
+        "precos": [
+          47.0,
+          87.0,
+          320.0
+        ],
+        "origem": "digitado"
+      }
+    }
+  },
+  "models": [
+    {
+      "model": "licenca_perpetua",
+      "recurrence": "one_time",
+      "period_months": null,
+      "channel": "direto",
+      "store": null,
+      "commission_percent": 0.0,
+      "commission_source": null,
+      "ladder_unit": "licenca",
+      "rows": [
+        {
+          "preco": 47.0,
+          "preco_mensal_equivalente": null,
+          "liquido": 44.18,
+          "pagantes_para_cobrir_custo": null,
+          "pagantes_para_meta": null,
+          "unidades_para_cobrir_custo": 150,
+          "unidades_para_meta": 2594,
+          "unidades_por_mes_para_meta": 217,
+          "available": true,
+          "reason": null
+        },
+        {
+          "preco": 87.0,
+          "preco_mensal_equivalente": null,
+          "liquido": 81.78,
+          "pagantes_para_cobrir_custo": null,
+          "pagantes_para_meta": null,
+          "unidades_para_cobrir_custo": 81,
+          "unidades_para_meta": 1402,
+          "unidades_por_mes_para_meta": 117,
+          "available": true,
+          "reason": null
+        },
+        {
+          "preco": 320.0,
+          "preco_mensal_equivalente": null,
+          "liquido": 300.8,
+          "pagantes_para_cobrir_custo": null,
+          "pagantes_para_meta": null,
+          "unidades_para_cobrir_custo": 22,
+          "unidades_para_meta": 381,
+          "unidades_por_mes_para_meta": 32,
+          "available": true,
+          "reason": null
+        }
+      ],
+      "reading_pt_br": "A R$ 87,00 por licença você precisa de 81 licenças em 12 meses para cobrir o custo e 1402 (117 por mês) para a meta."
+    }
+  ],
+  "summary_pt_br": "Licença perpétua: a R$ 320,00 exige 22 licenças para cobrir o custo do horizonte e 381 para atingir a meta, sendo 32 por mês. A R$ 47,00 exige 150 licenças para cobrir o custo e 2.594 para a meta, sendo 217 por mês.",
+  "guidance_pt_br": "Escolha o ponto da escada que você acredita conseguir vender; a tabela diz o que cada ponto exige. A contribuição opcional pode aceitar R$ 0, mas cada contribuição de R$ 0 gera líquido de R$ 0 e não reduz o número de licenças pagas necessário. A calculadora não prevê demanda, conversão ou recorrência de pagamento."
+}

@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "kind": "comparables",
+  "created_at": "2026-12-02T02:24:20Z",
+  "available": false,
+  "reason": "sem_preco_publico_compativel",
+  "inputs": {
+    "country": "BR",
+    "currency": "BRL",
+    "seniority": null,
+    "region": null,
+    "description": "design de interiores blender; plano de corte no blender; moveis planejados no blender",
+    "model": "licenca_perpetua",
+    "store": null,
+    "store_billing": null
+  },
+  "level_used": null,
+  "levels_tried": [],
+  "queries_run": [
+    "site:promob.com preço licença Promob marcenaria software",
+    "site:upmobb.com.br preço licença Upmobb móveis planejados",
+    "software móveis planejados design interiores Blender plano de corte preço licença"
+  ],
+  "sources": [],
+  "skipped_sources": [
+    {
+      "name": "Promob — Produtos/planos",
+      "url": "https://promob.com/compre-agora/",
+      "reason": "sem_numero"
+    },
+    {
+      "name": "Promob — página do produto",
+      "url": "https://promob.com/promob/",
+      "reason": "sem_numero"
+    },
+    {
+      "name": "Promob — planos gerais",
+      "url": "https://marketing.promob.com/planos-promob-geral",
+      "reason": "sem_numero"
+    },
+    {
+      "name": "UpMobb — página oficial",
+      "url": "https://upmobb.com.br/",
+      "reason": "sem_numero"
+    },
+    {
+      "name": "SketchUp — planos e preços",
+      "url": "https://www.sketchup.com/plans-and-pricing",
+      "reason": "moeda_diferente"
+    }
+  ],
+  "faixa_min": null,
+  "faixa_max": null,
+  "faixa_mediana": null,
+  "confidence": null,
+  "weak": true,
+  "disclaimer_pt_br": "Referência de mercado consultada em 2026-12-02; não é recomendação de preço. Foram usados apenas números explicitamente publicados nas fontes e nenhuma conversão, comissão, markup ou imposto foi somado. Promob e UpMobb foram mantidos como referências qualitativas porque as páginas oficiais consultadas não publicam preço. O valor só entra no product após confirmação do usuário."
+}
