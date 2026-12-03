@@ -1,4 +1,4 @@
-"""Diálogo Sim/Não e barra do download desenhados sobre a janela (029, T035; RF-15..RF-17, D-13).
+"""Diálogo Aceitar/Recusar e barra do download desenhados sobre a janela (029, T035; RF-15..RF-17, D-13).
 
 Nada de `wm.progress_*`: a barra é desenhada por `canvas2d.draw`, indeterminada enquanto o `Content-Length` não chega
 e determinada (com bytes) depois. O download corre numa thread (`download.py`) e o estado aparece no `WindowManager`
@@ -76,8 +76,8 @@ def desenhar(region, grupo, etapa, versao_atual, versao_remota, baixando=None, a
     rects = botoes(region)
     if etapa in ('PERGUNTA', 'BAIXANDO'):
         canvas.button(sh, rects['SIM'] if etapa == 'PERGUNTA' else _desloc(rects['SIM'], 0.0),
-                      tr("Sim") if etapa == 'PERGUNTA' else tr("Instalando…"), primary=etapa == 'PERGUNTA')
-        canvas.button(sh, rects['NAO'], tr("Não") if etapa == 'PERGUNTA' else tr("Cancelar"))
+                      tr("Aceitar") if etapa == 'PERGUNTA' else tr("Instalando…"), primary=etapa == 'PERGUNTA')
+        canvas.button(sh, rects['NAO'], tr("Recusar") if etapa == 'PERGUNTA' else tr("Cancelar"))
     elif etapa == 'PRONTO':
         canvas.button(sh, rects['REINICIAR'], tr("Reiniciar agora"), primary=True)
         canvas.button(sh, rects['DEPOIS'], tr("Depois"))

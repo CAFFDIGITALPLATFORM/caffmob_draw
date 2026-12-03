@@ -34,6 +34,14 @@ class BTM_PG_LibraryState(bpy.types.PropertyGroup):
     open: bpy.props.BoolProperty(get=_get_open, set=_set_open)  # type: ignore
     pinned: bpy.props.BoolProperty(default=False)  # type: ignore
     rect: bpy.props.FloatVectorProperty(size=4, default=(0.0, 0.0, 0.0, 0.0))  # type: ignore
+    # Janela própria do MAX (029, T032/D-09). Os ponteiros são de sessão; a posição do sistema é somente leitura.
+    window_ptr: bpy.props.StringProperty(default="")  # type: ignore
+    area_ptr: bpy.props.StringProperty(default="")  # type: ignore
+    restore_area_type: bpy.props.StringProperty(default="")  # type: ignore
+    window_x: bpy.props.IntProperty(default=0)  # type: ignore
+    window_y: bpy.props.IntProperty(default=0)  # type: ignore
+    window_width: bpy.props.IntProperty(default=0)  # type: ignore
+    window_height: bpy.props.IntProperty(default=0)  # type: ignore
     scroll: bpy.props.FloatProperty(default=0.0, min=0.0)  # type: ignore
     tab: bpy.props.StringProperty(default='TEXTURES')  # type: ignore
     manufacturer: bpy.props.StringProperty()  # type: ignore

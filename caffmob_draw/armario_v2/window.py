@@ -127,6 +127,24 @@ def iniciar_sessao(s=None):
         _sessao[0] = s
     else:
         _sessao[0] = JanelaSessao()
+        _restaurar_estado(_sessao[0])
+
+
+def persistir_estado(s):
+    """Guarda no `WindowManager` as vistas ativas (T038); nada vai para o `.blend`."""
+    if s is None:
+        return
+    wm = getattr(bpy.context, 'window_manager', None)
+    grupo = getattr(wm, 'btm_armario_sessao', None) if wm is not None else None
+    if grupo is not None:
+        grupo.vistas_ativas = ','.join(interacao.vistas_ativas(s))
+
+
+def _restaurar_estado(s):
+    wm = getattr(bpy.context, 'window_manager', None)
+    grupo = getattr(wm, 'btm_armario_sessao', None) if wm is not None else None
+    if grupo is not None and grupo.vistas_ativas:
+        interacao.definir_vistas(s, tuple(grupo.vistas_ativas.split(',')))
 
 
 def encerrar_sessao():
@@ -310,14 +328,18 @@ def definir_atalho_de_vista(s, atalho):
     if s is None:
         return (interacao.VISTAS_OBRIGATORIA,)
     s.vista = atalho if atalho in VISTAS else 'SPLIT'
-    return interacao.atalho_de_vista(s, s.vista)
+    ativas = interacao.atalho_de_vista(s, s.vista)
+    persistir_estado(s)
+    return ativas
 
 
 def alternar_vista(s, vista):
     """Liga/desliga planta baixa, corte direito e corte esquerdo; a frontal não sai (RN-13)."""
     if s is None:
         return (interacao.VISTAS_OBRIGATORIA,)
-    return interacao.alternar_vista(s, vista)
+    ativas = interacao.alternar_vista(s, vista)
+    persistir_estado(s)
+    return ativas
 
 
 def vista_do_ponteiro(s, mouse_x, mouse_y=None):

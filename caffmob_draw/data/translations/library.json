@@ -723,6 +723,18 @@
   "pt_BR": "Solte sobre a peça para aplicar a textura",
   "en_US": "Drop on the part to apply the texture"
  },
+ "Clique sobre a peça para aplicar a textura": {
+  "pt_BR": "Clique sobre a peça para aplicar a textura",
+  "en_US": "Click the part to apply the texture"
+ },
+ "Aplicar em: {}": {
+  "pt_BR": "Aplicar em: {}",
+  "en_US": "Apply to: {}"
+ },
+ "Alvo inválido": {
+  "pt_BR": "Alvo inválido",
+  "en_US": "Invalid target"
+ },
  "Solte sobre uma peça, frente, módulo ou objeto": {
   "pt_BR": "Solte sobre uma peça, frente, módulo ou objeto",
   "en_US": "Drop on a part, front, module or object"

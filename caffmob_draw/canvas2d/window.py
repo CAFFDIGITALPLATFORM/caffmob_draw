@@ -102,6 +102,38 @@ def open_window(context, s, missing_window_message):
     return window, area, region
 
 
+def open_view3d_window(context, s, missing_window_message):
+    """Duplica a área 3D numa janela própria **mantendo VIEW_3D** (Biblioteca MAX, 029 D-09/T032).
+
+    Diferente de `open_window`, não troca a área para Image Editor: a Biblioteca é um overlay da viewport e
+    depende do keymap ``3D View``, do `RegionView3D` e dos operadores de clique/arraste existentes. Devolve
+    ``(janela, área, região)`` ou ``None`` quando não há como abrir uma janela nova (o chamador cai no MAX da
+    viewport atual).
+    """
+    if context.area is None or context.area.type != 'VIEW_3D' or context.window is None:
+        return None
+    source = context.area
+    before = {w.as_pointer() for w in context.window_manager.windows}
+    try:
+        with context.temp_override(window=context.window, area=source):
+            bpy.ops.screen.area_dupli('INVOKE_DEFAULT')
+    except RuntimeError:
+        return None
+    new = [w for w in context.window_manager.windows if w.as_pointer() not in before]
+    if not new:
+        return None
+    window = new[0]
+    area = max(window.screen.areas, key=lambda a: a.width * a.height)
+    area.type = 'VIEW_3D'
+    region = next((r for r in area.regions if r.type == 'WINDOW'), None)
+    if region is None:
+        return None
+    s.window_ptr = window.as_pointer()
+    s.area_ptr = area.as_pointer()
+    s.restore_area_type = ""
+    return window, area, region
+
+
 def _back_to_3d(area):
     area.type = 'VIEW_3D'
     area.show_menus = True

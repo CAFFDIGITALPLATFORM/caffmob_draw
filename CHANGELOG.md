@@ -1,5 +1,18 @@
 # Changelog do CAFFMob Draw
 
+## 1.41.0 — 2026-12-03
+
+### Editor de armário v2, janelas próprias e aplicação de textura
+
+- **Menu de 4 s e edição** (`armario_v2/`): seis ações no toque longo, snap de 5 mm, rotação de 90°, redimensionamento parcial, “fixar largura”, duplicação com distância inline e exclusão pelo identificador estável (`origem`).
+- **Seleção por componente**: a raiz e a subárvore do módulo ficam destacadas; o contorno dos selecionados é desenhado numa segunda passada, acima das demais peças.
+- **Vistas de corte**: frontal obrigatória, planta, direita e esquerda opcionais, com zoom e pan independentes; as vistas ativas são lembradas na sessão.
+- **Janela própria da Biblioteca (MAX)**: sai da viewport para uma janela `VIEW_3D`, com fallback para a viewport quando a duplicação não é possível; a viewport principal não é mais coberta.
+- **Aplicação de textura em duas etapas**: a Biblioteca desce para `MIN`, uma prévia fantasma acompanha o cursor, o `ray_hit` devolve face/polígono e a face é contornada e rotulada antes do clique aplicar.
+- **“Mover sobre” em janela própria**: mesma máquina de janela, com fallback e restauração da posição do painel.
+- **Updater**: verificação no startup, barra em slide, hash/tamanho, reinício seguro e o botão **Verificar agora** nas preferências; o diálogo usa **Aceitar/Recusar**.
+- **i18n e testes**: catálogo `updater.json`, chaves novas de aplicação/janela e ensaios `blender_029_janela.py`/`blender_029_janelas.py`.
+
 ## 1.40.0 — 2026-12-03
 
 ### Tela inicial, contribuição premium e atualização em slide

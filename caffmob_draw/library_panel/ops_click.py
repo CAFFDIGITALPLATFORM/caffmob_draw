@@ -17,7 +17,7 @@ continua).
 import bpy  # type: ignore
 
 from ..hb_gpu_draw import get_visible_window_bounds
-from . import categories, draw, grid_core, layout_core
+from . import categories, draw, grid_core, layout_core, window as panel_window
 
 _addon_keymaps = []
 DRAG_THRESHOLD = 6.0                      # px × escala para a célula virar arraste (D-07)
@@ -25,8 +25,14 @@ WHEEL_STEP = 60.0                         # px × escala por passo da roda
 
 
 def _in_viewport(context):
-    return (context.area is not None and context.area.type == 'VIEW_3D' and context.region is not None
-            and context.region.type == 'WINDOW' and hasattr(context.window_manager, 'btm_library'))
+    if (context.area is None or context.area.type != 'VIEW_3D' or context.region is None
+            or context.region.type != 'WINDOW' or not hasattr(context.window_manager, 'btm_library')):
+        return False
+    state = context.window_manager.btm_library
+    # O MAX mora na janela própria: a viewport principal não deve capturar cliques num retângulo invisível.
+    if state.area_ptr and context.area.as_pointer() != int(state.area_ptr):
+        return False
+    return True
 
 
 def _hit(context, event):
@@ -76,7 +82,7 @@ def dispatch(context, key):
         return
     if key == 'MAXIMIZE':
         state.mode = 'MAX'
-        state.rect = (0.0, 0.0, 0.0, 0.0)      # o MAX escolhe a maior área livre, fora do HUD (T032)
+        panel_window.open_max(context)          # janela própria; sem ela, o MAX fica na viewport (fallback)
         return
     state.open = False
     if key == layout_core.CREATE_CABINET:
@@ -96,6 +102,7 @@ def open_category(context, category):
     """Conteúdo da categoria na grade do retângulo (T040); o popover fica de reserva (`popover.show`)."""
     state = context.window_manager.btm_library
     state.category, state.tab, state.scroll, state.mode = category, 'BLOCKS', 0.0, 'MAX'
+    panel_window.open_max(context)
 
 
 def _toggle_row(state, key):
@@ -117,8 +124,10 @@ def max_click(context, part, lay, mx, my):
     s = draw._scale(context)
     if part == 'CLOSE':
         state.pinned = False
+        panel_window.close_max(context)
         state.mode = 'MIN'
     elif part == 'MINIMIZE':
+        panel_window.close_max(context)
         state.mode = 'MIN'
     elif part == 'PIN':
         state.pinned = not state.pinned
@@ -217,6 +226,8 @@ class BTM_OT_LibraryClick(bpy.types.Operator):
                 return {'FINISHED'}
         if part is None:
             state.mode = grid_core.next_mode(state.mode, 'OUTSIDE', state.pinned)
+            if state.mode != 'MAX':
+                panel_window.close_max(context)
             draw.tag_redraw(context)
             return {'PASS_THROUGH'}              # fixo ou não, o clique fora segue para a cena
         self.start = (mx, my)
@@ -353,6 +364,8 @@ class BTM_OT_LibraryClose(bpy.types.Operator):
         new = grid_core.next_mode(state.mode, 'ESC', state.pinned)
         if new == state.mode:
             return {'PASS_THROUGH'}              # fixo: o Esc segue para quem precisa dele
+        if new != 'MAX':
+            panel_window.close_max(context)
         state.mode = new
         draw.tag_redraw(context)
         return {'FINISHED'}
