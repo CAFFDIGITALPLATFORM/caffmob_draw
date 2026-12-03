@@ -1,0 +1,37 @@
+{"ts": "2026-12-03T12:35:32Z", "action": "T006", "status": "done", "files": ["tests/test_030_onboarding_model.py"]}
+{"ts": "2026-12-03T12:35:32Z", "action": "T007", "status": "done", "files": ["tests/test_030_tela_inicial.py"]}
+{"ts": "2026-12-03T12:35:32Z", "action": "T009", "status": "done", "files": ["tests/test_030_premium_local.py"]}
+{"ts": "2026-12-03T12:35:32Z", "action": "T012", "status": "done", "files": ["caffmob_draw/premium/store.py"]}
+{"ts": "2026-12-03T12:35:32Z", "action": "T013", "status": "done", "files": ["caffmob_draw/premium/policy.py"]}
+{"ts": "2026-12-03T12:35:32Z", "action": "T014", "status": "done", "files": ["caffmob_draw/onboarding/bug_form.py"]}
+{"ts": "2026-12-03T12:35:32Z", "action": "T015", "status": "done", "files": ["caffmob_draw/onboarding/bug_client.py"]}
+{"ts": "2026-12-03T12:35:32Z", "action": "T016", "status": "done", "files": ["caffmob_draw/onboarding/state.py"]}
+{"ts": "2026-12-03T12:35:32Z", "action": "T017", "status": "done", "files": ["caffmob_draw/onboarding/ui.py"]}
+{"ts": "2026-12-03T12:36:56Z", "action": "T018", "status": "done", "files": ["apps/caff-business-api/src/billing/draw-contribution.service.ts"]}
+{"ts": "2026-12-03T12:36:56Z", "action": "T019", "status": "done", "files": ["apps/caff-business-api/src/billing/draw-contribution.controller.ts", "apps/caff-business-api/src/common/tenant-validation.middleware.ts"]}
+{"ts": "2026-12-03T12:36:56Z", "action": "T020", "status": "done", "files": ["apps/caff-business-api/src/billing/stripe-webhook.controller.ts", "apps/caff-business-api/src/billing/stripe.types.ts"]}
+{"ts": "2026-12-03T12:36:56Z", "action": "T022", "status": "done", "files": ["apps/caff-business-api/src/billing/draw-contribution.service.ts"]}
+{"ts": "2026-12-03T12:36:56Z", "action": "T028", "status": "done", "files": ["apps/caff-mobi/client/src/pages/draw/publico/ArrastarParaOBlender.tsx"]}
+{"ts": "2026-12-03T12:36:56Z", "action": "T029", "status": "done", "files": ["apps/caff-mobi/server/draw/contribuicao.ts", "apps/caff-mobi/server/routers.ts"]}
+{"ts": "2026-12-03T12:36:56Z", "action": "T035", "status": "done", "files": ["apps/caff-mobi/client/src/pages/draw/publico/ContribuicaoGate.tsx"]}
+{"ts": "2026-12-03T12:52:41Z", "action": "T021", "status": "done", "files": ["apps/caff-mobi/server/draw/bugReports.ts", "apps/caff-mobi/drizzle/schema.ts", "apps/caff-mobi/drizzle/0032_draw_bug_reports.sql", "apps/caff-mobi/server/_core/index.ts"]}
+{"ts": "2026-12-03T12:52:41Z", "action": "T023", "status": "done", "files": ["caffmob_draw/updater/__init__.py"]}
+{"ts": "2026-12-03T12:52:41Z", "action": "T024", "status": "done", "files": ["caffmob_draw/updater/progress.py"]}
+{"ts": "2026-12-03T12:52:41Z", "action": "T025", "status": "done", "files": ["caffmob_draw/updater/ui.py"]}
+{"ts": "2026-12-03T12:52:41Z", "action": "T026", "status": "done", "files": ["caffmob_draw/updater/install.py"]}
+{"ts": "2026-12-03T12:52:41Z", "action": "T027", "status": "done", "files": ["caffmob_draw/__init__.py", "caffmob_draw/onboarding/ops.py"]}
+{"ts": "2026-12-03T12:52:41Z", "action": "T030", "status": "done", "files": ["caffmob_draw/updater/ui.py"]}
+{"ts": "2026-12-03T12:52:41Z", "action": "T031", "status": "done", "files": ["caffmob_draw/updater/restart.py"]}
+{"ts": "2026-12-03T12:52:41Z", "action": "T032", "status": "done", "files": ["tests/test_030_updater_progresso.py"]}
+{"ts": "2026-12-03T12:52:41Z", "action": "T033", "status": "done", "files": ["caffmob_draw/data/translations/onboarding.json"]}
+{"ts": "2026-12-03T12:52:41Z", "action": "T034", "status": "done", "files": ["CHANGELOG.md"]}
+{"ts": "2026-12-03T13:07:13Z", "action": "T036", "status": "failed", "files": ["apps/caff-business-api/src/billing/draw-contribution.pix.spec.ts"], "motivo": "contrato Pix no modo de teste coberto; credencial live indisponível para confirmar payment_method_configurations do modo live"}
+{"ts": "2026-12-03T13:24:04Z", "action": "T036", "status": "corrected", "files": ["apps/caff-business-api/src/billing/draw-contribution.pix.spec.ts", "_reversa_forward/030-contribuicao-premium-e-tela-inicial/audit/pix-e2e.md"], "result": "sandbox card pi_3UiZy1KdBTP5gzIQ1Sq5dZdr e Pix pi_3UiZyDKdBTP5gzIQ1Xr1Pz4D succeeded/paid/captured em BRL 87,00; live nao consultado por API (chave de teste), confirmacao fica no deploy"}
+{"ts": "2026-12-03T13:38:21Z", "action": "T001", "status": "done", "files": ["caffmob_draw/onboarding/model.py", "caffmob_draw/onboarding/__init__.py", "tests/test_030_onboarding_model.py"]}
+{"ts": "2026-12-03T13:38:21Z", "action": "T002", "status": "done", "files": ["_reversa_forward/030-contribuicao-premium-e-tela-inicial/investigation.md"]}
+{"ts": "2026-12-03T13:38:21Z", "action": "T003", "status": "done", "files": ["tests/fixtures/contribuicao_030.json"]}
+{"ts": "2026-12-03T13:38:21Z", "action": "T004", "status": "done", "files": ["tests/fixtures/stripe_030.json"]}
+{"ts": "2026-12-03T13:38:21Z", "action": "T005", "status": "done", "files": ["tests/fixtures/mobi_index_030.json"]}
+{"ts": "2026-12-03T13:38:21Z", "action": "T008", "status": "done", "files": ["tests/test_030_updater_progresso.py"]}
+{"ts": "2026-12-03T13:38:21Z", "action": "T010", "status": "done", "files": ["apps/caff-mobi/client/src/pages/draw/publico/contribuicao.test.tsx", "apps/caff-mobi/client/src/pages/draw/publico/contribuicaoGateCore.ts", "apps/caff-mobi/client/src/pages/draw/publico/ContribuicaoGate.tsx"]}
+{"ts": "2026-12-03T13:38:21Z", "action": "T011", "status": "done", "files": ["apps/caff-business-api/src/billing/draw-contribution.spec.ts"]}

@@ -14,6 +14,7 @@ import os
 import shutil
 import time
 import zipfile
+from pathlib import PurePosixPath
 
 ID_PADRAO = 'caffmob_draw'
 MANIFESTO = 'blender_manifest.toml'
@@ -43,12 +44,23 @@ def conferir_pacote(caminho, tamanho_esperado=0, hash_esperado=''):
     return ''
 
 
+def nomes_seguros(nomes):
+    """False quando o zip tenta sair do diretório de extração (zip slip)."""
+    for nome in nomes:
+        caminho = PurePosixPath(str(nome))
+        if caminho.is_absolute() or '..' in caminho.parts:
+            return False
+    return True
+
+
 def ler_manifesto(caminho_zip):
     """(id, versão, motivo): manifesto na raiz do zip; motivo explica quando o pacote não serve."""
     if not zipfile.is_zipfile(caminho_zip):
         return '', '', "o arquivo baixado não é um zip"
     with zipfile.ZipFile(caminho_zip) as pacote:
         nomes = pacote.namelist()
+        if not nomes_seguros(nomes):
+            return '', '', "zip com caminho inseguro"
         if MANIFESTO not in nomes:
             return '', '', "zip sem {} na raiz".format(MANIFESTO)
         texto = pacote.read(MANIFESTO).decode('utf-8', 'replace')
@@ -103,6 +115,8 @@ def instalar(caminho_zip, destino, id_=ID_PADRAO, tamanho_esperado=0, hash_esper
     estagio = _pasta_livre(destino, id_)
     try:
         with zipfile.ZipFile(caminho_zip) as pacote:
+            if not nomes_seguros(pacote.namelist()):
+                raise ValueError("zip com caminho inseguro")
             pacote.extractall(estagio)
         if not os.path.isfile(os.path.join(estagio, MANIFESTO)):
             raise ValueError("zip sem {} na raiz".format(MANIFESTO))

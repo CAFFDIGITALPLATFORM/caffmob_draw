@@ -1,5 +1,17 @@
 # Changelog do CAFFMob Draw
 
+## 1.40.0 — 2026-12-03
+
+### Tela inicial, contribuição premium e atualização em slide
+
+- **Tela inicial no addon** (`onboarding/`): modelos puros para o plano gratuito, o formulário de bug e o emblema premium; o popup nativo abre uma vez por sessão e pode ser reaberto nas preferências.
+- **Contribuição e chave premium** (`premium/`): o addon guarda a chave no estado local e valida no núcleo; o botão de contribuir continua visível para usuários premium.
+- **Formulário de bug** (`onboarding/bug_form.py`, `bug_client.py`): campos obrigatórios, envio com timeout e protocolo devolvido pelo MOBI.
+- **Checkout público no núcleo** (`caff-business-api`): contribuição guest sem login no hub, Checkout Stripe hospedado com Pix/cartão e webhook idempotente.
+- **Gate antes do arraste** (`mobi.caff.digital`): R$ 0,00 libera localmente; valor positivo só libera depois da confirmação do Stripe.
+- **Atualização em slide** (`updater/progress.py`): o indicador textual de bytes foi substituído por percentual e barra creme de 0% a 100%, com estado indeterminado e proteção contra zip slip.
+- **i18n**: textos novos e pendentes da 029 (updater/move_over) entraram no catálogo pt-BR/en-US.
+
 ## 1.39.0 — 2026-12-01
 
 ### Auditoria 028/029: conversões, desfazer, câmeras e a interação do editor de armário v2

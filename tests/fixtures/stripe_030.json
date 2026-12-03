@@ -1,0 +1,29 @@
+{
+  "base": {
+    "id": "cs_test_030",
+    "object": "checkout.session",
+    "mode": "payment",
+    "livemode": false,
+    "payment_status": "paid",
+    "amount_total": 8700,
+    "currency": "brl",
+    "customer_email": "user@example.com",
+    "metadata": {
+      "caff_purpose": "draw_contribution",
+      "caff_contribution_id": "30",
+      "caff_contribution_token": "teste-030"
+    }
+  },
+  "eventos": [
+    {"id": "evt_030_card", "type": "checkout.session.completed", "descricao": "cartão aprovado"},
+    {"id": "evt_030_pix", "type": "checkout.session.async_payment_succeeded", "descricao": "Pix aprovado"},
+    {"id": "evt_030_pending", "type": "checkout.session.completed", "descricao": "Pix pendente", "payment_status": "unpaid"},
+    {"id": "evt_030_declined", "type": "checkout.session.async_payment_failed", "descricao": "Pix recusado"},
+    {"id": "evt_030_cancelled", "type": "checkout.session.expired", "descricao": "sessão expirada"},
+    {"id": "evt_030_repeat", "type": "checkout.session.completed", "descricao": "reentrega do mesmo evento", "duplicado": true}
+  ],
+  "assinatura_invalida": {
+    "header": "t=1,v1=assinatura-falsa",
+    "resultado": "invalid_signature"
+  }
+}

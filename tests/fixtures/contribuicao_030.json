@@ -1,0 +1,14 @@
+{
+  "valores": [
+    {"valor_brl": 0, "valor_centavos": 0, "nome": "Gratuito", "status": "free", "requer_checkout": false},
+    {"valor_brl": 47, "valor_centavos": 4700, "nome": "R$ 47,00", "status": "pending", "requer_checkout": true},
+    {"valor_brl": 87, "valor_centavos": 8700, "nome": "R$ 87,00", "status": "pending", "requer_checkout": true},
+    {"valor_brl": 320, "valor_centavos": 32000, "nome": "R$ 320,00", "status": "pending", "requer_checkout": true}
+  ],
+  "invalidos": [
+    {"valor_brl": -1, "motivo": "negativo"},
+    {"valor_brl": 0.5, "motivo": "abaixo de R$ 1,00"},
+    {"valor_brl": 1000.01, "motivo": "acima de R$ 1.000,00"},
+    {"valor_brl": "abc", "motivo": "não numérico"}
+  ]
+}

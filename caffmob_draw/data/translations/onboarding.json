@@ -1,0 +1,158 @@
+{
+  "Mostrar tela inicial ao abrir": {
+    "pt_BR": "Mostrar tela inicial ao abrir",
+    "en_US": "Show start screen on open"
+  },
+  "Exibe a tela de contribuição, bug e chave premium uma vez por sessão": {
+    "pt_BR": "Exibe a tela de contribuição, bug e chave premium uma vez por sessão",
+    "en_US": "Shows the contribution, bug and premium key screen once per session"
+  },
+  "Premium ativo": {
+    "pt_BR": "Premium ativo",
+    "en_US": "Premium active"
+  },
+  "Chave premium": {
+    "pt_BR": "Chave premium",
+    "en_US": "Premium key"
+  },
+  "Premium validado em": {
+    "pt_BR": "Premium validado em",
+    "en_US": "Premium validated at"
+  },
+  "Ativar chave premium": {
+    "pt_BR": "Ativar chave premium",
+    "en_US": "Activate premium key"
+  },
+  "Abrir tela inicial": {
+    "pt_BR": "Abrir tela inicial",
+    "en_US": "Open start screen"
+  },
+  "O Mover Sobre precisa de uma janela do Blender aberta.": {
+    "pt_BR": "O Mover Sobre precisa de uma janela do Blender aberta.",
+    "en_US": "Move Over needs an open Blender window."
+  },
+  "Contribuir": {
+    "pt_BR": "Contribuir",
+    "en_US": "Contribute"
+  },
+  "Relatar um bug": {
+    "pt_BR": "Relatar um bug",
+    "en_US": "Report a bug"
+  },
+  "Abrir a tela inicial do CAFFMob Draw (030).": {
+    "pt_BR": "Abrir a tela inicial do CAFFMob Draw (030).",
+    "en_US": "Open the CAFFMob Draw start screen (030)."
+  },
+  "Abrir a contribuição pública no MOBI.": {
+    "pt_BR": "Abrir a contribuição pública no MOBI.",
+    "en_US": "Open the public contribution page on MOBI."
+  },
+  "Abrir o formulário público de bug no MOBI.": {
+    "pt_BR": "Abrir o formulário público de bug no MOBI.",
+    "en_US": "Open the public bug form on MOBI."
+  },
+  "Validar e ativar uma chave premium no núcleo.": {
+    "pt_BR": "Validar e ativar uma chave premium no núcleo.",
+    "en_US": "Validate and activate a premium key in the core."
+  },
+  "Cole a chave recebida por e-mail.": {
+    "pt_BR": "Cole a chave recebida por e-mail.",
+    "en_US": "Paste the key received by e-mail."
+  },
+  "Premium ativado.": {
+    "pt_BR": "Premium ativado.",
+    "en_US": "Premium activated."
+  },
+  "Chave inválida ou revogada.": {
+    "pt_BR": "Chave inválida ou revogada.",
+    "en_US": "Invalid or revoked key."
+  },
+  "Fechar a tela inicial e voltar ao fluxo normal.": {
+    "pt_BR": "Fechar a tela inicial e voltar ao fluxo normal.",
+    "en_US": "Close the start screen and return to the normal flow."
+  },
+  "Verificar atualizações ao abrir o Blender": {
+    "pt_BR": "Verificar atualizações ao abrir o Blender",
+    "en_US": "Check for updates when opening Blender"
+  },
+  "Consulta o índice oficial uma vez por sessão e oferece a versão mais nova, se houver": {
+    "pt_BR": "Consulta o índice oficial uma vez por sessão e oferece a versão mais nova, se houver",
+    "en_US": "Checks the official index once per session and offers the newer version, if any"
+  },
+  "Canal": {
+    "pt_BR": "Canal",
+    "en_US": "Channel"
+  },
+  "Canal de publicação consultado; hoje só o índice estável oficial": {
+    "pt_BR": "Canal de publicação consultado; hoje só o índice estável oficial",
+    "en_US": "Publication channel consulted; today only the official stable index"
+  },
+  "Estável": {
+    "pt_BR": "Estável",
+    "en_US": "Stable"
+  },
+  "Índice oficial do MOBI": {
+    "pt_BR": "Índice oficial do MOBI",
+    "en_US": "Official MOBI index"
+  },
+  "Última verificação": {
+    "pt_BR": "Última verificação",
+    "en_US": "Last check"
+  },
+  "Data e hora da última consulta ao índice (diagnóstico)": {
+    "pt_BR": "Data e hora da última consulta ao índice (diagnóstico)",
+    "en_US": "Date and time of the last index check (diagnostic)"
+  },
+  "Atualização do CAFFMob Draw": {
+    "pt_BR": "Atualização do CAFFMob Draw",
+    "en_US": "CAFFMob Draw update"
+  },
+  "Há uma versão mais nova publicada. Instalar agora?": {
+    "pt_BR": "Há uma versão mais nova publicada. Instalar agora?",
+    "en_US": "A newer version is published. Install now?"
+  },
+  "Cancelar interrompe e mantém a versão atual": {
+    "pt_BR": "Cancelar interrompe e mantém a versão atual",
+    "en_US": "Cancel interrupts and keeps the current version"
+  },
+  "Atualização instalada. Reiniciar agora?": {
+    "pt_BR": "Atualização instalada. Reiniciar agora?",
+    "en_US": "Update installed. Restart now?"
+  },
+  "A atualização não foi instalada.": {
+    "pt_BR": "A atualização não foi instalada.",
+    "en_US": "The update was not installed."
+  },
+  "Instalando…": {
+    "pt_BR": "Instalando…",
+    "en_US": "Installing…"
+  },
+  "Reiniciar agora": {
+    "pt_BR": "Reiniciar agora",
+    "en_US": "Restart now"
+  },
+  "Depois": {
+    "pt_BR": "Depois",
+    "en_US": "Later"
+  },
+  "Pergunta, baixa e instala a atualização publicada (RF-15..RF-18)": {
+    "pt_BR": "Pergunta, baixa e instala a atualização publicada (RF-15..RF-18)",
+    "en_US": "Asks, downloads and installs the published update (RF-15..RF-18)"
+  },
+  "Verificar atualização": {
+    "pt_BR": "Verificar atualização",
+    "en_US": "Check for update"
+  },
+  "Verificar atualização agora (preferências e menu)": {
+    "pt_BR": "Verificar atualização agora (preferências e menu)",
+    "en_US": "Check for update now (preferences and menu)"
+  },
+  "Sem conexão com o índice de extensões": {
+    "pt_BR": "Sem conexão com o índice de extensões",
+    "en_US": "No connection to the extension index"
+  },
+  "Já está na versão mais nova": {
+    "pt_BR": "Já está na versão mais nova",
+    "en_US": "Already on the newest version"
+  }
+}

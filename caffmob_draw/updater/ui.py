@@ -14,10 +14,9 @@ import bpy  # type: ignore
 from ..canvas2d import draw as canvas
 from ..data.i18n import tr
 from . import download as download_mod
-from . import index, install, props, restart
+from . import index, install, progress, props, restart
 
 LARGURA, ALTURA = 470.0, 156.0
-VERDE = (0.35, 1.0, 0.45, 1.0)
 VERMELHO = (1.0, 0.42, 0.35, 1.0)
 
 _aberto = []
@@ -55,17 +54,16 @@ def desenhar(region, grupo, etapa, versao_atual, versao_remota, baixando=None, a
     elif etapa == 'BAIXANDO':
         recebidos = int(getattr(grupo, 'bytes_recebidos', 0) or 0)
         total = int(getattr(grupo, 'bytes_total', 0) or 0)
+        valor = progress.percentual(recebidos, total)
         barra = (x + 14.0, y + 62.0, largura - 28.0, 14.0)
-        canvas.rect(sh, barra, canvas.COLORS['pane'])
-        if total:
-            canvas.rect(sh, (barra[0], barra[1], barra[2] * min(1.0, recebidos / total), barra[3]), VERDE)
-            texto = "{} / {} MB".format(round(recebidos / 1048576.0, 1), round(total / 1048576.0, 1))
-        else:
-            # Indeterminada: um bloco desliza enquanto o tamanho não é conhecido (RF-16).
+        canvas.rect(sh, barra, progress.FUNDO)
+        if valor is None:
+            # Indeterminada: um bloco creme desliza enquanto o tamanho não é conhecido.
             fase = ((agora or time.monotonic()) % 1.2) / 1.2
-            canvas.rect(sh, (barra[0] + fase * (barra[2] - 60.0), barra[1], 60.0, barra[3]), VERDE)
-            texto = tr("Recebendo…")
-        canvas.text(x + 14.0, y + 44.0, texto, canvas.COLORS['muted'])
+            canvas.rect(sh, progress.retangulo_indeterminado(barra[0], barra[1], barra[2], barra[3], fase), progress.CREME)
+        else:
+            canvas.rect(sh, progress.retangulo_barra(barra[0], barra[1], barra[2], barra[3], valor), progress.CREME)
+        canvas.text(x + 14.0, y + 44.0, progress.rotulo_percentual(valor), canvas.COLORS['text'])
         situacao = tr("Cancelar interrompe e mantém a versão atual")
         canvas.text(x + 14.0, y + 24.0, situacao, canvas.COLORS['muted'])
     elif etapa == 'PRONTO':
