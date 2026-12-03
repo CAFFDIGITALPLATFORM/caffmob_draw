@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.2",
+  "created_at": "2026-12-02T01:24:42Z",
+  "mode": "leigo",
+  "country": "BR",
+  "currency": "BRL",
+  "region": {
+    "city": "Brasilia",
+    "state": "DF"
+  },
+  "seniority": "junior",
+  "hourly_rate": 37.5,
+  "hourly_rate_mode": "derivado",
+  "monthly_target_income": 9000,
+  "billable_hours_per_month": 240,
+  "margin_percent": 35,
+  "tax_regime": "MEI",
+  "tax_factor": 0.06,
+  "tax_factor_kind": "effective_reserve_estimate",
+  "tax_factor_source": "Portal do Empreendedor e regras publicas do DAS-MEI",
+  "includes_vat": true,
+  "vat_pass_through_warning": true,
+  "tax_regime_confidence": "high",
+  "pricing_models": [
+    "escopo_fechado"
+  ],
+  "client_profile": [],
+  "billing_currency": null,
+  "exchange_rate_to_local": null,
+  "research_ref": null,
+  "field_origins": {
+    "hourly_rate": {
+      "origin": "digitado",
+      "source": null,
+      "researched_at": null
+    },
+    "margin_percent": {
+      "origin": "padrao",
+      "source": "markup padrao do reversa-pricing-profile",
+      "researched_at": null
+    },
+    "tax_regime": {
+      "origin": "digitado",
+      "source": null,
+      "researched_at": null
+    },
+    "pricing_models": {
+      "origin": "padrao",
+      "source": "advisor sem trilha de servico",
+      "researched_at": null
+    }
+  }
+}
