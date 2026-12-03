@@ -42,3 +42,18 @@ W001–W017 em [`regression-watch.md`](../../_reversa_forward/030-contribuicao-p
 - [`regression-watch.md`](../../_reversa_forward/030-contribuicao-premium-e-tela-inicial/regression-watch.md)
 - [`audit/pix-e2e.md`](../../_reversa_forward/030-contribuicao-premium-e-tela-inicial/audit/pix-e2e.md)
 - [`interfaces/stripe-contribution.md`](../../_reversa_forward/030-contribuicao-premium-e-tela-inicial/interfaces/stripe-contribution.md)
+
+## Atualização 2026-12-03
+
+**Ações concluídas:** 42 de 42 (T001–T042). O delta pós-auditoria T037–T042 acrescentou valor livre, contrato único de preços e a leitura da escada pelo gate.
+
+| Artefato | Seção | Tipo de impacto | Delta |
+|---|---|---|---|
+| `_reversa_sdd/architecture.md` | `#Integrações e distribuição` | contrato-alterado | O núcleo publica `GET /api/public/draw/contribution-options` com moeda, default 87, escada 0/47/87/320, faixa livre de R$ 1,00 a R$ 1.000,00 e rótulo Gratuito; o MOBI consome via proxy. |
+| `_reversa_sdd/domain.md` | `#Glossário adicional` | regra-alterada | O valor livre passa a integrar a contribuição; o gate é a única superfície pública de oferta e não há página separada de planos. |
+| `_reversa_forward/030-contribuicao-premium-e-tela-inicial/interfaces/stripe-contribution.md` | contrato externo | delta-de-contrato-externo | A interface começa por `contribution-options`; o cliente valida a faixa e o núcleo valida de novo antes do Checkout. |
+| `caff_systems/apps/caff-mobi/.../ContribuicaoGate.tsx` | distribuição MOBI | regra-alterada | O gate lê a escada/default do núcleo, adiciona campo de valor livre e mantém Gratuito/47/87/320; a linguagem pública segue “contribuição” e “chave premium”. |
+
+Regra nova sob vigilância: **W018** em [`regression-watch.md`](../../_reversa_forward/030-contribuicao-premium-e-tela-inicial/regression-watch.md).
+
+O código foi implementado e testado localmente; o deploy desta atualização ainda está pendente. A versão publicada anteriormente continua com o gate de valores fixos até o próximo deploy.

@@ -61,6 +61,12 @@ A chave não expira, é vinculada ao pagamento e pode ser revogada. O addon guar
 - `interfaces/stripe-contribution.md` — contribuição guest no núcleo, `price_data` em BRL, `customer_email`, metadata e webhook `checkout.session.completed`/`async_payment_succeeded`.
 - Stripe MCP (2026-12-03): `payment_method_configurations` do sandbox com `card`, `pix` e `boleto` ativos; a conta é `BR`, `BRL`. O teste real de cartão e Pix está em `audit/pix-e2e.md`.
 
+### 2.7 Valor livre e fonte única dos preços
+
+A decisão pós-auditoria manteve o valor livre e rejeitou a página separada de planos. O gate passa a ler `GET /api/public/draw/contribution-options`, que publica moeda, default, escada 0/47/87/320, faixa livre de R$ 1,00 a R$ 1.000,00 e o rótulo “Gratuito”. O contrato deriva do pricing e evita a lista hardcoded no cliente.
+
+O modelo comercial continua interno como `licenca_perpetua`; a interface pública preserva “contribuição” e “chave premium”, conforme RN-19.
+
 ## 3. Alternativas avaliadas
 
 | Tema | Alternativa | Veredito |

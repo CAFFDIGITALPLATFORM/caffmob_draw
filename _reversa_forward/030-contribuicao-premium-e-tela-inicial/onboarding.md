@@ -14,6 +14,13 @@
 3. Confirme que **Contribuir** abre o MOBI no navegador e que **Relatar um bug** abre o formulário público.
 4. Desligue **Mostrar tela inicial ao abrir** nas preferências e confirme que o popup não reaparece na sessão seguinte.
 
+## Gate e valores
+
+1. Abra `/draw` e confirme que o gate mostra Gratuito, R$ 47,00, R$ 87,00, R$ 320,00 e o campo de valor livre.
+2. Confirme que o default é R$ 87,00 e que a escada veio de `GET /api/public/draw/contribution-options`.
+3. Digite R$ 150,00 e confirme que o Checkout cobra R$ 150,00; teste R$ 0,99 e R$ 1.000,01 e confirme a recusa.
+4. Confirme que não há página separada de planos; a oferta pública é o gate.
+
 ## Fluxo gratuito
 
 1. Abra o Blender e carregue o addon.
@@ -24,7 +31,7 @@
 
 ## Fluxo pago
 
-1. Escolha R$ 87,00 e Pix no MOBI.
+1. Escolha R$ 87,00 ou digite R$ 150,00 e escolha Pix no MOBI.
 2. Confirme que o MOBI chama o endpoint público do `caff-business-api` e recebe a URL do Checkout hospedado; o MOBI não deve ter SDK nem chave do Stripe.
 3. Confirme que o checkout mostra o valor e o método corretos.
 4. Entregue o evento assinado de pagamento aprovado ao webhook de teste do núcleo.

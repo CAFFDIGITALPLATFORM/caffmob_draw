@@ -24,6 +24,7 @@
 | W015 | `caffmob_draw/data/translations/onboarding.json` | Todos os textos novos e os 23 pendentes da 029 têm pt-BR/en-US. | presença | `test_i18n_coverage` volta a listar textos sem tradução. |
 | W016 | `caff_systems/apps/caff-business-api/src/billing/draw-contribution.pix.spec.ts`; `audit/pix-e2e.md` | O Checkout usa métodos dinâmicos; cartão e Pix foram cobrados no sandbox; o modo live deve repetir o padrão no deploy. | presença | `payment_method_types` fixo sem Pix, ou `pix.available=false` no modo live. |
 | W017 | `caffmob_draw/onboarding/model.py`; `tests/fixtures/*_030.json` | O contrato serializável e as fixtures continuam aceitando 0/47/87/320 e recusando valores fora da faixa. | presença | `contribuicao_de_dict` aceitar valor inválido ou fixture perder um cenário. |
+| W018 | `caff_systems/apps/caff-business-api/src/billing/draw-contribution-options.ts`; `ContribuicaoGate.tsx` | A UI lê escada/default de `contribution-options` e aceita valor livre entre R$ 1,00 e R$ 1.000,00, sem lista hardcoded. | presença | Valores fixos no cliente, endpoint ausente ou faixa livre divergente. |
 
 ## Observações
 

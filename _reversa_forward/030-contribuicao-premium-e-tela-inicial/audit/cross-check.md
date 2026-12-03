@@ -1,115 +1,83 @@
-# Cross-check — Contribuição premium, tela inicial e atualização
+# Cross-check — Páginas públicas do MOBI x pricing da feature 030
 
 > Identificador da feature: `030-contribuicao-premium-e-tela-inicial`
-> Data: `2026-12-03` · revisão 2 após a correção do plano
-> Documentos auditados:
+> Data: `2026-12-03` · revisão pós-deploy
+> Documentos analisados:
 > - [`requirements.md`](../requirements.md)
 > - [`roadmap.md`](../roadmap.md)
 > - [`actions.md`](../actions.md)
-> - [`investigation.md`](../investigation.md)
-> - [`interfaces/stripe-contribution.md`](../interfaces/stripe-contribution.md)
+> - `_reversa_sdd/_pricing/advisor.json`
+> - `_reversa_sdd/_pricing/product/product.json`
+> - `origin/master` de `caff_systems` (`b91c8c42`)
+> - `https://mobi.caff.digital/draw` e `https://mobi.caff.digital/` (produção)
 
 ## Resumo
 
 | Métrica | Valor |
 |---------|-------|
-| Total de findings | 2 |
+| Total de findings | 3 |
 | CRITICAL | 0 |
 | HIGH | 0 |
 | MEDIUM | 2 |
-| LOW | 0 |
+| LOW | 1 |
 
-**Veredito:** Aprovado com ressalvas. A duplicação do Stripe, o checkout público e o webhook do núcleo foram corrigidos no plano. Restam dois riscos médios, ambos de validação/contrato, que não impedem iniciar a codificação com teste controlado.
+**Veredito:** Aprovado com ressalvas. O gate está publicado e os valores do pricing estão na página. Restam o valor livre de RN-04 e a decisão sobre uma página de ofertas/planos.
+
+## O que está publicado
+
+O deploy de 2026-12-03 confirmou `caff-business-api` e `caff-mobi` no commit `b91c8c42`. As URLs públicas agora mostram:
+
+- `/draw`: bloco **Contribua com o CAFFMob Draw**, com **Gratuito — R$ 0,00**, **R$ 47,00**, **R$ 87,00** e **R$ 320,00**; o botão de arraste só aparece depois de escolher Gratuito/continuar ou confirmar o pagamento.
+- `/`: o mesmo gate dentro da seção do addon.
+- O link de arraste publicado aponta para o pacote `1.40.0`.
 
 ## Findings
 
 | ID | Severidade | Eixo | Descrição | Onde está |
 |----|------------|------|-----------|-----------|
-| A003 | MEDIUM | Integrações / EdgeCases | Pix e cartão foram cobrados no sandbox; falta apenas a conferência live no deploy, conforme evidência em `audit/pix-e2e.md` | `requirements.md` RF-05; `roadmap.md` D-06; `actions.md` T036 |
-| A006 | MEDIUM | Completude / Experiência | O contrato já define status por token, mas ainda falta fixar as URLs exatas de retorno e a política de exibição/reenvio da chave | `interfaces/stripe-contribution.md`; `actions.md` T019, T028, T035 |
+| A001 | MEDIUM | Cobertura / Requisito | O gate só oferece 47/87/320 e Gratuito; não permite o valor livre previsto em RN-04 | `ContribuicaoGate.tsx` (`VALORES = [47, 87, 320]`) x `requirements.md` RN-04 |
+| A002 | MEDIUM | Consistência / Oferta | Não existe página pública de ofertas/planos; os valores aparecem apenas no gate e são chamados de “contribuição”, não de “licença perpétua” | `InicialPublica.tsx`, `ApresentacaoDraw.tsx`, `conteudo.ts`; `product.json` |
+| A003 | LOW | Consistência / Manutenção | Os valores e o default estão duplicados no código, sem leitura do artefato de pricing | `ContribuicaoGate.tsx` x `_pricing/product/product.json` |
 
-## Findings resolvidos na revisão 2
+## A001 — Falta o valor livre de RN-04
 
-| ID anterior | Como foi resolvido |
-|-------------|--------------------|
-| A001 — Stripe duplicado no MOBI | O plano passou a usar `caff-business-api`: D-11 (checkout guest), D-12 (webhook/chave), T018–T022 no núcleo e T029 apenas como proxy do MOBI. Nenhuma ação cria SDK, segredo ou webhook Stripe no MOBI. |
-| A002 — Falta checkout público | D-11 e T019 criam endpoints públicos/guest no núcleo; T018 trata zero sem Stripe e positivo com Checkout; T029 faz o proxy server-side do MOBI. |
-| A004 — Webhook não trata contribuição | T020 estende o webhook central para `draw_contribution`, `checkout.session.completed` e Pix assíncrono; T022 emite/recupera a chave no núcleo. |
-| A005 — Addon poderia processar Stripe | O resumo do roadmap fixa o addon como cliente da chave; a investigação 2.1 e as ações T017/T027 não incluem SDK ou segredo Stripe no `caffmob_draw`. |
+O `requirements.md` RN-04 pede R$ 87,00 como referência, 47/87/320, R$ 0,00 e **outro valor aceito pelo produto**. O componente atual tem apenas os três botões e o gratuito. O `product.json` também só definiu a escada 47/87/320, então o código está alinhado ao pricing, mas incompleto em relação ao requisito.
 
----
+**Direção:** decidir se o valor livre continua no escopo. Se sim, adicionar campo validado (mínimo/máximo) e teste de contrato; se não, atualizar o requisito e o pricing para declarar a oferta fechada.
 
-## A003 — Pix e cartão testados no sandbox; live fica para o deploy
+## A002 — Não há página de ofertas/planos
 
-**Severidade:** MEDIUM
+As páginas públicas apresentam o produto e o addon, mas não uma seção/tabela de planos. O único lugar com valores é o gate antes do arraste. O pricing escolheu `licenca_perpetua`, enquanto a interface chama os valores de “contribuição” e concede “chave premium”.
 
-O MCP Stripe confirmou a conta `BR`, moeda `BRL`, Checkout hospedado e guest customer. A configuração de teste retorna:
+**Direção:** decidir se “ofertas e preços” significa (a) a escada dentro do gate, (b) uma seção pública de planos, ou (c) uma página dedicada. Hoje só (a) existe.
 
-- `card.available = true`, preferência `on`;
-- `pix.available = true`, preferência `on`;
-- `boleto.available = true`, preferência `on`.
+## A003 — Valores duplicados
 
-O T036 foi além da configuração: no sandbox real, o cartão `pi_3UiZy1KdBTP5gzIQ1Sq5dZdr` e o Pix `pi_3UiZyDKdBTP5gzIQ1Xr1Pz4D` terminaram `succeeded`, `paid` e `captured` em BRL 87,00. A evidência está em `audit/pix-e2e.md`. O modo `live` não foi consultado por API porque a chave disponível é de teste; o titular confirmou que produção usa o mesmo padrão, e a conferência final fica no deploy.
+`product.json` contém 47/87/320; `ContribuicaoGate.tsx` repete `[47, 87, 320]` e `87` como default. Hoje os números conferem, mas uma alteração de pricing exige editar o componente e o backend.
 
-**Direção:** no deploy, conferir `payment_method_configurations` live e fazer uma cobrança real mínima ou leitura do dashboard. Se Pix não estiver ativo, aplicar o fallback.
+**Direção:** expor a escada em um contrato/configuração do núcleo ou adicionar um teste que compare o componente com o `product.json`.
 
----
+## Respostas diretas
 
-## A006 — Faltam URLs exatas e política de exibição/reenvio da chave
-
-**Severidade:** MEDIUM
-
-O contrato `interfaces/stripe-contribution.md` já define:
-
-- `POST /api/public/draw/contributions`;
-- `GET /api/public/draw/contributions/:status_token`;
-- webhook central com `caff_purpose=draw_contribution`;
-- status `free|pending|confirmed|declined|cancelled|failed`;
-- chave exibida uma vez e recuperada por e-mail.
-
-O contrato agora fixa `success_url` em `/draw?contribuicao=ok&token=...` e `cancel_url` em `/draw?contribuicao=cancelada&token=...`, que são a página onde o gate consulta o status. Ainda faltam o tempo exato de polling, a política de reenvio da chave por e-mail/limite de tentativas e a decisão sobre colar a chave manualmente ou por link `caffmob://`.
-
-Sem isso, a implementação pode liberar o arraste no retorno do navegador ou deixar o usuário sem o próximo passo.
-
-**Direção:** completar o contrato antes de T035/T028; a decisão é de UX e segurança, não de arquitetura.
-
----
-
-## Respostas diretas às perguntas do titular
-
-1. **A integração Stripe está no addon?** Não. O addon continua sem SDK, sem chave secreta e sem dados de cartão; ele abre a página pública e ativa a chave.
-2. **Está correta no `mobi.caff.digital`?** A página pública é o lugar correto; o Stripe fica no `caff-business-api`, não no servidor do MOBI.
-3. **Vai reutilizar o Stripe do hub?** Sim. O plano revisado usa `BillingService`, `StripeWebhookController`, `stripe_settings`, `stripe_precos` e `stripe_webhook_events` do núcleo.
-4. **O pagamento fica público sem ir ao hub?** Sim, pelo endpoint guest do núcleo. O checkout autenticado do hub não é usado.
-5. **Mostrará checkout e fluxo completo?** Sim: página do MOBI → endpoint público do núcleo → Checkout hospedado → retorno ao MOBI → webhook assinado → chave emitida/enviada → gate libera o arraste. Falta apenas fechar as URLs/política de A006 e validar Pix live em A003.
+1. **As páginas públicas estão atualizadas?** Sim. `/draw` e `/` já mostram o gate após o deploy `b91c8c42`.
+2. **Possuem capacidade das ofertas e preços do pricing?** Parcialmente. Os valores 47/87/320, o default 87 e o Gratuito batem com `product.json`; falta o valor livre de RN-04.
+3. **Existe página de ofertas/planos?** Não. Os valores estão no gate de contribuição, não em uma tabela pública de planos.
+4. **O pricing foi aplicado?** Os três valores e o default estão na UI. O modelo `licenca_perpetua` não aparece como oferta pública; a UI usa “contribuição/premium”.
 
 ## Itens verificados que passaram
 
-### Cobertura
-
-- Todos os RF-01 a RF-15 têm pelo menos uma ação correspondente.
-- As decisões D-01 a D-12 têm ação associada.
-- Não há IDs de ação duplicados; T001–T036 são únicos.
-- Não há ciclo de dependência.
-- Todas as dependências apontam para IDs existentes.
-- As tarefas `[//]` não compartilham arquivo alvo.
-- T025 e T030 compartilham `updater/ui.py`, mas são sequenciais (T030 depende de T025).
-
-### Addon
-
-- `caffmob_draw` não contém integração Stripe, `checkout` ou `PaymentIntent`; a única ocorrência de “stripe” é um teste de textura, sem relação com pagamento.
-- O componente público `ArrastarParaOBlender` não exige sessão, então o gate pode ser inserido sem login.
-- O updater já tem verificação no startup, download em thread, hash e reinício; a mudança para o gráfico em slide está coberta por T024/T025/T030/T032.
-
-### Núcleo
-
-- `BillingService` já cria Checkout Session com `mode=payment`, `success_url`, `cancel_url`, metadata e `client_reference_id`.
-- `StripeWebhookController` já valida assinatura e mantém idempotência em `stripe_webhook_events`.
-- O plano revisado não cria segundo cliente/segredo/webhook no MOBI.
-- A conta Stripe consultada via MCP é `BR`, `BRL`, com cartão, Pix e boleto ativos no modo de teste.
+- Deploy confirmado no artefato: `caff-business-api` e `caff-mobi` em `b91c8c42`.
+- Gate visível em `/draw` e `/`.
+- Gratuito mostra a descrição de presente e libera o arraste após “Continuar gratuitamente”.
+- Arraste publicado aponta para `1.40.0` e preserva a resolução por plataforma/índice.
+- Valores da UI conferem com a escada do `product.json`.
+- Checkout sandbox: cartão e Pix `succeeded/paid/captured` em R$ 87,00.
+- Nenhum artefato de requisitos, roadmap ou ações foi alterado por esta auditoria.
 
 ## Próximo passo
 
-Não há CRITICAL nem HIGH. A codificação pode começar pela ordem T018 → T019 → T020 → T022 → T035/T028, deixando T036 para o teste Pix antes do deploy. A006 deve ser fechado durante T019/T035.
+1. Decidir o escopo do valor livre (RN-04).
+2. Decidir se haverá página de ofertas/planos ou se o gate é a única superfície.
+3. Se o pricing continuar sendo a fonte única, criar um contrato que leve 47/87/320 para a UI sem duplicação.
 
-Nenhum dos documentos de requisitos, roadmap, ações, investigação ou interfaces foi alterado por esta auditoria; o relatório é a única escrita.
+Nenhum dos três artefatos da feature foi alterado; apenas este relatório foi reescrito.
