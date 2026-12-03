@@ -16,7 +16,8 @@ _submodule_names = [
     "ops_obstacles", "export", "ops_stairs", "scene_navigator",
     "viewport_hud", "ops_general", "closets", "face_frame",
     "frameless", "wood_hoods", "molding", "hb_layouts", "hb_assets", "mesh_measure",
-    "selection.overlap_core", "selection.overlap_select"
+    "selection.overlap_core", "selection.overlap_select",
+    "onboarding", "premium"
 ]
 for _mod_name in _submodule_names:
     _full_name = f"{__name__}.{_mod_name}"
@@ -53,6 +54,7 @@ from . import library_panel
 from . import texture_library
 from . import mobi
 from . import updater  # feature 029: verificação de atualização uma vez por sessão
+from . import onboarding  # feature 030: tela inicial, contribuição e bug
 from . import promob  # feature 071: projeto do Promob no Blender
 from . import stairs  # feature 071: editor de escadas
 from . import drawers  # feature 072: construtor de gavetas
@@ -283,6 +285,16 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
         update=_update_mobi_url,
     )  # type: ignore
 
+    # Feature 030: tela inicial e estado premium local.
+    mostrar_tela_inicial: bpy.props.BoolProperty(
+        name="Mostrar tela inicial ao abrir",
+        description="Exibe a tela de contribuição, bug e chave premium uma vez por sessão",
+        default=True,
+    )  # type: ignore
+    premium_ativo: bpy.props.BoolProperty(name="Premium ativo", default=False)  # type: ignore
+    chave_premium: bpy.props.StringProperty(name="Chave premium", default="")  # type: ignore
+    premium_validado_em: bpy.props.StringProperty(name="Premium validado em", default="")  # type: ignore
+
     asset_libraries: bpy.props.CollectionProperty(type=hb_assets.BTM_AssetLibraryEntry)  # type: ignore
     asset_libraries_index: bpy.props.IntProperty(name="Biblioteca Ativa", default=0)  # type: ignore
 
@@ -316,6 +328,15 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
         box.label(text=tr("Conta CAFF MOBI"), icon='USER')
         box.prop(self, "mobi_url")
         draw_mobi_account(box.column())
+
+        box = layout.box()
+        box.label(text=tr("CAFFMob Draw"), icon='INFO')
+        box.prop(self, "mostrar_tela_inicial")
+        if self.premium_ativo:
+            box.label(text=tr("Premium ativo"), icon='CHECKMARK')
+        else:
+            box.operator("caffmob.onboarding_premium", text=tr("Ativar chave premium"), icon='KEY_HLT')
+        box.operator("caffmob.onboarding", text=tr("Abrir tela inicial"), icon='HOME')
 
         layout.separator()
 
@@ -418,6 +439,7 @@ def register():
     drawers.register()  # feature 072: construtor de gavetas
     mesh_measure.register()  # feature 027: janela de medição de malha
     updater.register()  # feature 029 onda 2: preferências, diálogo e reinício
+    onboarding.register()  # feature 030: tela inicial, contribuição e bug
 
     # Register legacy UI
     view3d_sidebar.register()
@@ -476,6 +498,7 @@ def unregister():
             pass
 
     # Unregister modern UI, operators & draw handlers
+    onboarding.unregister()
     updater.unregister()
     mesh_measure.unregister()
     drawers.unregister()
