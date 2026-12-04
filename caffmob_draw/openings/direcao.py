@@ -56,6 +56,56 @@ def porta(obj):
     return None
 
 
+def _alvo_armario(context):
+    """(raiz, folha) do armário v2 da seleção ativa, ou `(None, None)` fora de uma porta de armário.
+
+    A folha de porta de abrir (ou a dobradiça dela) resolve para o armário dono; a raiz com porta de abrir vale
+    porque o painel do armário trabalha com o armário inteiro. A porta deslizante não é alvo: ela não tem
+    dobradiça para inverter (`armario_v2.direcao` avisa nesse caso).
+    """
+    try:
+        from ..armario_v2 import direcao as direcao_armario
+    except (ImportError, AttributeError):
+        return None, None
+    try:
+        return direcao_armario.alvo(context)
+    except (AttributeError, ReferenceError, TypeError):
+        return None, None
+
+
+def _alvo(context):
+    """('abertura', caixa) ou ('armario', raiz) da seleção ativa, ou `(None, None)` sem porta."""
+    ativo = getattr(context, 'active_object', None)
+    caixa = porta(ativo)
+    if caixa is not None:
+        return 'abertura', caixa
+    raiz, _folha = _alvo_armario(context)
+    if raiz is not None:
+        return 'armario', raiz
+    return None, None
+
+
+def _poll_direcao(context):
+    """A direção vale para a porta de parede ou para a porta de armário selecionada (044)."""
+    return _alvo(context)[0] is not None
+
+
+def _reativar_folha(context, raiz):
+    """Ativa a primeira folha do armário regenerado, quando a folha ativa foi recriada pelo Gerar.
+
+    O `definir`/`inverter` do armário remove as peças e as recria: o objeto ativo antigo deixa de existir e o
+    Blender fica sem ativo. A reativação é o melhor esforço — sem folha (porta removida) não faz nada.
+    """
+    try:
+        from ..armario_v2 import direcao as direcao_armario
+        folha = direcao_armario.primeira_folha(raiz)
+        camada = getattr(context, 'view_layer', None)
+        if folha is not None and camada is not None:
+            camada.objects.active = folha
+    except (AttributeError, ReferenceError, TypeError):
+        pass
+
+
 def ler(cage):
     """Chave da direção atual (uma de `DIRECOES`), ou `None` sem símbolo."""
     from .. import hb_types
@@ -172,13 +222,19 @@ class BTM_OT_DoorDirecaoAplicar(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return porta(getattr(context, 'active_object', None)) is not None
+        return _poll_direcao(context)
 
     def execute(self, context):
-        alvo = porta(context.active_object)
-        if alvo is None:
+        tipo, alvo = _alvo(context)
+        if tipo is None:
             self.report({'WARNING'}, tr("Selecione uma porta"))
             return {'CANCELLED'}
+        if tipo == 'armario':
+            from ..armario_v2 import direcao as direcao_armario
+            for aviso in direcao_armario.definir(alvo, self.direcao, context):
+                self.report({'WARNING'}, aviso)
+            _reativar_folha(context, alvo)
+            return {'FINISHED'}
         for aviso in definir(alvo, self.direcao):
             self.report({'WARNING'}, aviso)
         return {'FINISHED'}
@@ -197,18 +253,28 @@ class BTM_OT_DoorDirecao(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return porta(getattr(context, 'active_object', None)) is not None
+        return _poll_direcao(context)
 
     def invoke(self, context, event):
-        alvo = porta(context.active_object)
-        atual = ler(alvo) if alvo is not None else None
+        tipo, alvo = _alvo(context)
+        atual = None
+        if tipo == 'abertura':
+            atual = ler(alvo)
+        elif tipo == 'armario':
+            from ..armario_v2 import direcao as direcao_armario
+            atual = direcao_armario.ler(alvo)
         if atual:
             self.direcao = atual
         return context.window_manager.invoke_props_dialog(self, width=300)
 
     def draw(self, context):
-        alvo = porta(context.active_object)
-        atual = ler(alvo) if alvo is not None else None
+        tipo, alvo = _alvo(context)
+        atual = None
+        if tipo == 'abertura':
+            atual = ler(alvo)
+        elif tipo == 'armario':
+            from ..armario_v2 import direcao as direcao_armario
+            atual = direcao_armario.ler(alvo)
         coluna = self.layout.column(align=True)
         coluna.label(text=tr("Para que lado a folha abre"), icon='ANIM')
         grade = coluna.grid_flow(columns=2, even_columns=True, align=True)
@@ -217,7 +283,11 @@ class BTM_OT_DoorDirecao(bpy.types.Operator):
                                    depress=(chave == atual))
             botao.direcao = chave
         coluna.separator()
-        coluna.label(text=tr("A dobradiça vai para o lado escolhido e o arco acompanha"), icon='INFO')
+        if tipo == 'armario':
+            coluna.label(text=tr("A dobradiça vai para o lado escolhido e o arco do overlay acompanha"),
+                         icon='INFO')
+        else:
+            coluna.label(text=tr("A dobradiça vai para o lado escolhido e o arco acompanha"), icon='INFO')
         coluna.operator("caffmob.door_inverter_lado", text=tr("Inverter a folha"), icon='ARROW_LEFTRIGHT')
 
     def execute(self, context):          # OK do diálogo aplica a direção do campo
@@ -233,13 +303,24 @@ class BTM_OT_DoorInverterLado(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return porta(getattr(context, 'active_object', None)) is not None
+        return _poll_direcao(context)
 
     def execute(self, context):
-        alvo = porta(context.active_object)
-        if alvo is None:
+        tipo, alvo = _alvo(context)
+        if tipo is None:
             self.report({'WARNING'}, tr("Selecione uma porta"))
             return {'CANCELLED'}
+        if tipo == 'armario':
+            from ..armario_v2 import direcao as direcao_armario
+            antes = direcao_armario.ler(alvo)
+            avisos = direcao_armario.inverter(alvo, context=context)
+            if avisos:
+                for aviso in avisos:
+                    self.report({'WARNING'}, aviso)
+                return {'CANCELLED'}
+            _reativar_folha(context, alvo)
+            self.report({'INFO'}, tr("{} → {}").format(antes, direcao_armario.ler(alvo)))
+            return {'FINISHED'}
         antes = ler(alvo)
         avisos = inverter(alvo)
         if avisos:

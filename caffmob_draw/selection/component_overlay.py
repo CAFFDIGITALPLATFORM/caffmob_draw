@@ -136,6 +136,61 @@ def conjunto_para_destacar(obj):
     return pecas_do_vao(_raiz_do_vao(obj))
 
 
+def _folha_ativa(contexto):
+    """Folha de porta de armário do objeto ativo, ou `None` (a dobradiça resolve para a folha dona)."""
+    camada = getattr(contexto, 'view_layer', None)
+    try:
+        obj = camada.objects.active if camada is not None else None
+    except (AttributeError, ReferenceError):
+        return None
+    if obj is None:
+        return None
+    try:
+        from ..armario_v2 import direcao as direcao_mod
+        return direcao_mod.folha_da_porta(obj)
+    except (AttributeError, ImportError, ReferenceError, TypeError):
+        return None
+
+
+def arco_da_porta(folha):
+    """Arco de abertura da porta de armário (044), em coordenadas de mundo, ou `None` sem folha.
+
+    {'dobradica': ponto do pivô, 'arco': [pontos da ponta fechada até a aberta], 'aberta': ponta da folha
+    aberta}. A caixa da folha é lida no referencial do armário (o móvel pode estar girado) e o arco sai de
+    `armario_v2.direcao.arco_de_abertura`, então aponta para o lado do giro: para fora do armário no `FORA` e
+    para dentro no `DENTRO`.
+    """
+    if folha is None:
+        return None
+    try:
+        from ..armario_v2 import build as build_mod
+        from ..armario_v2 import direcao as direcao_mod
+        raiz = build_mod.raiz_de(folha)
+        if raiz is None:
+            return None
+        lado = direcao_mod.lado_da_folha(raiz, folha)
+        if lado is None:
+            return None
+        sentido = str(getattr(getattr(raiz, 'btm_armario', None), 'porta_sentido', 'FORA') or 'FORA')
+        inversa = raiz.matrix_world.inverted()
+        pontos = [inversa @ folha.matrix_world @ Vector(canto) for canto in folha.bound_box]
+        lo = tuple(min(p[i] for p in pontos) * 1000.0 for i in range(3))
+        hi = tuple(max(p[i] for p in pontos) * 1000.0 for i in range(3))
+        arco = direcao_mod.arco_de_abertura((lo, hi), lado, sentido)
+        if arco is None:
+            return None
+        matriz = raiz.matrix_world
+
+        def para_mundo(ponto):
+            return matriz @ Vector((ponto[0] * 0.001, ponto[1] * 0.001, ponto[2] * 0.001))
+
+        return {'dobradica': para_mundo(arco['dobradica']),
+                'arco': [para_mundo(ponto) for ponto in arco['pontos']],
+                'aberta': para_mundo(arco['aberta'])}
+    except (AttributeError, ReferenceError, TypeError, ValueError):
+        return None
+
+
 def _arestas_das_pecas(pecas):
     """Segmentos (pares de cantos em mundo) do contorno de cada peça, para um só batch de linhas."""
     segmentos = []
@@ -248,6 +303,21 @@ def _desenhar_pecas(pecas, cor):
     gpu.state.blend_set('NONE')
 
 
+def _desenhar_arco(dados):
+    """Arco de abertura da porta de armário + linha da folha aberta, na cor da seleção (azul)."""
+    if dados is None or not dados.get('arco'):
+        return
+    shader = gpu.shader.from_builtin('UNIFORM_COLOR')
+    gpu.state.blend_set('ALPHA')
+    gpu.state.line_width_set(1.5)
+    shader.bind()
+    shader.uniform_float('color', COR)
+    batch_for_shader(shader, 'LINE_STRIP', {'pos': dados['arco']}).draw(shader)
+    batch_for_shader(shader, 'LINES', {'pos': [dados['dobradica'], dados['aberta']]}).draw(shader)
+    gpu.state.line_width_set(1.0)
+    gpu.state.blend_set('NONE')
+
+
 def _desenhar_linhas():
     try:
         contexto = bpy.context
@@ -262,6 +332,12 @@ def _desenhar_linhas():
             _desenhar_pecas(pecas_do_vao(raiz_hover), COR_HOVER)
         if raiz_ativa is not None:
             _desenhar_pecas(pecas_do_vao(raiz_ativa), COR)
+            return
+        # A porta de armário selecionada ganha o arco de abertura (044): o arco da ponta fechada até a aberta e
+        # a linha da folha aberta, na mesma cor da seleção — o lado e o sentido da direção sem abrir a porta.
+        folha = _folha_ativa(contexto)
+        if folha is not None:
+            _desenhar_arco(arco_da_porta(folha))
             return
         obj = alvo(contexto)
         if obj is None:

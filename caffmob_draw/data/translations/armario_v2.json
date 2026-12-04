@@ -47,6 +47,10 @@
   "en_US": "The part has dependent subdivisions: remove them before rotating",
   "pt_BR": "A peça tem subdivisões dependentes: remova-as antes de girar"
  },
+ "A porta deslizante não tem dobradiça para inverter: a direção de giro não se aplica a ela": {
+  "en_US": "The sliding door has no hinge to invert: the swing direction does not apply to it",
+  "pt_BR": "A porta deslizante não tem dobradiça para inverter: a direção de giro não se aplica a ela"
+ },
  "Aba do construtor": {
   "en_US": "Constructor tab",
   "pt_BR": "Aba do construtor"
@@ -494,6 +498,10 @@
  "Dimensões do armário": {
   "en_US": "Cabinet dimensions",
   "pt_BR": "Dimensões do armário"
+ },
+ "Direção de abertura: {}": {
+  "en_US": "Opening direction: {}",
+  "pt_BR": "Direção de abertura: {}"
  },
  "Distância (mm)": {
   "en_US": "Distance (mm)",
@@ -1067,6 +1075,10 @@
   "en_US": "The cabinet is already built; choose the entry point.",
   "pt_BR": "O armário já está montado; escolha o ponto de entrada."
  },
+ "O armário não tem porta de abrir: ative a porta na aba Portas": {
+  "en_US": "The cabinet has no swing door: enable the door in the Doors tab",
+  "pt_BR": "O armário não tem porta de abrir: ative a porta na aba Portas"
+ },
  "O assistente de conversão já está aberto": {
   "en_US": "The conversion assistant is already open",
   "pt_BR": "O assistente de conversão já está aberto"
@@ -1098,6 +1110,14 @@
  "Painel lateral": {
   "en_US": "Side panel",
   "pt_BR": "Painel lateral"
+ },
+ "Para dentro (armário)": {
+  "en_US": "Inwards (cabinet)",
+  "pt_BR": "Para dentro (armário)"
+ },
+ "Para fora (ambiente)": {
+  "en_US": "Outwards (room)",
+  "pt_BR": "Para fora (ambiente)"
  },
  "Passo (mm)": {
   "en_US": "Step (mm)",
@@ -1347,6 +1367,10 @@
   "en_US": "Seeds the panel contract from the active Dimensions Standard",
   "pt_BR": "Semeia o contrato de chapas do Padrão de Dimensões ativo"
  },
+ "Sentido de abertura da porta desconhecido: {}": {
+  "en_US": "Unknown door opening direction: {}",
+  "pt_BR": "Sentido de abertura da porta desconhecido: {}"
+ },
  "Separa as peças soltas da malha selecionada, para converter uma por uma": {
   "en_US": "Splits the selected mesh into loose parts so each one can be converted",
   "pt_BR": "Separa as peças soltas da malha selecionada, para converter uma por uma"
@@ -1534,6 +1558,10 @@
  "sem peça": {
   "en_US": "no part",
   "pt_BR": "sem peça"
+ },
+ "sem porta": {
+  "en_US": "no door",
+  "pt_BR": "sem porta"
  },
  "sem vão": {
   "en_US": "no bay",

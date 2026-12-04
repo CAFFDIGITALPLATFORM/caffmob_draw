@@ -18,6 +18,7 @@ from ..data.i18n import tr
 from . import assets_ferragens as assets_mod
 from . import build
 from . import corredica as corredica_mod
+from . import direcao as direcao_mod
 from . import dobradica as dobradica_mod
 from . import selecao
 from . import validar
@@ -420,6 +421,15 @@ class BTM_PT_ArmarioV2WindowPortas(_AbaPainel, bpy.types.Panel):
                     armario.dobradica_tipo, armario.dobradica_angulo, tem_gaveta_interna,
                     min(armario.folga_superior, armario.folga_inferior)):
                 layout.label(text=problema, icon='ERROR')
+            # Direção de abertura (044): os quatro lados e a inversão, como nas portas de parede — a direção é
+            # do armário inteiro e sobrevive ao Gerar (porta_dobradica + porta_sentido).
+            direcao_atual = direcao_mod.ler(raiz)
+            layout.label(text=tr("Direção de abertura: {}").format(
+                direcao_mod.rotulo_direcao(direcao_atual) if direcao_atual else tr("sem porta")),
+                icon='ANIM')
+            linha_dir = layout.row(align=True)
+            linha_dir.operator("caffmob.door_direcao", text="Escolher direção…", icon='ANIM')
+            linha_dir.operator("caffmob.door_inverter_lado", text="Inverter folha", icon='ARROW_LEFTRIGHT')
 
 
 # Deslizantes ------------------------------------------------------------------------------------------------------

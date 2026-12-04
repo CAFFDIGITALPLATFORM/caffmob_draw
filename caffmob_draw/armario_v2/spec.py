@@ -166,6 +166,9 @@ class Spec:
     porta_ativa: bool = False
     porta_folhas: int = 1
     porta_dobradica: str = 'ESQUERDA'
+    # Sentido de abertura da porta de giro (044, direção do armário): FORA (para o ambiente, padrão) ou DENTRO
+    # (para dentro do armário, com o sinal do giro invertido). Junto com `porta_dobradica` dá os quatro lados.
+    porta_sentido: str = 'FORA'
     # Dobradiça do catálogo v2 (031): tipo, ângulo, tecnologia, caneco e fixação; o padrão é o comportamento anterior.
     dobradica_tipo: str = 'RETA'
     dobradica_angulo: int = 110
@@ -212,6 +215,8 @@ def validate(spec):
                 tr(THICKNESS_LABELS[campo]), _fmt(valor)))
     if spec.porta_ativa and spec.deslizante_ativa:
         problemas.append(tr("Porta de abrir e porta deslizante não podem estar ativas ao mesmo tempo"))
+    if spec.porta_ativa and str(getattr(spec, 'porta_sentido', 'FORA')).upper() not in ('FORA', 'DENTRO'):
+        problemas.append(tr("Sentido de abertura da porta desconhecido: {}").format(spec.porta_sentido))
     # Catálogo de ferragens v2 (031, RF03): corrediça fora da RN02 e dobradiça fora do catálogo.
     from . import corredica as corredica_mod
     from . import dobradica as dobradica_mod

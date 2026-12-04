@@ -286,7 +286,8 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     if spec.porta_ativa and not spec.deslizante_ativa:
         folhas = portas_mod.portas_de_abrir(comprimento_frente, spec.porta_folhas,
                                             dobradica=spec.porta_dobradica,
-                                            espessura=spec.espessura_porta, material='MDF')
+                                            espessura=spec.espessura_porta, material='MDF',
+                                            sentido=getattr(spec, 'porta_sentido', 'FORA'))
         cursor = x_interno0
         for folha in folhas:
             caixa_folha = _caixa(cursor, cursor + folha.largura, y_frente - folha.espessura, y_frente,

@@ -29,6 +29,7 @@ from mathutils import Matrix, Vector  # type: ignore
 
 from ..data.i18n import tr
 from . import build
+from . import direcao as direcao_mod
 from . import portas as portas_mod
 
 INTERVALO = 0.016        # segundos entre quadros (D-08)
@@ -230,9 +231,11 @@ def _deslocamento_de(obj, raiz):
             pivo = raiz.matrix_world @ pivo
         except (ReferenceError, AttributeError):
             pass
-        # Sentido da dobradiça igual ao de `portas.portas_de_abrir`: esquerda abre para −95°, direita para +95°.
-        sentido = -1.0 if esquerda else 1.0
-        return ('girar', pivo, sentido * math.radians(float(parte.curso_mm)))
+        # Sentido de abertura da porta (044, direção do armário): o `FORA` é o sentido normal da dobradiça
+        # (esquerda −95°, direita +95°) e o `DENTRO` inverte o sinal — a folha gira para dentro do armário.
+        lado = portas_mod.ESQUERDA if esquerda else portas_mod.DIREITA
+        sentido = str(getattr(getattr(raiz, 'btm_armario', None), 'porta_sentido', 'FORA') or 'FORA')
+        return ('girar', pivo, direcao_mod.sinal_de_giro(lado, sentido) * math.radians(float(parte.curso_mm)))
     curso = float(parte.curso_mm) * build.MM
     if getattr(parte, 'ferragem', 'NENHUMA') == 'GAIOLA':
         curso *= CURSO_GAIOLA

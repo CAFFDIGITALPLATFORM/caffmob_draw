@@ -32,6 +32,7 @@ from . import build
 from . import chapas as chapas_mod
 from . import conferencia
 from . import corredica as corredica_mod
+from . import direcao as direcao_mod
 from . import dobradica as dobradica_mod
 from . import ops
 from . import ponte
@@ -505,6 +506,14 @@ def _portas(layout, _context, raiz):
         for problema in dobradica_mod.validar_dobradica(armario.dobradica_tipo, armario.dobradica_angulo,
                                                         tem_gaveta_interna, folga):
             caixa.label(text=problema, icon='ERROR')
+        # Direção de abertura (044): os quatro lados e a inversão, como nas portas de parede — a direção é do
+        # armário inteiro e sobrevive ao Gerar (porta_dobradica + porta_sentido).
+        direcao_atual = direcao_mod.ler(raiz)
+        caixa.label(text=tr("Direção de abertura: {}").format(
+            direcao_mod.rotulo_direcao(direcao_atual) if direcao_atual else tr("sem porta")), icon='ANIM')
+        linha_dir = caixa.row(align=True)
+        linha_dir.operator("caffmob.door_direcao", text="Escolher direção…", icon='ANIM')
+        linha_dir.operator("caffmob.door_inverter_lado", text="Inverter folha", icon='ARROW_LEFTRIGHT')
 
 
 def _deslizantes(layout, _context, raiz):
