@@ -209,8 +209,17 @@ def _regiao_do_vao(root, armario, vao):
 def gravar_divisoes(armario, divisoes):
     """Regrava a coleção de divisórias a partir das `vaos.Divisao` (Duplicar e Excluir do menu).
 
-    A espessura volta como texto do enum ("15"), não como float: o item do `EnumProperty` é textual.
+    A espessura volta como texto do enum ("15"), não como float: o item do `EnumProperty` é textual. Espessura fora
+    das chapas padrão (`props.THICKNESS_ITEMS`) levanta `ValueError` ANTES de repovoar, para a coleção nunca ficar
+    pela metade (bug 043: `fixar_largura`/`redimensionar` esticam a prateleira para 270 mm e o `setattr` do enum
+    quebrava o operador com `TypeError`).
     """
+    validas = {item[0] for item in props_mod.THICKNESS_ITEMS}
+    for divisao in divisoes:
+        texto = str(int(round(divisao.espessura)))
+        if texto not in validas:
+            raise ValueError(tr("A espessura de {} mm da peça {} não é uma chapa padrão ({} mm)").format(
+                f"{divisao.espessura:g}", divisao.uid, ", ".join(sorted(validas, key=float))))
     _repovoar(armario.divisoes, [
         {'uid': divisao.uid, 'eixo': divisao.eixo, 'vao': divisao.vao, 'posicao': divisao.posicao,
          'tipo': divisao.tipo, 'espessura': str(int(round(divisao.espessura)))} for divisao in divisoes])

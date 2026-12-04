@@ -195,14 +195,19 @@ def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), e
         if espelhar:
             px0, px1 = x0 + largura - (px1 - x0), x0 + largura - (px0 - x0)
         _retangulo(shader, px0, py0, px1, py1, cor)
-        escolhida = (peca['nome'], vista) in chaves
+        # A chave é a origem da peça quando há (bug 043): duas prateleiras têm o mesmo nome e o contorno marcava
+        # as duas quando só uma estava escolhida.
+        escolhida = (peca.get('origem_uid') or peca['nome'], vista) in chaves
         _contorno(shader, px0, py0, px1, py1, COR_WOOD_STROKE)
         if escolhida:
             selecionados.append((px0, py0, px1, py1))
         if entra_no_clique(peca, vista):
             hits.append({'nome': peca['nome'], 'papel': peca['papel'],
                          'ferragem': bool(peca.get('ferragem')), 'vista': vista,
-                         'componente': peca.get('componente', ''), 'rect': (px0, py0, px1, py1)})
+                         'componente': peca.get('componente', ''), 'rect': (px0, py0, px1, py1),
+                         # A `origem_uid` da divisão que gerou a peça (bug 043): duas prateleiras têm o mesmo nome
+                         # no preview e só a origem distingue a clicada da outra.
+                         'origem_uid': peca.get('origem_uid', '')})
     # O contorno da seleção é uma segunda passada: desenhado junto da peça, ele era coberto pelas peças
     # seguintes (porta sobre prateleira), e o usuário via só a raiz selecionada.
     for px0, py0, px1, py1 in selecionados:
@@ -301,10 +306,10 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
     if len(caixas) != len(vistas):
         return
     selecionados = getattr(sessao, 'selecionados', ()) or ()
-    chaves = {(item.get('nome'), item.get('vista')) for item in selecionados}
+    chaves = {(item.get('origem_uid') or item.get('nome'), item.get('vista')) for item in selecionados}
     if not chaves:
         unico = getattr(sessao, 'selecionado', None)
-        chaves = {(unico.get('nome'), unico.get('vista'))} if unico else set()
+        chaves = {(unico.get('origem_uid') or unico.get('nome'), unico.get('vista'))} if unico else set()
 
     hits = []
     rects = []

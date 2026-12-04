@@ -16,8 +16,6 @@ Desde a Fase 7:
   inspeção, porque o Blender expõe `Window.width/height` só como leitura (RN-07).
 """
 
-import time
-
 import bpy  # type: ignore
 
 from ..canvas2d import window as canvas_window
@@ -35,15 +33,8 @@ VISTAS = ('SPLIT', 'FRONTAL', 'LATERAL')
 TEMAS = ('LIGHT', 'DARK')
 DELTA_LOTE = 10.0           # mm por toque nas ações de mover
 ARRASTE_MIN_PX = 3.0        # abaixo disso o clique continua sendo clique
-TOQUE_LONGO = 4.0           # segundos com o botão pressionado até o menu abrir (RN-04)
 PAPEIS_DIVISAO = ('DIVISORIA', 'PRATELEIRA')
 MODOS_EDICAO = ('MOVER', 'REDIMENSIONAR', 'DUPLICAR')
-
-
-def _menu_vazio():
-    """Estado do menu fechado; dicionário novo por sessão (nada em atributo de classe, 028 item 2)."""
-    return {'aberto': False, 'ancora': (0.0, 0.0), 'dono': '', 'acao': '', 'solta_ignorada': False,
-            'pressionado': None, 'rects': (), 'disponiveis': ()}
 
 
 class JanelaSessao:
@@ -84,7 +75,6 @@ class JanelaSessao:
         self.zoom_por_vista = {}
         self.pan_por_vista = {}
         self.vistas_rects = []      # [(vista, (x0, y0, x1, y1))] do último desenho, para o ponteiro
-        self.menu = _menu_vazio()   # menu de toque longo (RF-02)
         self.edicao = None          # MOVER/REDIMENSIONAR/DUPLICAR em andamento (RF-03..RF-07)
 
     @property
@@ -398,9 +388,17 @@ def uid_selecionado(s):
     o defeito que fazia a cota responder "Selecione uma divisória" com a peça escolhida. A ligação é o campo `origem`
     (RN-11); armário antigo, sem ele, cai na ordem das chapas do mesmo papel. A peça ativa do clique é tentada
     primeiro, para a ação do conjunto valer uma vez pela peça escolhida.
+
+    A origem vem do hit do preview quando há (bug 043): duas prateleiras têm o mesmo nome ("Prateleira") e o mapa por
+    nome sempre devolvia a primeira — apagar a segunda apagava a primeira, e a cota mostrava os vãos da primeira.
     """
     if s is None or s.armario_root is None:
         return ''
+    uids = {d.uid for d in _divisoes_do_armario(s.armario_root)}
+    for item in [s.selecionado] + list(s.selecionados or ()):
+        origem = (item or {}).get('origem_uid') or ''
+        if origem and origem in uids:
+            return origem
     mapa, _motivo = _mapa_da_estrutura(s.armario_root)
     nomes = [item.get('nome') for item in (s.selecionados or ()) if item.get('nome')]
     ativo = (s.selecionado or {}).get('nome')
@@ -428,6 +426,17 @@ def recusa_da_selecao(root, s):
     return motivo or tr("Seleção desatualizada: nenhuma peça da seleção corresponde à estrutura do armário")
 
 
+def portas_do_armario(armario):
+    """True quando o spec tem porta de abrir ou folha deslizante para mostrar/esconder (bug 043).
+
+    O botão "Portas: On/Off" só oculta no preview e nunca destrói a porta; mas ele lia só o flag da sessão, então
+    ficava "On" mesmo sem porta nenhuma no armário. O estado do botão é o flag E a existência da porta no spec.
+    """
+    if armario is None:
+        return False
+    return bool(getattr(armario, 'porta_ativa', False) or getattr(armario, 'deslizante_ativa', False))
+
+
 def definir_selecao(s, itens):
     """Define a seleção direto pelos itens (usado pelos testes e pelo operador de seleção)."""
     s.selecionados = [item for item in itens or () if item]
@@ -443,14 +452,23 @@ def objetos_da_selecao(root, s):
     """
     if root is None or s is None:
         return []
-    nomes = {item.get('nome') for item in s.selecionados if item.get('nome')}
+    mapa, _motivo = _mapa_da_estrutura(root)
+    # A origem do hit vale primeiro (bug 043): a segunda prateleira é "Prateleira.001" na cena e o nome do preview
+    # ("Prateleira") nunca a alcançava — o arraste e o lote pegavam a primeira prateleira no lugar da clicada.
+    por_origem = {uid: nome for nome, uid in mapa.items()}
+    nomes = set()
+    for item in s.selecionados:
+        origem = item.get('origem_uid') or ''
+        if origem and origem in por_origem:
+            nomes.add(por_origem[origem])
+        elif item.get('nome'):
+            nomes.add(item.get('nome'))
     if not nomes:
         # Sem clique na previa, vale a selecao da cena: e o que o botao direito do viewport enxerga
         # (o menu de contexto nao passa pelo clique da previa).
         import bpy as _bpy
         nomes = {obj.name for obj in (getattr(_bpy.context, "selected_objects", None) or ())
                  if getattr(obj, "parent", None) is root}
-    mapa, _motivo = _mapa_da_estrutura(root)
     alvos = []
     for filho in root.children:
         parte = getattr(filho, 'btm_armario_parte', None)
@@ -545,7 +563,9 @@ def aplicar_lote(root, s, acao, delta=DELTA_LOTE):
 
     Mover desloca em X/Z, espelhar inverte o eixo X no lugar e apagar remove o objeto. Cada alteração fica gravada
     em `Armário v2.ajustes`, então o **Gerar** recria as peças e reaplica o ajuste (T020); Cancelar restaura o
-    instantâneo com a coleção de ajustes junto.
+    instantâneo com a coleção de ajustes junto. O `delta` chega em milímetros (o operador o rotula "Passo (mm)")
+    e a `location` e o ajuste guardam metros: sem a conversão, um toque de 10 mm jogava a peça 10 m para longe
+    do armário (bug 043/006, mesmo cheiro do BUG-20261204-AJST).
     """
     alvos = objetos_da_selecao(root, s)
     if not alvos:
@@ -555,7 +575,7 @@ def aplicar_lote(root, s, acao, delta=DELTA_LOTE):
         eixo = 2 if acao in ('MOVER_CIMA', 'MOVER_BAIXO') else 0
         campo = 'dz' if eixo == 2 else 'dx'
         for obj in alvos:
-            passo = sinal * abs(delta)
+            passo = sinal * abs(delta) * 0.001      # mm -> m, como em `registrar_movimento`
             obj.location[eixo] += passo
             ajuste = _ajuste_de(root, obj)
             if ajuste is not None:
@@ -625,62 +645,6 @@ def cota_no_ponto(s, x, y):
     return ''
 
 
-def iniciar_toque(s, x, y, agora=None):
-    """Marca o início da pressão; o menu abre quando `toque_expirou` disser que passaram 4 s (RN-04)."""
-    if s is None:
-        return
-    s.menu['pressionado'] = {'x': float(x), 'y': float(y),
-                             'desde': time.monotonic() if agora is None else float(agora)}
-    s.menu['aberto'] = False
-
-
-def toque_expirou(s, agora=None):
-    """True quando a pressão atual passou de `TOQUE_LONGO` segundos e o menu ainda não abriu."""
-    if s is None or s.menu.get('aberto'):
-        return False
-    pressionado = s.menu.get('pressionado')
-    if not pressionado:
-        return False
-    agora = time.monotonic() if agora is None else float(agora)
-    return agora - pressionado['desde'] >= TOQUE_LONGO
-
-
-def abrir_menu(s, x=None, y=None):
-    """Abre o menu de toque longo no ponto da pressão; a soltura que o abriu não ativa item (RN-04)."""
-    if s is None:
-        return False
-    from . import menu as menu_mod
-
-    pressionado = s.menu.get('pressionado') or {}
-    ancora = (float(pressionado.get('x', 0.0) if x is None else x),
-              float(pressionado.get('y', 0.0) if y is None else y))
-    _janela, _area, region = _area_da_sessao()
-    largura = float(region.width) if region is not None else 800.0
-    altura = float(region.height) if region is not None else 600.0
-    dono = uid_selecionado(s) or (s.selecionado or {}).get('nome', '')
-    s.menu = _menu_vazio()
-    s.menu.update({'aberto': True, 'ancora': ancora, 'dono': dono, 'solta_ignorada': True,
-                   'rects': tuple(menu_mod.layout_longo(ancora, largura, altura)),
-                   # Sem peça resolvida só a medida do armário vale; o resto fica desabilitado (RN-04).
-                   'disponiveis': (tuple(acao for acao, _rotulo, _icone in menu_mod.ITENS_LONGO) if dono
-                                   else ('MEDIDA',))})
-    s.edicao = None
-    _redesenhar()
-    return True
-
-
-def fechar_menu(s):
-    """Fecha o menu sem alterar o armário."""
-    if s is None:
-        return
-    s.menu = _menu_vazio()
-    _redesenhar()
-
-
-def menu_aberto(s):
-    return bool(s is not None and s.menu.get('aberto'))
-
-
 def iniciar_edicao(s, modo, uid=None):
     """(ok, motivo): começa MOVER/REDIMENSIONAR/DUPLICAR na peça escolhida (RN-05, RN-08, RN-10)."""
     if s is None or s.armario_root is None or modo not in MODOS_EDICAO:
@@ -712,9 +676,13 @@ def _aplicar_edicao(s, novas, valor):
     """Grava as divisões do modo corrente e o valor exibido no campo inline.
 
     A lista de partida (`edicao['base']`) não muda: o arraste e o número digitado são sempre absolutos em relação ao
-    início do gesto, e não se acumulam a cada movimento do mouse.
+    início do gesto, e não se acumulam a cada movimento do mouse. Espessura fora das chapas padrão recusa o passo
+    sem gravar nada (bug 043: a persistência só aceita 6/15/18/25 mm).
     """
-    _gravar_divisoes(s.armario_root, novas)
+    try:
+        _gravar_divisoes(s.armario_root, novas)
+    except ValueError as erro:
+        return False, str(erro)
     s.edicao['valor'] = round(float(valor), 3)
     s.suja = True
     _redesenhar()

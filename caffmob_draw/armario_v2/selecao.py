@@ -25,8 +25,12 @@ def rotulo(item):
 
 
 def chave(item):
-    """Identidade do hit na vista: a mesma peça aparece uma vez na frontal e outra no corte lateral."""
-    return item.get('nome'), item.get('vista')
+    """Identidade do hit na vista: a mesma peça aparece uma vez na frontal e outra no corte lateral.
+
+    Duas prateleiras têm o mesmo nome no preview ("Prateleira"), então a `origem_uid` da divisão que a gerou vale
+    primeiro (bug 043): sem ela, as duas peças teriam a mesma chave e o Shift+clique não as distinguiria.
+    """
+    return item.get('origem_uid') or item.get('nome'), item.get('vista')
 
 
 def aplicar_clique(hits, x, y, atuais=(), acumular=False):
