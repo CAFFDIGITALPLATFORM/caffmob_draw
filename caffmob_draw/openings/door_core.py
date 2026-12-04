@@ -358,6 +358,10 @@ def door_parts(width, height, wall, hinge='LEFT', side='NEG_Y', double=False, op
     out = []
     for p in b.parts:
         x, y, z = p.center
-        out.append(Part(p.role, p.name, p.shape, (x + SIDE, wall / 2 + y * flip, z), p.size, p.material, p.bevel,
-                        p.leaf, p.horizontal))
+        # BUG-20261204-FORA: a folha (e as ferragens dela) ia centrada na **face externa** da parede (`wall / 2`),
+        # então metade da folha ficava para fora do limite da parede. Aqui ela recua meia espessura para dentro,
+        # encostando na face por dentro — o mesmo lado que o `side` já escolhia, agora respeitando a espessura.
+        recuo = -(LEAF_T / 2.0) if p.role in (LEAF, LEAF_HW) else 0.0
+        out.append(Part(p.role, p.name, p.shape, (x + SIDE, wall / 2 + y * flip + recuo * flip, z), p.size,
+                        p.material, p.bevel, p.leaf, p.horizontal))
     return out

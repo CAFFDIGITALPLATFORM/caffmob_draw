@@ -122,6 +122,20 @@ def script():
     check("o batente da porta branca não é madeira", 'BRANCA' in materiais_porta or 'WOOD' not in materiais_porta,
           str(sorted(materiais_porta)))
 
+    # a folha fica dentro da espessura da parede (BUG-20261204-FORA: ia centrada na face externa)
+    espessura_parede = 0.15
+    for parte in pecas_porta:
+        if not parte.name.startswith('Folha'):
+            continue                      # só o corpo da folha; pomo, roseta e dobradiça passam da face de propósito
+        centro = parte.center[1]
+        meia = parte.size[1] / 2.0
+        if abs(centro) + meia > espessura_parede / 2.0 + 1e-6:
+            check(f"a folha '{parte.name}' fica dentro da parede", False,
+                  f"Y {centro - meia:.3f}..{centro + meia:.3f} (parede ±{espessura_parede / 2:.3f})")
+            break
+    else:
+        check("a folha fica dentro da espessura da parede", True, f"parede de {espessura_parede * 1000:.0f} mm")
+
     # 7) porta da biblioteca nasce com o tipo gravado (sem isso o sync lê NONE como vão livre e perde a folha)
     antes = {obj.name for obj in bpy.data.objects}
     resultado = bpy.ops.caffmob.library_insert_model(model_id='porta_giro_lisa', line='COZ')
