@@ -22,9 +22,10 @@ def chapas(partes):
         esp = float(peca.get('espessura_mm') or 0.0)
         comp = float(peca.get('comprimento_mm') or 0.0)
         larg = float(peca.get('largura_mm') or 0.0)
-        if esp <= 0.0 or comp <= 0.0 or larg <= 0.0:
-            continue
-        chave = (round(esp, 1), str(peca.get('material') or ''))
+        material = str(peca.get('material') or '')
+        if esp <= 0.0 or comp <= 0.0 or larg <= 0.0 or material.upper() == 'FERRAGEM':
+            continue      # ferragem (corredica, dobradica) nao e chapa de MDF
+        chave = (round(esp, 1), material)
         area[chave] = area.get(chave, 0.0) + (comp * larg) / 1000000.0
     return [{'espessura': chave[0], 'material': chave[1], 'm2': round(valor, 3)}
             for chave, valor in sorted(area.items())]
