@@ -44,9 +44,13 @@ def simbolo(cage):
 
 
 def porta(obj):
-    """Caixa da porta (com o símbolo de giro) que contém `obj`, subindo da folha ou da peça."""
+    """Caixa da porta que contém `obj`, subindo da folha ou da peça.
+
+    O símbolo de giro não é exigido: a porta real pode não ter um (folha gerada por versão antiga ou por
+    script) e mesmo assim a direção pode ser escolhida ou invertida — `definir` cria o símbolo quando falta.
+    """
     while obj is not None:
-        if obj.get('IS_ENTRY_DOOR_BP') and simbolo(obj) is not None:
+        if obj.get('IS_ENTRY_DOOR_BP'):
             return obj
         obj = obj.parent
     return None
@@ -61,6 +65,36 @@ def ler(cage):
     geo = hb_types.GeoNodeObject(alvo)
     dentro = bool(geo.get_input('Swing Inside'))
     esquerda = bool(geo.get_input('Is Left'))
+    for chave, _rotulo, _icone, swing_inside, is_left in DIRECOES:
+        if bool(swing_inside) is dentro and bool(is_left) is esquerda:
+            return chave
+    return None
+
+
+def _direcao_da_folha(cage):
+    """Direção atual lida da folha gerada (dobradiça + sentido), sem precisar do símbolo.
+
+    A montagem grava na folha (`openings/sync`): `hinge` RIGHT quando `Is Left` e `swing_sign` OUT quando
+    `Swing Inside`. Sem folha (vão vazio, portal) ou sem esses dados, None.
+    """
+    if cage is None:
+        return None
+    from . import sync
+    try:
+        folhas = sync.door_leaves(cage)
+    except (AttributeError, ReferenceError, TypeError):
+        return None
+    if not folhas:
+        return None
+    agg = getattr(folhas[0], 'btm_aggregate', None)
+    if agg is None:
+        return None
+    dobradica = getattr(agg, 'hinge', None)
+    sentido = getattr(agg, 'swing_sign', None)
+    if dobradica not in ('LEFT', 'RIGHT') or sentido not in ('IN', 'OUT'):
+        return None
+    esquerda = dobradica == 'RIGHT'
+    dentro = sentido == 'OUT'
     for chave, _rotulo, _icone, swing_inside, is_left in DIRECOES:
         if bool(swing_inside) is dentro and bool(is_left) is esquerda:
             return chave
@@ -109,8 +143,14 @@ def definir(cage, chave):
 
 
 def inverter(cage):
-    """Troca a dobradiça de lado (esquerda ↔ direita), mantendo o sentido de abertura."""
+    """Troca a dobradiça de lado (esquerda ↔ direita), mantendo o sentido de abertura.
+
+    Sem símbolo, a direção atual é lida da folha gerada (`_direcao_da_folha`) e o símbolo é criado por
+    `definir`, como ao escolher a direção; sem folha para ler, avisa como antes.
+    """
     atual = ler(cage)
+    if atual is None:
+        atual = _direcao_da_folha(cage)
     if atual is None:
         return [tr("A porta não tem símbolo de giro para inverter")]
     oposto = {'DENTRO_ESQ': 'DENTRO_DIR', 'DENTRO_DIR': 'DENTRO_ESQ',
@@ -189,6 +229,7 @@ class BTM_OT_DoorInverterLado(bpy.types.Operator):
 
     bl_idname = "caffmob.door_inverter_lado"
     bl_label = "Inverter a folha"
+    bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
     def poll(cls, context):
@@ -221,6 +262,11 @@ def register():
     config = gerenciador.keyconfigs.addon if gerenciador else None
     if config is not None:
         mapa = config.keymaps.new(name='Object Mode', space_type='EMPTY')
+        # Recarregar o módulo zera `_addon_keymaps` e o item antigo fica órfão no keymap: tira qualquer item
+        # com este operador antes de pôr o novo, para não acumular atalhos duplicados.
+        for item in [i for i in mapa.keymap_items if i.idname == BTM_OT_DoorInverterLado.bl_idname]:
+            mapa.keymap_items.remove(item)
+        _addon_keymaps.clear()
         item = mapa.keymap_items.new(BTM_OT_DoorInverterLado.bl_idname, 'I', 'PRESS', ctrl=True, shift=True)
         _addon_keymaps.append((mapa, item))
 
