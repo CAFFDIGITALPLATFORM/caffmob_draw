@@ -38,6 +38,24 @@ def is_library_area(context, state=None):
                 and context.area.as_pointer() == int(state.area_ptr or 0))
 
 
+def draws_here(state, area):
+    """O painel da Biblioteca deve ser desenhado nesta área?
+
+    MIN/OPEN desenham na viewport; o MAX mora na janela própria e a viewport principal não repete o painel (e
+    vice-versa). area_ptr é StringProperty (o ponteiro de 64 bits não cabe num IntProperty), então a comparação
+    com Area.as_pointer() (int) precisa converter: sem isso int != str é sempre verdadeiro, a guarda do MAX
+    dispara em toda área e a janela própria abre só com a vista 3D, sem o painel.
+    """
+    if state is None or area is None:
+        return False
+    area_ptr = int(state.area_ptr or 0)
+    if not area_ptr:
+        return True
+    if state.mode == 'MAX':
+        return area.as_pointer() == area_ptr
+    return area.as_pointer() != area_ptr
+
+
 def window_alive(context, state=None):
     state = state or _state(context)
     return bool(state and state.area_ptr and canvas_window.editor_area(context, _sessao(state))[1] is not None)

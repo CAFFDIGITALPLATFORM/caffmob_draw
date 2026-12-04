@@ -52,6 +52,31 @@ def main():
         library_window.close_max(bpy.context)
         check('close_max limpa os ponteiros', estado.window_ptr == "" and estado.area_ptr == "")
 
+        # 029/D-09: a janela própria do MAX tem de desenhar o painel. btm_library.area_ptr é StringProperty e
+        # Area.as_pointer() é int: comparar direto fazia a guarda disparar em toda área e a janela abria só com a
+        # vista 3D (bug de 2026-12-04). draws_here é a conferência única usada pelo draw_panel.
+        class _Area:
+            def __init__(self, ponteiro):
+                self._ponteiro = ponteiro
+
+            def as_pointer(self):
+                return self._ponteiro
+
+        estado.area_ptr = "123456789"
+        estado.mode = 'MAX'
+        check('o MAX desenha o painel na janela própria',
+              library_window.draws_here(estado, _Area(123456789)) is True)
+        check('o MAX não repete o painel na viewport principal',
+              library_window.draws_here(estado, _Area(987654321)) is False)
+        estado.mode = 'MIN'
+        check('em MIN o painel volta para a viewport',
+              library_window.draws_here(estado, _Area(987654321)) is True
+              and library_window.draws_here(estado, _Area(123456789)) is False)
+        estado.area_ptr = ""
+        estado.mode = 'MIN'
+        check('sem ponteiro o painel desenha na viewport',
+              library_window.draws_here(estado, _Area(987654321)) is True)
+
         # T038: vistas ativas no WindowManager, restauradas numa sessão nova.
         sessao = armario_window.JanelaSessao()
         sessao.vistas_ativas = ('FRONTAL', 'PLANTA')

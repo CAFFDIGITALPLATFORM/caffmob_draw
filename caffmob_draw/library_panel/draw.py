@@ -786,10 +786,10 @@ def draw_panel():
     from . import window as panel_window
     panel_window.reset_if_dead(context)
     # O MAX mora na janela própria; a viewport principal não repete o painel. Se a janela não abriu, o MAX
-    # continua na viewport atual como fallback.
-    if state.mode == 'MAX' and state.area_ptr and area.as_pointer() != state.area_ptr:
-        return
-    if state.mode != 'MAX' and state.area_ptr and area.as_pointer() == state.area_ptr:
+    # continua na viewport atual como fallback. A conferência está em window.draws_here, que converte o ponteiro:
+    # area_ptr é StringProperty e as_pointer() é int — comparar direto deixava a guarda sempre verdadeira e a
+    # janela do MAX abria só com a vista 3D, sem o painel.
+    if not panel_window.draws_here(state, area):
         return
     style.aplicar_tema(getattr(state, 'theme', 'LIGHT'))
     mouse = _mouse['pos'] if _mouse['region'] == region.as_pointer() else (-1, -1)
