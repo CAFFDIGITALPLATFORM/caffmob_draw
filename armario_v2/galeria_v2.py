@@ -200,15 +200,19 @@ def montar(raiz, dados):
     _bloco_gavetas(raiz, dados['gavetas'], dados['layout'])
 
 
-def inserir(context, modelo_id, linha=LINHA_PADRAO):
+def inserir(context, modelo_id, linha=LINHA_PADRAO, largura=None, altura=None, profundidade=None, z=None):
     """Insere o modelo do catálogo como armário v2 no cursor 3D; devolve `(raiz, gerou, avisos)`.
 
+    As medidas do card da biblioteca (`largura`, `altura`, `profundidade`, em mm) entram no lugar das do padrão.
     Sem modelo correspondente devolve `(None, False, ())` sem mexer na cena.
     """
-    modelo = modelo_por_id(modelo_id, linha)
+    modelo = modelo_por_id(modelo_id, linha) or modelo_por_id(modelo_id, '')
     if modelo is None:
         return None, False, tuple()
     dados = preset(context, modelo, linha)
+    for campo, valor in (('largura', largura), ('altura', altura), ('profundidade', profundidade), ('z', z)):
+        if valor is not None and float(valor) > 0.0:
+            dados[campo] = float(valor)
     raiz = build.criar_raiz(context.scene, nome=dados['label'])
     montar(raiz, dados)
     cursor = context.scene.cursor.location

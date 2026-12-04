@@ -142,6 +142,34 @@ def script():
           all(obj.btm_armario.gerado for obj in armarios(ctx)),
           str([(obj.name, obj.btm_armario.gerado) for obj in armarios(ctx)]))
 
+    # O painel BIBLIOTECA CAFFMob (card e arrastar) usa este operador: agora ele insere pelo motor novo.
+    from caffmob_draw.armario_v2 import galeria
+    nomes = {obj.name for obj in armarios(ctx)}
+    resultado = bpy.ops.caffmob.library_insert_model(model_id='balcao_2p', line='COZ', width_mm=900.0,
+                                                     height_mm=750.0, depth_mm=560.0)
+    novas = [obj for obj in armarios(ctx) if obj.name not in nomes]
+    novo = novas[0] if novas else None
+    check("painel BIBLIOTECA insere no construtor v2 com as medidas do card",
+          resultado == {'FINISHED'} and novo is not None
+          and abs(novo.btm_armario.largura - 900.0) < 0.5 and abs(novo.btm_armario.altura - 750.0) < 0.5
+          and novo.get('btm_model_id') == 'balcao_2p',
+          f"{resultado} {novo.btm_armario.largura if novo else '?'}×{novo.btm_armario.altura if novo else '?'}")
+
+    original = galeria.preferencia_ligada
+    galeria.preferencia_ligada = lambda: False
+    try:
+        nomes = {obj.name for obj in armarios(ctx)}
+        try:
+            bpy.ops.caffmob.library_insert_model(model_id='aereo_1p', line='COZ')
+            antigo = "sem exceção"
+        except RuntimeError as erro:                        # o construtor antigo pode recusar sem parede
+            antigo = str(erro)[:40]
+        novas = [obj for obj in armarios(ctx) if obj.name not in nomes]
+        check("preferência desligada devolve o caminho da construção antiga", not novas,
+              f"{len(novas)} armário(s) v2 novos ({antigo})")
+    finally:
+        galeria.preferencia_ligada = original
+
 
 try:
     script()
