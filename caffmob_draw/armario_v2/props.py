@@ -104,8 +104,8 @@ BACK_FIX_ITEMS = [
     ('SOBREPOSTO', "Sobreposto", ""),
 ]
 FINISH_ITEMS = [
-    ('MADEIRADO', "Madeirado", ""),
     ('BRANCO', "Branco", ""),
+    ('MADEIRADO', "Madeirado", ""),
     ('CINZA', "Cinza", ""),
     ('PRETO', "Preto", ""),
 ]
@@ -324,7 +324,7 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     fundo_fixacao: bpy.props.EnumProperty(items=BACK_FIX_ITEMS, default='CANAL')  # type: ignore
     fundo_recuo: bpy.props.FloatProperty(default=10.0, min=0.0, max=40.0)  # type: ignore
 
-    acabamento: bpy.props.EnumProperty(items=FINISH_ITEMS, default='MADEIRADO')  # type: ignore
+    acabamento: bpy.props.EnumProperty(items=FINISH_ITEMS, default='BRANCO')  # type: ignore
 
     aba: bpy.props.EnumProperty(items=TAB_ITEMS, default='ESTRUTURA')  # type: ignore
     subaba_divisoes: bpy.props.EnumProperty(items=SUBTAB_DIVISION_ITEMS, default='VERTICAL')  # type: ignore
@@ -415,6 +415,11 @@ class BTM_PG_ArmarioSessao(bpy.types.PropertyGroup):
 classes = (BTM_PG_ArmarioDivisao, BTM_PG_ArmarioGaveta, BTM_PG_ArmarioInterno, BTM_PG_ArmarioAjuste,
            BTM_PG_ArmarioV2, BTM_PG_ArmarioParte, BTM_PG_ContratoChapas, BTM_PG_ArmarioSessao)
 
+# Linha de ambiente da galeria nativa (`galeria_v2.LINHAS`): os modelos do catálogo da biblioteca dizem em que linha
+# cada um serve, e é pela linha que a altura/pé saem do Padrão de Dimensões. Os códigos são os do esquema de medidas.
+GALERIA_LINHAS = [('COZ', "Cozinha", ""), ('DOR', "Dormitório", ""), ('BAN', "Banheiro", ""),
+                  ('SAL', "Sala", ""), ('ESC', "Escritório", "")]
+
 
 def register():
     for cls in classes:
@@ -424,10 +429,15 @@ def register():
     bpy.types.Scene.btm_armario_contrato = bpy.props.PointerProperty(type=BTM_PG_ContratoChapas)
     if not hasattr(bpy.types.WindowManager, 'btm_armario_sessao'):
         bpy.types.WindowManager.btm_armario_sessao = bpy.props.PointerProperty(type=BTM_PG_ArmarioSessao)
+    if not hasattr(bpy.types.Scene, 'btm_galeria_linha'):
+        bpy.types.Scene.btm_galeria_linha = bpy.props.EnumProperty(
+            name="Linha", description="Linha de ambiente da galeria: filtra os modelos e define altura e pé",
+            items=GALERIA_LINHAS, default='COZ')
 
 
 def unregister():
     for owner, name in ((bpy.types.WindowManager, 'btm_armario_sessao'), (bpy.types.Scene, 'btm_armario_contrato'),
+                        (bpy.types.Scene, 'btm_galeria_linha'),
                         (bpy.types.Object, 'btm_armario_parte'), (bpy.types.Object, 'btm_armario')):
         if hasattr(owner, name):
             delattr(owner, name)

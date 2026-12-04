@@ -25,6 +25,7 @@ FIXA, MOVEL, ESPACADOR = 'FIXA', 'MOVEL', 'ESPACADOR'
 VAO_LIVRE_MINIMO = 80.0
 GRADE = 5.0                 # grade de edição da 029 (RN-03): múltiplos de 5 mm
 ESPESSURA_MINIMA = 5.0      # limite do redimensionamento parcial (RN-08)
+FOLGA_MINIMA = 20.0         # mm de ar entre duas peças do mesmo vão (BUG-20261204-CHOC: prateleiras encostadas)
 RAIZ = 's0'
 
 # Variantes das divisórias verticais: tipo, espessura (None = a do papel) e os recuos de traseira e frente.
@@ -189,6 +190,54 @@ def regiao_do_vao(divisoes, spec, vao):
     return _regiao(divisoes, spec, vao)
 
 
+def _folga_no_vao(divisoes, vao, eixo, posicao, espessura):
+    """Menor folga, em mm, entre a peça nova (posição + espessura) e as que já estão no vão e eixo.
+
+    `None` quando é a primeira peça daquele vão e eixo.
+    """
+    menor = None
+    for outra in divisoes:
+        if outra.vao != vao or outra.eixo != eixo:
+            continue
+        if float(outra.posicao) <= float(posicao):
+            folga = float(posicao) - (float(outra.posicao) + float(outra.espessura))
+        else:
+            folga = float(outra.posicao) - (float(posicao) + float(espessura))
+        menor = folga if menor is None else min(menor, folga)
+    return menor
+
+
+def _conferir_lugar(divisoes, vao, eixo, posicao, espessura, total, rotulo):
+    """Recusa peça que passa do vão ou que encosta na vizinha (BUG-20261204-CHOC).
+
+    O Gerar desenhava duas prateleiras a 15 mm uma da outra (espessura de 15 mm): elas se tocavam, o desenho ficava
+    com uma peça sobre a outra e não havia como separar depois. A folga mínima vale para prateleira e divisória.
+    """
+    if float(posicao) + float(espessura) > float(total) + 1e-6:
+        raise ValueError(f"{rotulo} de {float(espessura):g} mm em {float(posicao):g} mm passa dos {float(total):g} mm "
+                         f"do vão")
+    folga = _folga_no_vao(divisoes, vao, eixo, posicao, espessura)
+    if folga is not None and folga < FOLGA_MINIMA:
+        raise ValueError(f"Sem folga para a {rotulo.lower()}: sobram {folga:g} mm da peça vizinha "
+                         f"(mínimo de {FOLGA_MINIMA:g} mm)")
+
+
+def depurar(divisoes):
+    """(lista sem peças encostadas, peças descartadas): a segunda peça a menos de `FOLGA_MINIMA` sai.
+
+    Usado na conversão do módulo de biblioteca: um módulo antigo com duas prateleiras quase na mesma altura virava
+    duas peças sobrepostas no armário novo.
+    """
+    mantidas, descartadas = [], []
+    for divisao in divisoes:
+        folga = _folga_no_vao(mantidas, divisao.vao, divisao.eixo, divisao.posicao, divisao.espessura)
+        if folga is not None and folga < FOLGA_MINIMA:
+            descartadas.append(divisao)
+            continue
+        mantidas.append(divisao)
+    return mantidas, descartadas
+
+
 def inserir_vertical(divisoes, spec, vao, variante, posicao=None):
     """(lista nova, divisão criada). Sem `posicao`, a divisória nasce no meio do vão."""
     dados = VARIANTES_VERTICAIS.get(variante)
@@ -200,6 +249,7 @@ def inserir_vertical(divisoes, spec, vao, variante, posicao=None):
     if not 0.0 < posicao < largura:
         raise ValueError(f"Posição da divisória fora do vão de {largura:g} mm")
     espessura = dados['espessura'] if dados['espessura'] is not None else spec.espessura_divisoria
+    _conferir_lugar(divisoes, vao, VERTICAL, posicao, espessura, largura, "Divisória")
     divisao = Divisao(_uid(), VERTICAL, vao, float(posicao), dados['tipo'], float(espessura),
                       dados['recuo_tras'], dados['recuo_frente'])
     return list(divisoes) + [divisao], divisao
@@ -215,6 +265,7 @@ def inserir_horizontal(divisoes, spec, vao, variante, posicao=None):
         posicao = altura / 2.0
     if not 0.0 < posicao < altura:
         raise ValueError(f"Posição da prateleira fora do vão de {altura:g} mm")
+    _conferir_lugar(divisoes, vao, HORIZONTAL, posicao, float(spec.espessura_prateleira), altura, "Prateleira")
     divisao = Divisao(_uid(), HORIZONTAL, vao, float(posicao), dados['tipo'], float(spec.espessura_prateleira),
                       dados['recuo_tras'], dados['recuo_frente'])
     return list(divisoes) + [divisao], divisao

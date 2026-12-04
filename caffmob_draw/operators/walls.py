@@ -60,15 +60,61 @@ def calculate_wall_miter_angles(wall_obj):
         wall.set_input('Right Angle', 0)
 
 
+def mitras_da_cadeia(rotacoes, fechada):
+    """[(índice da parede, 'Left' ou 'Right', ângulo)] de cada canto da cadeia, em radianos.
+
+    Função pura (`sem bpy`) para o teste da costura. Numa cadeia **fechada** existe também o canto entre a última
+    parede e a primeira — o canto que fecha a sala. A versão anterior recalculava as mitras parede por parede,
+    olhando só o vizinho preso por `COPY_LOCATION`: no fechamento não há restrição, os dois lados ficavam em 0 e
+    sobrava um vão do tamanho da espessura (parede, buraco, parede no viewport — BUG-20261204-CANTO).
+    """
+    import math
+
+    total = len(rotacoes)
+    if total == 0:
+        return []
+    saida = []
+    cantos = total if fechada else total - 1
+    for indice in range(cantos):
+        a_rot = rotacoes[indice]
+        b_rot = rotacoes[(indice + 1) % total]
+        turn = (b_rot - a_rot + math.pi) % (2.0 * math.pi) - math.pi
+        saida.append((indice, 'Right', -turn / 2.0))
+        saida.append(((indice + 1) % total, 'Left', turn / 2.0))
+    if not fechada:
+        saida.append((0, 'Left', 0.0))
+        saida.append((total - 1, 'Right', 0.0))
+    return saida
+
+
 def update_all_wall_miters():
-    """Update miter angles for all walls in the scene."""
+    """Update miter angles for all walls in the scene, including the closing seam of a closed room.
+
+    Cada cadeia é tratada como um todo (`mitras_da_cadeia`): a fechada ganha o canto da costura, a aberta fica com
+    as pontas soltas em 0. Parede que não entra em cadeia nenhuma cai no cálculo vizinho a vizinho de antes.
+    """
+    vistos = set()
+    for chain in find_wall_chains():
+        if not chain:
+            continue
+        fechada = is_closed_loop(get_room_boundary_points(chain))
+        _update_chain_miters(chain, fechada)
+        vistos.update(obj.name for obj in chain)
     for obj in bpy.data.objects:
-        if 'IS_WALL_BP' in obj:
+        if 'IS_WALL_BP' in obj and obj.name not in vistos:
             calculate_wall_miter_angles(obj)
 
 
 def update_connected_wall_miters(wall_obj):
-    """Update miter angles for a wall and all walls connected to it."""
+    """Update miter angles for a wall and all walls connected to it.
+
+    BUG-20261204-CANTO: quando a parede faz parte de uma cadeia fechada (sala fechada), a cadeia inteira é refeita —
+    inclusive o canto da costura, que o cálculo vizinho a vizinho não enxerga.
+    """
+    chain = next((c for c in find_wall_chains() if wall_obj in c), None)
+    if chain:
+        _update_chain_miters(chain, is_closed_loop(get_room_boundary_points(chain)))
+        return
     wall = hb_types.GeoNodeWall(wall_obj)
 
     # Update this wall
@@ -294,15 +340,10 @@ def _update_chain_miters(chain, is_closed):
     closure seam of a closed loop. Walks the chain directly rather than
     following COPY_LOCATION constraints, which is what lets the closure
     corner (normally invisible to get_connected_wall) get proper miters."""
-    n = len(chain)
-    if n == 0:
+    if not chain:
         return
-    if not is_closed:
-        hb_types.GeoNodeWall(chain[0]).set_input('Left Angle', 0.0)
-        hb_types.GeoNodeWall(chain[-1]).set_input('Right Angle', 0.0)
-    corners = n if is_closed else n - 1
-    for i in range(corners):
-        _miter_between(chain[i], chain[(i + 1) % n])
+    for indice, lado, angulo in mitras_da_cadeia([obj.rotation_euler.z for obj in chain], is_closed):
+        hb_types.GeoNodeWall(chain[indice]).set_input(lado, angulo)
 
 
 def offset_wall_perpendicular(wall_obj, offset, tolerance_deg=None):

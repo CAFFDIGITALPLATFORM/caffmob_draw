@@ -70,11 +70,38 @@ class BTM_OT_LibraryInsertModel(bpy.types.Operator):
     height_mm: bpy.props.FloatProperty(name="Altura (mm)", default=0.0, min=0.0)  # type: ignore
     depth_mm: bpy.props.FloatProperty(name="Profundidade (mm)", default=0.0, min=0.0)  # type: ignore
 
+    def _tentar_v2(self, context, model):
+        """Insere pelo construtor v2 quando dá; `False` deixa o caminho da construção antiga seguir.
+
+        A galeria nativa monta o mesmo catálogo no motor novo (`armario_v2/galeria_v2.py`), com as medidas do card da
+        biblioteca. Canto em L ou oblíquo não existe no armário v2, então esses continuam na construção antiga, e a
+        preferência `converter_galeria_em_v2` desligada devolve o comportamento antigo inteiro.
+        """
+        if model.kind != 'MODULE' or model.corner_kind != 'NONE':
+            return False
+        from ..armario_v2 import galeria, galeria_v2
+        if not galeria.preferencia_ligada():
+            return False
+        linha = self.line if self.line in categories_core.LINES else 'COZ'
+        raiz, gerou, avisos = galeria_v2.inserir(
+            context, model.id, linha, largura=self.width_mm or None, altura=self.height_mm or None,
+            profundidade=self.depth_mm or None)
+        if raiz is None:
+            return False
+        for aviso in avisos:
+            self.report({'WARNING'}, aviso)
+        raiz['btm_model_id'] = model.id
+        if not gerou:
+            self.report({'WARNING'}, tr("Armário no construtor novo: o Gerar recusou, confira o contrato de chapas"))
+        return True
+
     def execute(self, context):
         model = models_core.find_any(self.model_id)
         if model is None:
             self.report({'ERROR'}, tr("Modelo não encontrado: {}").format(self.model_id))
             return {'CANCELLED'}
+        if self._tentar_v2(context, model):
+            return {'FINISHED'}
         if model.kind in ('DOOR', 'WINDOW'):
             from ..openings import build, door_core, window_core
             state = getattr(context.window_manager, 'btm_library', None) if context.window_manager else None

@@ -178,7 +178,7 @@ class Spec:
     fundo_fixacao: str = CANAL
     fundo_recuo: float = 10.0
 
-    acabamento: str = 'MADEIRADO'
+    acabamento: str = 'BRANCO'         # RF-17: branco é o padrão dos armários (mesmo tom da textura)
 
 
 def thickness_ok(value):

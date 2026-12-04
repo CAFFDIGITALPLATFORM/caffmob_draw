@@ -45,7 +45,7 @@ from . import object_library
 from . import openings
 from . import cladding
 from . import edgeband  # feature 067 onda 4: fita de borda visual
-from .selection import component_overlay, component_props, component_select, component_pick, overlap_select
+from .selection import component_overlay, component_props, component_select, component_pick, medidas, overlap_select
 from . import target  # feature 067: alvo da seleção, depois de selection e antes de ui
 from . import mechanisms  # feature 067 onda 5: mecanismos e editor animado
 from .selection import migration_front_roles  # feature 067 onda 5: M-08
@@ -171,6 +171,16 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
         description=("Mostra a interface das bibliotecas frameless, face frame, closets e de molduras, que foram "
                      "substituídas pelos armários CAFFMob. Use só para suporte ou para comparar uma conversão"),
         default=False,
+    )  # type: ignore
+
+    # Spec do construtor de armários (blocos 1 a 9): a galeria da barra lateral ainda é a das bibliotecas herdadas,
+    # então o que se insere por ela nasceria no motor antigo. Com esta preferência ligada, o módulo que aparece na
+    # cena é convertido na hora pelo motor novo (`armario_v2/galeria.py`), sem o usuário converter nada à mão.
+    converter_galeria_em_v2: bpy.props.BoolProperty(
+        name="Converter a galeria no construtor novo",
+        description=("Converte automaticamente, pelo construtor v2, os módulos que a galeria insere ou que já estão "
+                     "na cena na construção antiga. Desligue para trabalhar com os módulos antigos como eram"),
+        default=True,
     )  # type: ignore
 
     # Feature 067 (D-05): o modo da janela de propriedades é do usuário, não do arquivo: fora da cena e do Undo.
@@ -302,6 +312,10 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
         layout = self.layout
         layout.prop(self, "use_viewport_hud")
         layout.prop(self, "hide_2d_drawing_panels")
+        box_armario = layout.box()
+        box_armario.label(text="Construtor de armários", icon='MOD_SOLIDIFY')
+        box_armario.prop(self, "converter_galeria_em_v2")
+
         advanced = layout.box()
         advanced.label(text="Avançado", icon='PREFERENCES')
         advanced.prop(self, "show_legacy_libraries")
@@ -430,7 +444,7 @@ def register():
     cladding.register()
     edgeband.register()
     # Seleção por componente (feature 011)
-    for _module in (component_props, component_select, component_pick, component_overlay):
+    for _module in (component_props, component_select, component_pick, component_overlay, medidas):
         _module.register()
     # Seletor de sobreposição (feature 016, D-09): depois da seleção por componente, que continua com Alt.
     overlap_select.register()
@@ -520,7 +534,7 @@ def unregister():
     migration_front_roles.unregister()
     target.unregister()
     overlap_select.unregister()
-    for _module in (component_overlay, component_pick, component_select, component_props):
+    for _module in (medidas, component_overlay, component_pick, component_select, component_props):
         _module.unregister()
     edgeband.unregister()
     cladding.unregister()

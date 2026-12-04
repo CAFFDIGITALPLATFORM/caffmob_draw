@@ -18,6 +18,64 @@ def _scene_has_walls(context):
     return any(classify.btm_kind(obj) == 'WALL' for obj in context.scene.objects)
 
 
+def _addon_preferences():
+    """Preferências do addon (o mesmo objeto de `BTM_AddonPreferences`), ou `None`."""
+    addon = bpy.context.preferences.addons.get((__package__ or '').rsplit('.', 1)[0])
+    return getattr(addon, 'preferences', None)
+
+
+def draw_gallery_v2_nativa(layout, context):
+    """Galeria nativa v2: modelos do catálogo da biblioteca inseridos já pelo motor novo.
+
+    Mesma prateleira do catálogo (`data/library_models.json`) que o painel BIBLIOTECA CAFFMob desenha, mas o armário
+    nasce no construtor v2 com caixa, fundo, frente, base, prateleiras e gavetas do modelo.
+    """
+    from ..armario_v2 import galeria_v2
+
+    caixa = layout.box()
+    caixa.label(text="Galeria v2 (nativa)", icon='ASSET_MANAGER')
+    linha = galeria_v2.linha_da_cena(context)
+    if hasattr(context.scene, 'btm_galeria_linha'):
+        caixa.prop(context.scene, "btm_galeria_linha", text="Linha")
+    grupos = galeria_v2.catalogo(context, linha)
+    if not grupos:
+        caixa.label(text="Catálogo de modelos indisponível", icon='ERROR')
+        return
+    rotulos = dict((chave, rotulo) for chave, rotulo, _icone in galeria_v2.GRUPOS)
+    icones = dict((chave, icone) for chave, _rotulo, icone in galeria_v2.GRUPOS)
+    for tipo, itens in grupos.items():
+        coluna = caixa.column(align=True)
+        coluna.label(text=rotulos.get(tipo, tipo), icon=icones.get(tipo, 'CUBE'))
+        grade = coluna.grid_flow(columns=2, even_columns=True, align=True)
+        for dados in itens:
+            op = grade.operator("caffmob.armario_v2_galeria_inserir",
+                                text=f"{dados['label']} · {dados['largura']:.0f}")
+            op.modelo = dados['id']
+            op.linha = linha
+    caixa.label(text="Entra no cursor 3D, com a caixa e as frentes do modelo", icon='INFO')
+
+
+def draw_gallery_v2_box(layout, context):
+    """Caixa do construtor novo na aba GALERIA: o que a galeria insere passa a nascer no armário v2."""
+    from ..armario_v2 import galeria
+
+    caixa = layout.box()
+    caixa.label(text="Construtor novo (v2)", icon='MOD_SOLIDIFY')
+    col = caixa.column(align=True)
+    prefs = _addon_preferences()
+    if prefs is not None and hasattr(prefs, 'converter_galeria_em_v2'):
+        col.prop(prefs, "converter_galeria_em_v2", text="Converter ao inserir")
+    if galeria.preferencia_ligada():
+        col.label(text="O que a galeria inserir já nasce em v2", icon='CHECKMARK')
+    else:
+        col.label(text="Os inseridos ficam na construção antiga", icon='INFO')
+    grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
+    grade.operator("caffmob.armario_v2_galeria_converter", text="Converter inseridos").alvo = 'NOVOS'
+    grade.operator("caffmob.armario_v2_galeria_converter", text="Converter selecionado").alvo = 'SELECAO'
+    caixa.operator("caffmob.armario_v2_galeria_converter", text="Converter todos os módulos da cena",
+                   icon='SCENE_DATA').alvo = 'TODOS'
+
+
 # ==========================================================================
 # Blocos reutilizáveis: Padrão de Dimensões e Plano de Corte (T039)
 # ==========================================================================
@@ -302,7 +360,7 @@ class BTM_PT_EnvironmentBuilder(bpy.types.Panel):
             box = layout.box()
             box.label(text="Mobiliário & Iluminação", icon='LIGHT')
             grid = box.grid_flow(columns=2, even_columns=True, even_rows=True, align=True)
-            grid.operator("caffmob.cabinet_builder", text="Módulo Rápido", icon='OUTLINER_OB_MESH')
+            grid.operator("caffmob.armario_v2_modulo_rapido", text="Módulo Rápido", icon='OUTLINER_OB_MESH')
             grid.operator("caffmob.standards_configurator", text="Config. Dimensões", icon='PREFERENCES')
             grid.operator("caffmob_walls.add_room_lights", text="Luzes do Quarto", icon='LIGHT')
             grid.operator("caffmob_obstacles.place_obstacle", text="Inserir Obstáculo", icon='ERROR')
@@ -316,11 +374,14 @@ class BTM_PT_EnvironmentBuilder(bpy.types.Panel):
         # ABA: GALERIA DE MÓDULOS
         # ------------------------------------------------------------------
         elif tab == 'GALERIA':
+            draw_gallery_v2_nativa(layout, context)
+            draw_gallery_v2_box(layout, context)
+
             if hb_scene is None:
                 layout.label(text="Biblioteca de módulos indisponível", icon='ERROR')
                 return
 
-            layout.prop(hb_scene, "product_tab", text="Biblioteca")
+            layout.prop(hb_scene, "product_tab", text="Bibliotecas herdadas")
             layout.separator(factor=0.5)
 
             box = layout.box()

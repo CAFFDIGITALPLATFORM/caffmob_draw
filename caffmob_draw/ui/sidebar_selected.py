@@ -74,6 +74,8 @@ def _draw_mode(layout, context):
 def draw(layout, context):
     _draw_mode(layout, context)
     object_properties.draw_selected(layout, context)
+    from ..selection import medidas as medidas_mod
+    medidas_mod.draw(layout, context)          # medidas editáveis do componente (largura, altura e profundidade)
     if context.active_object is not None:
         from ..legacy import gate
         _draw_standard(layout, context)

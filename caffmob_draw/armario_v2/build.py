@@ -88,10 +88,12 @@ CAIXA_INTERNA_RECUO = 20.0    # recuo da gaveta oculta atras do gavetao/porta (d
 
 ACABAMENTOS = {
     'MADEIRADO': (0.72, 0.53, 0.34, 1.0),
-    'BRANCO': (0.92, 0.92, 0.90, 1.0),
+    # O branco é o acabamento padrão dos armários (RF-17) e é o mesmo tom da textura: MDF branco quente.
+    'BRANCO': (238 / 255.0, 238 / 255.0, 235 / 255.0, 1.0),
     'CINZA': (0.52, 0.54, 0.56, 1.0),
     'PRETO': (0.05, 0.05, 0.06, 1.0),
 }
+ACABAMENTO_PADRAO = 'BRANCO'
 
 
 def _peca(papel, nome, box, espessura, *, veio='NONE', fitas=SEM_FITA, material='CHAPA',
@@ -433,15 +435,20 @@ def _material(nome, cor, roughness=0.45, metallic=0.0, textura=False):
     material.diffuse_color = cor
     if textura:
         from . import textura_padrao
-        textura_padrao.aplicar(material)      # 024: a chapa nasce com a textura padrão, não com cor chapada
+        # 024: a chapa nasce com a textura do acabamento (branco é o padrão), não com cor chapada.
+        textura_padrao.aplicar(material, textura)
     return material
 
 
 def materiais(acabamento):
     """{'CHAPA', 'VIDRO', 'ALUMINIO'} do acabamento escolhido (RF-17); só a chapa leva a textura (024, RN-01)."""
-    cor = ACABAMENTOS.get(acabamento, ACABAMENTOS['MADEIRADO'])
+    acabamento = str(acabamento or ACABAMENTO_PADRAO).upper()
+    cor = ACABAMENTOS.get(acabamento, ACABAMENTOS[ACABAMENTO_PADRAO])
+    from . import textura_padrao
+    # O branco é o padrão dos armários e tem textura própria; o bege claro é o outro tom com textura.
+    tom = acabamento if acabamento in textura_padrao.tons() else ''
     return {
-        'CHAPA': _material(f"Armário v2 {acabamento.lower()}", cor, textura=True),
+        'CHAPA': _material(f"Armário v2 {acabamento.lower()}", cor, textura=tom),
         'VIDRO': _material("Armário v2 vidro", (0.82, 0.88, 0.90, 0.25), roughness=0.05),
         'ALUMINIO': _material("Armário v2 alumínio", (0.72, 0.73, 0.75, 1.0), roughness=0.3, metallic=1.0),
     }
@@ -755,6 +762,83 @@ def _ajuste_da_peca(root, objeto):
     return None
 
 
+AJUSTE_LIMITE_M = 5.0          # peça dentro de um armário não anda 5 m: acima disso o ajuste é milímetro antigo
+
+
+def _ajuste_em_metros(valor):
+    """Deslocamento do ajuste em metros, tolerando arquivo gravado em milímetros (BUG-20261204-AJST).
+
+    O arraste da prévia chega em mm e o campo do ajuste é distância (metros). Arquivos editados antes da correção
+    guardaram 21,4 e 234,6 onde se liam 21,4 m e 234,6 m — a prateleira ia para 157 m de altura e a caixa de seleção
+    do componente virava um retângulo de 18 m por 157 m. Valor absurdo é lido como milímetro, e o Gerar conserta.
+    """
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError):
+        return 0.0
+    return numero * 0.001 if abs(numero) > AJUSTE_LIMITE_M else numero
+
+
+def _fora_do_armario(loc, spec, folga=1.0):
+    """Peça a mais de `folga` metro da caixa do armário: o ajuste é inválido (unidade trocada) e não se aplica."""
+    return (abs(loc.x) > spec.largura / 1000.0 + folga
+            or abs(loc.y) > spec.profundidade / 1000.0 + folga
+            or loc.z < -folga
+            or loc.z > spec.altura / 1000.0 + folga)
+
+
+PAPEIS_DA_CAIXA = ('LATERAL', 'BASE_INF', 'BASE_SUP', 'FUNDO', 'RODAPE', 'PES', 'RODIZIO',
+                   'CONTRA_FRENTE', 'PECA_TRAS', 'TRAVESSA', 'TAMPONAMENTO')
+
+
+def _deslocamento_da_copia(objeto, spec, folga_mm=20.0):
+    """Deslocamento em X que deixa a cópia ao lado da peça, sem encostar e dentro do vão; `None` quando não cabe.
+
+    BUG-20261204-CHOC: a duplicata nascia com 20 mm fixos em X — em cima da original, no caso da prateleira de
+    largura inteira. Agora anda a própria largura mais a folga, e sem lugar ao lado ela não é criada.
+    """
+    from mathutils import Vector  # type: ignore
+    cantos = [objeto.location + Vector(canto) for canto in objeto.bound_box]     # metros, referencial do armário
+    esquerda, direita = min(c.x for c in cantos), max(c.x for c in cantos)
+    passo = (direita - esquerda) + float(folga_mm) * MM
+    meia = spec_mod.largura_interna(spec) / 2000.0
+    if direita + passo <= meia + 1e-6:
+        return passo
+    if esquerda - passo >= -meia - 1e-6:
+        return -passo
+    return None
+
+
+def _clamp_no_interior(objeto, spec):
+    """Devolve para o vão interno a peça que o ajuste empurrou para fora; devolve (dx, dz) aplicados.
+
+    BUG-20261204-AJST: a prateleira arrastada 21,4 mm em X vazava para fora da lateral. As chapas da caixa, o rodapé
+    e as travessas ocupam a largura inteira de propósito e ficam de fora do recorte.
+    """
+    from mathutils import Vector  # type: ignore
+    parte = getattr(objeto, 'btm_armario_parte', None)
+    if parte is not None and (parte.papel or '') in PAPEIS_DA_CAIXA:
+        return 0.0, 0.0
+    cantos = [objeto.location + Vector(canto) for canto in objeto.bound_box]
+    meia = spec_mod.largura_interna(spec) / 2000.0
+    altura = spec_mod.altura_interna(spec) / 1000.0
+    xmin, xmax = min(c.x for c in cantos), max(c.x for c in cantos)
+    zmin, zmax = min(c.z for c in cantos), max(c.z for c in cantos)
+    dx = dz = 0.0
+    if xmax > meia:
+        dx -= xmax - meia
+    elif xmin < -meia:
+        dx += -meia - xmin
+    if zmax > altura:
+        dz -= zmax - altura
+    elif zmin < 0.0:
+        dz += -zmin
+    if dx or dz:
+        objeto.location.x += dx
+        objeto.location.z += dz
+    return dx, dz
+
+
 def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     """Refaz as chapas do armário a partir do spec e devolve [objetos] na cena."""
     import bpy  # type: ignore
@@ -806,12 +890,19 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                 bpy.data.objects.remove(objeto, do_unlink=True)
                 continue
             if ajuste is not None:
+                cofre = (objeto.location.copy(), float(objeto.scale.x))
                 if ajuste.espelho_x:                 # reflexo em torno de x = 0, não do pivô do objeto
                     objeto.location.x = -objeto.location.x
                     objeto.scale.x = -1.0
-                objeto.location.x += ajuste.dx
-                objeto.location.y += ajuste.dy
-                objeto.location.z += ajuste.dz
+                objeto.location.x += _ajuste_em_metros(ajuste.dx)
+                objeto.location.y += _ajuste_em_metros(ajuste.dy)
+                objeto.location.z += _ajuste_em_metros(ajuste.dz)
+                if _fora_do_armario(objeto.location, spec):
+                    # Rede de segurança (BUG-20261204-AJST): ajuste que joga a peça para fora do armário é
+                    # descartado em vez de deixar a peça a 157 m e a caixa de seleção gigante.
+                    objeto.location, objeto.scale.x = cofre
+                else:
+                    _clamp_no_interior(objeto, spec)      # ajuste pequeno também não vaza pela lateral
             objetos.append(objeto)
     # Feature 026: duplicata manual de uma peça. O ajuste guarda o uid/nome de origem; o Gerar recria a peça e
     # acrescenta uma cópia deslocada, em vez de perder a duplicata na próxima geração.
@@ -830,7 +921,11 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             copia.parent = root
             copia.matrix_parent_inverse = Matrix.Identity(4)
             copia.name = origem.name + " (cópia)"
-            copia.location.x += 0.02
+            deslocamento = _deslocamento_da_copia(origem, spec)
+            if deslocamento is None:
+                bpy.data.objects.remove(copia, do_unlink=True)     # BUG-20261204-CHOC: sem lugar, sem gêmea em cima
+                continue
+            copia.location.x += deslocamento
             objetos.append(copia)
         armario.gerado = True
     # Vista de conferencia (spec 8.2): montado ou raio-X, aplicada nas pecas recem-geradas.

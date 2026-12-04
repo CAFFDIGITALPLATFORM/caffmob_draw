@@ -31,7 +31,7 @@ from importlib import import_module
 
 # Cascata de registro, na ordem de `register()`; desregistro na ordem inversa.
 _MODULES = ('props', 'exibicao', 'anim', 'ops', 'ops_drawer_convert', 'ops_placement', 'panel', 'menu', 'hud',
-            'ponte', 'wizard', 'window', 'ops_window', 'panel_window')
+            'ponte', 'wizard', 'window', 'ops_window', 'panel_window', 'galeria', 'galeria_v2')
 
 
 def _modules():

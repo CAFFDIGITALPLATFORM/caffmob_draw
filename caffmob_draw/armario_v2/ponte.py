@@ -287,14 +287,26 @@ def raiz_do_modulo(modulo):
 
 
 def _marcar_modulo(modulo):
-    """Oculta o módulo e marca o corte; devolve os nomes que já não estavam marcados."""
+    """Oculta o módulo inteiro e marca o corte; devolve os nomes que já não estavam marcados.
+
+    BUG-20261204-CTRL: antes só as **malhas** eram ocultadas e os vazios auxiliares da construção antiga
+    (`<módulo>_Controller`, `<módulo>_Door_Flip`) continuavam visíveis e clicáveis na viewport — o clique pegava um
+    objeto sem dono, o painel não sabia o que fazer com ele e o vazio ficava perdido no meio da cena. Agora a
+    conversão oculta **todos** os descendentes, de qualquer tipo, e o Recriar devolve todos.
+    """
     marcados = []
-    alvos = [modulo] + [obj for obj in modulo.children_recursive if obj.type == 'MESH']
-    for obj in alvos:
-        if not getattr(obj, 'btm_cut_exclude', False):
-            obj.btm_cut_exclude = True
-            marcados.append(obj.name)
+    for obj in [modulo] + list(modulo.children_recursive):
+        if obj is modulo or obj.type == 'MESH':
+            if not getattr(obj, 'btm_cut_exclude', False):
+                obj.btm_cut_exclude = True
+                marcados.append(obj.name)
+        elif obj.name not in marcados:
+            marcados.append(obj.name)          # entra na lista para o Recriar devolver o vazio também
         obj.hide_viewport = True
+        try:
+            obj.hide_set(True)                 # o olho: `hide_viewport` sozinho deixa o vazio clicável na viewport
+        except RuntimeError:                   # objeto fora do view layer: só resta a flag do dado
+            pass
     return marcados
 
 
@@ -315,6 +327,13 @@ def gerar_do_modulo(context, modulo):
     armario = raiz.btm_armario
     armario.origem = modulo.name
     _gravar_spec(armario, spec)
+    # BUG-20261204-CHOC: módulo antigo com duas prateleiras quase na mesma altura (15 mm de diferença) gerava duas
+    # peças encostadas no armário novo. A peça de menor prioridade sai, com aviso: melhor uma prateleira do que duas
+    # sobrepostas que ninguém consegue separar depois.
+    divisoes, encostadas = vaos_mod.depurar(divisoes)
+    if encostadas:
+        avisos.append(tr("{} peça(s) do módulo encostadas foram descartadas: o armário nasceria com peças "
+                         "sobrepostas").format(len(encostadas)))
     ops.gravar_divisoes(armario, divisoes)
     gavetas, total_gavetas = gavetas_do_modulo(modulo, spec)
     ops.gravar_gavetas(armario, gavetas)
@@ -349,6 +368,10 @@ def recriar_do_modulo(context, raiz):
         if obj is not None:
             obj.btm_cut_exclude = False
             obj.hide_viewport = False
+            try:
+                obj.hide_set(False)            # BUG-20261204-CTRL: o vazio auxiliar volta a aparecer e a ser clicável
+            except RuntimeError:
+                pass
     modulo.hide_viewport = False
     build.limpar(raiz)
     bpy.data.objects.remove(raiz, do_unlink=True)

@@ -121,6 +121,10 @@ class BTM_PT_ArmarioV2WindowHeader(bpy.types.Panel):
         rotulo_ativo = dict((c, r) for c, r, _i in ABAS).get(ativa, ativa)
         topo.label(text=tr("Aba: {}").format(tr(rotulo_ativo)), icon="INFO")
 
+        # Confirmação aqui em cima também: o rodapé fica no fim de uma barra lateral comprida e o usuário tinha de
+        # rolar para achar o OK.
+        _confirmar(layout, context, raiz, compacto=True)
+
         # Barra "Selecionado: …" (uma peça ou o conjunto).
         itens = _selecionados()
         rotulo = selecao.rotulo_conjunto(itens)
@@ -427,6 +431,63 @@ class BTM_PT_ArmarioV2WindowFundos(_AbaPainel, bpy.types.Panel):
         layout.prop(armario, "fundo_recuo", text="Recuo (mm)")
 
 
+# Galeria nativa ----------------------------------------------------------------------------------------------------
+
+class BTM_PT_ArmarioV2WindowGaleria(bpy.types.Panel):
+    """Galeria de modelos dentro da janela: insere já no motor novo, sem passar pela biblioteca herdada."""
+    bl_idname = "BTM_PT_ArmarioV2WindowGaleria"
+    bl_label = "▦ Galeria de Módulos"
+    bl_space_type = 'IMAGE_EDITOR'
+    bl_region_type = 'UI'
+    bl_category = CATEGORIA
+    bl_parent_id = "BTM_PT_ArmarioV2WindowHeader"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        layout = self.layout
+        from . import galeria_v2
+        linha = galeria_v2.linha_da_cena(context)
+        if hasattr(context.scene, 'btm_galeria_linha'):
+            layout.prop(context.scene, "btm_galeria_linha", text="Linha")
+        grupos = galeria_v2.catalogo(context, linha)
+        if not grupos:
+            layout.label(text="Catálogo de modelos indisponível", icon='ERROR')
+            return
+        rotulos = dict((chave, rotulo) for chave, rotulo, _icone in galeria_v2.GRUPOS)
+        icones = dict((chave, icone) for chave, _rotulo, icone in galeria_v2.GRUPOS)
+        for tipo, itens in grupos.items():
+            layout.label(text=rotulos.get(tipo, tipo), icon=icones.get(tipo, 'CUBE'))
+            grade = layout.grid_flow(columns=2, even_columns=True, align=True)
+            for dados in itens:
+                op = grade.operator("caffmob.armario_v2_galeria_inserir",
+                                    text=f"{dados['label']} · {dados['largura']:.0f}")
+                op.modelo = dados['id']
+                op.linha = linha
+        layout.label(text="Entra no cursor 3D, com a caixa e as frentes do modelo", icon='INFO')
+
+
+# Medidas do componente --------------------------------------------------------------------------------------------
+
+class BTM_PT_ArmarioV2WindowMedidas(bpy.types.Panel):
+    """Medidas do componente ativo (largura, altura e profundidade) também aqui na janela do construtor."""
+    bl_idname = "BTM_PT_ArmarioV2WindowMedidas"
+    bl_label = "▭ Medidas do Componente"
+    bl_space_type = 'IMAGE_EDITOR'
+    bl_region_type = 'UI'
+    bl_category = CATEGORIA
+    bl_parent_id = "BTM_PT_ArmarioV2WindowHeader"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    @classmethod
+    def poll(cls, context):
+        from ..selection import medidas
+        return medidas.alvo(context) is not None
+
+    def draw(self, context):
+        from ..selection import medidas
+        medidas.draw(self.layout, context)
+
+
 # Lista de peças / plano de corte ----------------------------------------------------------------------------------
 
 class BTM_PT_ArmarioV2WindowPecas(bpy.types.Panel):
@@ -461,6 +522,54 @@ class BTM_PT_ArmarioV2WindowPecas(bpy.types.Panel):
                         icon="MOD_ARRAY").acao = 'PLANO_CORTE'
 
 
+# Confirmação ------------------------------------------------------------------------------------------------------
+
+def _confirmar(layout, context, raiz, compacto=False):
+    """OK / Aplicar / Cancelar do mockup, em dois lugares do painel.
+
+    O rodapé fica no fim da barra lateral e o usuário tinha de rolar até ele; o topo repete os três comandos numa
+    linha só (`compacto=True`), para confirmar sem rolar. O OK e o Aplicar continuam bloqueados por erro GEO.
+    """
+    bloqueado = bool(_erros(raiz))
+    s = win_mod.sessao()
+    suja = s is not None and s.suja
+
+    if compacto:
+        caixa = layout.box()
+        linha = caixa.row(align=True)
+        linha.scale_y = 1.25
+        linha.enabled = not bloqueado
+        linha.operator("caffmob.armario_v2_window_ok", text="OK", icon="CHECKMARK")
+        linha.operator("caffmob.armario_v2_window_aplicar", text="Aplicar", icon="FILE_TICK")
+        linha = caixa.row(align=True)
+        if suja:
+            linha.alert = True
+        linha.operator("caffmob.armario_v2_window_cancelar", text="Cancelar", icon="CANCEL")
+        if bloqueado:
+            caixa.label(text="Corrija os erros GEO antes de confirmar", icon="ERROR")
+        return
+
+    col = layout.column(align=True)
+    col.scale_y = 1.3
+
+    row = col.row()
+    row.enabled = not bloqueado
+    row.operator("caffmob.armario_v2_window_aplicar", text="Aplicar", icon="FILE_TICK")
+
+    row = col.row()
+    row.scale_y = 1.3
+    row.enabled = not bloqueado
+    row.operator("caffmob.armario_v2_window_ok", text="OK", icon="CHECKMARK")
+
+    row = col.row()
+    if suja:
+        row.alert = True
+    row.operator("caffmob.armario_v2_window_cancelar", text="Cancelar", icon="CANCEL")
+
+    if bloqueado:
+        layout.label(text="Corrija os erros GEO antes de confirmar", icon="ERROR")
+
+
 # Rodapé -----------------------------------------------------------------------------------------------------------
 
 class BTM_PT_ArmarioV2WindowFooter(bpy.types.Panel):
@@ -478,36 +587,14 @@ class BTM_PT_ArmarioV2WindowFooter(bpy.types.Panel):
         if raiz is None:
             return
 
-        s = win_mod.sessao()
-        suja = s is not None and s.suja
-        bloqueado = bool(_erros(raiz))
         ajustes = len(raiz.btm_armario.ajustes)
-
         if ajustes:
             linha = layout.row(align=True)
             linha.label(text=tr("Ajustes manuais: {}").format(ajustes), icon="MOD_MIRROR")
             linha.operator("caffmob.armario_v2_window_limpar_ajustes", text="Limpar Ajustes",
                            icon="TRASH")
 
-        col = layout.column(align=True)
-        col.scale_y = 1.3
-
-        row = col.row()
-        row.enabled = not bloqueado
-        row.operator("caffmob.armario_v2_window_aplicar", text="Aplicar", icon="FILE_TICK")
-
-        row = col.row()
-        row.scale_y = 1.3
-        row.enabled = not bloqueado
-        row.operator("caffmob.armario_v2_window_ok", text="OK", icon="CHECKMARK")
-
-        row = col.row()
-        if suja:
-            row.alert = True
-        row.operator("caffmob.armario_v2_window_cancelar", text="Cancelar", icon="CANCEL")
-
-        if bloqueado:
-            layout.label(text="Corrija os erros GEO antes de confirmar", icon="ERROR")
+        _confirmar(layout, context, raiz)
 
 
 classes = (
@@ -520,6 +607,8 @@ classes = (
     BTM_PT_ArmarioV2WindowPortas,
     BTM_PT_ArmarioV2WindowDeslizantes,
     BTM_PT_ArmarioV2WindowFundos,
+    BTM_PT_ArmarioV2WindowGaleria,
+    BTM_PT_ArmarioV2WindowMedidas,
     BTM_PT_ArmarioV2WindowPecas,
     BTM_PT_ArmarioV2WindowFooter,
 )

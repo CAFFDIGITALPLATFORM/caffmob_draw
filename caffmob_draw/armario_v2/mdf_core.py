@@ -10,6 +10,9 @@ suficiente para o Solid mostrar material em vez de uma cor chapada, sem chamar a
 TAMANHO = 512
 SEMENTE = 20261125
 BASE = (222, 205, 183)          # bege claro do MDF, em RGB
+# Branco do acabamento padrão dos armários (RF-17): o mesmo branco quente que a textura leva ao material da chapa.
+BASE_BRANCO = (238, 238, 235)
+CORES = {'CLARO': BASE, 'BRANCO': BASE_BRANCO}
 VARIACAO = 7                    # ±7 níveis por pixel: grão fino
 FIBRA = 6                       # escurecimento da linha de fibra
 PASSO_FIBRA = 37
@@ -29,10 +32,14 @@ def _canal(valor):
     return 0 if valor < 0 else (255 if valor > 255 else valor)
 
 
-def gerar(tamanho=TAMANHO, semente=SEMENTE):
-    """Bytes RGBA (`tamanho × tamanho × 4`) da textura padrão; mesma semente, mesmos bytes."""
+def gerar(tamanho=TAMANHO, semente=SEMENTE, base=BASE):
+    """Bytes RGBA (`tamanho × tamanho × 4`) da textura padrão; mesma semente, mesmos bytes.
+
+    `base` escolhe o tom do MDF: o bege claro de sempre ou o branco do acabamento padrão (`CORES`).
+    """
     if tamanho <= 0:
         raise ValueError("O tamanho da textura precisa ser maior que zero")
+    base = tuple(base)
     estado = semente & _MASK
     dados = bytearray(tamanho * tamanho * 4)
     for y in range(tamanho):
@@ -42,8 +49,8 @@ def gerar(tamanho=TAMANHO, semente=SEMENTE):
             estado, ruido = _proximo(estado)
             tom = (ruido % (2 * VARIACAO + 1)) - VARIACAO + fibra
             indice = linha + x * 4
-            dados[indice] = _canal(BASE[0] + tom)
-            dados[indice + 1] = _canal(BASE[1] + tom)
-            dados[indice + 2] = _canal(BASE[2] + tom)
+            dados[indice] = _canal(base[0] + tom)
+            dados[indice + 1] = _canal(base[1] + tom)
+            dados[indice + 2] = _canal(base[2] + tom)
             dados[indice + 3] = 255
     return bytes(dados)

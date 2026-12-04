@@ -775,14 +775,24 @@ class BTM_OT_ArmarioV2WindowDuplicar(_WindowOperator, bpy.types.Operator):
         if not alvos:
             self.report({'WARNING'}, "Nenhuma peça selecionada")
             return {'CANCELLED'}
+        feitas, recusadas = 0, []
         for obj in alvos:
+            deslocamento = win_mod.deslocamento_da_copia(root, obj)
+            if deslocamento is None:
+                recusadas.append(obj.name)          # BUG-20261204-CHOC: sem lugar ao lado, não duplica sobre a peça
+                continue
             copia = obj.copy()
             copia.data = obj.data.copy()
             obj.users_collection[0].objects.link(copia)
             copia.parent = root
             copia.name = obj.name + " (cópia)"
-            copia.location.x += 0.02
+            copia.location.x += deslocamento
             win_mod.registrar_duplicata(root, obj)
+            feitas += 1
+        if recusadas:
+            self.report({'WARNING'}, "Sem lugar para duplicar: {}".format(", ".join(recusadas[:4])))
+        if not feitas:
+            return {'CANCELLED'}
         s.suja = True
         bpy.ops.ed.undo_push(message="Armário: duplicar peça")
         _janela, area, _region = win_mod._area_da_sessao()
