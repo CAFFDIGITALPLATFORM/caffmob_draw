@@ -628,7 +628,7 @@ class BTM_OT_ArmarioV2CriarBlocoGavetas(_InserirOperator, bpy.types.Operator):
                     f"{altura_bloco:g}", f"{altura_vao:g}"))
             lista = gavetas_do_armario(armario)
             novas = gavetas_mod.bloco(altura_bloco, armario.bloco_quantidade,
-                                      modelo=armario.bloco_modelo, vao=vao)
+                                      modelo=armario.bloco_modelo, vao=vao, layout=armario.layout_frentes)
             base = len([item for item in lista if item.vao == vao])
             novas = [replace(item, indice=item.indice + base) for item in novas]
             return lista + novas

@@ -61,9 +61,36 @@ def alturas(altura_bloco, quantidade):
     return [livre / quantidade] * quantidade
 
 
-def bloco(altura_bloco, quantidade, modelo=None, modelos=None, vao='', uid=None):
+# Layouts de frente (spec 3.1): pesos relativos de cada gaveta, de cima para baixo. O bloco reparte a altura
+# livre (vao menos as folgas) na proporcao dos pesos; IGUAIS e o comportamento antigo, peso 1 para todas.
+LAYOUTS = {
+    'IGUAIS': None,
+    'GAVETAO_2': (1.0, 1.0),
+    'GAVETA_2_GAVETOES': (0.18, 0.41, 0.41),
+    '2_GAVETAS_1_GAVETAO': (0.16, 0.16, 0.68),
+    'GAVETAS_4': (1.0, 1.0, 1.0, 1.0),
+    'GAVETAS_5': (1.0, 1.0, 1.0, 1.0, 1.0),
+}
+
+
+def alturas_layout(altura_bloco, quantidade, layout='IGUAIS'):
+    """Alturas por layout: os pesos do preset repartem a altura livre; preset que nao casa com a quantidade
+    cai nas gavetas iguais (spec 3.1)."""
+    quantidade = int(quantidade)
+    pesos = LAYOUTS.get(str(layout or 'IGUAIS').upper())
+    if pesos is None or len(pesos) != quantidade:
+        return alturas(altura_bloco, quantidade)
+    livre = float(altura_bloco) - (quantidade + 1) * FOLGA
+    if livre <= 0.0:
+        raise ValueError(f"Bloco de {float(altura_bloco):g} mm nao comporta {quantidade} gavetas")
+    total = sum(pesos)
+    return [livre * peso / total for peso in pesos]
+
+
+def bloco(altura_bloco, quantidade, modelo=None, modelos=None, vao='', uid=None,
+          layout='IGUAIS'):
     """Gavetas do bloco: `modelo` único vale para todas; `modelos` dá um por gaveta (RN-07, RF-09)."""
-    alturas_ = alturas(altura_bloco, quantidade)
+    alturas_ = alturas_layout(altura_bloco, quantidade, layout)
     if modelos is not None:
         modelos = list(modelos)
         if len(modelos) != len(alturas_):

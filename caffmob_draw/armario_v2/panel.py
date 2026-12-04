@@ -252,6 +252,16 @@ def _estrutura(layout, context, raiz):
     caixa.prop(armario, 'corredica_comprimento', text=tr("Comprimento nominal (0 = automático)"))
 
     caixa = layout.box()
+    caixa.label(text=tr("Frentes (layout e folgas)"), icon='MOD_LENGTH')
+    caixa.prop(armario, 'layout_frentes')
+    caixa.prop(armario, 'frente_montagem')
+    grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
+    grade.prop(armario, 'folga_superior')
+    grade.prop(armario, 'folga_inferior')
+    grade.prop(armario, 'folga_frentes')
+    grade.prop(armario, 'recuo_lateral_frente')
+
+    caixa = layout.box()
     caixa.label(text=tr("Espessuras do armário"), icon='MOD_SOLIDIFY')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
     for campo in spec_mod.THICKNESS_FIELDS:

@@ -34,6 +34,9 @@ THICKNESSES = (6, 15, 18, 25)
 # do armário. `EM_PE` deixa os 90 mm na vertical e a espessura na profundidade; `DEITADA` troca os dois eixos (D-22).
 ALTURA_TRAVESSA = 90.0
 
+# Montagem da frente (spec 3.2): sobreposta cobre a borda das laterais; embutida fica no vao.
+SOBREPOSTA, EMBUTIDA = 'SOBREPOSTA', 'EMBUTIDA'
+
 # As nove espessuras do armário (§2). O contrato de chapas grava oito: a `espessura_folha` é ferragem da deslizante.
 THICKNESS_FIELDS = (
     'espessura_lateral',
@@ -109,6 +112,14 @@ class Spec:
     # Corrediça das gavetas (spec §4.1): o modelo define a folga lateral da caixa e o comprimento nominal.
     corredica: str = 'TELESCOPICA'
     corredica_comprimento: float = 0.0        # 0 = automático (maior nominal que cabe na profundidade)
+
+    # Frentes (spec 3.1 e 3.2): layout do bloco, montagem e folgas configuraveis, em milimetros.
+    layout_frentes: str = 'IGUAIS'
+    frente_montagem: str = SOBREPOSTA
+    folga_superior: float = 2.0
+    folga_inferior: float = 2.0
+    folga_frentes: float = 3.0
+    recuo_lateral_frente: float = 1.5
     bloquear_chapa: bool = True
 
     # Presença das chapas da caixa (RN-01, D-18): Montar Caixa liga as quatro, o usuário alterna peça por peça.

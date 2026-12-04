@@ -19,6 +19,14 @@ import bpy  # type: ignore
 from .exibicao import EXIBICAO_ITEMS
 
 # Itens do enum de corrediça (spec §4.1); os dados de cada modelo ficam em corredica.MODELOS, lidos pelo build.
+# Layouts de frente e montagem (spec 3.1 e 3.2).
+LAYOUT_FRENTES_ITEMS = [('IGUAIS', "Gavetas iguais", ""), ('GAVETAO_2', "2 gavetões", ""),
+                        ('GAVETA_2_GAVETOES', "1 gaveta + 2 gavetões", ""),
+                        ('2_GAVETAS_1_GAVETAO', "2 gavetas + 1 gavetão", ""),
+                        ('GAVETAS_4', "4 gavetas iguais", ""),
+                        ('GAVETAS_5', "5 gavetas iguais", "")]
+FRENTE_MONTAGEM_ITEMS = [('SOBREPOSTA', "Sobreposta (externa)", ""),
+                         ('EMBUTIDA', "Embutida (interna)", "")]
 CORREDICA_ITEMS = [("TELESCOPICA", "Telescópica 45 mm", ""),
                    ("OCULTA", "Oculta (sob a gaveta)", ""),
                    ("SLIM", "Lateral metálica slim", "")]
@@ -220,6 +228,17 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                       default='TELESCOPICA')
     corredica_comprimento: bpy.props.FloatProperty(name="Comprimento da corrediça (mm)", default=0.0,  # type: ignore
                                                    min=0.0, max=600.0)
+
+    # Frentes (spec 3.1 e 3.2): layout do bloco, montagem e folgas configuraveis.
+    layout_frentes: bpy.props.EnumProperty(name="Layout das frentes", items=LAYOUT_FRENTES_ITEMS,  # type: ignore
+                                           default="IGUAIS")
+    frente_montagem: bpy.props.EnumProperty(name="Montagem da frente", items=FRENTE_MONTAGEM_ITEMS,  # type: ignore
+                                            default="SOBREPOSTA")
+    folga_superior: bpy.props.FloatProperty(name="Folga superior (mm)", default=2.0, min=0.0, max=20.0)  # type: ignore
+    folga_inferior: bpy.props.FloatProperty(name="Folga inferior (mm)", default=2.0, min=0.0, max=20.0)  # type: ignore
+    folga_frentes: bpy.props.FloatProperty(name="Folga entre frentes (mm)", default=3.0, min=0.0, max=40.0)  # type: ignore
+    recuo_lateral_frente: bpy.props.FloatProperty(name="Recuo lateral da frente (mm)", default=1.5,  # type: ignore
+                                                  min=0.0, max=20.0)
 
     # Presença das travessas (RF-05, D-22): desligadas como as chapas da caixa (RN-01).
     contra_frente_ativa: bpy.props.BoolProperty(default=False)  # type: ignore

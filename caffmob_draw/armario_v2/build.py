@@ -201,8 +201,14 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                   y_frente + recuo['INTERNO'], y_tras, pz, pz + t_interno),
                            t_interno, veio='HORIZONTAL', fitas=FITA_FRENTE))
 
-    # Frentes e caixa das gavetas: empilhadas no vão com a folga de 3 mm nas pontas e entre elas (RN-07, RN-09).
-    topo = altura - sup
+    # Frentes e caixa das gavetas (spec 3.2): folgas superior, inferior e entre frentes configuraveis; a montagem
+    # decide a largura — sobreposta cobre as laterais, embutida fica no vao com recuo perimetral.
+    folga_sup = float(getattr(spec, 'folga_superior', gavetas_mod.FOLGA))
+    folga_inf = float(getattr(spec, 'folga_inferior', gavetas_mod.FOLGA))
+    folga_entre = float(getattr(spec, 'folga_frentes', gavetas_mod.FOLGA))
+    recuo_lat = float(getattr(spec, 'recuo_lateral_frente', 0.0))
+    sobreposta = str(getattr(spec, 'frente_montagem', '')).upper() == 'SOBREPOSTA'
+    topo = altura - sup - folga_sup
     preenchido = {}
     for gaveta in lista_gavetas:
         regiao = regioes.get(gaveta.vao)
@@ -210,12 +216,16 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             continue
         reg_x, reg_z, reg_largura, _reg_altura = regiao
         base = preenchido.get(gaveta.vao, 0.0)
-        pz = z_interno0 + reg_z + gavetas_mod.FOLGA + base
-        preenchido[gaveta.vao] = base + gaveta.altura + gavetas_mod.FOLGA
+        pz = z_interno0 + reg_z + folga_inf + base
+        preenchido[gaveta.vao] = base + gaveta.altura + folga_entre
         t_frente = spec.espessura_porta
-        px0 = x_interno0 + reg_x
+        px0 = x_interno0 + reg_x                  # vao: e dele que sai a caixa da gaveta
+        if sobreposta:
+            x_frente, largura_frente = x0 + recuo_lat, (x1 - x0) - 2.0 * recuo_lat
+        else:
+            x_frente, largura_frente = px0 + recuo_lat, reg_largura - 2.0 * recuo_lat
         itens.append(_peca('FRENTE_GAVETA', f"Frente da gaveta {gaveta.indice + 1}",
-                           _caixa(px0, px0 + reg_largura, y_frente - t_frente + recuo_gaveta,
+                           _caixa(x_frente, x_frente + largura_frente, y_frente - t_frente + recuo_gaveta,
                                   y_frente + recuo_gaveta, pz, min(pz + gaveta.altura, topo)),
                            t_frente, veio='HORIZONTAL', fitas=FITA_FRENTE, movel=True,
                            curso=profundidade * 0.72, eixo='Y'))
