@@ -359,6 +359,10 @@ def gerar_armario(root, context):
     if problemas:
         return False, tuple(problemas)
     armario = root.btm_armario
+    # Misto lado a lado: o `misto_lado` do painel espelha a divisória e troca as colunas (o spec
+    # manda, a estrutura gravada segue) — sem isso, trocar o lado no painel não moveria nada no Gerar.
+    from . import galeria_v2 as galeria_mod
+    galeria_mod.sincronizar_lado_misto(root, spec)
     divisoes = divisoes_do_armario(armario)
     lista_gavetas = gavetas_do_armario(armario)
     lista_internos = internos_do_armario(armario)

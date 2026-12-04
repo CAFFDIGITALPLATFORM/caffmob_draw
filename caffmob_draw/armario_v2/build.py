@@ -316,15 +316,18 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     # Pacote E): o CR tira o vão cego (com painel fixo) e o oblíquo tira o chanfro.
     x_porta0, x_porta1, painel_cego = cantos_mod.faixa_frente(spec, quadro)
     if misto and lista_gavetas:
-        # Misto lado a lado: as portas ocupam só a coluna da esquerda. O vão das gavetas é o `.b` da
-        # divisória; a coluna das portas é a célula irmã, que herda o caminho do pai.
+        # Misto lado a lado: as portas ocupam só a coluna das portas. O vão das gavetas é o `.b` da
+        # divisória quando elas ficam à direita; quando ficam à esquerda, ele herda o caminho do pai
+        # e a coluna das portas é a célula irmã `.b`.
         vao_gavetas = str(getattr(lista_gavetas[0], 'vao', '') or '')
         if '.' in vao_gavetas:
             celula_portas = regioes.get(vao_gavetas.rsplit('.', 1)[0])
-            if celula_portas is not None:
-                x_porta0 = x_interno0 + celula_portas[0]
-                x_porta1 = x_porta0 + celula_portas[2]
-                painel_cego = None
+        else:
+            celula_portas = regioes.get(vao_gavetas + '.b')
+        if celula_portas is not None:
+            x_porta0 = x_interno0 + celula_portas[0]
+            x_porta1 = x_porta0 + celula_portas[2]
+            painel_cego = None
     comprimento_frente = x_porta1 - x_porta0
     if painel_cego is not None:
         itens.append(_peca('PORTA', "Porta cega (fixa)", painel_cego, spec.espessura_porta,

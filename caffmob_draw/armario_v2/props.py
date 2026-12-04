@@ -128,6 +128,12 @@ PORTA_SENTIDO_ITEMS = [
     ('FORA', "Para fora (ambiente)", ""),
     ('DENTRO', "Para dentro (armário)", ""),
 ]
+# Lado do misto lado a lado (Leonardo, 2026-12-04): a coluna de gavetas fica à direita (padrão) ou à
+# esquerda; as portas ficam na outra coluna. A escolha sobrevive ao Gerar (o spec manda, a estrutura segue).
+MISTO_LADO_ITEMS = [
+    ('DIREITA', "Gavetas à direita", "Portas na coluna da esquerda, gavetas na da direita"),
+    ('ESQUERDA', "Gavetas à esquerda", "Portas na coluna da direita, gavetas na da esquerda"),
+]
 SLIDING_MATERIAL_ITEMS = [
     ('MDF', "MDF", ""),
     ('VIDRO', "Vidro", ""),
@@ -367,6 +373,9 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     # Modulo misto lado a lado (Leonardo, 2026-12-04): portas e gavetas em colunas.
     misto_lado_a_lado: bpy.props.BoolProperty(name="Misto lado a lado (portas e gavetas em colunas)",
                                              default=False)  # type: ignore
+    # Lado do misto: a coluna de gavetas fica à direita (padrão) ou à esquerda.
+    misto_lado: bpy.props.EnumProperty(name="Lado das gavetas (misto)", items=MISTO_LADO_ITEMS,
+                                       default='DIREITA')  # type: ignore
     # Modulo misto empilhado (spec 3.1): portas abaixo do bloco de gavetas (basculante).
     porta_abaixo_das_gavetas: bpy.props.BoolProperty(name="Portas abaixo das gavetas", default=False)  # type: ignore
 

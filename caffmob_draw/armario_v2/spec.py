@@ -190,10 +190,13 @@ class Spec:
     # pede 18 mm para a peça avulsa 18×100×2100 — a espessura é parametrizada, não hardcodada.
     rodape_espessura: float = 15.0
 
-    # Módulo misto lado a lado (Leonardo, 2026-12-04): portas na coluna da esquerda, gavetas na da
-    # direita, em altura inteira. O `porta_abaixo_das_gavetas` abaixo é o outro misto, o empilhado
-    # (gavetas em cima, porta embaixo), hoje só no basculante de 3 gavetas.
+    # Módulo misto lado a lado (Leonardo, 2026-12-04): portas e gavetas em colunas, em altura inteira.
+    # O `porta_abaixo_das_gavetas` abaixo é o outro misto, o empilhado (gavetas em cima, porta embaixo),
+    # hoje só no basculante de 3 gavetas.
     misto_lado_a_lado: bool = False
+    # Lado do misto lado a lado: a coluna de gavetas fica à DIREITA (padrão) ou à ESQUERDA; as portas
+    # ficam na outra coluna. A escolha sobrevive ao Gerar (o spec manda, a estrutura segue).
+    misto_lado: str = 'DIREITA'
     # Modulo misto empilhado (spec 3.1): portas de abrir abaixo do bloco de gavetas.
     porta_abaixo_das_gavetas: bool = False
     vista: str = 'MONTADA'         # MONTADA ou RAIO_X (spec 8.2)
@@ -263,6 +266,8 @@ def validate(spec):
         problemas.append(tr("Porta de abrir e porta deslizante não podem estar ativas ao mesmo tempo"))
     if spec.porta_ativa and str(getattr(spec, 'porta_sentido', 'FORA')).upper() not in ('FORA', 'DENTRO'):
         problemas.append(tr("Sentido de abertura da porta desconhecido: {}").format(spec.porta_sentido))
+    if spec.misto_lado_a_lado and str(getattr(spec, 'misto_lado', 'DIREITA')).upper() not in ('DIREITA', 'ESQUERDA'):
+        problemas.append(tr("Lado do misto desconhecido: {}").format(spec.misto_lado))
     # Catálogo de ferragens v2 (031, RF03): corrediça fora da RN02 e dobradiça fora do catálogo.
     from . import corredica as corredica_mod
     from . import dobradica as dobradica_mod

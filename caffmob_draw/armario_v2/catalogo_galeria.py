@@ -44,7 +44,7 @@ ABAS = (
         ('aereo_1p_400', 'armario', 'ok', ""),
         ('aereo_1p_600', 'armario', 'ok', ""),
         ('aereo_2p', 'armario', 'ok', "2P 800 — já existia"),
-        ('aereo_misto_1p_4g_400', 'armario', 'ok', "Misto lado a lado: portas na coluna da esquerda, gavetas na da direita"),
+        ('aereo_misto_1p_4g_400', 'armario', 'ok', "Misto lado a lado: portas e gavetas em colunas, lado à escolha (gavetas à direita, padrão)"),
         ('aereo_misto_2p_4g_600', 'armario', 'ok', ""),
         ('aereo_misto_1p_2gav_300', 'armario', 'ok', ""),
         ('aereo_misto_2p_2gav_600', 'armario', 'ok', ""),

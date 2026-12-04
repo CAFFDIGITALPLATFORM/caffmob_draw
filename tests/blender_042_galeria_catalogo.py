@@ -225,6 +225,35 @@ def script():
         check("misto: uma divisória separa as colunas",
               len(divisorias) == 1, f"{len(divisorias)} divisórias")
 
+    # P2 — Misto: o lado é uma opção (Leonardo, 2026-12-04) — as duas opções existem, o padrão é
+    # gavetas à direita e a escolha sobrevive ao Gerar.
+    if misto is not None:
+        check("misto: o preset traz o lado padrão (gavetas à direita)",
+              galeria_v2.preset(ctx, galeria_v2.modelo_por_id('aereo_misto_1p_4g_400'))['misto_lado']
+              == 'DIREITA' and misto.btm_armario.misto_lado == 'DIREITA',
+              str(misto.btm_armario.misto_lado))
+        misto.btm_armario.misto_lado = 'ESQUERDA'
+        gerou, _avisos = ops.gerar_armario(misto, ctx)
+        check("misto: trocar o lado para gavetas à esquerda regenera",
+              gerou, str(_avisos))
+        (gx0, _gy0, gz0), (gx1, _gy1, gz1) = caixa(por_papel(misto, 'FRENTE_GAVETA')[0])
+        (dx0, _dy0, dz0), (dx1, _dy1, dz1) = caixa(por_papel(misto, 'PORTA')[0])
+        check("misto: com o lado trocado, as gavetas ficam à esquerda da porta",
+              gx1 < dx0, f"gaveta x1={gx1:.3f} porta x0={dx0:.3f}")
+        check("misto: com o lado trocado, porta e gavetas ocupam a altura inteira",
+              gz0 < dz1 and dz0 < gz1, f"gaveta z={gz0:.3f}..{gz1:.3f} porta z={dz0:.3f}..{dz1:.3f}")
+        divisorias = por_papel(misto, 'DIVISORIA')
+        check("misto: com o lado trocado, uma divisória separa as colunas",
+              len(divisorias) == 1, f"{len(divisorias)} divisórias")
+        if divisorias:
+            (vx0, _vy0, _vz0), (vx1, _vy1, _vz1) = caixa(divisorias[0])
+            check("misto: com o lado trocado, a divisória fica entre as gavetas e a porta",
+                  gx1 <= vx0 + 0.001 and vx1 <= dx0 + 0.001,
+                  f"gaveta x1={gx1:.3f} div={vx0:.3f}..{vx1:.3f} porta x0={dx0:.3f}")
+        check("misto: o lado escolhido fica gravado no armário",
+              misto.btm_armario.misto_lado == 'ESQUERDA',
+              str(misto.btm_armario.misto_lado))
+
     # P2 — Ilha dupla-face 4P: 2 portas na frente e 2 atrás, sem fundo.
     dupla, gerou, _avisos = galeria_v2.inserir(ctx, 'ilha_4p_dupla_face_800')
     portas_dupla = por_papel(dupla, 'PORTA') if dupla is not None else []

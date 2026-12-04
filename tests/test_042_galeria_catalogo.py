@@ -39,12 +39,16 @@ _instalar_bpy_falso()
 
 from caffmob_draw.armario_v2 import base as base_mod  # noqa: E402
 from caffmob_draw.armario_v2 import bom as bom_mod  # noqa: E402
+from caffmob_draw.armario_v2 import build as build_mod  # noqa: E402
 from caffmob_draw.armario_v2 import cantos as cantos_mod  # noqa: E402
 from caffmob_draw.armario_v2 import catalogo_galeria  # noqa: E402
+from caffmob_draw.armario_v2 import gavetas as gavetas_mod  # noqa: E402
+from caffmob_draw.armario_v2 import misto as misto_mod  # noqa: E402
 from caffmob_draw.armario_v2 import pecas_avulsas as pecas_mod  # noqa: E402
 from caffmob_draw.armario_v2 import portas as portas_mod  # noqa: E402
 from caffmob_draw.armario_v2 import puxadores as puxadores_mod  # noqa: E402
 from caffmob_draw.armario_v2 import spec as spec_mod  # noqa: E402
+from caffmob_draw.armario_v2 import vaos as vaos_mod  # noqa: E402
 from caffmob_draw.library_panel import models_core as mc  # noqa: E402
 
 
@@ -139,6 +143,86 @@ class CatalogoTest(unittest.TestCase):
         self.assertTrue(basculante.get('porta_abaixo'))
         self.assertEqual(basculante.get('bloco_fracao'), 0.55)
         self.assertNotIn('misto_lado_a_lado', basculante)
+
+
+class MistoLadoTest(unittest.TestCase):
+    """Lado do misto lado a lado (Leonardo, 2026-12-04): as duas opções existem e o usuário escolhe."""
+
+    def test_spec_traz_gavetas_a_direita_como_padrao_e_valida_o_lado(self):
+        self.assertEqual(spec_mod.Spec().misto_lado, 'DIREITA')
+        self.assertEqual(spec_mod.validate(_spec(misto_lado_a_lado=True, misto_lado='ESQUERDA')), [])
+        self.assertEqual(spec_mod.validate(_spec(misto_lado_a_lado=True, misto_lado='DIREITA')), [])
+        problemas = spec_mod.validate(_spec(misto_lado_a_lado=True, misto_lado='MEIO'))
+        self.assertTrue(any('Lado do misto' in problema for problema in problemas))
+
+    def test_posicao_do_montante_nos_dois_lados(self):
+        self.assertAlmostEqual(misto_mod.posicao_montante(920.0, 0.55, 'DIREITA'), 414.0)
+        self.assertAlmostEqual(misto_mod.posicao_montante(920.0, 0.55, 'ESQUERDA'), 506.0)
+        self.assertAlmostEqual(misto_mod.posicao_montante(920.0, 0.55, 'LADO'), 414.0)
+        self.assertAlmostEqual(misto_mod.posicao_montante(920.0, 0.0, 'DIREITA'), 460.0)
+
+    def _estrutura(self, lado='DIREITA'):
+        """Montante + prateleira na coluna das portas + 2 gavetas, largura interna 920 mm."""
+        if lado == 'DIREITA':
+            posicao, vao_gavetas, vao_portas = 414.0, 's0.b', 's0'
+        else:
+            posicao, vao_gavetas, vao_portas = 506.0, 's0', 's0.b'
+        divisoes = [vaos_mod.Divisao('m1', vaos_mod.VERTICAL, vaos_mod.RAIZ, posicao,
+                                     vaos_mod.FIXA, 15.0),
+                    vaos_mod.Divisao('p1', vaos_mod.HORIZONTAL, vao_portas, 300.0,
+                                     vaos_mod.MOVEL, 15.0)]
+        gavetas = [gavetas_mod.Gaveta('g0', vao_gavetas, 0, 200.0, 's_cf_reta'),
+                   gavetas_mod.Gaveta('g1', vao_gavetas, 1, 200.0, 's_cf_reta')]
+        return divisoes, gavetas, []
+
+    def test_espelhar_troca_as_colunas_e_espelha_o_montante(self):
+        divisoes, gavetas, internos = self._estrutura('DIREITA')
+        espelhado = misto_mod.espelhar_misto(divisoes, gavetas, internos, 920.0, 'ESQUERDA')
+        self.assertIsNotNone(espelhado)
+        novas_divisoes, novas_gavetas, _novos_internos = espelhado
+        montante = next(d for d in novas_divisoes if d.eixo == vaos_mod.VERTICAL)
+        self.assertEqual(montante.posicao, 491.0)      # 920 − 414 − 15: as colunas trocam de lugar
+        self.assertEqual(montante.vao, vaos_mod.RAIZ)
+        self.assertEqual([g.vao for g in novas_gavetas], ['s0', 's0'])
+        prateleira = next(d for d in novas_divisoes if d.eixo == vaos_mod.HORIZONTAL)
+        self.assertEqual(prateleira.vao, 's0.b')       # a prateleira segue a coluna das portas
+        # E o espelho inverso volta à estrutura original.
+        de_volta = misto_mod.espelhar_misto(novas_divisoes, novas_gavetas, [], 920.0, 'DIREITA')
+        self.assertEqual(de_volta[0], divisoes)
+        self.assertEqual(de_volta[1], gavetas)
+
+    def test_espelhar_recusa_sem_mudar_nada_fora_do_catalogo(self):
+        divisoes, gavetas, internos = self._estrutura('DIREITA')
+        self.assertIsNone(misto_mod.espelhar_misto(divisoes, gavetas, internos, 920.0, 'DIREITA'))
+        self.assertIsNone(misto_mod.espelhar_misto(divisoes, [], internos, 920.0, 'ESQUERDA'))
+        misturadas = [gavetas[0], gavetas_mod.Gaveta('g2', 's0', 2, 200.0, 's_cf_reta')]
+        self.assertIsNone(misto_mod.espelhar_misto(divisoes, misturadas, internos, 920.0, 'ESQUERDA'))
+        duas = divisoes + [vaos_mod.Divisao('m2', vaos_mod.VERTICAL, vaos_mod.RAIZ, 700.0,
+                                           vaos_mod.FIXA, 15.0)]
+        self.assertIsNone(misto_mod.espelhar_misto(duas, gavetas, internos, 920.0, 'ESQUERDA'))
+
+    def test_pecas_do_misto_nos_dois_lados(self):
+        """As portas ficam na coluna das portas e as gavetas na delas, nos dois lados."""
+        for lado, vao_gavetas in (('DIREITA', 's0.b'), ('ESQUERDA', 's0')):
+            spec = _spec(misto_lado_a_lado=True, misto_lado=lado, porta_folhas=1)
+            posicao = misto_mod.posicao_montante(920.0, 0.55, lado)
+            divisoes = [vaos_mod.Divisao('m1', vaos_mod.VERTICAL, vaos_mod.RAIZ, posicao,
+                                         vaos_mod.FIXA, 15.0)]
+            gavetas = [gavetas_mod.Gaveta('g0', vao_gavetas, 0, 200.0, 's_cf_reta'),
+                       gavetas_mod.Gaveta('g1', vao_gavetas, 1, 200.0, 's_cf_reta')]
+            itens = build_mod.pecas(spec, divisoes, gavetas)
+            portas = [i for i in itens if i['papel'] == 'PORTA']
+            frentes = [i for i in itens if i['papel'] == 'FRENTE_GAVETA']
+            divisorias = [i for i in itens if i['papel'] == 'DIVISORIA']
+            self.assertEqual(len(portas), 1, lado)
+            self.assertEqual(len(frentes), 2, lado)
+            self.assertEqual(len(divisorias), 1, lado)
+            x_porta = (portas[0]['box'][0][0], portas[0]['box'][1][0])
+            x_frente = (min(f['box'][0][0] for f in frentes), max(f['box'][1][0] for f in frentes))
+            if lado == 'DIREITA':
+                self.assertLess(x_porta[1], x_frente[0], lado)
+            else:
+                self.assertLess(x_frente[1], x_porta[0], lado)
 
     def test_miniatura_correr_bifold_e_cr(self):
         caixa = (0.0, 0.0, 140.0, 140.0)
