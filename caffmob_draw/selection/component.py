@@ -31,6 +31,18 @@ def is_opening_root(node):
             or node.get('caffmob_tipo') == 'abertura')
 
 
+def partes(root):
+    """Peças que entram na seleção junto com a raiz: no vão de porta ou janela, a subárvore toda.
+
+    Clicar na folha, nas ferragens, no marco, no símbolo de giro ou num texto de cota seleciona o vão inteiro (o
+    cliente pediu: "ao tocar em uma porta, vãos, porta e tudo relacionado devem ser selecionados"). O cortador de
+    parede (`IS_WALL_CUTTER`) fica de fora — é ajudante de mundo e quem o move é o acompanhamento do corte.
+    """
+    if root is None or not is_opening_root(root):
+        return []
+    return [node for node in getattr(root, 'children_recursive', []) if not node.get('IS_WALL_CUTTER')]
+
+
 def _is_stuck(node):
     return bool(getattr(getattr(node, 'btm_stick', None), 'is_stuck', False))
 

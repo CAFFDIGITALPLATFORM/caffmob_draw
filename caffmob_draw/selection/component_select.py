@@ -12,6 +12,9 @@ Não age:
 
 Peças escolhidas por Alt + clique (`WindowManager.btm_component_exempt`) ficam como estão enquanto continuam
 selecionadas.
+
+No vão de porta ou janela a raiz vem com a **subárvore toda** (`component.partes`): tocar na folha, nas ferragens, no
+marco, no símbolo ou num texto seleciona o vão inteiro; o cortador de parede fica de fora (é ajudante de mundo).
 """
 
 from contextlib import contextmanager
@@ -112,27 +115,43 @@ def normalize(context, scene):
         set_exempt(context, exempt)
     modes = cabinet_modes(scene)
     promoted = 0
+    raizes = []
     for obj in selected:
         if obj.name in exempt:
             continue
         root = component.component_root(obj, modes)
-        if root is None or root is obj or root.name not in view_layer.objects:
+        if root is None or root.name not in view_layer.objects:
             continue
+        if id(root) not in {id(r) for r in raizes}:
+            raizes.append(root)
         try:
             root.select_set(True, view_layer=view_layer)
         except RuntimeError:
             continue
-        if root.select_get(view_layer=view_layer):
-            obj.select_set(False, view_layer=view_layer)
-            # Extremidade inteira (011): o vazio pai E as pecas filhas, para mover e medir o conjunto todo.
-            # children_recursive visita cada descendente uma vez, entao nao ha laco pai/filho.
-            if getattr(root, 'type', '') == 'EMPTY':
-                for filho in root.children_recursive:
-                    try:
-                        filho.select_set(True, view_layer=view_layer)
-                    except (RuntimeError, ReferenceError):
-                        continue
+        if not root.select_get(view_layer=view_layer):
+            continue
+        if root is not obj:
             promoted += 1
+            # A peça clicada dá lugar à raiz do componente — menos no vão de porta ou janela, que continua
+            # selecionado junto com o resto (o `partes` abaixo marca a subárvore inteira).
+            if not component.is_opening_root(root):
+                obj.select_set(False, view_layer=view_layer)
+        # Extremidade inteira (011): o vazio pai E as pecas filhas, para mover e medir o conjunto todo.
+        # children_recursive visita cada descendente uma vez, entao nao ha laco pai/filho.
+        if getattr(root, 'type', '') == 'EMPTY':
+            for filho in root.children_recursive:
+                try:
+                    filho.select_set(True, view_layer=view_layer)
+                except (RuntimeError, ReferenceError):
+                    continue
+    # Pedido do cliente: tocar na porta (ou em qualquer peça dela) seleciona o vão, a porta e tudo relacionado —
+    # folha, ferragens, marco, símbolo de giro e textos. Vem depois do laço porque lá as peças davam lugar à raiz.
+    for root in raizes:
+        for parte in component.partes(root):
+            try:
+                parte.select_set(True, view_layer=view_layer)
+            except (RuntimeError, ReferenceError):
+                continue
     active = view_layer.objects.active
     if active is not None and active.name not in exempt:
         root = component.component_root(active, modes)
