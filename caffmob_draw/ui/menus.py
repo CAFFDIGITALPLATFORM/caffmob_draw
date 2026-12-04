@@ -165,6 +165,7 @@ class HOME_BUILDER_MT_door_commands(bpy.types.Menu):
     def draw(self, context):
         layout = self.layout
         # Direção da folha nos quatro lados (pedido do cliente): a dobradiça vai para o lado escolhido.
+        layout.operator("caffmob.door_arrastar", text="Arrastar pela parede", icon='MOVE')
         layout.operator("caffmob.door_direcao", text="Escolher direção…", icon='ANIM')
         layout.operator("caffmob.door_inverter_lado", text="Inverter folha (Ctrl+Shift+I)",
                         icon='ARROW_LEFTRIGHT')

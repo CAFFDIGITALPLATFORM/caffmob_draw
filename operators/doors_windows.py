@@ -268,6 +268,9 @@ def _caixa_de_corte(cutting_obj, uid):
     caixa.matrix_world = cutting_obj.matrix_world.copy()
     caixa.display_type = 'WIRE'
     caixa.hide_render = True
+    # O cortador é de mundo (sem pai, para não fechar o ciclo da parede): guarda de quem ele é, para o handler
+    # `acompanhar_cortes` levá-lo junto quando a abertura for arrastada.
+    caixa['btm_opening'] = cutting_obj.name
     caixa['IS_WALL_CUTTER'] = True            # o mesmo marcador da ferramenta de corte de parede
     caixa['IS_CUTTING_OBJ'] = True
     return caixa

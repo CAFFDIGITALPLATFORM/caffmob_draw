@@ -9,6 +9,7 @@ padrão do Blender (o `poll` falha e o evento passa adiante).
 """
 
 import bpy  # type: ignore
+from bpy.app.handlers import persistent  # type: ignore
 
 from ..data.i18n import tr
 from . import sync
@@ -71,6 +72,42 @@ class BTM_OT_DoorInvertHand(bpy.types.Operator):
             context.view_layer.objects.active = target
         self.report({'INFO'}, tr("Giro da porta invertido"))
         return {'FINISHED'}
+
+
+_CORTE_BUSY = [False]
+
+
+@persistent
+def acompanhar_cortes(_scene=None, _depsgraph=None):
+    """Leva o corte junto com a abertura: o cortador é de mundo (sem pai), então copia a matriz da caixa.
+
+    BUG-20261204-ARRASTE: o cortador é filho do nada de propósito (pai fechava o ciclo parede → boolean →
+    cortador → abertura → parede e o boolean não cortava), mas assim ele ficava parado quando a porta era
+    arrastada e o furo ficava para trás. Este handler roda no fim de cada avaliação e reencaixa o cortador na
+    abertura dona (`btm_opening`), com trava de reentrada porque mexer em matriz dispara outra avaliação.
+    """
+    if _CORTE_BUSY[0]:
+        return
+    cena = getattr(bpy.context, 'scene', None)
+    if cena is None:
+        return
+    _CORTE_BUSY[0] = True
+    try:
+        for objeto in cena.objects:
+            if not objeto.get('IS_WALL_CUTTER'):
+                continue
+            nome = objeto.get('btm_opening')
+            abertura = bpy.data.objects.get(nome) if nome else None
+            if abertura is None:
+                continue
+            matriz = abertura.matrix_world
+            atual = objeto.matrix_world
+            if (atual.translation - matriz.translation).length > 1e-6:
+                objeto.matrix_world = matriz.copy()
+    except Exception:
+        pass
+    finally:
+        _CORTE_BUSY[0] = False
 
 
 def cortadores_orfaos(scene):
@@ -144,13 +181,99 @@ class BTM_OT_OpeningsCleanup(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (BTM_OT_OpeningsUpdate, BTM_OT_DoorInvertHand, BTM_OT_OpeningsCleanup)
+class BTM_OT_DoorArrastar(bpy.types.Operator):
+    """Arrasta a porta selecionada pela parede: o vão acompanha (o corte vai junto)"""
+
+    bl_idname = "caffmob.door_arrastar"
+    bl_label = "Arrastar a porta na parede"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        alvo = getattr(context, 'active_object', None)
+        while alvo is not None and not (alvo.get('IS_ENTRY_DOOR_BP') or alvo.get('IS_WINDOW_BP')):
+            alvo = alvo.parent
+        return alvo is not None and alvo.parent is not None and alvo.parent.get('IS_WALL_BP')
+
+    def invoke(self, context, event):
+        alvo = context.active_object
+        while alvo is not None and not (alvo.get('IS_ENTRY_DOOR_BP') or alvo.get('IS_WINDOW_BP')):
+            alvo = alvo.parent
+        if alvo is None or alvo.parent is None:
+            return {'CANCELLED'}
+        from .. import hb_types
+        parede = alvo.parent
+        self._cage = alvo
+        self._parede = parede
+        self._comprimento = float(hb_types.GeoNodeWall(parede).get_input('Length'))
+        self._largura = float(hb_types.GeoNodeCage(alvo).get_input('Dim X'))
+        self._margem = self._largura / 2.0
+        self._inicio = context.scene.cursor.location.copy()
+        context.window.cursor_set('MOVE_X')
+        context.window_manager.modal_handler_add(self)
+        self._avisar(context)
+        return {'RUNNING_MODAL'}
+
+    def _avisar(self, context):
+        from .. import hb_placement
+        from ..data import i18n
+        texto = i18n.tr("Arraste a porta pela parede | {:.0f} mm do início | Esc cancela").format(
+            self._cage.location.x * 1000.0)
+        hb_placement.draw_header_text(context, texto)
+
+    def _posicao_pelo_mouse(self, context, event):
+        """x local na parede a partir do ponto do mouse (raio na parede), preso ao comprimento e em múltiplos de 5 mm."""
+        from bpy_extras import view3d_utils  # type: ignore
+        from mathutils import Vector  # type: ignore
+        regiao, dados = context.region, context.region_data
+        if regiao is None or dados is None:
+            return None
+        origem = view3d_utils.region_2d_to_origin_3d(regiao, dados, (event.mouse_x, event.mouse_y))
+        destino = view3d_utils.region_2d_to_vector_3d(regiao, dados, (event.mouse_x, event.mouse_y))
+        inversa = self._parede.matrix_world.inverted()
+        ponto = inversa @ origem
+        direcao = (inversa.to_3x3() @ destino).normalized()
+        if abs(direcao.x) < 1e-6:
+            return None
+        distancia = -ponto.x / direcao.x
+        if distancia <= 0.0:
+            return None
+        local = ponto + direcao * distancia
+        minimo = self._margem
+        maximo = max(self._margem, self._comprimento - self._margem)
+        x = max(minimo, min(maximo, float(local.x)))
+        return round(x / 0.005) * 0.005
+
+    def modal(self, context, event):
+        if event.type == 'MOUSEMOVE':
+            x = self._posicao_pelo_mouse(context, event)
+            if x is not None:
+                self._cage.location.x = x
+                self._avisar(context)
+            return {'RUNNING_MODAL'}
+        if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
+            context.window.cursor_set('DEFAULT')
+            from .. import hb_placement
+            hb_placement.clear_header_text(context)
+            return {'FINISHED'}
+        if event.type in {'RIGHTMOUSE', 'ESC'} and event.value == 'PRESS':
+            self._cage.location.x = self._inicio.x      # volta a posição de antes do arraste
+            context.window.cursor_set('DEFAULT')
+            from .. import hb_placement
+            hb_placement.clear_header_text(context)
+            return {'CANCELLED'}
+        return {'RUNNING_MODAL'}
+
+
+classes = (BTM_OT_OpeningsUpdate, BTM_OT_DoorInvertHand, BTM_OT_OpeningsCleanup, BTM_OT_DoorArrastar)
 _addon_keymaps = []
 
 
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
+    if acompanhar_cortes not in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.append(acompanhar_cortes)
     wm = bpy.context.window_manager
     kc = wm.keyconfigs.addon if wm else None
     if kc is not None:
@@ -160,6 +283,8 @@ def register():
 
 
 def unregister():
+    if acompanhar_cortes in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.remove(acompanhar_cortes)
     for km, kmi in _addon_keymaps:
         try:
             km.keymap_items.remove(kmi)

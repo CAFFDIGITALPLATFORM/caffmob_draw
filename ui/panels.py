@@ -359,6 +359,7 @@ class BTM_PT_EnvironmentBuilder(bpy.types.Panel):
             box.operator("caffmob.openings_cleanup", text="Limpar furos sem porta", icon='BRUSH_DATA')
             # Direção da folha (os quatro lados) e inversão: valem para a porta selecionada.
             linha_dir = box.row(align=True)
+            linha_dir.operator("caffmob.door_arrastar", text="Arrastar", icon='MOVE')
             linha_dir.operator("caffmob.door_direcao", text="Direção da folha", icon='ANIM')
             linha_dir.operator("caffmob.door_inverter_lado", text="Inverter folha", icon='ARROW_LEFTRIGHT')
             # Galeria de cores da abertura: branca (padrão), madeira, alumínio e vidro.
