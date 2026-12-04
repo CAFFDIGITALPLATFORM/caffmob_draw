@@ -90,7 +90,12 @@ PRIORIDADE = {'FUNDO': 0, 'PECA_TRAS': 1, 'LATERAL': 2, 'BASE_INF': 2, 'BASE_SUP
 
 
 def estado_da_raiz(raiz):
-    """(spec, peças) do armário da raiz; `(None, [])` sem raiz ou sem o grupo do armário."""
+    """(spec, peças) do armário da raiz; `(None, [])` sem raiz ou sem o grupo do armário.
+
+    As peças saem do spec, mas a caixa desenhada é a da cena (`_aplicar_estado_da_cena`): a prateleira movida na
+    viewport aparece movida aqui, e a cópia feita fora aparece como peça a mais — o preview era puramente
+    paramétrico e não mostrava nenhuma das duas (046).
+    """
     if raiz is None or getattr(raiz, 'btm_armario', None) is None:
         return None, []
     from . import build
@@ -100,7 +105,148 @@ def estado_da_raiz(raiz):
     spec = ops.spec_do_armario(raiz)
     pecas = build.pecas(spec, ops.divisoes_do_armario(armario), ops.gavetas_do_armario(armario),
                         ops.internos_do_armario(armario))
-    return spec, pecas
+    return spec, _aplicar_estado_da_cena(raiz, pecas)
+
+
+def _posicao_legivel(obj):
+    """O deslocamento do objeto serve para transpor a caixa do spec? Peça rodada não tem caixa alinhada."""
+    if obj.type != 'MESH' or obj.data is None:
+        return False
+    rotacao = obj.rotation_euler
+    return abs(rotacao.x) <= 1e-6 and abs(rotacao.y) <= 1e-6 and abs(rotacao.z) <= 1e-6
+
+
+def _transpor_caixa(box, obj):
+    """Caixa do spec na posição real do objeto (location + espelho do scale), em mm; None sem leitura.
+
+    A malha é a caixa do spec **na hora da geração**: se a largura mudou sem Gerar, a malha está velha e a caixa
+    dela mostraria a medida antiga. O deslocamento é a `location` (a chapa nasce com ela em zero e o Gerar só
+    soma o ajuste), então transpõe-se a caixa atual do spec — a medida nova aparece e o movimento também.
+    """
+    if not _posicao_legivel(obj):
+        return None
+    (x0, y0, z0), (x1, y1, z1) = box
+    loc, esc = obj.location, obj.scale
+    return ((loc.x * 1000.0 + min(esc.x * x0, esc.x * x1), loc.y * 1000.0 + min(esc.y * y0, esc.y * y1),
+             loc.z * 1000.0 + min(esc.z * z0, esc.z * z1)),
+            (loc.x * 1000.0 + max(esc.x * x0, esc.x * x1), loc.y * 1000.0 + max(esc.y * y0, esc.y * y1),
+             loc.z * 1000.0 + max(esc.z * z0, esc.z * z1)))
+
+
+def _caixa_da_cena(obj):
+    """Box em mm da peça onde ela está na cena (bound_box + location/escala), ou None.
+
+    Só serve para o órfão, que não tem peça no spec para transpor: a caixa dele é a malha que existe. Peça
+    rodada não tem caixa alinhada aos eixos e volta None.
+    """
+    if not _posicao_legivel(obj):
+        return None
+    try:
+        cantos = obj.bound_box
+    except (AttributeError, ReferenceError):
+        return None
+    loc, esc = obj.location, obj.scale
+    xs = [(loc.x + esc.x * cx) * 1000.0 for cx, _cy, _cz in cantos]
+    ys = [(loc.y + esc.y * cy) * 1000.0 for _cx, cy, _cz in cantos]
+    zs = [(loc.z + esc.z * cz) * 1000.0 for _cx, _cy, cz in cantos]
+    return ((min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs)))
+
+
+def _chapas_da_cena(raiz):
+    """({origem_uid: [objetos]}, {uid estrutural: [objetos]}) das chapas simples da cena.
+
+    Só entram as chapas de verdade (`btm_armario_parte`, sem ferragem, com posição legível): são elas que o Gerar
+    recria do spec e que o usuário move/duplica na viewport. A cópia feita fora herda `origem` e `uid` da
+    original — por isso o valor é a lista, não um objeto só.
+    """
+    por_origem, por_uid = {}, {}
+    for filho in raiz.children:
+        parte = getattr(filho, 'btm_armario_parte', None)
+        if parte is None or filho.type != 'MESH':
+            continue
+        if (parte.ferragem or '') not in ('', 'NENHUMA'):
+            continue
+        if not _posicao_legivel(filho):
+            continue
+        if getattr(parte, 'origem', ''):
+            por_origem.setdefault(parte.origem, []).append(filho)
+        if getattr(parte, 'uid', ''):
+            por_uid.setdefault(parte.uid, []).append(filho)
+    return por_origem, por_uid
+
+
+def correspondencias_da_cena(raiz, pecas):
+    """([(peça, principal, extras)], [órfãos]) ligando as peças do spec aos objetos da cena.
+
+    A principal é o objeto com o nome da peça (a cópia feita fora ganha sufixo `.001`); os extras são as cópias
+    do mesmo `origem_uid`/`uid`. O órfão é a chapa da cena sem peça no spec (a cópia cuja divisão sumiu). A
+    sincronização (`window.sincronizar`) usa a mesma correspondência para adotar o movimento e a duplicata — um
+    só critério nos dois lugares.
+    """
+    por_origem, por_uid = _chapas_da_cena(raiz)
+    pares = []
+    usados = set()
+    for indice, peca in enumerate(pecas):
+        if (peca.get('ferragem') or '') not in ('', 'NENHUMA'):
+            pares.append((peca, None, []))
+            continue
+        origem = peca.get('origem_uid') or ''
+        candidatos = list(por_origem.get(origem, ())) if origem else []
+        if not candidatos:
+            esperado = f"{raiz.name}/{(peca.get('ferragem') or peca['papel'])}/{indice}"
+            candidatos = list(por_uid.get(esperado, ()))
+        if not candidatos:
+            pares.append((peca, None, []))
+            continue
+        candidatos.sort(key=lambda obj: obj.name)
+        principal = next((obj for obj in candidatos if obj.name == peca['nome']), candidatos[0])
+        extras = [obj for obj in candidatos if obj.name != principal.name]
+        usados.add(principal.name)
+        usados.update(obj.name for obj in extras)
+        pares.append((peca, principal, extras))
+    orfaos = []
+    for mapa in (por_origem, por_uid):
+        for objetos in mapa.values():
+            for obj in objetos:
+                if obj.name not in usados:
+                    usados.add(obj.name)
+                    orfaos.append(obj)
+    return pares, orfaos
+
+
+def _aplicar_estado_da_cena(raiz, pecas):
+    """Peças do spec com a caixa real da cena, mais as cópias e os órfãos feitos fora do editor.
+
+    Sem isso o preview era só o spec: a prateleira arrastada na viewport continuava desenhada no lugar antigo e
+    a duplicata nem aparecia — e o Gerar seguinte apagava as duas mudanças. A principal transpõe a caixa atual
+    do spec para a posição do objeto (a malha velha não serve: a medida nova do spec tem de aparecer); cada extra
+    vira uma peça a mais com o nome do objeto (`extra_cena`); o órfão entra com o papel e a espessura gravados
+    na peça. Ferragem e peça rodada ficam no box do spec.
+    """
+    pares, orfaos = correspondencias_da_cena(raiz, pecas)
+    saida = []
+    for peca, principal, extras in pares:
+        if principal is None:
+            saida.append(peca)
+            continue
+        caixa = _transpor_caixa(peca['box'], principal)
+        saida.append(dict(peca, box=caixa) if caixa is not None else peca)
+        for extra in extras:
+            caixa_extra = _transpor_caixa(peca['box'], extra)
+            if caixa_extra is None:
+                continue
+            saida.append(dict(peca, box=caixa_extra, nome=extra.name, extra_cena=True))
+    for obj in orfaos:
+        caixa = _caixa_da_cena(obj)
+        if caixa is None:
+            continue
+        parte = obj.btm_armario_parte
+        saida.append({'papel': parte.papel or '', 'componente': parte.componente or 'ESP', 'nome': obj.name,
+                      'box': caixa, 'espessura': float(getattr(parte, 'espessura_mm', 0.0) or 0.0),
+                      'veio': parte.veio or 'NONE', 'fitas': (False, False, False, False),
+                      'material': 'CHAPA', 'movel': False, 'curso': 0.0, 'eixo': parte.eixo or 'Y',
+                      'origem_uid': getattr(parte, 'origem', '') or '', 'extra_cena': True})
+    return saida
 
 
 def tem_estrutura(spec):

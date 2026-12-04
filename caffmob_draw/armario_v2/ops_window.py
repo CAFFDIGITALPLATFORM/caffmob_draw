@@ -318,6 +318,10 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
                 self._tab_pronta = win_mod.focar_categoria(context, s)
             for aviso in win_mod.processar_fila(s):
                 self.report({'WARNING'}, aviso)
+            # Sincronização ao vivo (046): o handler de depsgraph levantou a bandeira quando a cena mudou fora
+            # do editor, e a cada ~1 s a assinatura é conferida mesmo sem bandeira. Escrever aqui (timer do
+            # modal) é seguro; escrever dentro do handler não seria.
+            win_mod.sincronizar(s)
             return {'PASS_THROUGH'}
 
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
@@ -1104,6 +1108,32 @@ class BTM_OT_ArmarioV2WindowFixarLargura(_WindowOperator, bpy.types.Operator):
         return {'FINISHED'}
 
 
+class BTM_OT_ArmarioV2WindowSincronizar(_WindowOperator, bpy.types.Operator):
+    """Relê o armário da cena agora: posição, peças duplicadas fora e medidas ajustadas fora (046)"""
+    bl_idname = "caffmob.armario_v2_window_sincronizar"
+    bl_label = "Sincronizar com a cena"
+
+    def execute(self, context):
+        s = win_mod.sessao()
+        mudou, info = win_mod.sincronizar(s, forcar=True)
+        if info.get('adiado'):
+            self.report({'INFO'}, "Edição em andamento: a sincronização fica para quando ela terminar")
+            return {'FINISHED'}
+        if not mudou:
+            self.report({'INFO'}, "Editor já sincronizado com a cena")
+            return {'FINISHED'}
+        partes = []
+        if info.get('posicoes_adotadas'):
+            partes.append(tr("{} posição(ões) adotada(s)").format(info['posicoes_adotadas']))
+        if info.get('duplicatas_adotadas'):
+            partes.append(tr("{} duplicata(s) adotada(s)").format(info['duplicatas_adotadas']))
+        if info.get('selecao_podada'):
+            partes.append(tr("{} peça(s) podada(s) da seleção").format(info['selecao_podada']))
+        detalhe = "; ".join(partes) if partes else tr("seções: {}").format(", ".join(info.get('secoes', ())))
+        self.report({'INFO'}, tr("Editor sincronizado: {}").format(detalhe))
+        return {'FINISHED'}
+
+
 class BTM_OT_ArmarioV2WindowAplicar(_WindowOperator, bpy.types.Operator):
     """Grava um passo de desfazer e fixa o estado atual como ponto de retorno, sem fechar"""
     bl_idname = "caffmob.armario_v2_window_aplicar"
@@ -1214,6 +1244,7 @@ classes = (
     BTM_OT_ArmarioV2WindowAplicar,
     BTM_OT_ArmarioV2WindowCancelar,
     BTM_OT_ArmarioV2WindowOK,
+    BTM_OT_ArmarioV2WindowSincronizar,
 )
 
 

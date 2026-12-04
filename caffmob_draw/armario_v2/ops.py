@@ -58,7 +58,7 @@ MONTAGEM_DA_API = {'LATERAL': 'LATERAL_PASSANTE', 'BASE': 'BASE_PASSANTE'}
 CAMPOS_GAVETA = ('uid', 'vao', 'indice', 'altura', 'modelo', 'separador_colunas', 'separador_linhas',
                  'afastador_frente', 'afastador_tras', 'afastador_esq', 'afastador_dir', 'corredica_3d', 'interna')
 CAMPOS_INTERNO = ('uid', 'vao', 'tipo', 'altura')
-CAMPOS_AJUSTE = ('uid', 'nome', 'papel', 'dx', 'dy', 'dz', 'espelho_x', 'removida')
+CAMPOS_AJUSTE = ('uid', 'nome', 'papel', 'dx', 'dy', 'dz', 'espelho_x', 'removida', 'duplicada')
 
 
 # Spec e coleções -------------------------------------------------------------------------------------------------

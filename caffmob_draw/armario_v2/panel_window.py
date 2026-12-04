@@ -180,6 +180,8 @@ class BTM_PT_ArmarioV2WindowToolbar(bpy.types.Panel):
         linha.operator("caffmob.armario_v2_window_pedido", text="Montar Caixa", icon="CUBE").acao = 'MONTAR_CAIXA'
         linha.operator("caffmob.armario_v2_window_pedido", text="Limpar", icon="TRASH").acao = 'LIMPAR'
         linha.operator("caffmob.armario_v2_window_abrir_tudo", text="Abrir/Fechar Tudo", icon="ARROW_LEFTRIGHT")
+        # Sincronização (046): relê a cena agora — o ao vivo é o timer do modal, esta é a releitura manual.
+        linha.operator("caffmob.armario_v2_window_sincronizar", text="Sincronizar", icon="FILE_REFRESH")
 
         s = win_mod.sessao()
         vista = getattr(s, 'vista', 'SPLIT') if s is not None else 'SPLIT'
