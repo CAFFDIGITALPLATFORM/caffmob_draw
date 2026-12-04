@@ -1,0 +1,282 @@
+"""Teste da galeria integral (032, Pacote E), sem janela.
+
+    blender --background --factory-startup --python tests/blender_042_galeria_catalogo.py
+
+O catálogo com 82 armários e as 9 abas (113 itens, 78 implementados); o preset traduz o modelo
+(altura por modelo, deslizante, canto, misto, bifold, basculante, dupla-face, nicho vazado); cada
+entrada nova monta um módulo válido no construtor v2, com a geometria certa (vão cego, perna em L,
+porta diagonal, folhas deslizantes/bifold/basculante, portas traseiras, LED do vazado); os tampos e
+componentes entram como peças avulsas fora de armário; a gola vertical e a borda de alumínio passam
+pelas props até o BOM.
+"""
+
+import os
+import sys
+import traceback
+from pathlib import Path
+
+import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _blender_env as env  # noqa: E402
+from caffmob_draw.armario_v2 import bom as bom_mod  # noqa: E402
+from caffmob_draw.armario_v2 import catalogo_galeria  # noqa: E402
+from caffmob_draw.armario_v2 import galeria_v2, ops  # noqa: E402
+from caffmob_draw.armario_v2 import led as led_mod  # noqa: E402
+from caffmob_draw.armario_v2 import puxadores as puxadores_mod  # noqa: E402
+
+FAILURES = []
+
+
+def check(name, ok, detail=""):
+    print(("OK   " if ok else "FALHA ") + name, detail, flush=True)
+    if not ok:
+        FAILURES.append(name)
+
+
+def pecas(root):
+    return [filho for filho in root.children if getattr(filho, 'btm_armario_parte', None) is not None]
+
+
+def papeis(root):
+    return sorted(item.btm_armario_parte.papel for item in pecas(root))
+
+
+def por_papel(root, papel):
+    return [item for item in pecas(root) if item.btm_armario_parte.papel == papel]
+
+
+def por_nome(root, texto):
+    return [item for item in pecas(root) if texto in item.name]
+
+
+def caixa(obj):
+    """(mínimo, máximo) da malha em metros no referencial do armário (o objeto nasce na origem)."""
+    xs = [canto[0] for canto in obj.bound_box]
+    ys = [canto[1] for canto in obj.bound_box]
+    zs = [canto[2] for canto in obj.bound_box]
+    return (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
+
+
+def armarios(context):
+    return [obj for obj in context.scene.objects if obj.get('btm_armario_v2_root')]
+
+
+def script():
+    ctx = bpy.context
+    env.clean_scene()
+    ctx.scene.cursor.location = (0.0, 0.0, 0.0)
+
+    # Catálogo e índice das 9 abas.
+    todos = galeria_v2.modelos('')
+    check("catálogo tem 82 armários", len(todos) == 82, f"{len(todos)} modelos")
+    grupos = galeria_v2.catalogo(ctx)
+    total_coz = sum(len(itens) for itens in grupos.values())
+    check("linha COZ tem 75 modelos (15 antigos + 60 novos)", total_coz == 75, f"{total_coz}")
+    check("índice das 9 abas: 113 itens, 78 implementados",
+          catalogo_galeria.total_itens() == 113 and catalogo_galeria.total_implementados() == 78,
+          f"{catalogo_galeria.total_itens()}/{catalogo_galeria.total_implementados()}")
+
+    # P0 — só dados: altos 1P 300/400/600 e gaveteiro Ct 950.
+    for modelo_id, largura in (('aereo_1p_300', 300.0), ('aereo_1p_400', 400.0),
+                               ('aereo_1p_600', 600.0)):
+        dados = galeria_v2.preset(ctx, galeria_v2.modelo_por_id(modelo_id))
+        check(f"alto {modelo_id} tem a largura do JSON", abs(dados['largura'] - largura) < 0.5,
+              str(dados['largura']))
+    painel = galeria_v2.preset(ctx, galeria_v2.modelo_por_id('gaveteiro_ct_4g_950'))
+    check("gaveteiro Ct 4G 950 tem 4 gavetas e layout de 4 iguais",
+          painel['gavetas'] == 4 and painel['layout'] == 'GAVETAS_4', painel['layout'])
+    ct, gerou, _avisos = galeria_v2.inserir(ctx, 'gaveteiro_ct_4g_950')
+    check("gaveteiro Ct 4G 950 monta com 4 gavetas",
+          ct is not None and gerou and len(ct.btm_armario.gavetas) == 4,
+          str(len(ct.btm_armario.gavetas) if ct else '?'))
+    ilha, gerou, _avisos = galeria_v2.inserir(ctx, 'ilha_2p_800')
+    check("ilha 2P 800 monta como balcão de 800 com 2 portas",
+          ilha is not None and gerou and abs(ilha.btm_armario.largura - 800.0) < 0.5
+          and ilha.btm_armario.porta_folhas == 2, str(ilha.btm_armario.largura if ilha else '?'))
+
+    # P1 — altura por modelo (Sup Baixos 400, Sup Altos 1050).
+    baixo = galeria_v2.preset(ctx, galeria_v2.modelo_por_id('sup_baixo_l_esq_800'))
+    alto = galeria_v2.preset(ctx, galeria_v2.modelo_por_id('sup_alto_cr_esq_800'))
+    check("altura por modelo: Sup Baixo 400 e Sup Alto 1050",
+          abs(baixo['altura'] - 400.0) < 0.5 and abs(alto['altura'] - 1050.0) < 0.5,
+          f"{baixo['altura']} / {alto['altura']}")
+    sup, gerou, _avisos = galeria_v2.inserir(ctx, 'sup_baixo_l_esq_800')
+    check("Sup Baixo nasce com 400 mm de altura",
+          sup is not None and gerou and abs(sup.btm_armario.altura - 400.0) < 0.5,
+          str(sup.btm_armario.altura if sup else '?'))
+
+    # P1 — 2P Correr 1200: deslizante ligada, 2 folhas, nenhuma porta de abrir.
+    correr = galeria_v2.preset(ctx, galeria_v2.modelo_por_id('aereo_correr_2p_1200'))
+    check("preset do correr liga a deslizante", correr['deslizante'] is True
+          and correr['folhas'] == 0, f"deslizante={correr['deslizante']} folhas={correr['folhas']}")
+    desl, gerou, _avisos = galeria_v2.inserir(ctx, 'aereo_correr_2p_1200')
+    check("correr 2P monta gerado com 2 folhas e sem porta",
+          desl is not None and gerou and len(por_papel(desl, 'FOLHA')) == 2
+          and not por_papel(desl, 'PORTA'), str(papeis(desl) if desl else '?'))
+    check("correr tem a deslizante ativa no armário",
+          desl is not None and desl.btm_armario.deslizante_ativa
+          and desl.btm_armario.deslizante_folhas == 2, "")
+
+    # P2 — CR: vão cego com painel fixo e 1 folha na zona aberta.
+    cr, gerou, _avisos = galeria_v2.inserir(ctx, 'canto_cr_esq_950')
+    cegas = por_nome(cr, "Porta cega") if cr is not None else []
+    portas = por_papel(cr, 'PORTA') if cr is not None else []
+    check("CR esquerdo monta gerado com painel cego + 1 porta",
+          cr is not None and gerou and len(cegas) == 1 and len(portas) == 2,
+          f"cegas={len(cegas)} portas={len(portas)}")
+    if cr is not None and portas:
+        (x0, _y0, _z0), (_x1, _y1, _z1) = caixa(cegas[0])
+        (px0, _py0, _pz0), (_px1, _py1, _pz1) = caixa(
+            next(obj for obj in portas if "cega" not in obj.name))
+        check("CR: painel cego cobre a zona de 350 mm e a porta começa depois dele",
+              abs(x0 + 0.46) < 0.01 and abs(px0 + 0.11) < 0.01, f"cego x0={x0:.3f} porta x0={px0:.3f}")
+        check("CR usa a dobradiça de 95° (canto falso)",
+              cr.btm_armario.dobradica_angulo == '95', cr.btm_armario.dobradica_angulo)
+
+    # P2 — L: footprint com a segunda perna para trás e porta lateral.
+    ele, gerou, _avisos = galeria_v2.inserir(ctx, 'canto_l_esq_950')
+    laterais = por_nome(ele, "Porta lateral") if ele is not None else []
+    ymax = 0.0
+    if ele is not None:
+        for obj in pecas(ele):
+            (_a, _b, _c), (_d, y_max, _f) = caixa(obj)
+            ymax = max(ymax, y_max)
+    check("L esquerdo monta gerado com porta lateral e perna para trás",
+          ele is not None and gerou and len(laterais) == 1 and ymax > 0.3,
+          f"laterais={len(laterais)} y_max={ymax:.3f}")
+    check("L esquerdo tem 1 folha na frente + porta lateral",
+          ele is not None and len(por_papel(ele, 'PORTA')) == 2,
+          str(len(por_papel(ele, 'PORTA')) if ele else '?'))
+    ele2, gerou, _avisos = galeria_v2.inserir(ctx, 'canto_l_2p_esq_950')
+    check("L 2P esquerdo tem 2 folhas na frente + porta lateral",
+          ele2 is not None and gerou and len(por_papel(ele2, 'PORTA')) == 3,
+          str(len(por_papel(ele2, 'PORTA')) if ele2 else '?'))
+
+    # P2 — Oblíquo: porta diagonal e lateral encurtada no chanfro.
+    obl, gerou, _avisos = galeria_v2.inserir(ctx, 'canto_obliquo_2p_900')
+    diagonais = por_nome(obl, "Porta diagonal") if obl is not None else []
+    check("oblíquo 2P monta gerado com porta diagonal",
+          obl is not None and gerou and len(diagonais) == 1,
+          f"diagonais={len(diagonais)}")
+    if obl is not None:
+        lateral_esq = next((obj for obj in por_papel(obl, 'LATERAL')
+                            if caixa(obj)[0][0] < -0.4), None)
+        (_lx0, ly0, _lz0), (_lx1, _ly1, _lz1) = caixa(lateral_esq) if lateral_esq else ((0, 0, 0), (0, 0, 0))
+        esperado_y0 = -(obl.btm_armario.profundidade - 300.0) / 1000.0
+        check("oblíquo: lateral do chanfro começa 300 mm depois da frente",
+              lateral_esq is not None and abs(ly0 - esperado_y0) < 0.01,
+              f"y0={ly0:.3f} esperado={esperado_y0:.3f}")
+    ajust, gerou, _avisos = galeria_v2.inserir(ctx, 'canto_obliquo_1p_ajust_900')
+    testas = por_nome(ajust, "Testa de ajuste") if ajust is not None else []
+    check("oblíquo com testa monta a testa de ajuste de 30 mm",
+          ajust is not None and gerou and len(testas) == 1
+          and abs((caixa(testas[0])[1][0] - caixa(testas[0])[0][0]) - 0.03) < 0.001,
+          f"testas={len(testas)}")
+
+    # P2 — Bifold 2P/3P: folhas articuladas.
+    bif, gerou, _avisos = galeria_v2.inserir(ctx, 'aereo_bifold_2p_800')
+    check("bifold 2P monta com 2 folhas articuladas",
+          bif is not None and gerou and len(por_nome(bif, "Folha bifold")) == 2,
+          str(len(por_nome(bif, "Folha bifold")) if bif else '?'))
+    bif3, gerou, _avisos = galeria_v2.inserir(ctx, 'aereo_bifold_3p_1000')
+    check("bifold 3P monta com 3 folhas articuladas",
+          bif3 is not None and gerou and len(por_nome(bif3, "Folha bifold")) == 3,
+          str(len(por_nome(bif3, "Folha bifold")) if bif3 else '?'))
+
+    # P2 — Basculante + pistão: 3 gavetas em cima, folha basculante embaixo.
+    basc, gerou, _avisos = galeria_v2.inserir(ctx, 'aereo_basculante_3gav_1b_800')
+    check("basculante monta com 3 frentes de gaveta e 1 folha basculante",
+          basc is not None and gerou and len(por_papel(basc, 'FRENTE_GAVETA')) == 3
+          and len(por_nome(basc, "Porta basculante")) == 1,
+          str(papeis(basc) if basc else '?'))
+    check("basculante tem o pistão ligado no armário",
+          basc is not None and basc.btm_armario.pistao and basc.btm_armario.basculante, "")
+
+    # P2 — Misto empilhado: 4 gavetas em cima, 1 porta embaixo.
+    misto, gerou, _avisos = galeria_v2.inserir(ctx, 'aereo_misto_1p_4g_400')
+    check("misto 1P+4G monta com 4 frentes de gaveta e 1 porta",
+          misto is not None and gerou and len(por_papel(misto, 'FRENTE_GAVETA')) == 4
+          and len(por_papel(misto, 'PORTA')) == 1,
+          str(papeis(misto) if misto else '?'))
+    if misto is not None:
+        (gx0, _gy0, gz0), (_gx1, _gy1, gz1) = caixa(por_papel(misto, 'FRENTE_GAVETA')[0])
+        (dx0, _dy0, dz0), (_dx1, _dy1, dz1) = caixa(por_papel(misto, 'PORTA')[0])
+        check("misto: as gavetas ficam em cima e a porta embaixo",
+              gz0 > dz1, f"gaveta z0={gz0:.3f} porta z1={dz1:.3f}")
+
+    # P2 — Ilha dupla-face 4P: 2 portas na frente e 2 atrás, sem fundo.
+    dupla, gerou, _avisos = galeria_v2.inserir(ctx, 'ilha_4p_dupla_face_800')
+    portas_dupla = por_papel(dupla, 'PORTA') if dupla is not None else []
+    tras = [obj for obj in portas_dupla if caixa(obj)[0][1] >= -0.001] if dupla is not None else []
+    frente = [obj for obj in portas_dupla if caixa(obj)[0][1] < -0.001] if dupla is not None else []
+    check("dupla-face monta com 4 portas (2 na frente, 2 atrás) e sem fundo",
+          dupla is not None and gerou and len(portas_dupla) == 4 and len(tras) == 2
+          and len(frente) == 2 and not por_papel(dupla, 'FUNDO'),
+          f"portas={len(portas_dupla)} trás={len(tras)} frente={len(frente)}")
+
+    # P2 — Ilha vazada com LED: nicho passante, sem fundo e sem portas, com o sistema LED do Pacote D.
+    vazado, gerou, _avisos = galeria_v2.inserir(ctx, 'ilha_vazado_led')
+    colecao = bpy.data.collections.get(led_mod.nome_colecao(vazado)) if vazado is not None else None
+    check("vazado monta como nicho com LED, sem fundo e sem portas",
+          vazado is not None and gerou and vazado.btm_armario.nicho
+          and vazado.btm_armario.led_ativo and not por_papel(vazado, 'FUNDO')
+          and not por_papel(vazado, 'PORTA'),
+          str(papeis(vazado) if vazado else '?'))
+    check("vazado cria o sistema LED (perfil, difusor e luz)",
+          colecao is not None and len(colecao.objects) >= 3,
+          f"{len(colecao.objects) if colecao else 0} objetos")
+
+    # P1 — Gola/Cava vertical e borda de alumínio passam pelas props até o BOM.
+    balcao, gerou, _avisos = galeria_v2.inserir(ctx, 'balcao_2p')
+    balcao.btm_armario.puxador = 'GOLA'
+    balcao.btm_armario.puxador_orientacao = 'VERTICAL'
+    balcao.btm_armario.borda_aluminio = True
+    gerou2, _avisos2 = ops.gerar_armario(balcao, ctx)
+    spec = ops.spec_do_armario(balcao)
+    itens = puxadores_mod.itens(spec, [800.0, 800.0])
+    linhas = bom_mod.acessorios(spec)
+    check("gola vertical gera e vai para o BOM como perfil gola vertical",
+          gerou2 and itens and 'vertical' in itens[0]['name']
+          and any(linha['code'] == 'BORDA_ALUMINIO' for linha in linhas),
+          f"{itens} / {[linha['code'] for linha in linhas]}")
+
+    # Peças avulsas: tampo linear, componente e tampo em L (2 peças), fora de armário.
+    antes = len(armarios(ctx))
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='tampo_linear')
+    tampo = ctx.view_layer.objects.active
+    check("tampo linear avulso nasce com 1200 × 600 × 18 mm",
+          resultado == {'FINISHED'} and tampo is not None
+          and abs(tampo.dimensions.x - 1.2) < 0.005 and abs(tampo.dimensions.y - 0.6) < 0.005
+          and abs(tampo.dimensions.z - 0.018) < 0.002 and len(armarios(ctx)) == antes,
+          f"{resultado} {tuple(round(v, 3) for v in tampo.dimensions) if tampo else '?'}")
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='componente_linear')
+    comp = ctx.view_layer.objects.active
+    check("componente linear avulso nasce com 2100 × 18 × 100 mm",
+          resultado == {'FINISHED'} and comp is not None
+          and abs(comp.dimensions.x - 2.1) < 0.005 and abs(comp.dimensions.y - 0.018) < 0.002
+          and abs(comp.dimensions.z - 0.1) < 0.005,
+          f"{resultado} {tuple(round(v, 3) for v in comp.dimensions) if comp else '?'}")
+    nomes = {obj.name for obj in ctx.scene.objects}
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='tampo_l')
+    novos = [obj for obj in ctx.scene.objects if obj.name not in nomes]
+    check("tampo em L avulso nasce em 2 peças",
+          resultado == {'FINISHED'} and len(novos) == 2, f"{resultado} {len(novos)} peças")
+    antes = len(armarios(ctx))
+    recusa = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='nao_existe')
+    check("peça avulsa desconhecida recusa sem criar nada",
+          recusa == {'CANCELLED'} and len(armarios(ctx)) == antes, str(recusa))
+
+    check("todas as raízes criadas estão geradas",
+          all(obj.btm_armario.gerado for obj in armarios(ctx)),
+          str([(obj.name, obj.btm_armario.gerado) for obj in armarios(ctx)]))
+
+
+try:
+    script()
+except Exception:
+    traceback.print_exc()
+    FAILURES.append("exceção no roteiro")
+
+print(f"blender_042_galeria_catalogo: {'OK' if not FAILURES else 'FALHAS: ' + ', '.join(FAILURES)}", flush=True)
+os._exit(1 if FAILURES else 0)

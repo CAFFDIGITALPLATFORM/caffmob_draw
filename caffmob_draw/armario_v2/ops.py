@@ -695,6 +695,27 @@ class BTM_OT_ArmarioV2Limpar(_ArmarioOperator, bpy.types.Operator):
         return {'FINISHED'}
 
 
+class BTM_OT_ArmarioV2LedAplicar(_ArmarioOperator, bpy.types.Operator):
+    """Aplica a intensidade e a temperatura do LED no sistema já gerado, sem refazer as chapas (032)"""
+
+    bl_idname = "caffmob.armario_v2_led_aplicar"
+    bl_label = "Aplicar intensidade do LED"
+
+    def execute(self, context):
+        root = _raiz(context)
+        if root is None:
+            return {'CANCELLED'}
+        from . import led as led_mod
+
+        armario = root.btm_armario
+        n_luzes, _energia = led_mod.atualizar_intensidade(root, float(armario.led_intensidade),
+                                                          int(armario.led_temperatura))
+        if not n_luzes:
+            self.report({'WARNING'}, tr("Sem sistema LED gerado: gere o nicho primeiro"))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 class BTM_OT_ArmarioV2AcabamentoTodos(bpy.types.Operator):
     """Aplica o acabamento em todos os armários v2 da cena e regenera (o branco é o padrão)"""
 
@@ -732,7 +753,8 @@ class BTM_OT_ArmarioV2AcabamentoTodos(bpy.types.Operator):
 classes = (BTM_OT_ArmarioV2Abrir, BTM_OT_ArmarioV2Gerar, BTM_OT_ArmarioV2Aplicar, BTM_OT_ArmarioV2Cancelar,
            BTM_OT_ArmarioV2MontarCaixa, BTM_OT_ArmarioV2SemearContrato, BTM_OT_ArmarioV2Limpar,
            BTM_OT_ArmarioV2InserirDivisoria, BTM_OT_ArmarioV2InserirPrateleira, BTM_OT_ArmarioV2InserirMatriz,
-           BTM_OT_ArmarioV2CriarBlocoGavetas, BTM_OT_ArmarioV2InserirInterno, BTM_OT_ArmarioV2AcabamentoTodos)
+           BTM_OT_ArmarioV2CriarBlocoGavetas, BTM_OT_ArmarioV2InserirInterno, BTM_OT_ArmarioV2AcabamentoTodos,
+           BTM_OT_ArmarioV2LedAplicar)
 
 
 def _outro_no_idname(idname):

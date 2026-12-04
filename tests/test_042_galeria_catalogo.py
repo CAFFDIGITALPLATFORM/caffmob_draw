@@ -1,0 +1,302 @@
+"""042 — Catálogo integral da galeria (Pacote E): dados, spec, cantos, peças avulsas e BOM.
+
+Teste puro, sem `bpy` (o `bpy` falso só existe para o import tardio de `build` em `cantos._peca`,
+como em `test_032_nicho_led.py`): o catálogo com 82 armários sem avisos, a altura por modelo, os novos
+`door_swing` (SLIDE/BIFOLD) e `corner_kind` (CR), a validação do spec de canto, as folhas bifold, a
+orientação do puxador, a espessura parametrizada do rodapé, os itens de BOM (pistão, bifold, borda de
+alumínio), a geometria de canto (prisma em L, oblíquo, faixa da frente, testa) e as peças avulsas.
+O `preset()`/`montar()` e a inserção no Blender ficam em `tests/blender_042_galeria_catalogo.py`.
+"""
+
+import sys
+import types
+import unittest
+
+import _bootstrap  # noqa: F401
+
+
+def _instalar_bpy_falso():
+    """`bpy` mínimo persistente neste arquivo (só o import de `exibicao` via `build` precisa dele)."""
+    if 'bpy' in sys.modules:
+        return
+    falso = types.ModuleType('bpy')
+    handlers = types.ModuleType('bpy.app.handlers')
+    handlers.persistent = lambda funcao: funcao
+    translations = types.ModuleType('bpy.app.translations')
+    translations.pgettext_iface = lambda msgid, context=None: msgid
+    app = types.ModuleType('bpy.app')
+    app.handlers = handlers
+    app.translations = translations
+    app.version = (5, 2, 0)
+    falso.app = app
+    sys.modules['bpy'] = falso
+    sys.modules['bpy.app'] = app
+    sys.modules['bpy.app.handlers'] = handlers
+    sys.modules['bpy.app.translations'] = translations
+
+
+_instalar_bpy_falso()
+
+from caffmob_draw.armario_v2 import base as base_mod  # noqa: E402
+from caffmob_draw.armario_v2 import bom as bom_mod  # noqa: E402
+from caffmob_draw.armario_v2 import cantos as cantos_mod  # noqa: E402
+from caffmob_draw.armario_v2 import catalogo_galeria  # noqa: E402
+from caffmob_draw.armario_v2 import pecas_avulsas as pecas_mod  # noqa: E402
+from caffmob_draw.armario_v2 import portas as portas_mod  # noqa: E402
+from caffmob_draw.armario_v2 import puxadores as puxadores_mod  # noqa: E402
+from caffmob_draw.armario_v2 import spec as spec_mod  # noqa: E402
+from caffmob_draw.library_panel import models_core as mc  # noqa: E402
+
+
+def _spec(**campos):
+    """Armário de 950 × 720 × 560 mm com as quatro chapas da caixa presentes."""
+    base = dict(largura=950.0, altura=720.0, profundidade=560.0,
+                lateral_esq_ativa=True, lateral_dir_ativa=True,
+                base_inf_ativa=True, base_sup_ativa=True, fundo_ativo=True, porta_ativa=True)
+    base.update(campos)
+    return spec_mod.Spec(**base)
+
+
+def _quadro(spec):
+    """Quadro do `build.pecas` para o spec (largura 950, profundidade 560)."""
+    return {'x0': -475.0, 'x1': 475.0, 'y_frente': -560.0, 'y_tras': 0.0, 'altura': 720.0,
+            'esq': 15.0, 'dir_': 15.0, 'inf': 15.0, 'sup': 15.0, 'esp_porta': 15.0,
+            'esp_lateral': 15.0, 'lat_esq': True, 'lat_dir': True, 'base_inf': True,
+            'base_sup': True, 'fundo': True, 'porta': True}
+
+
+class CatalogoTest(unittest.TestCase):
+    def test_catalogo_tem_82_armarios_sem_avisos(self):
+        cabs, _openings, warnings = mc.parse_all(mc.CATALOG.read_text(encoding='utf-8'))
+        self.assertEqual(warnings, [])
+        self.assertEqual(len(cabs), 82)
+
+    def test_altura_por_modelo_nos_sup(self):
+        cabs, _avisos = mc.load_all_cabinets()
+        por_id = {m.id: m for m in cabs}
+        self.assertEqual(por_id['sup_baixo_l_esq_800'].height_mm, 400)
+        self.assertEqual(por_id['sup_medio_l_esq_800'].height_mm, 700)
+        self.assertEqual(por_id['sup_alto_l_esq_800'].height_mm, 1050)
+        self.assertEqual(por_id['balcao_2p'].height_mm, 0)
+
+    def test_novos_swing_e_canto_parseados(self):
+        cabs, _avisos = mc.load_all_cabinets()
+        por_id = {m.id: m for m in cabs}
+        self.assertEqual(por_id['aereo_correr_2p_1200'].door_swing, 'SLIDE')
+        self.assertEqual(por_id['aereo_bifold_2p_800'].door_swing, 'BIFOLD')
+        self.assertEqual(por_id['canto_cr_esq_950'].corner_kind, 'CR')
+        self.assertEqual(por_id['canto_cr_dir_950'].corner_side, 'DIR')
+        self.assertEqual(por_id['canto_obliquo_1p_ajust_900'].testa_mm, 30)
+        self.assertEqual(por_id['canto_l_esq_950'].right_width_mm, 950)
+
+    def test_gaveteiros_ct_com_layout_do_catalogo(self):
+        cabs, _avisos = mc.load_all_cabinets()
+        por_id = {m.id: m for m in cabs}
+        self.assertEqual(por_id['gaveteiro_ct_4g_950'].drawers, 4)
+        self.assertEqual(por_id['gaveteiro_ct_2gav_950'].drawers, 2)
+        self.assertEqual(por_id['ilha_vazado_led'].door_swing, 'NONE')
+
+    def test_miniatura_correr_bifold_e_cr(self):
+        caixa = (0.0, 0.0, 140.0, 140.0)
+        correr = mc.thumb_shapes('WALL', 1200, 700, 1500, 'SLIDE', 1, caixa)
+        self.assertEqual(len(correr['doors']), 2)
+        self.assertLess(correr['doors'][1][0], correr['doors'][0][0] + correr['doors'][0][2])
+        bifold = mc.thumb_shapes('WALL', 800, 700, 1500, 'BIFOLD', 1, caixa)
+        self.assertGreaterEqual(len(bifold['doors']), 3)
+        cr = mc.thumb_shapes('BASE', 950, 720, 0, 'LEFT', 0, caixa, corner_kind='CR',
+                             right_width_mm=350)
+        self.assertEqual(len(cr['doors']), 2)
+        self.assertLess(cr['doors'][0][2], cr['doors'][1][2])
+
+
+class IndiceNoveAbasTest(unittest.TestCase):
+    def test_indice_fecha_113_itens_78_implementados(self):
+        self.assertEqual(catalogo_galeria.total_itens(), 113)
+        self.assertEqual(catalogo_galeria.total_implementados(), 78)
+        resumo = dict((aba, (feitos, total)) for aba, _rot, feitos, total in
+                      catalogo_galeria.resumo_por_aba())
+        self.assertEqual(resumo['inferiores'], (14, 15))
+        self.assertEqual(resumo['altos'], (14, 14))
+        self.assertEqual(resumo['ilhas'], (7, 7))
+        self.assertEqual(resumo['sup_baixos'], (9, 11))
+        self.assertEqual(resumo['tampos'], (7, 17))
+        self.assertEqual(resumo['componentes'], (2, 10))
+        self.assertEqual(resumo['frentes'], (7, 17))
+        self.assertEqual(len(catalogo_galeria.pendentes()), 35)
+
+
+class SpecCantoTest(unittest.TestCase):
+    def test_cr_l_obliquo_validos(self):
+        self.assertEqual(spec_mod.validate(_spec(corner_kind='CR', right_width_mm=350.0)), [])
+        self.assertEqual(spec_mod.validate(_spec(corner_kind='L', right_width_mm=950.0)), [])
+        self.assertEqual(spec_mod.validate(_spec(corner_kind='OBLIQUE', right_width_mm=900.0,
+                                                testa_ajuste_mm=30.0)), [])
+
+    def test_cr_sem_vao_cego_e_l_curto_recusam(self):
+        problemas = spec_mod.validate(_spec(corner_kind='CR', right_width_mm=0.0))
+        self.assertTrue(any('cego' in p for p in problemas))
+        problemas = spec_mod.validate(_spec(corner_kind='L', right_width_mm=500.0))
+        self.assertTrue(any('Segunda perna' in p for p in problemas))
+
+    def test_testa_fora_da_faixa_recusa(self):
+        problemas = spec_mod.validate(_spec(corner_kind='OBLIQUE', right_width_mm=900.0,
+                                            testa_ajuste_mm=10.0))
+        self.assertTrue(any('Testa' in p for p in problemas))
+
+    def test_frentes_especiais_exigem_porta_e_sem_fundo(self):
+        self.assertTrue(spec_mod.validate(_spec(basculante=True, porta_ativa=False)))
+        self.assertTrue(spec_mod.validate(_spec(dupla_face=True, fundo_ativo=True)))
+        self.assertTrue(spec_mod.validate(_spec(nicho=True, nicho_vazado=True, fundo_ativo=True)))
+        self.assertEqual(spec_mod.validate(_spec(dupla_face=True, fundo_ativo=False)), [])
+        self.assertEqual(spec_mod.validate(_spec(nicho=True, nicho_vazado=True, fundo_ativo=False,
+                                                 porta_ativa=False, led_ativo=True)), [])
+
+    def test_rodape_18_ok_20_recusa_e_orientacao(self):
+        self.assertEqual(spec_mod.validate(_spec(rodape_espessura=18.0)), [])
+        self.assertTrue(spec_mod.validate(_spec(rodape_espessura=20.0)))
+        self.assertTrue(spec_mod.validate(_spec(puxador_orientacao='DIAGONAL')))
+
+
+class PortasBifoldTest(unittest.TestCase):
+    def test_bifold_2p_dois_pares_iguais_dobraveis(self):
+        folhas = portas_mod.folhas_bifold(800.0, 2)
+        self.assertEqual(len(folhas), 2)
+        self.assertEqual([f.largura for f in folhas], [400.0, 400.0])
+        self.assertTrue(all(f.dobravel for f in folhas))
+        self.assertEqual([f.graus for f in folhas], [180.0, 180.0])
+
+    def test_bifold_3p_e_fora_da_faixa(self):
+        self.assertEqual(len(portas_mod.folhas_bifold(900.0, 3)), 3)
+        with self.assertRaises(ValueError):
+            portas_mod.folhas_bifold(800.0, 1)
+
+
+class PuxadorOrientacaoTest(unittest.TestCase):
+    def test_gola_vertical_vai_para_o_bom_com_rotulo(self):
+        spec = _spec(puxador='GOLA', puxador_orientacao='VERTICAL')
+        self.assertEqual(puxadores_mod.orientacao(spec), 'VERTICAL')
+        itens = puxadores_mod.itens(spec, [800.0])
+        self.assertEqual(itens[0]['code'], 'PERFIL_GOLA')
+        self.assertIn('vertical', itens[0]['name'])
+        self.assertEqual(puxadores_mod.orientacao(_spec(puxador='GOLA')), 'HORIZONTAL')
+
+    def test_rodape_usa_a_espessura_parametrizada(self):
+        spec = _spec(base_tipo='RODAPE', rodape_espessura=18.0)
+        pecas = base_mod.pecas(spec, -475.0, 475.0, -560.0, 0.0, 720.0, -460.0, 15.0)
+        self.assertEqual(len(pecas), 1)
+        self.assertEqual(pecas[0]['espessura'], 18.0)
+        self.assertEqual(pecas[0]['box'][1][1] - pecas[0]['box'][0][1], 18.0)
+
+
+class BomFrentesTest(unittest.TestCase):
+    def test_pistao_bifold_e_borda_no_bom(self):
+        spec = _spec(porta_folhas=2, pistao=True, bifold=True, borda_aluminio=True)
+        linhas = bom_mod.acessorios(spec)
+        por_codigo = {linha['code']: linha for linha in linhas}
+        self.assertEqual(por_codigo['PISTAO_BASCULANTE']['quantity'], 2)
+        self.assertEqual(por_codigo['DOBRADICA_BIFOLD']['quantity'], 1)
+        # Perímetro: 2 folhas de (920/2 + 690) mm × 2 = 4,60 m.
+        self.assertAlmostEqual(por_codigo['BORDA_ALUMINIO']['quantity'], 4.6)
+
+
+class CantosTest(unittest.TestCase):
+    def test_prisma_quadrado_tem_8_vertices_e_6_faces(self):
+        vertices, faces = cantos_mod.prisma([(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)],
+                                            0.0, 15.0)
+        self.assertEqual(len(vertices), 8)
+        self.assertEqual(len(faces), 6)
+
+    def test_footprint_l_tem_seis_pontos_e_estende_para_tras(self):
+        pontos = cantos_mod.pontos_l(950.0, 950.0, 560.0, 'ESQ')
+        self.assertEqual(len(pontos), 6)
+        self.assertAlmostEqual(max(y for _x, y in pontos), 390.0)
+        self.assertAlmostEqual(min(y for _x, y in pontos), -560.0)
+
+    def test_footprint_obliquo_tem_cinco_pontos_e_chanfro_300(self):
+        pontos = cantos_mod.pontos_obliquo(900.0, 560.0, 300.0, 'ESQ')
+        self.assertEqual(len(pontos), 5)
+        self.assertIn((-450.0 + 300.0, -560.0), pontos)
+        self.assertIn((-450.0, -560.0 + 300.0), pontos)
+
+    def test_faixa_cr_tira_o_vao_cego_e_devolve_o_painel(self):
+        spec = _spec(corner_kind='CR', corner_side='ESQ', right_width_mm=350.0)
+        inicio, fim, painel = cantos_mod.faixa_frente(spec, _quadro(spec))
+        self.assertAlmostEqual(inicio, -110.0)
+        self.assertAlmostEqual(fim, 460.0)
+        self.assertEqual(painel[0][0], -460.0)
+        self.assertEqual(painel[1][0], -110.0)
+
+    def test_faixa_obliquo_tira_o_chanfro(self):
+        spec = _spec(corner_kind='OBLIQUE', corner_side='ESQ', right_width_mm=900.0)
+        inicio, fim, painel = cantos_mod.faixa_frente(spec, _quadro(spec))
+        self.assertAlmostEqual(inicio, -175.0)
+        self.assertAlmostEqual(fim, 460.0)
+        self.assertIsNone(painel)
+
+    def test_carcassa_l_tem_perna_lateral_e_bases_em_prisma(self):
+        spec = _spec(corner_kind='L', corner_side='ESQ', right_width_mm=950.0)
+        pecas = cantos_mod.carcassa_l(spec, _quadro(spec))
+        papeis = [p['papel'] for p in pecas]
+        self.assertEqual(papeis.count('LATERAL'), 2)
+        self.assertEqual(papeis.count('FUNDO'), 2)
+        self.assertEqual(papeis.count('PORTA'), 1)
+        base_inf = next(p for p in pecas if p['papel'] == 'BASE_INF')
+        self.assertIsNotNone(base_inf['vertices'])
+        self.assertAlmostEqual(base_inf['box'][1][1], 390.0)
+        lateral = next(p for p in pecas if p['papel'] == 'PORTA')
+        self.assertAlmostEqual(lateral['box'][0][1], 0.0)
+        self.assertAlmostEqual(lateral['box'][1][1], 390.0)
+
+    def test_carcassa_obliquo_encurta_a_lateral_e_tem_porta_diagonal(self):
+        spec = _spec(corner_kind='OBLIQUE', corner_side='ESQ', right_width_mm=900.0)
+        pecas = cantos_mod.carcassa_obliquo(spec, _quadro(spec))
+        papeis = [p['papel'] for p in pecas]
+        self.assertEqual(papeis.count('PORTA'), 1)
+        self.assertEqual(papeis.count('FUNDO'), 1)
+        lateral_esq = next(p for p in pecas
+                           if p['papel'] == 'LATERAL' and p['box'][0][0] < 0.0)
+        self.assertAlmostEqual(lateral_esq['box'][0][1], -260.0)
+        diagonal = next(p for p in pecas if p['papel'] == 'PORTA')
+        self.assertIsNotNone(diagonal['vertices'])
+        self.assertEqual(diagonal['nome'], "Porta diagonal do canto oblíquo")
+
+    def test_testa_de_ajuste_fora_da_caixa_no_lado_do_canto(self):
+        spec = _spec(corner_kind='OBLIQUE', corner_side='ESQ', right_width_mm=900.0,
+                     testa_ajuste_mm=30.0)
+        pecas = cantos_mod.testa_ajuste(spec, _quadro(spec))
+        self.assertEqual(len(pecas), 1)
+        self.assertEqual(pecas[0]['papel'], 'ENG_LAT')
+        self.assertAlmostEqual(pecas[0]['box'][0][0], -505.0)
+        self.assertAlmostEqual(pecas[0]['box'][1][0], -475.0)
+        self.assertEqual(cantos_mod.testa_ajuste(_spec(), _quadro(_spec())), [])
+
+
+class PecasAvulsasTest(unittest.TestCase):
+    def test_tampo_linear_1200x600x18(self):
+        pecas = pecas_mod.geometria('tampo_linear')
+        self.assertEqual(len(pecas), 1)
+        self.assertEqual(pecas[0]['box'], ((-600.0, -600.0, 0.0), (600.0, 0.0, 18.0)))
+
+    def test_tampo_l_sao_duas_caixas_sem_sobrepor(self):
+        pecas = pecas_mod.geometria('tampo_l')
+        self.assertEqual(len(pecas), 2)
+        self.assertEqual(pecas[1]['box'][1][1], 300.0)
+
+    def test_tampo_obliquo_e_prisma_pentagonal(self):
+        pecas = pecas_mod.geometria('tampo_obliquo')
+        self.assertEqual(len(pecas), 1)
+        self.assertEqual(len(pecas[0]['vertices']), 10)
+
+    def test_componente_18x100x2100_nos_dois_sentidos(self):
+        linear = pecas_mod.geometria('componente_linear')
+        self.assertEqual(linear[0]['box'], ((-1050.0, -18.0, 0.0), (1050.0, 0.0, 100.0)))
+        lateral = pecas_mod.geometria('componente_lateral')
+        self.assertEqual(lateral[0]['box'], ((-18.0, -2100.0, 0.0), (0.0, 0.0, 100.0)))
+
+    def test_peca_desconhecida_devolve_vazio(self):
+        self.assertEqual(pecas_mod.geometria('nao_existe'), [])
+        self.assertEqual(len(pecas_mod.PECAS), 9)
+
+
+if __name__ == '__main__':
+    unittest.main()

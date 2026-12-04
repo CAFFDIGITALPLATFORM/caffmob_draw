@@ -44,7 +44,8 @@ def pecas(spec, x0, x1, y_frente, y_tras, altura_modulo, x_interno0, dir_):
     saida = []
     if tipo == RODAPE and h > 0.0:
         recuo = float(getattr(spec, 'rodape_recuo', 0.0) or 0.0)
-        t = ESPESSURA_RODAPE
+        # Espessura parametrizada (032, Pacote E): 15 mm no módulo, 18 mm na peça avulsa do catálogo.
+        t = float(getattr(spec, 'rodape_espessura', 0.0) or ESPESSURA_RODAPE)
         saida.append({'papel': 'RODAPE', 'nome': 'Rodape',
                       'box': ((x_interno0, y_frente + recuo, -h), (x1 - dir_, y_frente + recuo + t, 0.0)),
                       'espessura': t})

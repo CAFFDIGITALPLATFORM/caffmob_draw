@@ -280,6 +280,10 @@ class BTM_PT_ArmarioV2WindowEstrutura(_AbaPainel, bpy.types.Panel):
             col.prop(contrato, "comprimento_max")
             col.prop(contrato, "largura_max")
 
+        # Nicho com LED (032): o mesmo painel do N-Panel, desenhado na aba Estrutura da janela.
+        from . import panel as panel_mod
+        panel_mod.desenhar_led(layout, raiz)
+
 
 # Divisões ---------------------------------------------------------------------------------------------------------
 

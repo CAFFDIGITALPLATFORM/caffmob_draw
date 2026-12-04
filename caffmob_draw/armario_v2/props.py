@@ -29,6 +29,11 @@ BASE_ITEMS = [('NENHUMA', "Sem base", ""), ('RODAPE', "Rodape em MDF", ""),
 PUXADOR_ITEMS = [('NENHUM', "Sem puxador", ""), ('CAVA', "Cava usinada no MDF", ""),
                  ('PERFIL', "Perfil de alumínio", ""), ('GOLA', "Perfil gola na caixaria", ""),
                  ('TIP_ON', "Tip-On (toque)", ""), ('ALCA', "Alça / ponto", "")]
+# Orientação do puxador e cantos da galeria (032, Pacote E).
+PUXADOR_ORIENTACAO_ITEMS = [('HORIZONTAL', "Horizontal", ""), ('VERTICAL', "Vertical", "")]
+CORNER_KIND_ITEMS = [('NONE', "Reto", ""), ('L', "Em L", ""), ('OBLIQUE', "Oblíquo", ""),
+                     ('CR', "Canto reto/cego", "")]
+CORNER_SIDE_ITEMS = [('ESQ', "Esquerda", ""), ('DIR', "Direita", "")]
 LAYOUT_FRENTES_ITEMS = [('IGUAIS', "Gavetas iguais", ""), ('GAVETAO_2', "2 gavetões", ""),
                         ('GAVETA_2_GAVETOES', "1 gaveta + 2 gavetões", ""),
                         ('2_GAVETAS_1_GAVETAO', "2 gavetas + 1 gavetão", ""),
@@ -166,6 +171,13 @@ DRAWER_MODEL_ITEMS = [
     ('c_cf_gola', "c/ CF Gola", "Gaveta com contra-frente, perfil gola"),
     ('c_cf_cava', "c/ CF Cava", "Gaveta com contra-frente, puxador cava"),
 ]
+# Posição da fita LED do nicho (032) e temperatura de cor (mesmas grafias de `nicho.py`).
+LED_POSICAO_ITEMS = [('PRAT_FRENTE', "Prateleiras — Frente", "Rasgo inferior, a 30 mm da borda frontal"),
+                     ('PRAT_FUNDO', "Prateleiras — Fundo", "Rasgo inferior, encostado no fundo"),
+                     ('LATERAIS', "Laterais Verticais", "Rasgo vertical nas faces internas, 25 mm da frente"),
+                     ('TOPO_BASE', "Topo e Base", "Rasgo na face inferior do topo e superior da base")]
+LED_TEMPERATURA_ITEMS = [('2700', "2700K Quente", ""), ('3000', "3000K Aconchegante", ""),
+                         ('4000', "4000K Neutra", ""), ('6000', "6000K Fria", "")]
 GRAIN_ITEMS = [
     ('NONE', "Sem veio", ""),
     ('HORIZONTAL', "Horizontal", ""),
@@ -285,11 +297,33 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                                     min=0.0, max=60.0)
     puxador_furacao: bpy.props.FloatProperty(name="Furação da alça (mm)", default=160.0,  # type: ignore
                                               min=0.0, max=640.0)
+    # Orientação do puxador e borda de alumínio (032, Pacote E): a gola e a cava nascem horizontais.
+    puxador_orientacao: bpy.props.EnumProperty(name="Orientação do puxador", items=PUXADOR_ORIENTACAO_ITEMS,
+                                               default="HORIZONTAL")  # type: ignore
+    borda_aluminio: bpy.props.BoolProperty(name="Borda de alumínio na frente", default=False)  # type: ignore
+
+    # Cantos da galeria (032, Pacote E): tipo, lado, segunda perna/vão cego e testa de ajuste.
+    corner_kind: bpy.props.EnumProperty(name="Canto", items=CORNER_KIND_ITEMS, default="NONE")  # type: ignore
+    corner_side: bpy.props.EnumProperty(name="Lado do canto", items=CORNER_SIDE_ITEMS,
+                                        default="ESQ")  # type: ignore
+    right_width_mm: bpy.props.FloatProperty(name="Segunda perna / vão cego (mm)", default=0.0,  # type: ignore
+                                            min=0.0, max=6000.0)
+    testa_ajuste_mm: bpy.props.FloatProperty(name="Testa de ajuste (mm)", default=0.0,  # type: ignore
+                                             min=0.0, max=60.0)
+    # Frentes especiais da galeria (032, Pacote E).
+    bifold: bpy.props.BoolProperty(name="Porta bifold (articulada)", default=False)  # type: ignore
+    basculante: bpy.props.BoolProperty(name="Porta basculante", default=False)  # type: ignore
+    pistao: bpy.props.BoolProperty(name="Pistão da basculante", default=False)  # type: ignore
+    dupla_face: bpy.props.BoolProperty(name="Dupla-face (portas atrás)", default=False)  # type: ignore
+    nicho_vazado: bpy.props.BoolProperty(name="Nicho vazado (passante)", default=False)  # type: ignore
 
     # Base do modulo (spec 1.1).
     base_tipo: bpy.props.EnumProperty(name="Base", items=BASE_ITEMS, default="NENHUMA")  # type: ignore
     base_altura: bpy.props.FloatProperty(name="Altura da base (mm)", default=0.0, min=0.0, max=300.0)  # type: ignore
     rodape_recuo: bpy.props.FloatProperty(name="Recuo do rodapé (mm)", default=0.0, min=0.0, max=200.0)  # type: ignore
+    # Espessura do rodapé (032, Pacote E): 15 mm no módulo, 18 mm na peça avulsa do catálogo.
+    rodape_espessura: bpy.props.FloatProperty(name="Espessura do rodapé (mm)", default=15.0,  # type: ignore
+                                              min=6.0, max=25.0)
     pes_quantidade: bpy.props.IntProperty(name="Pés", default=4, min=4, max=6)  # type: ignore
     rodizio_trava: bpy.props.BoolProperty(name="Rodízio com trava", default=False)  # type: ignore
 
@@ -308,6 +342,15 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     acessorio_divisor: bpy.props.BoolProperty(name="Divisor de talheres", default=False)  # type: ignore
     acessorio_led: bpy.props.BoolProperty(name="Iluminação LED", default=False)  # type: ignore
     acessorio_lixeira: bpy.props.BoolProperty(name="Lixeira embutida", default=False)  # type: ignore
+    # Nicho com LED (032): o nicho é um módulo sem portas; o LED tem painel próprio (`panel.desenhar_led`).
+    nicho: bpy.props.BoolProperty(name="Nicho (módulo sem portas)", default=False)  # type: ignore
+    led_ativo: bpy.props.BoolProperty(name="Ativar Fita LED", default=False)  # type: ignore
+    led_posicao: bpy.props.EnumProperty(name="Posição", items=LED_POSICAO_ITEMS,  # type: ignore
+                                        default='PRAT_FRENTE')
+    led_temperatura: bpy.props.EnumProperty(name="Temperatura de Cor", items=LED_TEMPERATURA_ITEMS,  # type: ignore
+                                            default='3000')
+    led_intensidade: bpy.props.FloatProperty(name="Intensidade (%)", default=80.0, min=0.0,  # type: ignore
+                                             max=100.0)
     # Modulo misto (spec 3.1): portas abaixo do bloco de gavetas.
     porta_abaixo_das_gavetas: bpy.props.BoolProperty(name="Portas abaixo das gavetas", default=False)  # type: ignore
 

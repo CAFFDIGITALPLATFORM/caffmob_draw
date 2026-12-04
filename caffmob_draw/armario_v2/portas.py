@@ -42,6 +42,7 @@ class Folha:
     graus: float
     espessura: float
     material: str
+    dobravel: bool = False        # bifold: a folha articula com a vizinha (dobradiça intermediária)
 
 
 def _validar_material(material):
@@ -98,6 +99,26 @@ def folhas_deslizantes(comprimento, folhas, sobreposicao=SOBREPOSICAO_PADRAO, ma
     largura = (float(comprimento) + (folhas - 1) * float(sobreposicao)) / folhas
     return [Folha(indice, largura, '', -1.0 if indice % 2 == 0 else 1.0, 0.0, float(espessura), material)
             for indice in range(folhas)]
+
+
+def folhas_bifold(comprimento, folhas=2, espessura=15.0, material='MDF'):
+    """Folhas articuladas (bifold, 032 Pacote E): 2 a 4 folhas de largura igual, dobradiça alternada entre elas.
+
+    Hipótese de trabalho (a spec não define "2P"/"3P" no bifold): 2P = 1 par articulado (2 folhas),
+    3P = 3 folhas (um par + uma folha). Cada folha dobra 180° sobre a vizinha; a articulação entre folhas
+    vai para o BOM como dobradiça intermediária (`bom.acessorios`).
+    """
+    folhas = int(folhas)
+    if not 2 <= folhas <= 4:
+        raise ValueError("A porta bifold tem de 2 a 4 folhas")
+    _validar_material(material)
+    largura = float(comprimento) / folhas
+    resultado = []
+    for indice in range(folhas):
+        lado = ESQUERDA if indice % 2 == 0 else DIREITA
+        resultado.append(Folha(indice, largura, lado, -1.0 if lado == ESQUERDA else 1.0, 180.0,
+                               float(espessura), material, True))
+    return resultado
 
 
 def exclusividade(porta_ativa, deslizante_ativa):
