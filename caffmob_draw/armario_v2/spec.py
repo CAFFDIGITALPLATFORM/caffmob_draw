@@ -94,6 +94,8 @@ class Spec:
     tipo_montagem: str = LATERAL_PASSANTE
     orientacao_frente: str = EM_PE
     orientacao_tras: str = EM_PE
+    # Altura da travessa (contra-frente e peça de trás): 90 mm é o padrão; balcões usam 70 mm. Antes era constante.
+    travessa_altura: float = ALTURA_TRAVESSA
 
     espessura_lateral: float = 15.0
     espessura_base_inferior: float = 15.0
@@ -224,7 +226,7 @@ def _travessa(spec, orientacao):
     a frente do armário e está registrada nas premissas do roadmap §4.
     """
     return {'comprimento': largura_interna(spec),
-            'altura': ALTURA_TRAVESSA,
+            'altura': float(getattr(spec, 'travessa_altura', 0.0) or ALTURA_TRAVESSA),
             'espessura': spec.espessura_base_superior,
             'em_pe': orientacao == EM_PE}
 

@@ -620,11 +620,14 @@ class BTM_OT_ArmarioV2CriarBlocoGavetas(_InserirOperator, bpy.types.Operator):
 
         def montar():
             _largura, altura_vao = _regiao_do_vao(root, armario, vao)
-            if armario.bloco_altura > altura_vao + 1e-9:
+            # bloco_altura = 0 é o padrão e quer dizer "ocupar o vão inteiro": com 760 mm num vão de 815 mm sobravam
+            # 43 mm sem frente no topo (buraco na frente do gaveteiro — bug de 2026-12-04).
+            altura_bloco = float(armario.bloco_altura) or float(altura_vao)
+            if altura_bloco > altura_vao + 1e-9:
                 raise ValueError(tr("Bloco de {} mm não cabe no vão de {} mm").format(
-                    f"{armario.bloco_altura:g}", f"{altura_vao:g}"))
+                    f"{altura_bloco:g}", f"{altura_vao:g}"))
             lista = gavetas_do_armario(armario)
-            novas = gavetas_mod.bloco(armario.bloco_altura, armario.bloco_quantidade,
+            novas = gavetas_mod.bloco(altura_bloco, armario.bloco_quantidade,
                                       modelo=armario.bloco_modelo, vao=vao)
             base = len([item for item in lista if item.vao == vao])
             novas = [replace(item, indice=item.indice + base) for item in novas]

@@ -244,6 +244,7 @@ def _estrutura(layout, context, raiz):
     linha = caixa.row(align=True)
     linha.prop(armario, 'contra_frente_ativa', text=tr("Contra-frente"))
     linha.prop(armario, 'peca_tras_ativa', text=tr("Peça de trás"))
+    caixa.prop(armario, 'travessa_altura', text=tr("Altura da travessa (mm)"))
 
     caixa = layout.box()
     caixa.label(text=tr("Espessuras do armário"), icon='MOD_SOLIDIFY')

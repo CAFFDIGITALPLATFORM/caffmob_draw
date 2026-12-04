@@ -206,6 +206,8 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     tipo_montagem: bpy.props.EnumProperty(items=MOUNT_ITEMS, default='LATERAL_PASSANTE')  # type: ignore
     orientacao_frente: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
     orientacao_tras: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
+    # Altura da travessa (contra-frente e peça de trás) em mm: 90 padrão, 70 em balcões (antes era fixa em 90).
+    travessa_altura: bpy.props.FloatProperty(default=90.0, min=30.0, max=300.0)  # type: ignore
 
     # Presença das travessas (RF-05, D-22): desligadas como as chapas da caixa (RN-01).
     contra_frente_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
@@ -263,7 +265,8 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     matriz_colunas: bpy.props.IntProperty(min=1, max=5, default=1)  # type: ignore
     matriz_prioridade: bpy.props.EnumProperty(items=DIVISION_AXIS_ITEMS, default='VERTICAL')  # type: ignore
     bloco_quantidade: bpy.props.IntProperty(min=1, max=10, default=4)  # type: ignore
-    bloco_altura: bpy.props.FloatProperty(default=760.0, min=100.0, max=3000.0)  # type: ignore
+    # 0 = ocupar o vão inteiro (padrão). Um valor fixo menor deixava uma faixa sem frente no topo do bloco.
+    bloco_altura: bpy.props.FloatProperty(default=0.0, min=0.0, max=3000.0)  # type: ignore
     bloco_modelo: bpy.props.EnumProperty(items=DRAWER_MODEL_ITEMS, default='s_cf_reta')  # type: ignore
 
     aberto: bpy.props.BoolProperty(default=False)  # type: ignore

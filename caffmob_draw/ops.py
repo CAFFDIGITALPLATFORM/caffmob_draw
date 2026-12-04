@@ -45,8 +45,8 @@ class home_builder_OT_set_recommended_settings(bpy.types.Operator):
                                                         default=True)# type: ignore
 
     turn_off_3d_cursor: bpy.props.BoolProperty(name="Turn Off 3D Cursor",
-                                                        description="This setting turns off the 3D cursor",
-                                                        default=True)# type: ignore
+                                                        description="This setting turns off the 3D cursor. Keep it OFF so the 3D Cursor stays visible: the add-on inserts modules at the Cursor 3D position",
+                                                        default=False)# type: ignore
 
     show_wireframes: bpy.props.BoolProperty(name="Show Wireframes",
                                                         description="This setting shows the wireframes",
