@@ -709,6 +709,40 @@ class WallObjectPlacementMixin(hb_placement.PlacementMixin):
     # ========== End Two-Point Width Mode ==========
 
 
+def medidas_iniciais(props, width_prop, height_prop, z_prop):
+    """(largura_mm, altura_mm, altura_do_chão_mm) do padrão da cena, para o diálogo abrir preenchido.
+
+    A porta nasce a 0 mm do chão e a janela a `window_height_from_floor` (900 mm). Devolve `-1.0` na altura do chão
+    quando o tipo não tem afastamento (porta é sempre no piso).
+    """
+    largura = round(float(getattr(props, width_prop, 0.0) or 0.0) * 1000.0, 1) if width_prop else 0.0
+    altura = round(float(getattr(props, height_prop, 0.0) or 0.0) * 1000.0, 1) if height_prop else 0.0
+    chao = round(float(getattr(props, z_prop, 0.0) or 0.0) * 1000.0, 1) if z_prop else 0.0
+    return largura, altura, chao
+
+
+def aplicar_medidas(props, width_prop, height_prop, z_prop, largura_mm, altura_mm, chao_mm):
+    """Leva as medidas digitadas no diálogo (mm) para as medidas da cena; devolve o que mudou.
+
+    Valor `<= 0` em largura/altura e `-1` na altura do chão mantêm o padrão (é o caso de quem chama o operador por
+    `EXEC_DEFAULT`, sem passar pelo diálogo).
+    """
+    mudou = {}
+    if largura_mm and largura_mm > 0.0 and width_prop and hasattr(props, width_prop):
+        props_antes = getattr(props, width_prop)
+        setattr(props, width_prop, float(largura_mm) / 1000.0)
+        mudou['largura'] = (props_antes, getattr(props, width_prop))
+    if altura_mm and altura_mm > 0.0 and height_prop and hasattr(props, height_prop):
+        antes = getattr(props, height_prop)
+        setattr(props, height_prop, float(altura_mm) / 1000.0)
+        mudou['altura'] = (antes, getattr(props, height_prop))
+    if chao_mm is not None and chao_mm >= 0.0 and z_prop and hasattr(props, z_prop):
+        antes = getattr(props, z_prop)
+        setattr(props, z_prop, float(chao_mm) / 1000.0)
+        mudou['chao'] = (antes, getattr(props, z_prop))
+    return mudou
+
+
 class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
     """Base class for door/window placement operators.
 
@@ -732,6 +766,38 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
     SWING_LIST = None                # SINGLE_DOOR_SWINGS / DOUBLE_DOOR_SWINGS / None
     INITIAL_SWING_INPUTS = None      # dict of initial inputs to set on the swing object
     RESET_Z_WHEN_FREE = True         # set z=0 when off-wall (False for window)
+
+    # ===== Diálogo antes do OK (largura, altura e altura do chão) =====
+    largura_mm: bpy.props.FloatProperty(name="Largura (mm)", default=0.0, min=0.0, soft_max=6000.0)  # type: ignore
+    altura_mm: bpy.props.FloatProperty(name="Altura (mm)", default=0.0, min=0.0, soft_max=3000.0)  # type: ignore
+    altura_do_chao_mm: bpy.props.FloatProperty(name="Altura do chão (mm)", default=-1.0, soft_min=0.0,
+                                               soft_max=3000.0,
+                                               description="0 para a porta no piso; a janela abre em 900 mm")  # type: ignore
+
+    def medidas_do_tipo(self, context):
+        """(largura, altura, altura do chão) em mm do padrão da cena, para abrir o diálogo preenchido."""
+        return medidas_iniciais(context.scene.home_builder, self.WIDTH_PROP_NAME, self.HEIGHT_PROP_NAME,
+                                self.Z_OFFSET_PROP_NAME)
+
+    def invoke(self, context, event):
+        largura, altura, chao = self.medidas_do_tipo(context)
+        self.largura_mm = self.largura_mm or largura
+        self.altura_mm = self.altura_mm or altura
+        if self.altura_do_chao_mm < 0.0:
+            self.altura_do_chao_mm = chao
+        return context.window_manager.invoke_props_dialog(self, width=340)
+
+    def draw(self, context):
+        coluna = self.layout.column(align=True)
+        coluna.label(text=tr("Medidas da {}").format(tr(self.OBJECT_LABEL)), icon='FULLSCREEN_ENTER')
+        coluna.prop(self, 'largura_mm', text="Largura (mm)")
+        coluna.prop(self, 'altura_mm', text="Altura (mm)")
+        if self.Z_OFFSET_PROP_NAME:
+            coluna.prop(self, 'altura_do_chao_mm', text="Altura do chão (mm)")
+        else:
+            coluna.label(text=tr("Porta no piso: 0 mm do chão"), icon='ANCHOR_BOTTOM')
+        coluna.separator()
+        coluna.label(text=tr("Depois: clique na parede para fixar, clique de novo para abrir o vão"), icon='INFO')
 
     # ===== Abstract method implementations (mixin protocol) =====
 
@@ -931,7 +997,10 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
         elif self.selected_wall:
             offset_str = self.get_offset_display(context)
             width_str = units.unit_to_string(context.scene.unit_settings, self.get_placed_object_width())
-            text = tr("{} | Width: {}{}{} | ←/→ offset | W width | D: 2-point width | Click to place | Esc cancel").format(offset_str, width_str, swing_text, swing_keys)
+            passo = (tr("Enter/clique: aplicar") if self.position_locked
+                     else tr("Clique: fixar | Enter aplica"))
+            text = tr("{} | Width: {}{}{} | \u2190/\u2192 offset | W width | {} | Esc cancel").format(
+                offset_str, width_str, swing_text, swing_keys, passo)
         else:
             text = tr("Move over a wall to place {}{} | D: 2-point width | Esc to cancel").format(label, swing_keys)
 
@@ -940,6 +1009,9 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
     # ===== Operator lifecycle =====
 
     def execute(self, context):
+        # As medidas digitadas no diálogo entram nas medidas da cena antes de criar o preview.
+        aplicar_medidas(context.scene.home_builder, self.WIDTH_PROP_NAME, self.HEIGHT_PROP_NAME,
+                        self.Z_OFFSET_PROP_NAME, self.largura_mm, self.altura_mm, self.altura_do_chao_mm)
         self.init_placement(context)
 
         self.placed_obj = None
@@ -1005,7 +1077,11 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
             self.placement_objects.remove(self.placed_obj.obj)
         self.delete_placement_dimensions()
         self.cut_wall(self.selected_wall, self.placed_obj.obj)
-        _sync_opening(context, self.placed_obj.obj)          # porta/janela real (feature 010)
+        if getattr(self, 'ONLY_HOLE', False):
+            # Abertura só do vão: o furo já está aberto pelo corte; nenhuma esquadria é montada.
+            self.placed_obj.obj['btm_so_vao'] = True
+        else:
+            _sync_opening(context, self.placed_obj.obj)          # porta/janela real (feature 010)
         hb_placement.clear_header_text(context)
         context.window.cursor_set('DEFAULT')
         return {'FINISHED'}
@@ -1111,10 +1187,24 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
             if self.selected_wall:
                 if self.handle_two_point_phase1_click():
                     return {'RUNNING_MODAL'}
-                return self.confirm_placement(context)
+                if not self.position_locked:
+                    # 1º clique: fixa a posição do preview na parede (a régua fica parada para digitar a cota)
+                    self.position_locked = True
+                    self.update_header(context)
+                    return {'RUNNING_MODAL'}
+                return self.confirm_placement(context)      # 2º clique: abre o vão e insere
             else:
                 self.report({'WARNING'}, tr("{} must be placed on a wall").format(tr(self.OBJECT_LABEL).capitalize()))
                 return {'RUNNING_MODAL'}
+
+        # Enter também aplica a abertura já fixada (sem esperar o segundo clique)
+        if (event.type in {'RET', 'NUMPAD_ENTER'} and event.value == 'PRESS' and self.selected_wall
+                and self.placement_state != hb_placement.PlacementState.TYPING):
+            if self.position_locked:
+                return self.confirm_placement(context)
+            self.position_locked = True
+            self.update_header(context)
+            return {'RUNNING_MODAL'}
 
         # Right click in two-point phase 2 = soft undo
         if self.handle_two_point_rmb_undo(event):
@@ -1188,6 +1278,24 @@ class home_builder_doors_windows_OT_place_open_door(_PlaceWallObjectBase):
     HEIGHT_PROP_NAME = "door_height"
     TEXT_KIND = "DOOR"
     TEXT_NAME = "Door Text"
+
+
+class home_builder_doors_windows_OT_place_hole(_PlaceWallObjectBase):
+    """Abertura só do vão: abre o furo na parede e não monta esquadria nenhuma"""
+    bl_idname = "caffmob_doors_windows.place_hole"
+    bl_label = "Place Hole"
+    bl_description = "Abre só o vão na parede (sem marco): clique para fixar, clique de novo para abrir"
+
+    OBJECT_NAME = "Hole"
+    OPENING_KIND = 'OPEN_DOOR'
+    OBJECT_LABEL = N_("abertura")
+    BP_FLAG = "IS_ENTRY_DOOR_BP"
+    MENU_ID = "HOME_BUILDER_MT_door_commands"
+    WIDTH_PROP_NAME = "door_single_width"
+    HEIGHT_PROP_NAME = "door_height"
+    TEXT_KIND = "DOOR"
+    TEXT_NAME = "Door Text"
+    ONLY_HOLE = True
 
 
 class home_builder_doors_windows_OT_place_window(_PlaceWallObjectBase):
@@ -1552,6 +1660,7 @@ classes = (
     home_builder_doors_windows_OT_place_door,
     home_builder_doors_windows_OT_place_double_door,
     home_builder_doors_windows_OT_place_open_door,
+    home_builder_doors_windows_OT_place_hole,
     home_builder_doors_windows_OT_place_window,
     home_builder_doors_windows_OT_duplicate_window,
     home_builder_doors_windows_OT_duplicate_door,

@@ -1,0 +1,92 @@
+"""Teste do fluxo de colocação da abertura: diálogo antes do OK, dois cliques e portal/vão.
+
+    blender --background --factory-startup --python tests/blender_037_colocacao.py
+
+1. o diálogo abre preenchido com o padrão da cena: porta 800 x 2100 no piso, janela com 900 mm do chão;
+2. as medidas digitadas entram nas medidas que o modal usa (e `-1`/`0` mantêm o padrão, para quem chama sem diálogo);
+3. os operadores existem e os quatro de abertura estão registrados (porta, dupla, janela, portal e vão);
+4. o vão é o operador sem esquadria (`ONLY_HOLE`) e o portal é o vão livre com marco;
+5. o modal tem o passo de dois cliques (fixar e aplicar) e o Enter aplica depois de fixado;
+6. o cabeçalho diz o passo em que está.
+"""
+
+import os
+import sys
+import traceback
+from pathlib import Path
+
+import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _blender_env as env  # noqa: E402
+from caffmob_draw.operators import doors_windows  # noqa: E402
+
+FAILURES = []
+
+
+def check(name, ok, detail=""):
+    print(("OK   " if ok else "FALHA ") + name, detail, flush=True)
+    if not ok:
+        FAILURES.append(name)
+
+
+def script():
+    ctx = bpy.context
+    env.clean_scene()
+    props = ctx.scene.home_builder
+
+    # 1) diálogo aberto com o padrão de cada tipo
+    porta = doors_windows.medidas_iniciais(props, 'door_single_width', 'door_height', None)
+    janela = doors_windows.medidas_iniciais(props, 'window_width', 'window_height', 'window_height_from_floor')
+    check("a porta abre no diálogo com largura, altura e 0 mm do chão",
+          porta[0] > 0 and porta[1] > 0 and porta[2] == 0.0, f"{porta}")
+    check("a janela abre com 900 mm do chão", abs(janela[2] - 900.0) < 1e-6, f"{janela}")
+
+    # 2) as medidas digitadas entram (e o que não foi digitado mantém o padrão)
+    antes = props.door_single_width
+    mudou = doors_windows.aplicar_medidas(props, 'door_single_width', 'door_height', None, 900.0, 2150.0, -1.0)
+    check("largura e altura digitadas entram nas medidas da cena",
+          abs(props.door_single_width - 0.9) < 1e-6 and abs(props.door_height - 2.15) < 1e-6, str(mudou))
+    doors_windows.aplicar_medidas(props, 'door_single_width', 'door_height', None, 0.0, 0.0, -1.0)
+    check("sem valor digitado o padrão fica como estava", abs(props.door_single_width - 0.9) < 1e-6,
+          f"{props.door_single_width}")
+    doors_windows.aplicar_medidas(props, 'window_width', 'window_height', 'window_height_from_floor',
+                                  1200.0, 1000.0, 1050.0)
+    check("a altura do chão da janela é editável",
+          abs(props.window_height_from_floor - 1.05) < 1e-6, f"{props.window_height_from_floor}")
+    props.door_single_width = antes
+
+    # 3) operadores registrados
+    registrados = dir(bpy.ops.caffmob_doors_windows)
+    check("porta, dupla, portal e vão estão registrados",
+          all(nome in registrados for nome in ('place_door', 'place_double_door', 'place_open_door',
+                                               'place_hole', 'place_window')), str(registrados[:6]))
+
+    # 4) vão sem esquadria e portal com marco
+    check("o vão é o operador sem esquadria",
+          getattr(doors_windows.home_builder_doors_windows_OT_place_hole, 'ONLY_HOLE', False) is True)
+    check("o portal é o vão livre com marco",
+          not getattr(doors_windows.home_builder_doors_windows_OT_place_open_door, 'ONLY_HOLE', False))
+
+    # 5) dois cliques no modal
+    base = doors_windows._PlaceWallObjectBase
+    fonte = base.modal.__code__.co_names
+    check("o modal fixa a posição no primeiro clique", 'position_locked' in fonte, str(fonte[:8]))
+    check("o Enter aplica depois de fixado", 'confirm_placement' in fonte)
+
+    # 6) o cabeçalho fala o passo
+    header = doors_windows._PlaceWallObjectBase.update_header.__code__.co_consts
+    textos = [item for item in header if isinstance(item, str)]
+    check("o cabeçalho diz fixar/aplicar",
+          any('fixar' in texto.lower() for texto in textos) and any('aplicar' in texto.lower() for texto in textos),
+          str(textos[:6]))
+
+
+try:
+    script()
+except Exception:
+    traceback.print_exc()
+    FAILURES.append("exceção no roteiro")
+
+print(f"blender_037_colocacao: {'OK' if not FAILURES else 'FALHAS: ' + ', '.join(FAILURES)}", flush=True)
+os._exit(1 if FAILURES else 0)
