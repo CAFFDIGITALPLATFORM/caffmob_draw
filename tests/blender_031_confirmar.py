@@ -126,6 +126,18 @@ def script():
           f"{len(galeria_ops)} modelo(s)")
     check("galeria da janela tem o seletor de linha", 'btm_galeria_linha' in campos, str(campos))
 
+    # Medidas do componente na janela (componente que não é armário).
+    malha = bpy.data.meshes.new('Componente')
+    malha.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [], [(0, 1, 2, 3)])
+    componente = bpy.data.objects.new('Componente', malha)
+    bpy.context.scene.collection.objects.link(componente)
+    componente.select_set(True)
+    bpy.context.view_layer.objects.active = componente
+    registro = desenhar(panel_window.BTM_PT_ArmarioV2WindowMedidas)
+    campos = [args[0] for nome, args, _kw in registro if nome == 'prop']
+    check("janela do construtor mostra as medidas do componente",
+          {'largura', 'altura', 'profundidade'} <= set(campos), str(campos))
+
 
 try:
     script()

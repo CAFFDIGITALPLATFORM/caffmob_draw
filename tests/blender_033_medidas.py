@@ -11,6 +11,7 @@ import os
 import sys
 import traceback
 from pathlib import Path
+from types import SimpleNamespace
 
 import bpy
 
@@ -53,6 +54,10 @@ class _Layout:
 
     def prop(self, obj, nome, **kwargs):
         self.registro.append(('prop', (nome,), kwargs))
+
+    def operator(self, idname, **kwargs):
+        self.registro.append(('operator', (idname,), kwargs))
+        return SimpleNamespace()
 
 
 def caixa(nome, dimensoes, local):
@@ -128,6 +133,33 @@ def script():
     check("malha solta é redimensionada", abs(medidas.medidas(solta)[0] - 1200.0) < 1.0,
           f"{medidas.medidas(solta)}")
 
+    # Trava de proporção (passo 1): editar um eixo escala os outros dois pelo mesmo fator.
+    campos.travar_proporcao = True
+    antes = medidas.medidas(solta)
+    campos.altura = antes[1] / 1000.0 * 2.0
+    depois = medidas.medidas(solta)
+    check("com a proporção travada os três eixos acompanham",
+          abs(depois[0] - antes[0] * 2.0) < 2.0 and abs(depois[1] - antes[1] * 2.0) < 2.0
+          and abs(depois[2] - antes[2] * 2.0) < 2.0, f"{antes} -> {depois}")
+    campos.travar_proporcao = False
+    antes = medidas.medidas(solta)
+    campos.largura = 0.6
+    depois = medidas.medidas(solta)
+    check("com a proporção solta só a largura muda",
+          abs(depois[0] - 600.0) < 1.0 and abs(depois[1] - antes[1]) < 1.0 and abs(depois[2] - antes[2]) < 1.0,
+          f"{antes} -> {depois}")
+
+    # Aplicar na seleção (passo 2): a medida do ativo vale para os outros componentes selecionados.
+    mesa = caixa("Mesa", (0.5, 0.5, 0.5), (5.0, 0.0, 0.0))
+    ativar(solta)
+    mesa.select_set(True)
+    campos.largura, campos.altura, campos.profundidade = 1.8, 0.9, 0.8
+    resultado = bpy.ops.caffmob.medida_componente_aplicar()
+    na_mesa = medidas.medidas(mesa)
+    check("aplicar na seleção leva a medida do ativo aos outros componentes",
+          resultado == {'FINISHED'} and abs(na_mesa[0] - 1800.0) < 2.0 and abs(na_mesa[1] - 900.0) < 2.0
+          and abs(na_mesa[2] - 800.0) < 2.0, f"{resultado} {na_mesa}")
+
     armario = build.criar_raiz(ctx.scene, nome="Armário de teste")
     ativar(armario)
     check("armário v2 não é alvo das medidas do componente", medidas.alvo(ctx) is None)
@@ -144,7 +176,9 @@ def script():
     medidas.draw(_Layout(registro), ctx)
     desenhados = [args[0] for nome, args, _kw in registro if nome == 'prop']
     textos = [kw.get('text', '') for nome, _args, kw in registro if nome == 'label']
-    check("painel desenha as três medidas", desenhados == ['largura', 'altura', 'profundidade'], str(desenhados))
+    check("painel desenha as três medidas e a trava",
+          desenhados[:3] == ['largura', 'altura', 'profundidade'] and 'travar_proporcao' in desenhados,
+          str(desenhados))
     check("painel mostra o texto com os números", any('mm' in str(texto) for texto in textos), str(textos[:3]))
 
 

@@ -104,8 +104,8 @@ BACK_FIX_ITEMS = [
     ('SOBREPOSTO', "Sobreposto", ""),
 ]
 FINISH_ITEMS = [
-    ('MADEIRADO', "Madeirado", ""),
     ('BRANCO', "Branco", ""),
+    ('MADEIRADO', "Madeirado", ""),
     ('CINZA', "Cinza", ""),
     ('PRETO', "Preto", ""),
 ]
@@ -324,7 +324,7 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     fundo_fixacao: bpy.props.EnumProperty(items=BACK_FIX_ITEMS, default='CANAL')  # type: ignore
     fundo_recuo: bpy.props.FloatProperty(default=10.0, min=0.0, max=40.0)  # type: ignore
 
-    acabamento: bpy.props.EnumProperty(items=FINISH_ITEMS, default='MADEIRADO')  # type: ignore
+    acabamento: bpy.props.EnumProperty(items=FINISH_ITEMS, default='BRANCO')  # type: ignore
 
     aba: bpy.props.EnumProperty(items=TAB_ITEMS, default='ESTRUTURA')  # type: ignore
     subaba_divisoes: bpy.props.EnumProperty(items=SUBTAB_DIVISION_ITEMS, default='VERTICAL')  # type: ignore

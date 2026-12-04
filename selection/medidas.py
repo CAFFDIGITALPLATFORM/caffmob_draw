@@ -109,10 +109,25 @@ def _ler(campo):
     return 0.0 if valores is None else valores[CAMPOS.index(campo)] / 1000.0
 
 
+def _travar(context=None):
+    """A trava de proporção está ligada? Ela vive na cena (`btm_medida_componente.travar_proporcao`)."""
+    cena = getattr(context or bpy.context, 'scene', None)
+    campos = getattr(cena, 'btm_medida_componente', None)
+    return bool(getattr(campos, 'travar_proporcao', False))
+
+
 def _escrever(campo, valor):
+    """Grava a medida no alvo; com a proporção travada, os outros dois eixos acompanham o mesmo fator."""
     obj = alvo(bpy.context)
-    if obj is not None:
-        aplicar(obj, **{campo: float(valor) * 1000.0})
+    if obj is None:
+        return
+    pedido = float(valor) * 1000.0
+    atual = medidas(obj)
+    if _travar() and atual is not None and atual[CAMPOS.index(campo)] > 0.0:
+        fator = pedido / atual[CAMPOS.index(campo)]
+        aplicar(obj, largura=atual[0] * fator, altura=atual[1] * fator, profundidade=atual[2] * fator)
+        return
+    aplicar(obj, **{campo: pedido})
 
 
 def _campo(campo, rotulo):
@@ -127,6 +142,49 @@ class BTM_PG_MedidaComponente(bpy.types.PropertyGroup):
     largura: _campo('largura', tr("Largura"))  # type: ignore
     altura: _campo('altura', tr("Altura"))  # type: ignore
     profundidade: _campo('profundidade', tr("Profundidade"))  # type: ignore
+    travar_proporcao: bpy.props.BoolProperty(
+        name=tr("Travar proporção"), default=False,
+        description=tr("Editar uma medida redimensiona as outras duas no mesmo fator"))  # type: ignore
+
+
+def _e_componente(obj):
+    """Objeto que aceita as medidas do componente (nem armário v2, nem peça de armário)."""
+    if obj is None or obj.type not in {'MESH', 'EMPTY'} or obj.get('btm_armario_v2_root'):
+        return False
+    parte = getattr(obj, 'btm_armario_parte', None)
+    return not (parte is not None and (getattr(parte, 'uid', '') or getattr(parte, 'papel', '')))
+
+
+class BTM_OT_MedidaComponenteAplicar(bpy.types.Operator):
+    """Aplica as medidas do componente ativo em todos os componentes selecionados"""
+
+    bl_idname = "caffmob.medida_componente_aplicar"
+    bl_label = "Aplicar medida na seleção"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        if alvo(context) is None:
+            cls.poll_message_set(tr("Selecione um componente"))
+            return False
+        return True
+
+    def execute(self, context):
+        origem = alvo(context)
+        valores = medidas(origem)
+        if valores is None:
+            return {'CANCELLED'}
+        feitos = 0
+        for obj in list(context.selected_objects):
+            if obj is origem or not _e_componente(obj):
+                continue
+            if aplicar(obj, largura=valores[0], altura=valores[1], profundidade=valores[2]):
+                feitos += 1
+        if not feitos:
+            self.report({'WARNING'}, tr("Nenhum outro componente selecionado para receber a medida"))
+            return {'CANCELLED'}
+        self.report({'INFO'}, tr("Medida aplicada em {} componente(s)").format(feitos))
+        return {'FINISHED'}
 
 
 def draw(layout, context):
@@ -148,12 +206,17 @@ def draw(layout, context):
         coluna.prop(campos, 'largura', text=tr("Largura (mm)"))
         coluna.prop(campos, 'altura', text=tr("Altura (mm)"))
         coluna.prop(campos, 'profundidade', text=tr("Profundidade (mm)"))
+        linha = caixa.row(align=True)
+        linha.prop(campos, 'travar_proporcao', text="", toggle=True, emboss=False,
+                   icon='LOCKED' if campos.travar_proporcao else 'UNLOCKED')
+        linha.label(text=tr("Travar proporção"))
+    caixa.operator("caffmob.medida_componente_aplicar", text=tr("Aplicar na seleção"), icon='DUPLICATE')
     dica = caixa.row()
     dica.enabled = False
     dica.label(text=tr("Editar aqui redimensiona a peça; Alt + clique escolhe só uma parte"))
 
 
-classes = (BTM_PG_MedidaComponente,)
+classes = (BTM_PG_MedidaComponente, BTM_OT_MedidaComponenteAplicar)
 
 
 def register():

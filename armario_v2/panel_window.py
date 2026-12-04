@@ -466,6 +466,28 @@ class BTM_PT_ArmarioV2WindowGaleria(bpy.types.Panel):
         layout.label(text="Entra no cursor 3D, com a caixa e as frentes do modelo", icon='INFO')
 
 
+# Medidas do componente --------------------------------------------------------------------------------------------
+
+class BTM_PT_ArmarioV2WindowMedidas(bpy.types.Panel):
+    """Medidas do componente ativo (largura, altura e profundidade) também aqui na janela do construtor."""
+    bl_idname = "BTM_PT_ArmarioV2WindowMedidas"
+    bl_label = "▭ Medidas do Componente"
+    bl_space_type = 'IMAGE_EDITOR'
+    bl_region_type = 'UI'
+    bl_category = CATEGORIA
+    bl_parent_id = "BTM_PT_ArmarioV2WindowHeader"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    @classmethod
+    def poll(cls, context):
+        from ..selection import medidas
+        return medidas.alvo(context) is not None
+
+    def draw(self, context):
+        from ..selection import medidas
+        medidas.draw(self.layout, context)
+
+
 # Lista de peças / plano de corte ----------------------------------------------------------------------------------
 
 class BTM_PT_ArmarioV2WindowPecas(bpy.types.Panel):
@@ -586,6 +608,7 @@ classes = (
     BTM_PT_ArmarioV2WindowDeslizantes,
     BTM_PT_ArmarioV2WindowFundos,
     BTM_PT_ArmarioV2WindowGaleria,
+    BTM_PT_ArmarioV2WindowMedidas,
     BTM_PT_ArmarioV2WindowPecas,
     BTM_PT_ArmarioV2WindowFooter,
 )

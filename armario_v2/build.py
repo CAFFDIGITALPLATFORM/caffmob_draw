@@ -88,10 +88,12 @@ CAIXA_INTERNA_RECUO = 20.0    # recuo da gaveta oculta atras do gavetao/porta (d
 
 ACABAMENTOS = {
     'MADEIRADO': (0.72, 0.53, 0.34, 1.0),
-    'BRANCO': (0.92, 0.92, 0.90, 1.0),
+    # O branco é o acabamento padrão dos armários (RF-17) e é o mesmo tom da textura: MDF branco quente.
+    'BRANCO': (238 / 255.0, 238 / 255.0, 235 / 255.0, 1.0),
     'CINZA': (0.52, 0.54, 0.56, 1.0),
     'PRETO': (0.05, 0.05, 0.06, 1.0),
 }
+ACABAMENTO_PADRAO = 'BRANCO'
 
 
 def _peca(papel, nome, box, espessura, *, veio='NONE', fitas=SEM_FITA, material='CHAPA',
@@ -433,15 +435,20 @@ def _material(nome, cor, roughness=0.45, metallic=0.0, textura=False):
     material.diffuse_color = cor
     if textura:
         from . import textura_padrao
-        textura_padrao.aplicar(material)      # 024: a chapa nasce com a textura padrão, não com cor chapada
+        # 024: a chapa nasce com a textura do acabamento (branco é o padrão), não com cor chapada.
+        textura_padrao.aplicar(material, textura)
     return material
 
 
 def materiais(acabamento):
     """{'CHAPA', 'VIDRO', 'ALUMINIO'} do acabamento escolhido (RF-17); só a chapa leva a textura (024, RN-01)."""
-    cor = ACABAMENTOS.get(acabamento, ACABAMENTOS['MADEIRADO'])
+    acabamento = str(acabamento or ACABAMENTO_PADRAO).upper()
+    cor = ACABAMENTOS.get(acabamento, ACABAMENTOS[ACABAMENTO_PADRAO])
+    from . import textura_padrao
+    # O branco é o padrão dos armários e tem textura própria; o bege claro é o outro tom com textura.
+    tom = acabamento if acabamento in textura_padrao.tons() else ''
     return {
-        'CHAPA': _material(f"Armário v2 {acabamento.lower()}", cor, textura=True),
+        'CHAPA': _material(f"Armário v2 {acabamento.lower()}", cor, textura=tom),
         'VIDRO': _material("Armário v2 vidro", (0.82, 0.88, 0.90, 0.25), roughness=0.05),
         'ALUMINIO': _material("Armário v2 alumínio", (0.72, 0.73, 0.75, 1.0), roughness=0.3, metallic=1.0),
     }
