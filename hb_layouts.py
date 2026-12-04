@@ -1,6 +1,7 @@
 import bpy
 import math
 from mathutils import Vector, Matrix, Euler
+from .data.i18n import tr
 from . import hb_types
 from . import units
 
@@ -1104,7 +1105,7 @@ class TitleBlock:
                 obj.data.body = scene.name
             elif 'scale' in obj.name:
                 scale_text = scene.hb_layout_scale if hasattr(scene, 'hb_layout_scale') else '1/4"=1\''
-                obj.data.body = f"Scale: {scale_text}"
+                obj.data.body = tr("Scale: {}").format(scale_text)
 
 
 class LayoutView:
@@ -1932,11 +1933,11 @@ class PlanView(LayoutView):
             # Get child dimensions if it's a geo node object
             child_width = 0
             child_height = 0
-            if hasattr(child, 'home_builder') and child.blendertomob.mod_name:
+            if hasattr(child, 'home_builder') and child.home_builder.mod_name:
                 try:
                     geo_obj = hb_types.GeoNodeObject(child)
-                    child_width = geo_obj.get_input('Dim X') if 'Dim X' in [i.name for i in geo_obj.obj.modifiers[geo_obj.obj.blendertomob.mod_name].node_group.interface.items_tree] else 0
-                    child_height = geo_obj.get_input('Dim Z') if 'Dim Z' in [i.name for i in geo_obj.obj.modifiers[geo_obj.obj.blendertomob.mod_name].node_group.interface.items_tree] else 0
+                    child_width = geo_obj.get_input('Dim X') if 'Dim X' in [i.name for i in geo_obj.obj.modifiers[geo_obj.obj.home_builder.mod_name].node_group.interface.items_tree] else 0
+                    child_height = geo_obj.get_input('Dim Z') if 'Dim Z' in [i.name for i in geo_obj.obj.modifiers[geo_obj.obj.home_builder.mod_name].node_group.interface.items_tree] else 0
                 except Exception:
                     pass
 
@@ -2116,11 +2117,11 @@ class View3D(LayoutView):
             # Get child dimensions if it's a geo node object
             child_width = 0
             child_height = 0
-            if hasattr(child, 'home_builder') and child.blendertomob.mod_name:
+            if hasattr(child, 'home_builder') and child.home_builder.mod_name:
                 try:
                     geo_obj = hb_types.GeoNodeObject(child)
-                    child_width = geo_obj.get_input('Dim X') if 'Dim X' in [i.name for i in geo_obj.obj.modifiers[geo_obj.obj.blendertomob.mod_name].node_group.interface.items_tree] else 0
-                    child_height = geo_obj.get_input('Dim Z') if 'Dim Z' in [i.name for i in geo_obj.obj.modifiers[geo_obj.obj.blendertomob.mod_name].node_group.interface.items_tree] else 0
+                    child_width = geo_obj.get_input('Dim X') if 'Dim X' in [i.name for i in geo_obj.obj.modifiers[geo_obj.obj.home_builder.mod_name].node_group.interface.items_tree] else 0
+                    child_height = geo_obj.get_input('Dim Z') if 'Dim Z' in [i.name for i in geo_obj.obj.modifiers[geo_obj.obj.home_builder.mod_name].node_group.interface.items_tree] else 0
                 except Exception:
                     pass
 
@@ -2821,8 +2822,10 @@ class MultiView(LayoutView):
                             world = mw @ Vector(c)
                             local = obj_matrix_inv @ world
                             for i in range(3):
-                                if local[i] < mn[i]: mn[i] = local[i]
-                                if local[i] > mx[i]: mx[i] = local[i]
+                                if local[i] < mn[i]:
+                                    mn[i] = local[i]
+                                if local[i] > mx[i]:
+                                    mx[i] = local[i]
                 except Exception:
                     pass
             for ch in o.children:

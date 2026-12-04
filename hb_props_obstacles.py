@@ -230,7 +230,7 @@ class Obstacles_Scene_Props(PropertyGroup):
         # Place button
         row = col.row(align=True)
         row.scale_y = 1.5
-        row.operator("home_builder_obstacles.place_obstacle",
+        row.operator("caffmob_obstacles.place_obstacle",
                     text="Place Obstacle", icon='ADD')
 
         # Dimensions
@@ -255,7 +255,7 @@ class Obstacles_Scene_Props(PropertyGroup):
     def register(cls):
         bpy.types.Scene.hb_obstacles = PointerProperty(
             name="Obstacle Props",
-            description="Home Builder Obstacle Properties",
+            description="CAFFMob Draw Obstacle Properties",
             type=cls,
         )
 
@@ -276,7 +276,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -298,7 +298,7 @@ def unregister():
     except Exception:
         pass
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

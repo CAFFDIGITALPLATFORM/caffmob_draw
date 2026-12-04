@@ -15,6 +15,7 @@ import bpy
 import gpu
 import blf
 
+from ..data.i18n import tr
 from ..hb_gpu_draw import (
     get_visible_window_bounds as _get_visible_window_bounds,
     draw_rect as _draw_rect,
@@ -469,14 +470,14 @@ def handle_navigator_click(context, mx, my, entries):
             if rename_rect and _point_in_rect(mx, my, rename_rect):
                 try:
                     with context.temp_override(scene=scene):
-                        bpy.ops.home_builder.rename_room(
+                        bpy.ops.caffmob.rename_room(
                             'INVOKE_DEFAULT', scene_name=scene.name)
                 except Exception:
                     pass
                 return True
             if delete_rect and _point_in_rect(mx, my, delete_rect):
                 try:
-                    bpy.ops.home_builder.delete_room(
+                    bpy.ops.caffmob.delete_room(
                         'INVOKE_DEFAULT', scene_name=scene.name)
                 except Exception:
                     pass
@@ -484,7 +485,7 @@ def handle_navigator_click(context, mx, my, entries):
             if _point_in_rect(mx, my, rect):
                 if scene.name != context.scene.name:
                     try:
-                        bpy.ops.home_builder_layouts.go_to_layout_view(
+                        bpy.ops.caffmob_layouts.go_to_layout_view(
                             scene_name=scene.name)
                     except Exception:
                         pass
@@ -492,7 +493,7 @@ def handle_navigator_click(context, mx, my, entries):
         elif kind == 'new_room':
             if _point_in_rect(mx, my, entry[1]):
                 try:
-                    bpy.ops.home_builder.create_room('INVOKE_DEFAULT')
+                    bpy.ops.caffmob.create_room('INVOKE_DEFAULT')
                 except Exception:
                     pass
                 return True
@@ -502,7 +503,7 @@ def handle_navigator_click(context, mx, my, entries):
 # ---- Modal operator ---------------------------------------------------------
 
 class home_builder_OT_scene_navigator(bpy.types.Operator):
-    bl_idname = "home_builder.scene_navigator"
+    bl_idname = "caffmob.scene_navigator"
     bl_label = "Scene Navigator"
     bl_description = "Quick switch between rooms, layout views, and details"
 
@@ -569,32 +570,32 @@ class home_builder_OT_scene_navigator(bpy.types.Operator):
 
     def _switch_to(self, context, scene_name):
         try:
-            bpy.ops.home_builder_layouts.go_to_layout_view(scene_name=scene_name)
+            bpy.ops.caffmob_layouts.go_to_layout_view(scene_name=scene_name)
         except Exception as e:
-            self.report({'WARNING'}, f"Could not switch to {scene_name}: {e}")
+            self.report({'WARNING'}, tr("Could not switch to {}: {}").format(scene_name, e))
 
     def _create_room(self, context):
         try:
-            bpy.ops.home_builder.create_room('INVOKE_DEFAULT')
+            bpy.ops.caffmob.create_room('INVOKE_DEFAULT')
         except Exception as e:
-            self.report({'WARNING'}, f"Could not create room: {e}")
+            self.report({'WARNING'}, tr("Could not create room: {}").format(e))
 
     def _rename_room(self, context, scene):
         # temp_override(scene=...) so rename_room's poll and invoke see the
         # target room; execute targets it explicitly via scene_name.
         try:
             with context.temp_override(scene=scene):
-                bpy.ops.home_builder.rename_room(
+                bpy.ops.caffmob.rename_room(
                     'INVOKE_DEFAULT', scene_name=scene.name)
         except Exception as e:
-            self.report({'WARNING'}, f"Could not rename {scene.name}: {e}")
+            self.report({'WARNING'}, tr("Could not rename {}: {}").format(scene.name, e))
 
     def _delete_room(self, context, scene):
         try:
-            bpy.ops.home_builder.delete_room(
+            bpy.ops.caffmob.delete_room(
                 'INVOKE_DEFAULT', scene_name=scene.name)
         except Exception as e:
-            self.report({'WARNING'}, f"Could not delete {scene.name}: {e}")
+            self.report({'WARNING'}, tr("Could not delete {}: {}").format(scene.name, e))
 
     def modal(self, context, event):
         global _pinned
@@ -683,7 +684,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -697,7 +698,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

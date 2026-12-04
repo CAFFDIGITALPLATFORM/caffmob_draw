@@ -87,8 +87,10 @@ def search_edge_pos(region, region3D, mouse, v1, v2, epsilon = 0.0001):
     while (v1 - v2).length > epsilon:
         v12D = view3d_utils.location_3d_to_region_2d(region, region3D, v1)
         v22D = view3d_utils.location_3d_to_region_2d(region, region3D, v2)
-        if v12D is None: return v2
-        if v22D is None: return v1
+        if v12D is None:
+            return v2
+        if v22D is None:
+            return v1
         if (v12D - mouse).length < (v22D - mouse).length:
             v2 = (v1 + v2) / 2
         else:
@@ -153,12 +155,20 @@ def snap_to_grid(self, context, crtl_is_pressed):
     view_point = view3d_utils.region_2d_to_origin_3d(self.region, self.region.data, self.mouse_pos)
     view_vector = view3d_utils.region_2d_to_vector_3d(self.region, self.region.data, self.mouse_pos)
 
+    plane_co = Vector((0, 0, 0))
     if self.region.data.is_orthographic_side_view:
         #ortho side view special case
         norm = view_vector
     else:
         #other views
         norm = Vector((0,0,1))
+        # Plano de inserção escolhido pelo usuário (feature 003, RN-17, D-24): substitui o piso Z = 0.
+        plane = getattr(context.window_manager, 'btm_insertion_plane', None)
+        if plane is not None and plane.active:
+            from mathutils import Matrix
+            matrix = Matrix([plane.matrix[i * 4:(i + 1) * 4] for i in range(4)])
+            plane_co = matrix.translation
+            norm = matrix.col[2].xyz.normalized()
 
     #At which scale the grid is
     # (log10 is 1 for meters => 10 ** (1 - 1) = 1
@@ -168,7 +178,7 @@ def snap_to_grid(self, context, crtl_is_pressed):
 
     #here no ray cast, but intersection between the view line and the grid plane
     max_float =1.0e+38
-    co = intersect_line_plane(view_point, view_point + max_float * view_vector, (0,0,0), norm)
+    co = intersect_line_plane(view_point, view_point + max_float * view_vector, plane_co, norm)
 
     if co is not None:
         self.hit_grid = True

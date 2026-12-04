@@ -3,6 +3,7 @@ import gpu
 import blf
 from gpu_extras.batch import batch_for_shader
 from bpy_extras import view3d_utils
+from ..data.i18n import N_, tr
 from .. import hb_types, hb_snap, hb_placement, units
 import math
 from mathutils import Vector
@@ -10,16 +11,25 @@ from ..hb_details import GeoNodeText
 
 # Single door swing options: (label, {geo node inputs})
 SINGLE_DOOR_SWINGS = [
-    ('Inside Left',   {'Swing Inside': True,  'Is Left': True,  'Is Double': False}),
-    ('Inside Right',  {'Swing Inside': True,  'Is Left': False, 'Is Double': False}),
-    ('Outside Left',  {'Swing Inside': False, 'Is Left': True,  'Is Double': False}),
-    ('Outside Right', {'Swing Inside': False, 'Is Left': False, 'Is Double': False}),
+    (N_('Inside Left'),   {'Swing Inside': True,  'Is Left': True,  'Is Double': False}),
+    (N_('Inside Right'),  {'Swing Inside': True,  'Is Left': False, 'Is Double': False}),
+    (N_('Outside Left'),  {'Swing Inside': False, 'Is Left': True,  'Is Double': False}),
+    (N_('Outside Right'), {'Swing Inside': False, 'Is Left': False, 'Is Double': False}),
 ]
+
+def _set_back_face(op, back):
+    """Inserção numa região da face de trás: o sentido do giro passa a abrir para ela (questions.md, pergunta 22)."""
+    if getattr(op, '_back_face', False) == back:
+        return
+    op._back_face = back
+    if getattr(op, 'HAS_SWING', False) and getattr(op, 'swing_obj', None) is not None:
+        op.apply_door_swing_type()
+
 
 # Double door swing options: (label, {geo node inputs})
 DOUBLE_DOOR_SWINGS = [
-    ('Inside',  {'Swing Inside': True,  'Is Double': True}),
-    ('Outside', {'Swing Inside': False, 'Is Double': True}),
+    (N_('Inside'),  {'Swing Inside': True,  'Is Double': True}),
+    (N_('Outside'), {'Swing Inside': False, 'Is Double': True}),
 ]
 
 
@@ -187,6 +197,64 @@ def _draw_placement_dimensions(op):
     gpu.state.blend_set('NONE')
 
 
+def _sync_opening(context, obj):
+    """Feature 010 (RN-01, RN-10): monta ou refaz a porta/janela real dentro da caixa."""
+    from ..openings import sync
+    try:
+        return sync.sync(context, obj)
+    except Exception as exc:              # a caixa e o furo continuam valendo mesmo se a montagem falhar
+        print(f"CAFFMob Draw: porta/janela real não montada ({exc})")
+        return False
+
+
+def _leaf_to_hole(kind, axis, value):
+    """Feature 010 (RN-02): a medida digitada da porta é a da folha; a caixa ganha o marco e a folga."""
+    from ..openings import door_core
+    if kind not in ('DOOR', 'DOUBLE_DOOR', 'OPEN_DOOR'):
+        return value
+    double = kind == 'DOUBLE_DOOR'
+    if axis == 'X':
+        leaf = value / 2.0 if double else value
+        return door_core.hole_size(leaf, 0.0, double=double)[0]
+    return door_core.hole_size(0.0, value)[1]
+
+
+def _hole_to_leaf(kind, axis, value):
+    from ..openings import door_core
+    if kind not in ('DOOR', 'DOUBLE_DOOR', 'OPEN_DOOR'):
+        return value
+    double = kind == 'DOUBLE_DOOR'
+    if axis == 'X':
+        leaf = door_core.leaf_size(value, 0.0, double=double)[0]
+        return leaf * 2.0 if double else leaf
+    return door_core.leaf_size(0.0, value)[1]
+
+
+def cut_wall(wall_obj, cutting_obj):
+    """Corta o vão na parede com um boolean DIFFERENCE (EXACT) pelo objeto cortador; devolve o modificador.
+
+    Função de módulo desde a feature 007 (T004), para a janela importada instalada fora do modal.
+    """
+    from .. import stable_id
+    data = cutting_obj.btm_opening_real
+    uid = stable_id.ensure_uid(data)
+    if cutting_obj.get('IS_ENTRY_DOOR_BP') or cutting_obj.get('IS_WINDOW_BP'):
+        data.host_wall = wall_obj
+    mod_name = "Boolean_" + stable_id.short(uid)
+    matches = [m for m in wall_obj.modifiers if m.type == 'BOOLEAN' and m.object == cutting_obj]
+    if matches:
+        for extra in matches[1:]:
+            wall_obj.modifiers.remove(extra)
+        matches[0].name = mod_name
+        return matches[0]
+    mod = wall_obj.modifiers.new(name=mod_name, type='BOOLEAN')
+    mod.operation = 'DIFFERENCE'
+    mod.object = cutting_obj
+    mod.solver = 'EXACT'
+    cutting_obj.hide_render = True
+    return mod
+
+
 class WallObjectPlacementMixin(hb_placement.PlacementMixin):
     """
     Extended placement mixin for objects placed on walls (doors, windows, cabinets).
@@ -347,14 +415,14 @@ class WallObjectPlacementMixin(hb_placement.PlacementMixin):
             self.position_locked = True  # Lock position after explicit input
 
         elif self.typing_target == hb_placement.TypingTarget.WIDTH:
-            self.set_placed_object_width(parsed)
+            self.set_placed_object_width(_leaf_to_hole(self.OPENING_KIND, 'X', parsed))
             # Recalculate position if offset from right
             if self.offset_from_right and self.selected_wall:
                 # Keep right edge in same place
                 self.update_position_for_width_change()
 
         elif self.typing_target == hb_placement.TypingTarget.HEIGHT:
-            self.set_placed_object_height(parsed)
+            self.set_placed_object_height(_leaf_to_hole(self.OPENING_KIND, 'Z', parsed))
 
         self.stop_typing()
 
@@ -403,10 +471,10 @@ class WallObjectPlacementMixin(hb_placement.PlacementMixin):
                 obj.location.x = self.placement_x
 
         elif self.typing_target == hb_placement.TypingTarget.WIDTH:
-            self.set_placed_object_width(parsed)
+            self.set_placed_object_width(_leaf_to_hole(self.OPENING_KIND, 'X', parsed))
 
         elif self.typing_target == hb_placement.TypingTarget.HEIGHT:
-            self.set_placed_object_height(parsed)
+            self.set_placed_object_height(_leaf_to_hole(self.OPENING_KIND, 'Z', parsed))
 
         # Refresh dimensions after value change
         self.refresh_placement_dimensions()
@@ -422,29 +490,13 @@ class WallObjectPlacementMixin(hb_placement.PlacementMixin):
 
         if self.offset_from_right:
             offset_from_right = self.wall_length - self.placement_x - obj_width
-            return f"Offset (→): {units.unit_to_string(unit_settings, offset_from_right)}"
+            return tr("Offset (→): {}").format(units.unit_to_string(unit_settings, offset_from_right))
         else:
-            return f"Offset (←): {units.unit_to_string(unit_settings, self.placement_x)}"
+            return tr("Offset (←): {}").format(units.unit_to_string(unit_settings, self.placement_x))
 
     def cut_wall(self, wall_obj, cutting_obj):
         """Add a boolean modifier to the wall to cut a hole for the door/window."""
-        # Create a unique modifier name based on the cutting object
-        mod_name = f"Boolean_{cutting_obj.name}"
-
-        # Check if modifier already exists
-        if mod_name in wall_obj.modifiers:
-            return wall_obj.modifiers[mod_name]
-
-        # Add boolean modifier
-        mod = wall_obj.modifiers.new(name=mod_name, type='BOOLEAN')
-        mod.operation = 'DIFFERENCE'
-        mod.object = cutting_obj
-        mod.solver = 'EXACT'
-
-        # Hide the cutting object from render
-        cutting_obj.hide_render = True
-
-        return mod
+        return cut_wall(wall_obj, cutting_obj)
 
     def find_nearest_wall_to_cursor(self, threshold=0.3):
         """Find the closest wall to the current hit location in 2D plan-view
@@ -667,7 +719,8 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
 
     # ===== Per-type configuration (override in subclasses) =====
     OBJECT_NAME = "Object"           # passed to GeoNodeCage.create()
-    OBJECT_LABEL = "object"          # human label for headers/messages
+    OPENING_KIND = 'DOOR'            # feature 010: 'DOOR' / 'DOUBLE_DOOR' / 'OPEN_DOOR' / 'WINDOW'
+    OBJECT_LABEL = N_("object")          # human label for headers/messages
     BP_FLAG = ""                     # 'IS_ENTRY_DOOR_BP' / 'IS_WINDOW_BP'
     MENU_ID = ""                     # menu shown when clicking the placed object
     WIDTH_PROP_NAME = ""             # 'door_single_width' / 'window_width' / etc.
@@ -719,6 +772,8 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
             return
         swing_label, inputs = self.SWING_LIST[self.door_swing_index]
         for input_name, value in inputs.items():
+            if input_name == 'Swing Inside' and getattr(self, '_back_face', False):
+                value = not value             # região na face de trás: abre para essa face (011 RN-11)
             self.swing_obj.set_input(input_name, value)
 
     def cycle_door_swing(self, direction: int):
@@ -741,9 +796,10 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
             self.placed_obj.obj[self.BP_FLAG] = True
         if self.MENU_ID:
             self.placed_obj.obj['MENU_ID'] = self.MENU_ID
-        self.placed_obj.set_input('Dim X', getattr(props, self.WIDTH_PROP_NAME))
+        self.placed_obj.set_input('Dim X', _leaf_to_hole(self.OPENING_KIND, 'X', getattr(props, self.WIDTH_PROP_NAME)))
         self.placed_obj.set_input('Dim Y', props.wall_thickness)
-        self.placed_obj.set_input('Dim Z', getattr(props, self.HEIGHT_PROP_NAME))
+        self.placed_obj.set_input('Dim Z', _leaf_to_hole(self.OPENING_KIND, 'Z', getattr(props, self.HEIGHT_PROP_NAME)))
+        self.placed_obj.obj.btm_opening_real.kind = self.OPENING_KIND
         self.placed_obj.obj.color = add_on_prefs.door_window_color
         if props.show_entry_door_and_window_cages:
             self.placed_obj.obj.display_type = 'TEXTURED'
@@ -854,9 +910,9 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
         swing_label = ""
         if self.HAS_SWING and self.SWING_LIST:
             swing_label = self.SWING_LIST[self.door_swing_index][0]
-        swing_text = f" | Swing: {swing_label}" if swing_label else ""
+        swing_text = tr(" | Swing: {}").format(tr(swing_label)) if swing_label else ""
         swing_keys = " | \u2191/\u2193 swing" if self.HAS_SWING else ""
-        label = self.OBJECT_LABEL
+        label = tr(self.OBJECT_LABEL)
 
         if self.placement_state == hb_placement.PlacementState.TYPING:
             target_name = {
@@ -865,19 +921,19 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
                 hb_placement.TypingTarget.WIDTH: "Width",
                 hb_placement.TypingTarget.HEIGHT: "Height",
             }.get(self.typing_target, "Value")
-            text = f"{target_name}: {self.typed_value}_{swing_text} | Enter to confirm | W width | H height | Esc cancel{mode_tag}"
+            text = tr("{}: {}_{} | Enter to confirm | W width | H height | Esc cancel{}").format(target_name, self.typed_value, swing_text, mode_tag)
         elif self.two_point_in_phase2():
             width_str = units.unit_to_string(context.scene.unit_settings, self.get_placed_object_width())
             lock_hint = " [W locked]" if self.width_locked_in_phase2 else ""
-            text = f"{mode_tag} Click end point | Width: {width_str}{lock_hint}{swing_text} | W: type width | Right-click: re-pick start | D: exit 2-point | Esc cancel"
+            text = tr("{} Click end point | Width: {}{}{} | W: type width | Right-click: re-pick start | D: exit 2-point | Esc cancel").format(mode_tag, width_str, lock_hint, swing_text)
         elif self.two_point_in_phase1():
-            text = f"{mode_tag} Click start point on wall{swing_text} | W: type width | D: exit 2-point | Esc cancel"
+            text = tr("{} Click start point on wall{} | W: type width | D: exit 2-point | Esc cancel").format(mode_tag, swing_text)
         elif self.selected_wall:
             offset_str = self.get_offset_display(context)
             width_str = units.unit_to_string(context.scene.unit_settings, self.get_placed_object_width())
-            text = f"{offset_str} | Width: {width_str}{swing_text}{swing_keys} | \u2190/\u2192 offset | W width | D: 2-point width | Click to place | Esc cancel"
+            text = tr("{} | Width: {}{}{} | ←/→ offset | W width | D: 2-point width | Click to place | Esc cancel").format(offset_str, width_str, swing_text, swing_keys)
         else:
-            text = f"Move over a wall to place {label}{swing_keys} | D: 2-point width | Esc to cancel"
+            text = tr("Move over a wall to place {}{} | D: 2-point width | Esc to cancel").format(label, swing_keys)
 
         hb_placement.draw_header_text(context, text)
 
@@ -898,8 +954,74 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
         self.init_two_point_state()
 
         self.create_placed_object(context)
+        self.in_region = self.place_in_region(context)
 
         context.window_manager.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+    # ===== Região marcada na parede (feature 011, T019; D-12, RN-11, RN-12) =====
+
+    def place_in_region(self, context):
+        """Com uma região marcada (`caffmob.wall_region`), põe o vão nela com as medidas exatas; False = modo de hoje."""
+        from ..openings import region_core, region_props
+        region, wall = region_props.region_wall(context)
+        if region is None:
+            return False
+        candidate = hb_types.GeoNodeWall(wall)
+        if not candidate.has_modifier():
+            return False
+        others = []
+        for child in wall.children:
+            if child is not self.placed_obj.obj and (child.get('IS_ENTRY_DOOR_BP') or child.get('IS_WINDOW_BP')):
+                cage = hb_types.GeoNodeCage(child)
+                x, z = child.location.x, child.location.z
+                others.append((x, x + cage.get_input('Dim X'), z, z + cage.get_input('Dim Z')))
+        fit = region_core.fit(region.x0, region.x1, region.z0, region.z1, candidate.get_input('Length'),
+                              candidate.get_input('Height'), self.OPENING_KIND, others)
+        if not fit.ok:
+            self.report({'WARNING'}, tr("{}: a inserção segue presa ao cursor").format(
+                tr(region_core.REASONS[fit.reason])))
+            return False
+        thickness = candidate.get_input('Thickness')
+        _set_back_face(self, region.side == 'BACK')
+        obj = self.placed_obj.obj
+        obj.parent = wall
+        obj.location = (fit.x, 0.0, fit.sill)
+        obj.rotation_euler = (0.0, 0.0, 0.0)
+        self.placed_obj.set_input('Dim X', fit.width)
+        self.placed_obj.set_input('Dim Y', thickness)
+        self.placed_obj.set_input('Dim Z', fit.height)
+        self.selected_wall = wall
+        self.wall_length = candidate.get_input('Length')
+        self.placement_x = fit.x
+        self.update_placement_dimensions(context, fit.width, fit.height, thickness, fit.sill)
+        unit = context.scene.unit_settings
+        hb_placement.draw_header_text(context, tr("Na região: {} × {} | Enter ou clique: confirmar | Esc: cancelar").format(
+            units.unit_to_string(unit, fit.width), units.unit_to_string(unit, fit.height)))
+        return True
+
+    def confirm_placement(self, context):
+        if self.placed_obj.obj in self.placement_objects:
+            self.placement_objects.remove(self.placed_obj.obj)
+        self.delete_placement_dimensions()
+        self.cut_wall(self.selected_wall, self.placed_obj.obj)
+        _sync_opening(context, self.placed_obj.obj)          # porta/janela real (feature 010)
+        hb_placement.clear_header_text(context)
+        context.window.cursor_set('DEFAULT')
+        return {'FINISHED'}
+
+    def modal_in_region(self, context, event):
+        if event.value == 'PRESS' and event.type in {'RET', 'NUMPAD_ENTER', 'LEFTMOUSE'}:
+            from ..openings import region_props
+            region_props.clear(context)
+            return self.confirm_placement(context)
+        if event.type in {'RIGHTMOUSE', 'ESC'} and event.value == 'PRESS':
+            self.delete_placement_dimensions()
+            self.cancel_placement(context)                   # a região continua marcada
+            hb_placement.clear_header_text(context)
+            return {'CANCELLED'}
+        if hb_snap.event_is_pass_through(event):
+            return {'PASS_THROUGH'}
         return {'RUNNING_MODAL'}
 
     def modal(self, context, event):
@@ -912,8 +1034,12 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
         if self.HAS_SWING and event.type in {'UP_ARROW', 'DOWN_ARROW'} and event.value == 'PRESS':
             direction = 1 if event.type == 'UP_ARROW' else -1
             self.cycle_door_swing(direction)
-            self.update_header(context)
+            if not self.in_region:
+                self.update_header(context)
             return {'RUNNING_MODAL'}
+
+        if self.in_region:
+            return self.modal_in_region(context, event)
 
         # Let mixin handle typing events first; detect finish-of-WIDTH-typing
         # to lock the typed width during two-point phase 2.
@@ -985,15 +1111,9 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
             if self.selected_wall:
                 if self.handle_two_point_phase1_click():
                     return {'RUNNING_MODAL'}
-                if self.placed_obj.obj in self.placement_objects:
-                    self.placement_objects.remove(self.placed_obj.obj)
-                self.delete_placement_dimensions()
-                self.cut_wall(self.selected_wall, self.placed_obj.obj)
-                hb_placement.clear_header_text(context)
-                context.window.cursor_set('DEFAULT')
-                return {'FINISHED'}
+                return self.confirm_placement(context)
             else:
-                self.report({'WARNING'}, f"{self.OBJECT_LABEL.capitalize()} must be placed on a wall")
+                self.report({'WARNING'}, tr("{} must be placed on a wall").format(tr(self.OBJECT_LABEL).capitalize()))
                 return {'RUNNING_MODAL'}
 
         # Right click in two-point phase 2 = soft undo
@@ -1019,12 +1139,12 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
 
 
 class home_builder_doors_windows_OT_place_door(_PlaceWallObjectBase):
-    bl_idname = "home_builder_doors_windows.place_door"
+    bl_idname = "caffmob_doors_windows.place_door"
     bl_label = "Place Door"
     bl_description = "Place a door on a wall. Arrow keys for offset direction, W for width, Up/Down for swing type, Escape to cancel"
 
     OBJECT_NAME = "Door"
-    OBJECT_LABEL = "door"
+    OBJECT_LABEL = N_("door")
     BP_FLAG = "IS_ENTRY_DOOR_BP"
     MENU_ID = "HOME_BUILDER_MT_door_commands"
     WIDTH_PROP_NAME = "door_single_width"
@@ -1036,12 +1156,13 @@ class home_builder_doors_windows_OT_place_door(_PlaceWallObjectBase):
 
 
 class home_builder_doors_windows_OT_place_double_door(_PlaceWallObjectBase):
-    bl_idname = "home_builder_doors_windows.place_double_door"
+    bl_idname = "caffmob_doors_windows.place_double_door"
     bl_label = "Place Double Door"
     bl_description = "Place a double door on a wall. Arrow keys for offset direction, W for width, Up/Down for swing type, Escape to cancel"
 
     OBJECT_NAME = "Double Door"
-    OBJECT_LABEL = "double door"
+    OPENING_KIND = 'DOUBLE_DOOR'
+    OBJECT_LABEL = N_("double door")
     BP_FLAG = "IS_ENTRY_DOOR_BP"
     MENU_ID = "HOME_BUILDER_MT_door_commands"
     WIDTH_PROP_NAME = "door_double_width"
@@ -1054,12 +1175,13 @@ class home_builder_doors_windows_OT_place_double_door(_PlaceWallObjectBase):
 
 
 class home_builder_doors_windows_OT_place_open_door(_PlaceWallObjectBase):
-    bl_idname = "home_builder_doors_windows.place_open_door"
+    bl_idname = "caffmob_doors_windows.place_open_door"
     bl_label = "Place Open Door"
     bl_description = "Place an open doorway on a wall. Arrow keys for offset direction, W for width, Escape to cancel"
 
     OBJECT_NAME = "Open Door"
-    OBJECT_LABEL = "open door"
+    OPENING_KIND = 'OPEN_DOOR'
+    OBJECT_LABEL = N_("open door")
     BP_FLAG = "IS_ENTRY_DOOR_BP"
     MENU_ID = "HOME_BUILDER_MT_door_commands"
     WIDTH_PROP_NAME = "door_single_width"
@@ -1069,12 +1191,13 @@ class home_builder_doors_windows_OT_place_open_door(_PlaceWallObjectBase):
 
 
 class home_builder_doors_windows_OT_place_window(_PlaceWallObjectBase):
-    bl_idname = "home_builder_doors_windows.place_window"
+    bl_idname = "caffmob_doors_windows.place_window"
     bl_label = "Place Window"
     bl_description = "Place a window on a wall. Arrow keys for offset direction, W for width, Escape to cancel"
 
     OBJECT_NAME = "Window"
-    OBJECT_LABEL = "window"
+    OPENING_KIND = 'WINDOW'
+    OBJECT_LABEL = N_("window")
     BP_FLAG = "IS_WINDOW_BP"
     MENU_ID = "HOME_BUILDER_MT_window_commands"
     WIDTH_PROP_NAME = "window_width"
@@ -1086,7 +1209,7 @@ class home_builder_doors_windows_OT_place_window(_PlaceWallObjectBase):
 
 
 class home_builder_doors_windows_OT_door_prompts(bpy.types.Operator):
-    bl_idname = "home_builder_doors_windows.door_prompts"
+    bl_idname = "caffmob_doors_windows.door_prompts"
     bl_label = "Door Prompts"
     bl_description = "Edit door properties"
     bl_options = {'UNDO'}
@@ -1100,15 +1223,21 @@ class home_builder_doors_windows_OT_door_prompts(bpy.types.Operator):
     def poll(cls, context):
         return context.object and context.object.get('IS_ENTRY_DOOR_BP')
 
+    def _kind(self):
+        from ..openings import sync
+        return sync.kind_of(self.door.obj)
+
     def check(self, context):
-        self.door.set_input('Dim X', self.door_width)
-        self.door.set_input('Dim Z', self.door_height)
+        # feature 010: largura e altura da folha; a caixa ganha o marco, e a porta real é refeita
+        self.door.set_input('Dim X', _leaf_to_hole(self._kind(), 'X', self.door_width))
+        self.door.set_input('Dim Z', _leaf_to_hole(self._kind(), 'Z', self.door_height))
+        _sync_opening(context, self.door.obj)
         return True
 
     def invoke(self, context, event):
         self.door = hb_types.GeoNodeCage(context.object)
-        self.door_width = self.door.get_input('Dim X')
-        self.door_height = self.door.get_input('Dim Z')
+        self.door_width = _hole_to_leaf(self._kind(), 'X', self.door.get_input('Dim X'))
+        self.door_height = _hole_to_leaf(self._kind(), 'Z', self.door.get_input('Dim Z'))
         wm = context.window_manager
         return wm.invoke_props_dialog(self, width=300)
 
@@ -1133,7 +1262,7 @@ class home_builder_doors_windows_OT_door_prompts(bpy.types.Operator):
 
 
 class home_builder_doors_windows_OT_window_prompts(bpy.types.Operator):
-    bl_idname = "home_builder_doors_windows.window_prompts"
+    bl_idname = "caffmob_doors_windows.window_prompts"
     bl_label = "Window Prompts"
     bl_description = "Edit window properties"
     bl_options = {'UNDO'}
@@ -1152,6 +1281,7 @@ class home_builder_doors_windows_OT_window_prompts(bpy.types.Operator):
         self.window.set_input('Dim X', self.window_width)
         self.window.set_input('Dim Z', self.window_height)
         self.window.obj.location.z = self.height_from_floor
+        _sync_opening(context, self.window.obj)              # janela real (feature 010)
         return True
 
     def invoke(self, context, event):
@@ -1187,59 +1317,53 @@ class home_builder_doors_windows_OT_window_prompts(bpy.types.Operator):
 
 
 class home_builder_doors_windows_OT_flip_door_swing(bpy.types.Operator):
-    bl_idname = "home_builder_doors_windows.flip_door_swing"
-    bl_label = "Flip Door Swing"
-    bl_description = "Flip the door swing direction (swings inside/outside)"
+    bl_idname = "caffmob_doors_windows.flip_door_swing"
+    bl_label = "Abrir para o outro lado"
+    bl_description = "Troca o lado da parede para onde a porta abre"
     bl_options = {'UNDO'}
 
     @classmethod
     def poll(cls, context):
-        return context.object and context.object.get('IS_ENTRY_DOOR_BP')
+        from ..openings.ops import door_of
+        return door_of(context.active_object) is not None
 
     def execute(self, context):
-        door_obj = context.object
-        # Find the door swing child
-        for child in door_obj.children:
-            if 'Door Swing' in child.name:
-                door_swing = hb_types.GeoNodeObject(child)
-                try:
-                    current = door_swing.get_input('Swing Inside')
-                    door_swing.set_input('Swing Inside', not current)
-                    self.report({'INFO'}, "Door swing flipped")
-                except Exception:
-                    self.report({'WARNING'}, "Could not find Swing Inside input")
-                break
+        from ..openings.ops import door_of
+        from ..openings import sync
+        door_obj = door_of(context.active_object)
+        door_swing = hb_types.GeoNodeObject(sync._swing(door_obj)[0])
+        door_swing.set_input('Swing Inside', not bool(door_swing.get_input('Swing Inside')))
+        _sync_opening(context, door_obj)
+        door_obj.select_set(True)
+        context.view_layer.objects.active = door_obj
         return {'FINISHED'}
 
 
 class home_builder_doors_windows_OT_flip_door_hand(bpy.types.Operator):
-    bl_idname = "home_builder_doors_windows.flip_door_hand"
-    bl_label = "Flip Door Hand"
-    bl_description = "Flip the door hand (left/right hinge)"
+    bl_idname = "caffmob_doors_windows.flip_door_hand"
+    bl_label = "Trocar dobradiça"
+    bl_description = "Troca a dobradiça entre esquerda e direita"
     bl_options = {'UNDO'}
 
     @classmethod
     def poll(cls, context):
-        return context.object and context.object.get('IS_ENTRY_DOOR_BP')
+        from ..openings.ops import door_of
+        return door_of(context.active_object) is not None
 
     def execute(self, context):
-        door_obj = context.object
-        # Find the door swing child
-        for child in door_obj.children:
-            if 'Door Swing' in child.name:
-                door_swing = hb_types.GeoNodeObject(child)
-                try:
-                    current = door_swing.get_input('Is Left')
-                    door_swing.set_input('Is Left', not current)
-                    self.report({'INFO'}, "Door hand flipped")
-                except Exception:
-                    self.report({'WARNING'}, "Could not find Is Left input")
-                break
+        from ..openings.ops import door_of
+        from ..openings import sync
+        door_obj = door_of(context.active_object)
+        door_swing = hb_types.GeoNodeObject(sync._swing(door_obj)[0])
+        door_swing.set_input('Is Left', not bool(door_swing.get_input('Is Left')))
+        _sync_opening(context, door_obj)
+        door_obj.select_set(True)
+        context.view_layer.objects.active = door_obj
         return {'FINISHED'}
 
 
 class home_builder_doors_windows_OT_toggle_double_door(bpy.types.Operator):
-    bl_idname = "home_builder_doors_windows.toggle_double_door"
+    bl_idname = "caffmob_doors_windows.toggle_double_door"
     bl_label = "Toggle Double Door"
     bl_description = "Toggle between single and double door"
     bl_options = {'UNDO'}
@@ -1258,15 +1382,19 @@ class home_builder_doors_windows_OT_toggle_double_door(bpy.types.Operator):
                     current = door_swing.get_input('Is Double')
                     door_swing.set_input('Is Double', not current)
                     status = "double" if not current else "single"
-                    self.report({'INFO'}, f"Door set to {status}")
+                    self.report({'INFO'}, tr("Door set to {}").format(status))
                 except Exception:
                     self.report({'WARNING'}, "Could not find Is Double input")
+                    break
+                # Feature 010 (questions.md, pergunta 24): a porta real acompanha a troca simples ↔ dupla.
+                door_obj.btm_opening_real.kind = 'DOOR' if current else 'DOUBLE_DOOR'
+                _sync_opening(context, door_obj)
                 break
         return {'FINISHED'}
 
 
 class home_builder_doors_windows_OT_delete_door_window(bpy.types.Operator):
-    bl_idname = "home_builder_doors_windows.delete_door_window"
+    bl_idname = "caffmob_doors_windows.delete_door_window"
     bl_label = "Delete Door/Window"
     bl_description = "Delete the selected door or window"
     bl_options = {'UNDO'}
@@ -1280,26 +1408,12 @@ class home_builder_doors_windows_OT_delete_door_window(bpy.types.Operator):
         return context.object.get('IS_ENTRY_DOOR_BP') or context.object.get('IS_WINDOW_BP')
 
     def execute(self, context):
-        obj = context.object
-        wall = obj.parent
+        # Feature 011 (D-06): a porta ou janela sai inteira (marco, folhas, ferragens, peças do OBJ instalado), não só
+        # os filhos diretos, e o furo da parede sai junto.
+        from ..aggregates.ops_aggregate import delete_components
+        delete_components([context.object])
 
-        # Remove the boolean modifier from the wall if present
-        if wall and 'IS_WALL_BP' in wall:
-            # Find and remove the boolean modifier for this door/window
-            for mod in wall.modifiers:
-                if mod.type == 'BOOLEAN' and mod.object == obj:
-                    wall.modifiers.remove(mod)
-                    break
-
-        # Delete all children first
-        children_to_delete = list(obj.children)
-        for child in children_to_delete:
-            bpy.data.objects.remove(child, do_unlink=True)
-
-        # Delete the door/window object
-        bpy.data.objects.remove(obj, do_unlink=True)
-
-        self.report({'INFO'}, f"{self.object_type.title()} deleted")
+        self.report({'INFO'}, tr("{} deleted").format(self.object_type.title()))
         return {'FINISHED'}
 
 
@@ -1319,8 +1433,8 @@ def _copy_geo_value_inputs(src_geo, dst_geo):
     either node group are skipped. Clones a placed door/window's edited state
     onto its duplicate."""
     try:
-        src_mod = src_geo.obj.modifiers[src_geo.obj.blendertomob.mod_name]
-        dst_mod = dst_geo.obj.modifiers[dst_geo.obj.blendertomob.mod_name]
+        src_mod = src_geo.obj.modifiers[src_geo.obj.home_builder.mod_name]
+        dst_mod = dst_geo.obj.modifiers[dst_geo.obj.home_builder.mod_name]
     except (KeyError, AttributeError, TypeError):
         return
     if not src_mod.node_group or not dst_mod.node_group:
@@ -1376,6 +1490,9 @@ class _DuplicateWallObjectBase(_PlaceWallObjectBase):
         self.HAS_SWING = self._source_has_swing
         super().create_placed_object(context)
         _copy_geo_value_inputs(self._source, self.placed_obj)
+        source_kind = self._source.obj.btm_opening_real.kind
+        if source_kind != 'NONE':
+            self.placed_obj.obj.btm_opening_real.kind = source_kind
         if self.HAS_SWING and self.swing_obj is not None:
             src_swing = _find_door_swing_child(self._source.obj)
             if src_swing is not None:
@@ -1394,12 +1511,13 @@ class _DuplicateWallObjectBase(_PlaceWallObjectBase):
 # place_door silently stop working). Keep the config in sync with the matching
 # place operator above.
 class home_builder_doors_windows_OT_duplicate_window(_DuplicateWallObjectBase):
-    bl_idname = "home_builder_doors_windows.duplicate_window"
+    bl_idname = "caffmob_doors_windows.duplicate_window"
     bl_label = "Duplicate Window"
     bl_description = "Duplicate the selected window and place the copy on a wall"
 
     OBJECT_NAME = "Window"
-    OBJECT_LABEL = "window"
+    OPENING_KIND = 'WINDOW'
+    OBJECT_LABEL = N_("window")
     BP_FLAG = "IS_WINDOW_BP"
     MENU_ID = "HOME_BUILDER_MT_window_commands"
     WIDTH_PROP_NAME = "window_width"
@@ -1412,12 +1530,12 @@ class home_builder_doors_windows_OT_duplicate_window(_DuplicateWallObjectBase):
 
 
 class home_builder_doors_windows_OT_duplicate_door(_DuplicateWallObjectBase):
-    bl_idname = "home_builder_doors_windows.duplicate_door"
+    bl_idname = "caffmob_doors_windows.duplicate_door"
     bl_label = "Duplicate Door"
     bl_description = "Duplicate the selected door and place the copy on a wall"
 
     OBJECT_NAME = "Door"
-    OBJECT_LABEL = "door"
+    OBJECT_LABEL = N_("door")
     BP_FLAG = "IS_ENTRY_DOOR_BP"
     MENU_ID = "HOME_BUILDER_MT_door_commands"
     WIDTH_PROP_NAME = "door_single_width"
@@ -1447,7 +1565,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -1461,7 +1579,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

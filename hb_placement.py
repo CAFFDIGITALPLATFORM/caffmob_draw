@@ -8,6 +8,7 @@ from enum import Enum, auto
 from bpy_extras import view3d_utils
 from gpu_extras.batch import batch_for_shader
 from . import hb_snap, units
+from .data.i18n import tr
 
 
 # Placement-dimension spec consumed by draw_placement_dimensions.
@@ -60,7 +61,7 @@ NUMBER_KEYS = {
     'NUMPAD_8': '8', 'NUMPAD_9': '9',
     'PERIOD': '.', 'NUMPAD_PERIOD': '.',
     'MINUS': '-', 'NUMPAD_MINUS': '-',
-    'SLASH': '/', 'NUMPAD_SLASH': '/',  # For fractions like 3/4
+    'COMMA': ',',  # vírgula decimal (pt-BR)
 }
 
 
@@ -282,110 +283,21 @@ class PlacementMixin:
 
     def parse_typed_distance(self, value_str: str = None) -> float:
         """
-        Parse a typed string as a distance value, returning meters.
+        Interpreta a medida digitada e devolve metros (None se inválida).
 
-        Supports:
-        - Plain numbers (interpreted based on scene units)
-        - Feet and inches: 5'6" or 5' 6" or 5'6
-        - Fractions: 5/8 or 5 3/4
-        - Explicit units: 24" or 24in or 600mm or 0.6m
-
-        Returns None if parsing fails.
+        Aceita vírgula ou ponto decimal e os sufixos mm, cm e m; sem sufixo vale a unidade do usuário
+        (`btm_settings.btm_unit`). Frações e pés/polegadas não são aceitos (decisão PL-03).
         """
         if value_str is None:
             value_str = self.typed_value
-
-        value_str = value_str.strip()
+        value_str = (value_str or "").strip()
         if not value_str:
             return None
-
         try:
-            # Check for feet/inches notation: 5'6" or 5' 6"
-            if "'" in value_str:
-                return self._parse_feet_inches(value_str)
-
-            # Check for explicit units
-            if value_str.endswith('"') or value_str.lower().endswith('in'):
-                num = self._extract_number(value_str.rstrip('"').rstrip('in').rstrip('IN'))
-                return units.inch(num) if num is not None else None
-
-            if value_str.lower().endswith('mm'):
-                num = self._extract_number(value_str[:-2])
-                return units.millimeter(num) if num is not None else None
-
-            if value_str.lower().endswith('cm'):
-                num = self._extract_number(value_str[:-2])
-                return units.centimeter(num) if num is not None else None
-
-            if value_str.lower().endswith('m'):
-                num = self._extract_number(value_str[:-1])
-                return num  # Already in meters
-
-            if value_str.endswith("'") or value_str.lower().endswith('ft'):
-                num = self._extract_number(value_str.rstrip("'").rstrip('ft').rstrip('FT'))
-                return units.feet(num) if num is not None else None
-
-            # Plain number - interpret based on scene units
-            num = self._extract_number(value_str)
-            if num is not None:
-                return self._number_to_scene_units(num)
-
-        except (ValueError, ZeroDivisionError):
-            pass
-
-        return None
-
-    def _parse_feet_inches(self, value_str: str) -> float:
-        """Parse feet/inches notation like 5'6" or 5' 6 1/2" """
-        parts = value_str.replace('"', '').split("'")
-        feet_val = self._extract_number(parts[0].strip()) or 0
-
-        inches_val = 0
-        if len(parts) > 1 and parts[1].strip():
-            inches_val = self._extract_number(parts[1].strip()) or 0
-
-        return units.feet(feet_val) + units.inch(inches_val)
-
-    def _extract_number(self, s: str) -> float:
-        """
-        Extract a number from string, handling fractions like "3/4" or "5 3/4"
-        """
-        s = s.strip()
-        if not s:
+            return units.parse_length(value_str, units.get_scene_length_unit(bpy.context.scene),
+                                      allow_negative=True)
+        except ValueError:
             return None
-
-        # Check for fraction with whole number: "5 3/4"
-        if ' ' in s and '/' in s:
-            parts = s.split(' ')
-            whole = float(parts[0])
-            frac_parts = parts[1].split('/')
-            frac = float(frac_parts[0]) / float(frac_parts[1])
-            return whole + frac
-
-        # Check for simple fraction: "3/4"
-        if '/' in s:
-            parts = s.split('/')
-            return float(parts[0]) / float(parts[1])
-
-        # Plain number
-        return float(s)
-
-    def _number_to_scene_units(self, num: float) -> float:
-        """Convert a plain number to meters based on scene unit settings."""
-        unit_settings = bpy.context.scene.unit_settings
-
-        if unit_settings.system == 'IMPERIAL':
-            # Assume inches for imperial
-            return units.inch(num)
-        elif unit_settings.system == 'METRIC':
-            if unit_settings.length_unit == 'MILLIMETERS':
-                return units.millimeter(num)
-            elif unit_settings.length_unit == 'CENTIMETERS':
-                return units.centimeter(num)
-            else:
-                return num  # Meters
-        else:
-            return num  # None/generic - assume meters
 
     def get_typed_display_string(self) -> str:
         """Get a formatted string showing what the user is typing."""
@@ -393,15 +305,16 @@ class PlacementMixin:
             return ""
 
         target_name = {
-            TypingTarget.LENGTH: "Length",
-            TypingTarget.OFFSET_X: "Offset (←)",
-            TypingTarget.OFFSET_RIGHT: "Offset (→)",
-            TypingTarget.WIDTH: "Width",
-            TypingTarget.HEIGHT: "Height",
-            TypingTarget.DEPTH: "Depth",
-        }.get(self.typing_target, "Value")
+            TypingTarget.LENGTH: "Comprimento",
+            TypingTarget.OFFSET_X: "Afastamento (←)",
+            TypingTarget.OFFSET_RIGHT: "Afastamento (→)",
+            TypingTarget.WIDTH: "Largura",
+            TypingTarget.HEIGHT: "Altura",
+            TypingTarget.DEPTH: "Profundidade",
+        }.get(self.typing_target, "Valor")
 
-        return f"{target_name}: {self.typed_value}"
+        unit = units.UNIT_LABELS.get(units.get_scene_length_unit(bpy.context.scene), "")
+        return f"{target_name}: {self.typed_value} {unit}".rstrip()
 
     # -------------------------------------------------------------------------
     # Cancel / Cleanup
@@ -477,7 +390,7 @@ class PlacementMixin:
             x_end = x_start
             child_z_start = child.location.z
             child_z_end = child_z_start
-            if hasattr(child, 'home_builder') and child.blendertomob.mod_name:
+            if hasattr(child, 'home_builder') and child.home_builder.mod_name:
                 try:
                     from . import hb_types
                     geo_obj = hb_types.GeoNodeObject(child)
@@ -915,6 +828,18 @@ class PlacementMixin:
                               min(wall_length, max(xa, xb))))
         return spans
 
+    @staticmethod
+    def avoid_overlap(context=None):
+        """RN-13 "Impedir atravessamento" (`btm_settings.block_penetration`, feature 066 D-06; antes
+        `collision_global`); sem a propriedade, vale ligado (T071).
+
+        Desligado, o posicionamento de módulos ignora os outros módulos e as paredes como obstáculos (sobrepor é
+        permitido); portas, janelas e linhas de encaixe continuam valendo.
+        """
+        scene = getattr(context or bpy.context, 'scene', None)
+        settings = getattr(scene, 'btm_settings', None) if scene is not None else None
+        return True if settings is None else bool(settings.block_penetration)
+
     def find_placement_gap_by_side(self, wall_obj, cursor_x: float,
                                    object_width: float,
                                    place_on_front: bool,
@@ -953,6 +878,7 @@ class PlacementMixin:
         )
         if check_vertical:
             object_z_end = object_z_start + object_height
+        avoid = self.avoid_overlap()
 
         children = []
         for child in wall_obj.children:
@@ -968,6 +894,8 @@ class PlacementMixin:
             # Doors/windows cut through both sides - always an obstacle.
             is_opening = ('IS_ENTRY_DOOR_BP' in child or
                           'IS_WINDOW_BP' in child)
+            if not is_opening and not avoid:
+                continue  # "Evitar Sobreposição" desligado: módulos não bloqueiam
             if not is_opening:
                 child_on_front = child.location.y < wall_thickness / 2
                 if child_on_front != place_on_front:
@@ -976,7 +904,7 @@ class PlacementMixin:
             child_z_start = child.location.z
             child_z_end = child_z_start
             child_width = 0
-            if hasattr(child, 'home_builder') and child.blendertomob.mod_name:
+            if hasattr(child, 'home_builder') and child.home_builder.mod_name:
                 try:
                     geo_obj = hb_types.GeoNodeObject(child)
                     child_width = geo_obj.get_input('Dim X')
@@ -1031,7 +959,7 @@ class PlacementMixin:
         else:
             band_y0, band_y1 = wall_thickness, wall_thickness + band
         wall_inv = wall_obj.matrix_world.inverted()
-        for obj in bpy.context.scene.objects:
+        for obj in (bpy.context.scene.objects if avoid else ()):
             if obj.parent is not None:
                 continue
             if exclude_obj is not None and obj == exclude_obj:
@@ -1075,7 +1003,7 @@ class PlacementMixin:
         # Pass our own filter params through so the intrusion check
         # uses the same vertical / depth / side criteria as the
         # primary same-wall scan above.
-        left_intrusion = self.get_adjacent_wall_intrusion(
+        left_intrusion = 0.0 if not avoid else self.get_adjacent_wall_intrusion(
             wall_obj, 'left',
             object_z_start=object_z_start,
             object_height=object_height,
@@ -1084,7 +1012,7 @@ class PlacementMixin:
         )
         if left_intrusion > 0:
             children.append((0.0, left_intrusion, None))
-        right_intrusion = self.get_adjacent_wall_intrusion(
+        right_intrusion = 0.0 if not avoid else self.get_adjacent_wall_intrusion(
             wall_obj, 'right',
             object_z_start=object_z_start,
             object_height=object_height,
@@ -1098,7 +1026,7 @@ class PlacementMixin:
 
         # Interior walls butting into this wall mid-run (T-junctions)
         # become virtual obstacles, same as the end intrusions above.
-        tee_spans = self.get_tee_wall_intrusions(
+        tee_spans = [] if not avoid else self.get_tee_wall_intrusions(
             wall_obj, place_on_front=place_on_front,
             object_z_start=object_z_start, object_height=object_height)
         if tee_spans:
@@ -1346,7 +1274,8 @@ def draw_header_text(context, text: str):
     Call this in a draw handler.
     """
     # This is a simple approach - for more complex UI, use gpu/blf directly
-    context.area.header_text_set(text)
+    # Traduz o texto (constante do catálogo); texto já montado com tr() passa sem mudar (BUG-20261007-FLZO).
+    context.area.header_text_set(tr(text))
 
 
 def clear_header_text(context):
@@ -1425,11 +1354,11 @@ class DimensionOperatorMixin:
         ortho_text = self.get_ortho_display()
 
         if self.dim_state == self.DIM_STATE_FIRST:
-            return f"Click first point{snap_text} | O: ortho | Right-click/Esc: cancel"
+            return tr("Click first point{} | O: ortho | Right-click/Esc: cancel").format(snap_text)
         elif self.dim_state == self.DIM_STATE_SECOND:
-            return f"Click second point{snap_text}{ortho_text} | O: toggle ortho | Right-click/Esc: cancel"
+            return tr("Click second point{}{} | O: toggle ortho | Right-click/Esc: cancel").format(snap_text, ortho_text)
         else:  # OFFSET
-            return "Move to set offset, click to place | Right-click/Esc: cancel"
+            return tr("Move to set offset, click to place | Right-click/Esc: cancel")
 
     def update_dimension_header(self, context):
         """Update the header with current state."""
@@ -1824,6 +1753,20 @@ def draw_placement_dimensions(operator, context):
             else:
                 cx = mx
                 cy = my + half_h + 6.0
+            if getattr(operator, '_placement_dim_safe_labels', False):
+                # 066 RF-023: mantém os valores no espaço útil, fora da barra lateral e das ferramentas.
+                margin = 8.0 * ui_scale
+                left, right = margin, region.width - margin
+                for panel in context.area.regions:
+                    if panel.type in {'UI', 'TOOLS'} and panel.width > 1:
+                        if panel.x < region.x + region.width / 2:
+                            left = max(left, panel.x + panel.width - region.x + margin)
+                        else:
+                            right = min(right, panel.x - region.x - margin)
+                if right - left < 2 * half_w or region.height < 2 * (half_h + margin):
+                    continue
+                cx = min(max(cx, left + half_w), right - half_w)
+                cy = min(max(cy, margin + half_h), region.height - margin - half_h)
             verts = ((cx - half_w, cy - half_h), (cx + half_w, cy - half_h),
                      (cx + half_w, cy + half_h), (cx - half_w, cy + half_h))
             shader.uniform_float("color", label_bg)

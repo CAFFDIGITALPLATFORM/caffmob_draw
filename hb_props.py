@@ -78,6 +78,13 @@ def update_text_color(self, context):
 def update_ceiling_height(self, context):
     """Update cabinet heights when ceiling height changes."""
 
+    # BlenderToMob (D-38, RF-43): as paredes de altura cheia acompanham o pé-direito do projeto.
+    try:
+        from .walls2d import apply as walls2d_apply
+        walls2d_apply.sync_project_height(context, self.ceiling_height)
+    except Exception as exc:          # não impede o recálculo dos armários abaixo
+        print("CAFFMob Draw: falha ao atualizar o pé-direito das paredes:", exc)
+
     # Check if frameless props exist on the current scene
     if not hasattr(context.scene, 'hb_frameless'):
         return
@@ -153,6 +160,12 @@ def update_auto_scale(self, context):
 
 def update_show_entry_door_and_window_cages(self, context):
     for obj in context.scene.objects:
+        real = getattr(obj, 'btm_opening_real', None)
+        if real is not None and real.assembly is not None:    # porta/janela real (010): a caixa é só referência
+            obj.display_type = 'WIRE'
+            obj.show_in_front = False
+            obj.hide_set(not self.show_entry_door_and_window_cages)
+            continue
         if obj.get('IS_ENTRY_DOOR_BP'):
             obj.display_type = 'TEXTURED' if self.show_entry_door_and_window_cages else 'WIRE'
             obj.show_in_front = True if self.show_entry_door_and_window_cages else False
@@ -236,7 +249,7 @@ class Calculator_Prompt(PropertyGroup):
         row.prop(self,'equal',text="")
 
     def get_var(self,calculator_name,name):
-        prompt_path = 'blendertomob.calculators["' + calculator_name + '"].prompts["' + self.name + '"]'
+        prompt_path = 'home_builder.calculators["' + calculator_name + '"].prompts["' + self.name + '"]'
         return Variable(self.id_data, prompt_path + '.distance_value',name)
 
     def get_value(self):
@@ -251,7 +264,7 @@ class Calculator(PropertyGroup):
     distance_obj: PointerProperty(name="Distance Obj",type=bpy.types.Object)# type: ignore
 
     def set_total_distance(self,expression="",variables=[],value=0):
-        data_path = 'blendertomob.calculator_distance'
+        data_path = 'home_builder.calculator_distance'
         driver = self.distance_obj.driver_add(data_path)
         hb_utils.add_driver_variables(driver,variables)
         driver.driver.expression = expression
@@ -309,7 +322,7 @@ class Calculator(PropertyGroup):
                     non_equal_prompts_total_value += prompt.distance_value
 
         if equal_prompt_qty > 0:
-            prompt_value = (self.distance_obj.blendertomob.calculator_distance - non_equal_prompts_total_value) / equal_prompt_qty
+            prompt_value = (self.distance_obj.home_builder.calculator_distance - non_equal_prompts_total_value) / equal_prompt_qty
 
             for prompt in calc_prompts:
                 if prompt.include:
@@ -472,9 +485,12 @@ class Home_Builder_Scene_Props(PropertyGroup):
     exterior_wall_thickness: FloatProperty(name="Exterior Wall Thickness", default=inch(6),subtype='DISTANCE',precision=5)# type: ignore
     interior_wall_thickness: FloatProperty(name="Interior Wall Thickness", default=inch(4.5),subtype='DISTANCE',precision=5)# type: ignore
 
-    door_single_width: FloatProperty(name="Door Single Width", default=inch(36),subtype='DISTANCE',precision=5)  # type: ignore
-    door_double_width: FloatProperty(name="Door Double Width", default=inch(72),subtype='DISTANCE',precision=5)  # type: ignore
-    door_height: FloatProperty(name="Door Height", default=inch(84),subtype='DISTANCE',precision=5)  # type: ignore
+    door_single_width: FloatProperty(name="Door Single Width", default=0.80,  # 80 cm (feature 010, RN-02)
+                                  subtype='DISTANCE',precision=5)  # type: ignore
+    door_double_width: FloatProperty(name="Door Double Width", default=1.60,  # 160 cm (feature 010)
+                                  subtype='DISTANCE',precision=5)  # type: ignore
+    door_height: FloatProperty(name="Door Height", default=2.10,  # 210 cm (feature 010)
+                            subtype='DISTANCE',precision=5)  # type: ignore
     window_width: FloatProperty(name="Window Width", default=inch(34),subtype='DISTANCE',precision=5)  # type: ignore
     window_height: FloatProperty(name="Window Height", default=inch(34),subtype='DISTANCE',precision=5)  # type: ignore
     window_height_from_floor: FloatProperty(name="Window Height From Floor", default=inch(36),subtype='DISTANCE',precision=5)  # type: ignore
@@ -789,8 +805,8 @@ class Home_Builder_Scene_Props(PropertyGroup):
     @classmethod
     def register(cls):
         bpy.types.Scene.home_builder = PointerProperty(
-            name="Home Builder Props",
-            description="Home Builder Props",
+            name="CAFFMob Draw Props",
+            description="CAFFMob Draw Props",
             type=cls,
         )
 
@@ -799,20 +815,33 @@ class Home_Builder_Scene_Props(PropertyGroup):
         if hasattr(bpy.types.Scene, 'home_builder'):
             del bpy.types.Scene.home_builder
 
+class _DefaultPreferences:
+    """Preferências padrão do add-on quando o pacote foi registrado sem estar em `preferences.addons`."""
+
+    def __getattr__(self, name):
+        import sys
+        cls = getattr(sys.modules.get(__package__), 'BTM_AddonPreferences', None)
+        deferred = getattr(cls, '__annotations__', {}).get(name)     # o `default` declarado no bpy.props
+        if deferred is None or 'default' not in getattr(deferred, 'keywords', {}):
+            raise AttributeError(name)
+        return deferred.keywords['default']
+
+
 class Home_Builder_Window_Manager_Props(PropertyGroup):
 
     progress: FloatProperty(name="Progress",default=1.0)# type: ignore
 
     def get_user_preferences(self,context):
-        preferences = context.preferences
-        add_on_prefs = preferences.addons[__package__].preferences
-        return add_on_prefs
+        addon = context.preferences.addons.get(__package__)
+        if addon is not None:
+            return addon.preferences
+        return _DefaultPreferences()   # registrado sem estar habilitado (testes, scripts): valores padrão
 
     @classmethod
     def register(cls):
         bpy.types.WindowManager.home_builder = PointerProperty(
-            name="Home Builder Props",
-            description="Home Builder Props",
+            name="CAFFMob Draw Props",
+            description="CAFFMob Draw Props",
             type=cls,
         )
 
@@ -954,7 +983,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -968,7 +997,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

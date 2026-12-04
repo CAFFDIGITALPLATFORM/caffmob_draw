@@ -5,10 +5,11 @@ from mathutils import Vector
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 import bmesh
+from .data.i18n import tr
 from . import hb_utils
 
 class home_builder_OT_to_do(bpy.types.Operator):
-    bl_idname = "blendertomob.to_do"
+    bl_idname = "caffmob.to_do"
     bl_label = "To Do"
     bl_description = "This is a placeholder for a to do list"
 
@@ -27,7 +28,7 @@ class home_builder_OT_to_do(bpy.types.Operator):
 
 
 class home_builder_OT_set_recommended_settings(bpy.types.Operator):
-    bl_idname = "blendertomob.set_recommended_settings"
+    bl_idname = "caffmob.set_recommended_settings"
     bl_label = "Set Recommended Settings"
     bl_description = "This will set the recommended blender settings"
 
@@ -35,8 +36,8 @@ class home_builder_OT_set_recommended_settings(bpy.types.Operator):
                                                         description="This setting clutters the interface with unneeded relationship lines",
                                                         default=True)# type: ignore
 
-    turn_on_object_color_type: bpy.props.BoolProperty(name="Turn On Object Color Type",
-                                                        description="This setting turns on the object color type",
+    turn_on_texture_color_type: bpy.props.BoolProperty(name="Turn On Texture Color Type",
+                                                        description="This setting turns on the texture color type",
                                                         default=True)# type: ignore
 
     use_vertex_snapping: bpy.props.BoolProperty(name="Use Vertex Snapping",
@@ -44,8 +45,8 @@ class home_builder_OT_set_recommended_settings(bpy.types.Operator):
                                                         default=True)# type: ignore
 
     turn_off_3d_cursor: bpy.props.BoolProperty(name="Turn Off 3D Cursor",
-                                                        description="This setting turns off the 3D cursor",
-                                                        default=True)# type: ignore
+                                                        description="This setting turns off the 3D cursor. Keep it OFF so the 3D Cursor stays visible: the add-on inserts modules at the Cursor 3D position",
+                                                        default=False)# type: ignore
 
     show_wireframes: bpy.props.BoolProperty(name="Show Wireframes",
                                                         description="This setting shows the wireframes",
@@ -85,8 +86,8 @@ class home_builder_OT_set_recommended_settings(bpy.types.Operator):
 
         if self.turn_off_relationship_lines:
             overlay.show_relationship_lines = False
-        if self.turn_on_object_color_type:
-            shading.color_type = 'OBJECT'
+        if self.turn_on_texture_color_type:
+            shading.color_type = 'TEXTURE'       # 024 (RN-01): Solid mostra a cor média da textura, não a cor de objeto
         if self.turn_off_3d_cursor:
             overlay.show_cursor = False
         if self.show_wireframes:
@@ -105,10 +106,10 @@ class home_builder_OT_set_recommended_settings(bpy.types.Operator):
     def draw(self, context):
         layout = self.layout
         box = layout.box()
-        box.label(text="These are the required Home Builder settings.")
-        box.prop(self,'turn_on_object_color_type',text="Turn On Object Color Type - REQUIRED")
+        box.label(text="These are the required CAFFMob Draw settings.")
+        box.prop(self,'turn_on_texture_color_type',text="Turn On Texture Color Type - REQUIRED")
         box = layout.box()
-        box.label(text="These are the recommended Home Builder settings.")
+        box.label(text="These are the recommended CAFFMob Draw settings.")
         box.prop(self,'turn_off_relationship_lines')
         box.prop(self,'turn_off_3d_cursor')
         box.prop(self,'show_wireframes')
@@ -117,7 +118,7 @@ class home_builder_OT_set_recommended_settings(bpy.types.Operator):
 
 
 class home_builder_annotations_OT_apply_settings_to_all(bpy.types.Operator):
-    bl_idname = "home_builder_annotations.apply_settings_to_all"
+    bl_idname = "caffmob_annotations.apply_settings_to_all"
     bl_label = "Apply Settings to All"
     bl_description = "Apply annotation settings to all annotations in the current scene"
     bl_options = {'REGISTER', 'UNDO'}
@@ -188,14 +189,14 @@ class home_builder_annotations_OT_apply_settings_to_all(bpy.types.Operator):
                 dimensions_updated += 1
 
         total = lines_updated + texts_updated + dimensions_updated
-        self.report({'INFO'}, f"Updated {total} annotations ({lines_updated} lines, {texts_updated} texts, {dimensions_updated} dimensions)")
+        self.report({'INFO'}, tr("Updated {} annotations ({} lines, {} texts, {} dimensions)").format(total, lines_updated, texts_updated, dimensions_updated))
         return {'FINISHED'}
 
 
 
 
 class home_builder_OT_rendering_settings(bpy.types.Operator):
-    bl_idname = "blendertomob.rendering_settings"
+    bl_idname = "caffmob.rendering_settings"
     bl_label = "Rendering Settings"
     bl_description = "Configure common Eevee rendering settings"
     bl_options = {'REGISTER', 'UNDO'}
@@ -268,7 +269,7 @@ class home_builder_OT_rendering_settings(bpy.types.Operator):
 
 
 class home_builder_OT_create_camera(bpy.types.Operator):
-    bl_idname = "blendertomob.create_camera"
+    bl_idname = "caffmob.create_camera"
     bl_label = "Create Camera"
     bl_description = "Create a camera from the current viewport view"
     bl_options = {'REGISTER', 'UNDO'}
@@ -475,7 +476,7 @@ class home_builder_OT_create_camera(bpy.types.Operator):
         space.lock_camera = True
         space.region_3d.view_perspective = 'CAMERA'
 
-        self.report({'INFO'}, f"Created camera: {cam_obj.name}")
+        self.report({'INFO'}, tr("Created camera: {}").format(cam_obj.name))
         return {'FINISHED'}
 
     def draw(self, context):
@@ -540,7 +541,7 @@ def _draw_scale_line(operator, context):
 
 
 class home_builder_OT_set_scale_with_two_points(bpy.types.Operator):
-    bl_idname = "blendertomob.set_scale_with_two_points"
+    bl_idname = "caffmob.set_scale_with_two_points"
     bl_label = "Set Image Scale"
     bl_description = "Scale a reference image by clicking two points of a known distance"
     bl_options = {'UNDO'}
@@ -580,7 +581,7 @@ class home_builder_OT_set_scale_with_two_points(bpy.types.Operator):
         self._draw_handle = bpy.types.SpaceView3D.draw_handler_add(
             _draw_scale_line, (self, context), 'WINDOW', 'POST_PIXEL')
 
-        context.area.header_text_set("Click the FIRST point on the image")
+        context.area.header_text_set(tr("Click the FIRST point on the image"))
         context.window.cursor_set('CROSSHAIR')
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
@@ -627,14 +628,14 @@ class home_builder_OT_set_scale_with_two_points(bpy.types.Operator):
 
             if self.first_point is None:
                 self.first_point = point
-                context.area.header_text_set("Click the SECOND point on the image")
+                context.area.header_text_set(tr("Click the SECOND point on the image"))
             else:
                 # Calculate and apply scale
                 distance = (self.first_point - point).length
                 if distance > 0:
                     scale_factor = self.known_distance / distance
                     self.empty_image.empty_display_size *= scale_factor
-                    self.report({'INFO'}, f"Image scaled by {scale_factor:.4f}")
+                    self.report({'INFO'}, tr("Image scaled by {:.4f}").format(scale_factor))
                 else:
                     self.report({'WARNING'}, "Points are too close together")
 
@@ -663,7 +664,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -677,7 +678,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

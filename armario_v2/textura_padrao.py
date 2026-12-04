@@ -82,4 +82,4 @@ def aplicar(material, acabamento=PADRAO):
     arvore.links.new(coordenada.outputs['UV'], mapeamento.inputs['Vector'])
     arvore.links.new(mapeamento.outputs['Vector'], textura.inputs['Vector'])
     arvore.links.new(textura.outputs['Color'], bsdf.inputs['Base Color'])
-    return material
+    return material

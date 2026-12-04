@@ -1,8 +1,9 @@
 import bpy  # type: ignore
 import os
 import uuid
+from .data.i18n import tr
 
-BUNDLED_LIBRARY_NAME = "Home Builder"
+BUNDLED_LIBRARY_NAME = "CAFFMob Draw"
 USER_LIBRARY_PREFIX = "HB: "
 
 
@@ -209,7 +210,7 @@ def _cleanup_orphaned_libraries():
 def ensure_asset_libraries():
     """Register bundled and all user asset libraries."""
     # Clean up legacy extended library from previous versions
-    _remove_library_exact("Home Builder Extended")
+    _remove_library_exact("CAFFMob Draw Estendida")
 
     _register_library_by_name(BUNDLED_LIBRARY_NAME, get_addon_assets_path())
     # Ensure every entry has an internal id and register it
@@ -279,7 +280,7 @@ class HB_UL_asset_libraries(bpy.types.UIList):
 
 class HB_OT_add_asset_library(bpy.types.Operator):
     """Add a new asset library entry"""
-    bl_idname = "home_builder.add_asset_library"
+    bl_idname = "caffmob.add_asset_library"
     bl_label = "Add Asset Library"
 
     def execute(self, context):
@@ -293,7 +294,7 @@ class HB_OT_add_asset_library(bpy.types.Operator):
 
 class HB_OT_remove_asset_library(bpy.types.Operator):
     """Remove the selected asset library entry"""
-    bl_idname = "home_builder.remove_asset_library"
+    bl_idname = "caffmob.remove_asset_library"
     bl_label = "Remove Asset Library"
 
     def execute(self, context):
@@ -311,7 +312,7 @@ class HB_OT_remove_asset_library(bpy.types.Operator):
 
 class HB_OT_refresh_asset_libraries(bpy.types.Operator):
     """Refresh all user asset libraries"""
-    bl_idname = "home_builder.refresh_asset_libraries"
+    bl_idname = "caffmob.refresh_asset_libraries"
     bl_label = "Refresh Asset Libraries"
 
     def execute(self, context):
@@ -341,7 +342,7 @@ class VIEW3D_AST_home_builder(bpy.types.AssetShelf):
 
 class HB_OT_assign_asset_catalog(bpy.types.Operator):
     """Assign a catalog to all assets in a .blend file"""
-    bl_idname = "home_builder.assign_asset_catalog"
+    bl_idname = "caffmob.assign_asset_catalog"
     bl_label = "Assign Asset Catalog"
     bl_description = "Assign a catalog category to all marked assets in the current file"
     bl_options = {'REGISTER', 'UNDO'}
@@ -390,7 +391,7 @@ class HB_OT_assign_asset_catalog(bpy.types.Operator):
                 col.asset_data.catalog_id = catalog_uuid
                 count += 1
 
-        self.report({'INFO'}, f"Assigned {count} assets to catalog: {self.catalog_path}")
+        self.report({'INFO'}, tr("Assigned {} assets to catalog: {}").format(count, self.catalog_path))
         return {'FINISHED'}
 
 
@@ -407,7 +408,7 @@ classes = (
 
 def register():
     for cls in classes:
-        if hasattr(bpy.types, cls.__name__):
+        if cls.is_registered:
             continue
         try:
             bpy.utils.register_class(cls)
@@ -421,9 +422,9 @@ def unregister():
     except Exception:
         pass
     for cls in reversed(classes):
-        if hasattr(bpy.types, cls.__name__):
+        if cls.is_registered:
             try:
-                bpy.utils.unregister_class(getattr(bpy.types, cls.__name__))
+                bpy.utils.unregister_class(cls)
             except Exception:
                 pass
 

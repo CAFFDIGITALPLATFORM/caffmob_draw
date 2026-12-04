@@ -1,4 +1,5 @@
 import bpy
+from ..data.i18n import tr
 from .. import hb_utils
 from .. import hb_project
 
@@ -7,7 +8,7 @@ from .. import hb_project
 # =============================================================================
 
 class home_builder_OT_create_room(bpy.types.Operator):
-    bl_idname = "blendertomob.create_room"
+    bl_idname = "caffmob.create_room"
     bl_label = "Create Room"
     bl_description = "Create a new room scene"
     bl_options = {'UNDO'}
@@ -47,12 +48,12 @@ class home_builder_OT_create_room(bpy.types.Operator):
         use_snap_backface_culling = tool_settings.use_snap_backface_culling
 
         # Store the active product library so the new room keeps it
-        product_tab = original_scene.blendertomob.product_tab
+        product_tab = original_scene.home_builder.product_tab
 
         # Create new scene
         new_scene = bpy.data.scenes.new(self.room_name)
         new_scene['IS_ROOM_SCENE'] = True
-        new_scene.blendertomob.product_tab = product_tab
+        new_scene.home_builder.product_tab = product_tab
 
         # Save view state of original scene if it's a room
         if hb_utils.is_room_scene(original_scene):
@@ -79,12 +80,12 @@ class home_builder_OT_create_room(bpy.types.Operator):
         if not original_scene.get('IS_LAYOUT_VIEW') and not original_scene.get('IS_ROOM_SCENE'):
             original_scene['IS_ROOM_SCENE'] = True
 
-        self.report({'INFO'}, f"Created room: {self.room_name}")
+        self.report({'INFO'}, tr("Created room: {}").format(self.room_name))
         return {'FINISHED'}
 
 
 class home_builder_OT_switch_room(bpy.types.Operator):
-    bl_idname = "blendertomob.switch_room"
+    bl_idname = "caffmob.switch_room"
     bl_label = "Switch Room"
     bl_description = "Switch to a different room scene"
     bl_options = {'UNDO'}
@@ -106,14 +107,14 @@ class home_builder_OT_switch_room(bpy.types.Operator):
             if hb_utils.is_room_scene(target_scene):
                 hb_utils.restore_view_state(target_scene)
 
-            self.report({'INFO'}, f"Switched to: {self.scene_name}")
+            self.report({'INFO'}, tr("Switched to: {}").format(self.scene_name))
         else:
-            self.report({'WARNING'}, f"Scene not found: {self.scene_name}")
+            self.report({'WARNING'}, tr("Scene not found: {}").format(self.scene_name))
         return {'FINISHED'}
 
 
 class home_builder_OT_delete_room(bpy.types.Operator):
-    bl_idname = "blendertomob.delete_room"
+    bl_idname = "caffmob.delete_room"
     bl_label = "Delete Room"
     bl_description = "Delete a room scene"
     bl_options = {'UNDO'}
@@ -125,7 +126,7 @@ class home_builder_OT_delete_room(bpy.types.Operator):
 
     def execute(self, context):
         if self.scene_name not in bpy.data.scenes:
-            self.report({'WARNING'}, f"Scene not found: {self.scene_name}")
+            self.report({'WARNING'}, tr("Scene not found: {}").format(self.scene_name))
             return {'CANCELLED'}
 
         scene_to_delete = bpy.data.scenes[self.scene_name]
@@ -164,12 +165,12 @@ class home_builder_OT_delete_room(bpy.types.Operator):
         if was_main:
             hb_project.ensure_main_scene(context)
 
-        self.report({'INFO'}, f"Deleted room: {scene_name}")
+        self.report({'INFO'}, tr("Deleted room: {}").format(scene_name))
         return {'FINISHED'}
 
 
 class home_builder_OT_rename_room(bpy.types.Operator):
-    bl_idname = "blendertomob.rename_room"
+    bl_idname = "caffmob.rename_room"
     bl_label = "Rename Room"
     bl_description = "Rename a room"
     bl_options = {'UNDO'}
@@ -210,12 +211,12 @@ class home_builder_OT_rename_room(bpy.types.Operator):
             return {'CANCELLED'}
         old_name = target.name
         target.name = self.new_name
-        self.report({'INFO'}, f"Renamed '{old_name}' to '{self.new_name}'")
+        self.report({'INFO'}, tr("Renamed '{}' to '{}'").format(old_name, self.new_name))
         return {'FINISHED'}
 
 
 class home_builder_OT_duplicate_room(bpy.types.Operator):
-    bl_idname = "blendertomob.duplicate_room"
+    bl_idname = "caffmob.duplicate_room"
     bl_label = "Duplicate Room"
     bl_description = "Duplicate the current room scene"
     bl_options = {'UNDO'}
@@ -266,23 +267,23 @@ class home_builder_OT_duplicate_room(bpy.types.Operator):
 
         # Fall back to the new scene name downstream instead of showing the
         # source room's label.
-        new_scene.blendertomob.room_name = ""
+        new_scene.home_builder.room_name = ""
 
         # Drop the duplicate at the end of the room list.
         other_rooms = [s for s in bpy.data.scenes
                        if s is not new_scene
                        and not s.get('IS_LAYOUT_VIEW')
                        and not s.get('IS_DETAIL_VIEW')]
-        orders = [s.blendertomob.sort_order for s in other_rooms]
-        new_scene.blendertomob.sort_order = (max(orders) + 1) if orders else 0
+        orders = [s.home_builder.sort_order for s in other_rooms]
+        new_scene.home_builder.sort_order = (max(orders) + 1) if orders else 0
 
-        self.report({'INFO'}, f"Duplicated room as: {new_scene.name}")
+        self.report({'INFO'}, tr("Duplicated room as: {}").format(new_scene.name))
         return {'FINISHED'}
 
 
 class home_builder_OT_move_room_scene(bpy.types.Operator):
     """Move room scene up or down in the list"""
-    bl_idname = "blendertomob.move_room_scene"
+    bl_idname = "caffmob.move_room_scene"
     bl_label = "Move Room Scene"
     bl_description = "Move room scene up or down in the list"
     bl_options = {'UNDO'}
@@ -291,16 +292,16 @@ class home_builder_OT_move_room_scene(bpy.types.Operator):
 
     def ensure_sort_orders_initialized(self, room_scenes):
         """Make sure all scenes have unique sort_order values."""
-        orders = [s.blendertomob.sort_order for s in room_scenes]
+        orders = [s.home_builder.sort_order for s in room_scenes]
         if len(set(orders)) != len(orders):
             # Any duplicate makes a neighbor swap invisible (two equal
             # values swap to the same list). Re-sequence in the currently
             # displayed order (sort_order, then name -- matching the UI's
             # stable sort) so normalizing never reshuffles the list.
             displayed = sorted(room_scenes,
-                               key=lambda s: (s.blendertomob.sort_order, s.name))
+                               key=lambda s: (s.home_builder.sort_order, s.name))
             for i, scene in enumerate(displayed):
-                scene.blendertomob.sort_order = i
+                scene.home_builder.sort_order = i
 
     def execute(self, context):
         # Get room scenes (not layout or detail views)
@@ -314,7 +315,7 @@ class home_builder_OT_move_room_scene(bpy.types.Operator):
         self.ensure_sort_orders_initialized(room_scenes)
 
         # Sort by sort_order
-        room_scenes = sorted(room_scenes, key=lambda s: s.blendertomob.sort_order)
+        room_scenes = sorted(room_scenes, key=lambda s: s.home_builder.sort_order)
 
         scene = context.scene
 
@@ -337,8 +338,8 @@ class home_builder_OT_move_room_scene(bpy.types.Operator):
             neighbor = room_scenes[idx + 1]
 
         # Swap sort_order values
-        scene.blendertomob.sort_order, neighbor.blendertomob.sort_order = \
-            neighbor.blendertomob.sort_order, scene.blendertomob.sort_order
+        scene.home_builder.sort_order, neighbor.home_builder.sort_order = \
+            neighbor.home_builder.sort_order, scene.home_builder.sort_order
 
         return {'FINISHED'}
 
@@ -460,7 +461,7 @@ def organize_room_collections(scene):
 
 
 class home_builder_OT_toggle_link_room(bpy.types.Operator):
-    bl_idname = "blendertomob.toggle_link_room"
+    bl_idname = "caffmob.toggle_link_room"
     bl_label = "Toggle Link Room"
     bl_description = "Link or unlink a room in the current scene"
     bl_options = {'UNDO'}
@@ -470,7 +471,7 @@ class home_builder_OT_toggle_link_room(bpy.types.Operator):
     def execute(self, context):
         source_scene = bpy.data.scenes.get(self.scene_name)
         if not source_scene:
-            self.report({'WARNING'}, f"Scene '{self.scene_name}' not found")
+            self.report({'WARNING'}, tr("Scene '{}' not found").format(self.scene_name))
             return {'CANCELLED'}
 
         target_scene = context.scene
@@ -479,7 +480,7 @@ class home_builder_OT_toggle_link_room(bpy.types.Operator):
         # Check if already linked — if so, unlink
         for obj in target_scene.objects:
             if obj.get('IS_LINKED_ROOM') and obj.get('LINKED_ROOM_SOURCE') == room_name:
-                bpy.ops.blendertomob.unlink_room(object_name=obj.name)
+                bpy.ops.caffmob.unlink_room(object_name=obj.name)
                 return {'FINISHED'}
 
         # Not linked yet — link it
@@ -532,12 +533,12 @@ class home_builder_OT_toggle_link_room(bpy.types.Operator):
 
         target_scene.collection.objects.link(empty)
 
-        self.report({'INFO'}, f"Linked '{room_name}' into '{target_scene.name}'")
+        self.report({'INFO'}, tr("Linked '{}' into '{}'").format(room_name, target_scene.name))
         return {'FINISHED'}
 
 
 class home_builder_OT_toggle_linked_room_category(bpy.types.Operator):
-    bl_idname = "blendertomob.toggle_linked_room_category"
+    bl_idname = "caffmob.toggle_linked_room_category"
     bl_label = "Toggle Linked Category"
     bl_description = "Toggle whether a category is included in the linked room"
     bl_options = {'UNDO'}
@@ -570,7 +571,7 @@ class home_builder_OT_toggle_linked_room_category(bpy.types.Operator):
         prop_key, col_name = cat_map[self.category]
         sub_col = bpy.data.collections.get(col_name)
         if not sub_col:
-            self.report({'WARNING'}, f"Collection '{col_name}' not found")
+            self.report({'WARNING'}, tr("Collection '{}' not found").format(col_name))
             return {'CANCELLED'}
 
         # Toggle
@@ -594,7 +595,7 @@ class home_builder_OT_toggle_linked_room_category(bpy.types.Operator):
 
 
 class home_builder_OT_unlink_room(bpy.types.Operator):
-    bl_idname = "blendertomob.unlink_room"
+    bl_idname = "caffmob.unlink_room"
     bl_label = "Unlink Room"
     bl_description = "Remove a linked room from the current scene"
     bl_options = {'UNDO'}
@@ -626,7 +627,7 @@ class home_builder_OT_unlink_room(bpy.types.Operator):
         # Remove the empty
         bpy.data.objects.remove(obj, do_unlink=True)
 
-        self.report({'INFO'}, f"Unlinked '{room_name}'")
+        self.report({'INFO'}, tr("Unlinked '{}'").format(room_name))
         return {'FINISHED'}
 
 
@@ -648,7 +649,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -662,7 +663,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

@@ -2,6 +2,7 @@ import bpy
 import math
 import gpu
 from mathutils import Vector
+from ..data.i18n import tr
 from .. import hb_details
 from .. import hb_types
 from .. import hb_snap
@@ -180,7 +181,7 @@ def draw_snap_indicator(self, context):
 # =============================================================================
 
 class home_builder_details_OT_create_detail(bpy.types.Operator):
-    bl_idname = "home_builder_details.create_detail"
+    bl_idname = "caffmob_details.create_detail"
     bl_label = "Create Detail"
     bl_description = "Create a new 2D detail drawing scene"
     bl_options = {'UNDO'}
@@ -203,14 +204,14 @@ class home_builder_details_OT_create_detail(bpy.types.Operator):
         scene = detail.create(self.detail_name)
 
         # Switch to the new scene
-        bpy.ops.home_builder_layouts.go_to_layout_view(scene_name=scene.name)
+        bpy.ops.caffmob_layouts.go_to_layout_view(scene_name=scene.name)
 
-        self.report({'INFO'}, f"Created detail: {scene.name}")
+        self.report({'INFO'}, tr("Created detail: {}").format(scene.name))
         return {'FINISHED'}
 
 
 class home_builder_details_OT_delete_detail(bpy.types.Operator):
-    bl_idname = "home_builder_details.delete_detail"
+    bl_idname = "caffmob_details.delete_detail"
     bl_label = "Delete Detail"
     bl_description = "Delete the selected detail scene"
     bl_options = {'UNDO'}
@@ -241,7 +242,7 @@ class home_builder_details_OT_delete_detail(bpy.types.Operator):
                         hb_utils.frame_all_objects()
 
             bpy.data.scenes.remove(scene)
-            self.report({'INFO'}, f"Deleted detail: {self.scene_name}")
+            self.report({'INFO'}, tr("Deleted detail: {}").format(self.scene_name))
 
         return {'FINISHED'}
 
@@ -251,7 +252,7 @@ class home_builder_details_OT_delete_detail(bpy.types.Operator):
 # =============================================================================
 
 class home_builder_details_OT_draw_line(bpy.types.Operator, hb_placement.PlacementMixin):
-    bl_idname = "home_builder_details.draw_line"
+    bl_idname = "caffmob_details.draw_line"
     bl_label = "Draw Line"
     bl_description = "Draw a 2D polyline. Click to place points, type for exact length. Snaps to vertices and perpendicular points."
     bl_options = {'UNDO'}
@@ -843,7 +844,7 @@ class home_builder_details_OT_draw_line(bpy.types.Operator, hb_placement.Placeme
             snap_text = ""
 
         if self.placement_state == hb_placement.PlacementState.TYPING:
-            text = f"Segment Length: {self.typed_value}_ | Enter to confirm | Esc to cancel typing"
+            text = tr("Segment Length: {}_ | Enter to confirm | Esc to cancel typing").format(self.typed_value)
         elif self.point_count > 0:
             length = self._get_segment_length()
             length_str = units.unit_to_string(context.scene.unit_settings, length)
@@ -858,9 +859,9 @@ class home_builder_details_OT_draw_line(bpy.types.Operator, hb_placement.Placeme
 
             close_text = " | C: close" if self.point_count >= 2 else ""
             lock_hint = "L: unlock" if self.angle_locked else "L: lock"
-            text = f"Length: {length_str} | {angle_deg}° | {mode}{snap_text} | {lock_hint}{close_text} | Right-click: finish"
+            text = tr("Length: {} | {}° | {}{} | {}{} | Right-click: finish").format(length_str, angle_deg, mode, snap_text, lock_hint, close_text)
         else:
-            text = f"Click to place first point{snap_text} | Right-click/Esc to cancel"
+            text = tr("Click to place first point{} | Right-click/Esc to cancel").format(snap_text)
 
         hb_placement.draw_header_text(context, text)
 
@@ -1011,7 +1012,7 @@ class home_builder_details_OT_draw_line(bpy.types.Operator, hb_placement.Placeme
 # =============================================================================
 
 class home_builder_details_OT_draw_rectangle(bpy.types.Operator, hb_placement.PlacementMixin):
-    bl_idname = "home_builder_details.draw_rectangle"
+    bl_idname = "caffmob_details.draw_rectangle"
     bl_label = "Draw Rectangle"
     bl_description = "Draw a rectangle by clicking two corners or typing dimensions. Snaps to existing vertices."
     bl_options = {'UNDO'}
@@ -1493,17 +1494,17 @@ class home_builder_details_OT_draw_rectangle(bpy.types.Operator, hb_placement.Pl
         snap_text = " [SNAP]" if self.is_snapped else ""
 
         if not self.has_first_corner:
-            text = f"Click first corner{snap_text} | Right-click/Esc to cancel"
+            text = tr("Click first corner{} | Right-click/Esc to cancel").format(snap_text)
         elif self.is_typing:
             if self.typing_width:
-                text = f"Width: {self.typed_width}_ | Tab for height | Enter to confirm | Esc to cancel"
+                text = tr("Width: {}_ | Tab for height | Enter to confirm | Esc to cancel").format(self.typed_width)
             else:
                 width_str = units.unit_to_string(context.scene.unit_settings, self.parse_dimension(self.typed_width) or self.current_width)
-                text = f"Width: {width_str} | Height: {self.typed_height}_ | Enter to confirm | Esc to cancel"
+                text = tr("Width: {} | Height: {}_ | Enter to confirm | Esc to cancel").format(width_str, self.typed_height)
         else:
             width_str = units.unit_to_string(context.scene.unit_settings, self.current_width)
             height_str = units.unit_to_string(context.scene.unit_settings, self.current_height)
-            text = f"Width: {width_str} | Height: {height_str}{snap_text} | Type for exact size | Click to place"
+            text = tr("Width: {} | Height: {}{} | Type for exact size | Click to place").format(width_str, height_str, snap_text)
 
         hb_placement.draw_header_text(context, text)
 
@@ -1711,7 +1712,7 @@ class home_builder_details_OT_draw_rectangle(bpy.types.Operator, hb_placement.Pl
 # =============================================================================
 
 class home_builder_details_OT_draw_circle(bpy.types.Operator, hb_placement.PlacementMixin):
-    bl_idname = "home_builder_details.draw_circle"
+    bl_idname = "caffmob_details.draw_circle"
     bl_label = "Draw Circle"
     bl_description = "Draw a circle by clicking center then setting radius. Type for exact size."
     bl_options = {'UNDO'}
@@ -1826,13 +1827,13 @@ class home_builder_details_OT_draw_circle(bpy.types.Operator, hb_placement.Place
         snap_text = " [SNAP]" if self.is_snapped else ""
 
         if not self.has_center:
-            text = f"Click to place center{snap_text} | Right-click/Esc to cancel"
+            text = tr("Click to place center{} | Right-click/Esc to cancel").format(snap_text)
         elif self.is_typing:
-            text = f"Radius: {self.typed_radius}_ | Enter to confirm | Esc to cancel typing"
+            text = tr("Radius: {}_ | Enter to confirm | Esc to cancel typing").format(self.typed_radius)
         else:
             radius_str = units.unit_to_string(context.scene.unit_settings, self.current_radius)
             diameter_str = units.unit_to_string(context.scene.unit_settings, self.current_radius * 2)
-            text = f"Radius: {radius_str} | Diameter: {diameter_str}{snap_text} | Type for exact | Click to place"
+            text = tr("Radius: {} | Diameter: {}{} | Type for exact | Click to place").format(radius_str, diameter_str, snap_text)
 
         hb_placement.draw_header_text(context, text)
 
@@ -2012,7 +2013,7 @@ class home_builder_details_OT_draw_circle(bpy.types.Operator, hb_placement.Place
 # =============================================================================
 
 class home_builder_details_OT_add_text(bpy.types.Operator, hb_placement.PlacementMixin):
-    bl_idname = "home_builder_details.add_text"
+    bl_idname = "caffmob_details.add_text"
     bl_label = "Add Text"
     bl_description = "Add text annotation. Click to place, then Tab to edit."
     bl_options = {'UNDO'}
@@ -2112,7 +2113,7 @@ class home_builder_details_OT_add_text(bpy.types.Operator, hb_placement.Placemen
 
     def update_header(self, context):
         snap_text = " [SNAP]" if self.is_snapped else ""
-        text = f"Click to place text{snap_text} | Tab to edit after placing | Right-click/Esc to cancel"
+        text = tr("Click to place text{} | Tab to edit after placing | Right-click/Esc to cancel").format(snap_text)
         hb_placement.draw_header_text(context, text)
 
     def execute(self, context):
@@ -2192,7 +2193,7 @@ class home_builder_details_OT_add_text(bpy.types.Operator, hb_placement.Placemen
 # =============================================================================
 
 class home_builder_details_OT_add_fillet(bpy.types.Operator):
-    bl_idname = "home_builder_details.add_fillet"
+    bl_idname = "caffmob_details.add_fillet"
     bl_label = "Add Fillet"
     bl_description = "Add a radius/fillet to the selected corner point"
     bl_options = {'REGISTER', 'UNDO'}
@@ -2419,7 +2420,7 @@ class home_builder_details_OT_add_fillet(bpy.types.Operator):
 # =============================================================================
 
 class home_builder_details_OT_offset_curve(bpy.types.Operator):
-    bl_idname = "home_builder_details.offset_curve"
+    bl_idname = "caffmob_details.offset_curve"
     bl_label = "Offset Curve"
     bl_description = "Create an offset copy of the selected curve (like AutoCAD offset)"
     bl_options = {'REGISTER', 'UNDO'}
@@ -2778,7 +2779,7 @@ class home_builder_details_OT_offset_curve(bpy.types.Operator):
 # =============================================================================
 
 class home_builder_details_OT_add_dimension(bpy.types.Operator, hb_placement.DimensionOperatorMixin):
-    bl_idname = "home_builder_details.add_dimension"
+    bl_idname = "caffmob_details.add_dimension"
     bl_label = "Add Dimension"
     bl_description = "Add a dimension annotation. Click two points, then set offset. Press O for ortho lock."
     bl_options = {'UNDO'}
@@ -2948,7 +2949,7 @@ class home_builder_details_OT_add_dimension(bpy.types.Operator, hb_placement.Dim
 # =============================================================================
 
 class home_builder_details_OT_save_detail_to_library(bpy.types.Operator):
-    bl_idname = "home_builder_details.save_to_library"
+    bl_idname = "caffmob_details.save_to_library"
     bl_label = "Save Detail to Library"
     bl_description = "Save the current detail to your user library"
     bl_options = {'REGISTER', 'UNDO'}
@@ -2997,7 +2998,7 @@ class home_builder_details_OT_save_detail_to_library(bpy.types.Operator):
 
 
 class home_builder_details_OT_load_detail_from_library(bpy.types.Operator):
-    bl_idname = "home_builder_details.load_from_library"
+    bl_idname = "caffmob_details.load_from_library"
     bl_label = "Load Detail from Library"
     bl_description = "Load a detail from your user library"
     bl_options = {'REGISTER', 'UNDO'}
@@ -3032,7 +3033,7 @@ class home_builder_details_OT_load_detail_from_library(bpy.types.Operator):
 
 
 class home_builder_details_OT_delete_library_detail(bpy.types.Operator):
-    bl_idname = "home_builder_details.delete_library_detail"
+    bl_idname = "caffmob_details.delete_library_detail"
     bl_label = "Delete Library Detail"
     bl_description = "Delete a detail from your user library"
     bl_options = {'REGISTER', 'UNDO'}
@@ -3063,7 +3064,7 @@ class home_builder_details_OT_delete_library_detail(bpy.types.Operator):
 
 
 class home_builder_details_OT_open_library_folder(bpy.types.Operator):
-    bl_idname = "home_builder_details.open_library_folder"
+    bl_idname = "caffmob_details.open_library_folder"
     bl_label = "Open Library Folder"
     bl_description = "Open the detail library folder in file explorer"
 
@@ -3084,7 +3085,7 @@ class home_builder_details_OT_open_library_folder(bpy.types.Operator):
 
 
 class home_builder_details_OT_create_detail_from_library(bpy.types.Operator):
-    bl_idname = "home_builder_details.create_from_library"
+    bl_idname = "caffmob_details.create_from_library"
     bl_label = "Create Detail from Library"
     bl_description = "Create a new detail scene and load objects from a library file"
     bl_options = {'REGISTER', 'UNDO'}
@@ -3137,13 +3138,13 @@ class home_builder_details_OT_create_detail_from_library(bpy.types.Operator):
 
         if success:
             # Switch to the new detail scene with proper view
-            bpy.ops.home_builder_layouts.go_to_layout_view(scene_name=scene.name)
+            bpy.ops.caffmob_layouts.go_to_layout_view(scene_name=scene.name)
             if is_crown_detail:
-                self.report({'INFO'}, f"Created crown detail '{detail_name}' from library")
+                self.report({'INFO'}, tr("Created crown detail '{}' from library").format(detail_name))
             else:
-                self.report({'INFO'}, f"Created detail '{scene.name}' from library")
+                self.report({'INFO'}, tr("Created detail '{}' from library").format(scene.name))
         else:
-            self.report({'WARNING'}, f"Created detail but failed to load objects: {message}")
+            self.report({'WARNING'}, tr("Created detail but failed to load objects: {}").format(message))
 
         return {'FINISHED'}
 
@@ -3168,7 +3169,7 @@ class home_builder_details_OT_create_detail_from_library(bpy.types.Operator):
 
 class home_builder_details_OT_move_detail_view(bpy.types.Operator):
     """Move detail view up or down in the list"""
-    bl_idname = "home_builder_details.move_detail_view"
+    bl_idname = "caffmob_details.move_detail_view"
     bl_label = "Move Detail View"
     bl_description = "Move detail view up or down in the list"
     bl_options = {'UNDO'}
@@ -3177,16 +3178,16 @@ class home_builder_details_OT_move_detail_view(bpy.types.Operator):
 
     def ensure_sort_orders_initialized(self, detail_views):
         """Make sure all scenes have unique sort_order values."""
-        orders = [s.blendertomob.sort_order for s in detail_views]
+        orders = [s.home_builder.sort_order for s in detail_views]
         if len(set(orders)) != len(orders):
             # Any duplicate makes a neighbor swap invisible (two equal
             # values swap to the same list). Re-sequence in the currently
             # displayed order (sort_order, then name -- matching the UI's
             # stable sort) so normalizing never reshuffles the list.
             displayed = sorted(detail_views,
-                               key=lambda s: (s.blendertomob.sort_order, s.name))
+                               key=lambda s: (s.home_builder.sort_order, s.name))
             for i, scene in enumerate(displayed):
-                scene.blendertomob.sort_order = i
+                scene.home_builder.sort_order = i
 
     def execute(self, context):
         detail_views = [s for s in bpy.data.scenes if s.get('IS_DETAIL_VIEW')]
@@ -3195,7 +3196,7 @@ class home_builder_details_OT_move_detail_view(bpy.types.Operator):
             return {'CANCELLED'}
 
         self.ensure_sort_orders_initialized(detail_views)
-        detail_views = sorted(detail_views, key=lambda s: s.blendertomob.sort_order)
+        detail_views = sorted(detail_views, key=lambda s: s.home_builder.sort_order)
 
         scene = context.scene
 
@@ -3214,8 +3215,8 @@ class home_builder_details_OT_move_detail_view(bpy.types.Operator):
         else:
             neighbor = detail_views[idx + 1]
 
-        scene.blendertomob.sort_order, neighbor.blendertomob.sort_order = \
-            neighbor.blendertomob.sort_order, scene.blendertomob.sort_order
+        scene.home_builder.sort_order, neighbor.home_builder.sort_order = \
+            neighbor.home_builder.sort_order, scene.home_builder.sort_order
 
         return {'FINISHED'}
 
@@ -3241,7 +3242,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -3255,7 +3256,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

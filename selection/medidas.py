@@ -231,4 +231,4 @@ def unregister():
         delattr(bpy.types.Scene, 'btm_medida_componente')
     for cls in reversed(classes):
         if cls.is_registered:
-            bpy.utils.unregister_class(cls)
+            bpy.utils.unregister_class(cls)

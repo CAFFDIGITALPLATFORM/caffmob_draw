@@ -41,7 +41,7 @@ class HB_GENERAL_OT_menu(bpy.types.Operator):
     Intended to be bound to RIGHTMOUSE (3D View > Object Mode) in the
     user's keymap preferences.
     """
-    bl_idname = "hb_general.menu"
+    bl_idname = "caffmob_general.menu"
     bl_label = "HB Menu"
     bl_description = "Open the context menu for the selected HB5 asset"
     bl_options = {'UNDO'}
@@ -88,16 +88,16 @@ class HB_GENERAL_OT_delete(bpy.types.Operator):
     neighbor constraint removal, etc.). This operator classifies the active
     object and dispatches:
 
-    - face frame cabinet  -> hb_face_frame.delete_cabinet
-    - closet starter      -> hb_closets.delete_starter
-    - closet bay cage     -> hb_closets.delete_bay
-    - closet opening cage -> hb_closets.clear_opening (openings are
+    - face frame cabinet  -> caffmob_face_frame.delete_cabinet
+    - closet starter      -> caffmob_closets.delete_starter
+    - closet bay cage     -> caffmob_closets.delete_bay
+    - closet opening cage -> caffmob_closets.clear_opening (openings are
       structural in closets; the reconciler owns their lifecycle)
-    - closet part         -> hb_closets.delete_part (config-aware)
-    - frameless cabinet   -> hb_frameless.delete_cabinet
-    - frameless appliance -> hb_frameless.delete_appliance
-    - door / window       -> home_builder_doors_windows.delete_door_window
-    - wall                -> home_builder_walls.delete_wall
+    - closet part         -> caffmob_closets.delete_part (config-aware)
+    - frameless cabinet   -> caffmob_frameless.delete_cabinet
+    - frameless appliance -> caffmob_frameless.delete_appliance
+    - door / window       -> caffmob_doors_windows.delete_door_window
+    - wall                -> caffmob_walls.delete_wall
     - anything else       -> object.delete
 
     Each HB5 delete operator already sweeps ``selected_objects`` for its own
@@ -113,7 +113,7 @@ class HB_GENERAL_OT_delete(bpy.types.Operator):
     Intended to be bound to the DEL key (3D View > Object Mode) in the
     user's keymap preferences.
     """
-    bl_idname = "hb_general.delete"
+    bl_idname = "caffmob_general.delete"
     bl_label = "HB Delete"
     bl_description = "Delete the selected HB5 asset and all of its parts"
     bl_options = {'UNDO'}
@@ -143,8 +143,8 @@ class HB_GENERAL_OT_delete(bpy.types.Operator):
             from ..product_libraries.closets import types_closets
             if (obj.get('hb_part_role')
                     and types_closets.find_starter_root(obj) is not None):
-                if bpy.ops.hb_closets.delete_part.poll():
-                    bpy.ops.hb_closets.delete_part()
+                if bpy.ops.caffmob_closets.delete_part.poll():
+                    bpy.ops.caffmob_closets.delete_part()
                 else:
                     _delete_object_subtree(obj)
                 return {'FINISHED'}
@@ -157,7 +157,7 @@ class HB_GENERAL_OT_delete(bpy.types.Operator):
         # object -- the cage must be the active object to take the product down.
         ff_root = types_face_frame.find_cabinet_root(obj)
         if ff_root is not None and ff_root is obj:
-            bpy.ops.hb_face_frame.delete_cabinet()
+            bpy.ops.caffmob_face_frame.delete_cabinet()
             return {'FINISHED'}
         if ff_root is not None:
             # A sub-assembly of the cabinet (not the cage). Delete it AND its
@@ -166,7 +166,7 @@ class HB_GENERAL_OT_delete(bpy.types.Operator):
                 # Proper bay removal: wipes the bay subtree (openings, fronts,
                 # pulls, interior) plus its mid-stile / mid-div pair and
                 # reindexes the rest. Refuses on the last remaining bay.
-                bpy.ops.hb_face_frame.delete_bay(
+                bpy.ops.caffmob_face_frame.delete_bay(
                     bay_index=obj.get('hb_bay_index', 0))
             else:
                 # Opening cage (or other sub-cage): no dedicated operator, so
@@ -185,28 +185,28 @@ class HB_GENERAL_OT_delete(bpy.types.Operator):
         cl_root = types_closets.find_starter_root(obj)
         if cl_root is not None:
             if cl_root is obj:
-                bpy.ops.hb_closets.delete_starter()
+                bpy.ops.caffmob_closets.delete_starter()
             elif obj.get(types_closets.TAG_BAY_CAGE):
-                bpy.ops.hb_closets.delete_bay()
+                bpy.ops.caffmob_closets.delete_bay()
             elif obj.get(types_closets.TAG_OPENING_CAGE):
-                bpy.ops.hb_closets.clear_opening()
+                bpy.ops.caffmob_closets.clear_opening()
             else:
                 _delete_object_subtree(obj)
             return {'FINISHED'}
 
         if hb_utils.get_cabinet_bp(obj) is not None:
-            bpy.ops.hb_frameless.delete_cabinet()
+            bpy.ops.caffmob_frameless.delete_cabinet()
         elif hb_utils.get_appliance_bp(obj) is not None:
-            bpy.ops.hb_frameless.delete_appliance()
+            bpy.ops.caffmob_frameless.delete_appliance()
         elif obj and obj.get('IS_WINDOW_BP'):
-            bpy.ops.home_builder_doors_windows.delete_door_window(
+            bpy.ops.caffmob_doors_windows.delete_door_window(
                 object_type='WINDOW')
         elif obj and obj.get('IS_ENTRY_DOOR_BP'):
-            bpy.ops.home_builder_doors_windows.delete_door_window(
+            bpy.ops.caffmob_doors_windows.delete_door_window(
                 object_type='DOOR')
         elif obj and (obj.get('IS_WALL_BP')
                       or (obj.parent and obj.parent.get('IS_WALL_BP'))):
-            bpy.ops.home_builder_walls.delete_wall()
+            bpy.ops.caffmob_walls.delete_wall()
         else:
             # Not an HB5 asset - stock delete with no confirm popup, matching
             # DEL's default behavior (X keeps its own stock confirm binding).
@@ -224,7 +224,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -238,7 +238,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

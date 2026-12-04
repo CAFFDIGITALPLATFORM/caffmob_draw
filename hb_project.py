@@ -125,7 +125,7 @@ class Home_Builder_Project_Props(PropertyGroup):
     @classmethod
     def register(cls):
         bpy.types.Scene.hb_project = PointerProperty(
-            name="Home Builder Project",
+            name="CAFFMob Draw Project",
             description="Project-level properties",
             type=cls,
         )
@@ -289,7 +289,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -311,7 +311,7 @@ def unregister():
     except Exception:
         pass
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

@@ -9,6 +9,7 @@ route through it, so the dropdowns are the whole UI.
 import bpy
 import mathutils
 
+from ..data.i18n import tr
 from . import adapters, engine, packages
 
 MOLDING_TAG = 'IS_HB_MOLDING_SWEEP'
@@ -23,24 +24,39 @@ _TYPES = (
 )
 
 
+def scene_molding(scene, molding_type=None):
+    """Package sweeps and their hidden profiles in the scene, optionally
+    scoped to one molding type. Unscoped, it also picks up profiles left
+    behind by a sweep the user deleted by hand."""
+    found = []
+    for obj in scene.objects:
+        if obj.get(MOLDING_TAG):
+            if molding_type and obj.get(MOLDING_TYPE) != molding_type:
+                continue
+            found.append(obj)
+            bevel = obj.data.bevel_object if obj.type == 'CURVE' else None
+            if bevel is not None and bevel.get('IS_HB_MOLDING_PROFILE'):
+                found.append(bevel)
+        elif (molding_type is None and obj.get('IS_HB_MOLDING_PROFILE')
+              and (obj.parent is None or not obj.parent.get(MOLDING_TAG))):
+            found.append(obj)
+    return list(dict.fromkeys(found))
+
+
+def _remove(objs):
+    for obj in objs:
+        try:
+            alive = obj.name in bpy.data.objects
+        except ReferenceError:
+            continue
+        if alive:
+            packages.free_object(obj)
+
+
 def clear_scene_molding(scene, molding_type=None):
     """Remove package sweeps (and their hidden profiles) from the
     scene, optionally scoped to one molding type."""
-    doomed = []
-    for obj in list(scene.objects):
-        if not obj.get(MOLDING_TAG):
-            continue
-        if molding_type and obj.get(MOLDING_TYPE) != molding_type:
-            continue
-        bevel = obj.data.bevel_object if obj.type == 'CURVE' else None
-        doomed.append(obj)
-        if bevel is not None and bevel.get('IS_HB_MOLDING_PROFILE'):
-            doomed.append(bevel)
-    for obj in doomed:
-        data = obj.data
-        bpy.data.objects.remove(obj, do_unlink=True)
-        if data is not None and data.users == 0:
-            bpy.data.curves.remove(data)
+    _remove(scene_molding(scene, molding_type))
 
 
 def _resolve_stack(stack, opts):
@@ -172,8 +188,7 @@ def _spawn_sweep(scene, molding_type, chain, segments, profile_ref,
         spline.use_cyclic_u = cyclic
         wrote += 1
     if wrote == 0:
-        bpy.data.objects.remove(sweep, do_unlink=True)
-        bpy.data.objects.remove(profile, do_unlink=True)
+        _remove([sweep, profile])
         return None
 
     # Moldings take the run's cabinet finish: the style material of the
@@ -251,8 +266,20 @@ def apply_scene_packages(scene):
         return 0
     if scene.get('IS_LAYOUT_VIEW') or scene.get('IS_DETAIL_VIEW'):
         return 0
-    clear_scene_molding(scene)
+    # The old sweeps leave only after the new ones are built: a failure
+    # midway removes what was built and keeps the room as it was.
+    old = scene_molding(scene)
+    try:
+        made = _build_all(scene, hb)
+    except Exception:
+        known = {obj.as_pointer() for obj in old}
+        _remove([obj for obj in scene_molding(scene) if obj.as_pointer() not in known])
+        raise
+    _remove(old)
+    return made
 
+
+def _build_all(scene, hb):
     def _override(prop_name):
         value = getattr(hb, prop_name, 'DEFAULT')
         return None if value in ('DEFAULT', '') else value
@@ -304,18 +331,22 @@ def on_package_changed(self, context):
     try:
         apply_scene_packages(self.id_data)
     except Exception as ex:  # pragma: no cover - defensive
-        print(f"Home Builder molding: apply failed: {ex}")
+        print(f"CAFFMob Draw molding: apply failed: {ex}")
 
 
 class home_builder_OT_refresh_room_molding(bpy.types.Operator):
     """Rebuild this room's molding packages after cabinets change"""
-    bl_idname = "home_builder.refresh_room_molding"
+    bl_idname = "caffmob.refresh_room_molding"
     bl_label = "Refresh Room Molding"
     bl_options = {'UNDO'}
 
     def execute(self, context):
-        made = apply_scene_packages(context.scene)
-        self.report({'INFO'}, f"Rebuilt {made} molding run(s)")
+        try:
+            made = apply_scene_packages(context.scene)
+        except Exception as ex:
+            self.report({'ERROR'}, tr("Molding not rebuilt: {}").format(ex))
+            return {'CANCELLED'}
+        self.report({'INFO'}, tr("Rebuilt {} molding run(s)").format(made))
         return {'FINISHED'}
 
 
@@ -326,7 +357,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -340,7 +371,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

@@ -21,8 +21,10 @@ import gpu
 import blf
 from collections import namedtuple
 
+from ..data.i18n import N_, tr
 from ..hb_gpu_draw import (
     get_visible_window_bounds,
+    draw_lines,
     draw_rect,
     draw_rect_outline,
     draw_text,
@@ -93,12 +95,21 @@ def _s():
         return 1.0
 
 
+def room_ui_visible(context):
+    """Num ambiente (fora das vistas de layout e de detalhe). Feature 012 (T052, D-03): os botões gerais (Abrir portas,
+    Mover Sobre, Seleção por componente) usam isto, e não as fiações das bibliotecas herdadas."""
+    scene = context.scene
+    return not (scene.get('IS_LAYOUT_VIEW') or scene.get('IS_DETAIL_VIEW'))
+
+
 def _product_ui_visible(context, product_tab):
     """Selection-mode widgets show only on the matching product tab and
-    only in a real room scene -- mirrors the sidebar panels' gating."""
-    scene = context.scene
-    if scene.get('IS_LAYOUT_VIEW') or scene.get('IS_DETAIL_VIEW'):
+    only in a real room scene -- mirrors the sidebar panels' gating.
+    Feature 012 (T052): only with the legacy-libraries support preference (`legacy/gate.py`)."""
+    from ..legacy import gate
+    if not room_ui_visible(context) or not gate.legacy_ui(context):
         return False
+    scene = context.scene
     hb = getattr(scene, 'home_builder', None)
     return getattr(hb, 'product_tab', 'FRAMELESS') == product_tab
 
@@ -198,7 +209,7 @@ class _NavButton:
                 break
         try:
             with context.temp_override(area=area, region=region):
-                bpy.ops.home_builder.scene_navigator(
+                bpy.ops.caffmob.scene_navigator(
                     'INVOKE_DEFAULT', anchor_x=anchor_x, anchor_top=anchor_top)
         except Exception:
             pass
@@ -280,7 +291,7 @@ class _ModalToggleButton:
     """
 
     def __init__(self, op_idname, mode_value, enable_label, disable_label):
-        self.op_idname = op_idname  # e.g. "hb_face_frame.grab_cabinet"
+        self.op_idname = op_idname  # e.g. "caffmob_face_frame.grab_cabinet"
         self.mode_value = mode_value
         self.enable_label = enable_label
         self.disable_label = disable_label
@@ -291,8 +302,8 @@ class _ModalToggleButton:
         return active_modal_idname() == self.op_idname
 
     def _label(self):
-        return (self.disable_label if self._is_my_modal_active()
-                else self.enable_label)
+        return tr(self.disable_label if self._is_my_modal_active()
+                  else self.enable_label)
 
     # ---- widget protocol ----
 
@@ -302,8 +313,8 @@ class _ModalToggleButton:
         # doesn't shift width when state flips.
         s = _s()
         blf.size(0, FONT_SIZE * s)
-        w_enable = blf.dimensions(0, self.enable_label)[0]
-        w_disable = blf.dimensions(0, self.disable_label)[0]
+        w_enable = blf.dimensions(0, tr(self.enable_label))[0]
+        w_disable = blf.dimensions(0, tr(self.disable_label))[0]
         return int(max(w_enable, w_disable) + 24 * s)  # text + horizontal pad
 
     def visible(self, context):
@@ -371,68 +382,206 @@ _MODE_BUTTONS = [
 ]
 
 _GRAB_CABINET_BUTTON = _ModalToggleButton(
-    'hb_face_frame.grab_cabinet', 'Cabinets',
-    enable_label="Enable Grab Cabinet",
-    disable_label="Disable Grab Cabinet",
+    'caffmob_face_frame.grab_cabinet', 'Cabinets',
+    enable_label=N_("Enable Grab Cabinet"),
+    disable_label=N_("Disable Grab Cabinet"),
 )
 _GRAB_FACE_FRAME_BUTTON = _ModalToggleButton(
-    'hb_face_frame.grab_face_frame', 'Face Frame',
-    enable_label="Enable Grab Face Frame",
-    disable_label="Disable Grab Face Frame",
+    'caffmob_face_frame.grab_face_frame', 'Face Frame',
+    enable_label=N_("Enable Grab Face Frame"),
+    disable_label=N_("Disable Grab Face Frame"),
 )
 _GRAB_BAY_BUTTON = _ModalToggleButton(
-    'hb_face_frame.grab_bay', 'Bays',
-    enable_label="Enable Grab Bays",
-    disable_label="Disable Grab Bays",
+    'caffmob_face_frame.grab_bay', 'Bays',
+    enable_label=N_("Enable Grab Bays"),
+    disable_label=N_("Disable Grab Bays"),
 )
 _GRAB_OPENING_BUTTON = _ModalToggleButton(
-    'hb_face_frame.grab_opening', 'Openings',
-    enable_label="Enable Grab Openings",
-    disable_label="Disable Grab Openings",
+    'caffmob_face_frame.grab_opening', 'Openings',
+    enable_label=N_("Enable Grab Openings"),
+    disable_label=N_("Disable Grab Openings"),
 )
-_OPEN_DOOR_BUTTON = _ModalToggleButton(
-    'hb_face_frame.open_mode', 'Parts',
-    enable_label="Enable Open Door Mode",
-    disable_label="Disable Open Door Mode",
+class _InspectButton(_ModalToggleButton):
+    """Modo de inspeção (`caffmob.inspect_fronts`): visível no modo Parts de qualquer linha de produto (T067)."""
+
+    def visible(self, context):
+        if self._is_my_modal_active():
+            return True
+        from ..legacy import gate
+        if not gate.legacy_ui(context):
+            return room_ui_visible(context)      # feature 012 (T052): armários CAFFMob abrem as portas também
+        for wiring in (_FF_SELECTION, _FL_SELECTION, _CL_SELECTION):
+            if not wiring.ui_visible(context):
+                continue
+            props = getattr(context.scene, wiring.scene_attr, None)
+            if props is None:
+                continue
+            if wiring.enabled_attr and not getattr(props, wiring.enabled_attr, False):
+                continue
+            if getattr(props, wiring.enum_attr, None) == self.mode_value:
+                return True
+        return False
+
+
+_OPEN_DOOR_BUTTON = _InspectButton(
+    'caffmob.inspect_fronts', 'Parts',
+    enable_label=N_("Abrir Portas e Gavetas"),
+    disable_label=N_("Sair do Modo de Abrir"),
+)
+class _MoveOverButton(_ModalToggleButton):
+    """Modo "Mover Sobre" (feature 002): liga/desliga `WindowManager.btm_move_over.enabled`. Não é um modal — o
+    estado é uma propriedade — e o botão aparece em qualquer linha de produto, num ambiente."""
+
+    def _is_my_modal_active(self):
+        state = getattr(bpy.context.window_manager, 'btm_move_over', None)
+        return bool(state and state.enabled)
+
+    def visible(self, context):
+        if self._is_my_modal_active():
+            return True
+        return room_ui_visible(context)          # feature 012 (T052, D-03)
+
+    def on_click(self, context, area, region):
+        state = getattr(context.window_manager, 'btm_move_over', None)
+        if state is not None:
+            state.enabled = not state.enabled
+        if area is not None:
+            area.tag_redraw()
+
+
+_MOVE_OVER_BUTTON = _MoveOverButton(
+    'caffmob.move_over_toggle', None,
+    enable_label=N_("Mover Sobre"),
+    disable_label=N_("Sair do Mover Sobre"),
+)
+
+
+class _ComponentSelectButton(_MoveOverButton):
+    """Seleção por componente (feature 011, T017; D-08): liga/desliga `Scene.btm_component_select`, com o estado
+    escrito no botão. Aparece onde aparece o "Mover Sobre"."""
+
+    def _is_my_modal_active(self):
+        return bool(getattr(bpy.context.scene, 'btm_component_select', False))
+
+    def visible(self, context):
+        return room_ui_visible(context)          # feature 012 (T052, D-03)
+
+    def on_click(self, context, area, region):
+        scene = context.scene
+        if hasattr(scene, 'btm_component_select'):
+            scene.btm_component_select = not scene.btm_component_select
+        if area is not None:
+            area.tag_redraw()
+
+
+_COMPONENT_SELECT_BUTTON = _ComponentSelectButton(
+    'caffmob.component_select_toggle', None,
+    enable_label=N_("Seleção por componente: desligada"),
+    disable_label=N_("Seleção por componente: ligada"),
 )
 _MODAL_TOGGLE_BUTTONS = [
     _GRAB_CABINET_BUTTON, _GRAB_FACE_FRAME_BUTTON, _GRAB_BAY_BUTTON,
-    _GRAB_OPENING_BUTTON, _OPEN_DOOR_BUTTON,
+    _GRAB_OPENING_BUTTON, _OPEN_DOOR_BUTTON, _MOVE_OVER_BUTTON, _COMPONENT_SELECT_BUTTON,
 ]
 
 
-class _WallEditorButton:
-    """Button in HUD for Editor de Parede 🧱"""
+# Ações do item ativo (feature 005, T027; RF-12, D-14): a terceira linha do HUD mostra até 4 ações do objeto
+# selecionado, com o mesmo rótulo do menu do botão direito e da barra lateral (`ui/sidebar_vocab.py`). Mover Sobre já
+# está na linha dos modos, então não se repete aqui.
+_HUD_ITEM_KEYS = ('STICK', 'RELEASE', 'STICK_MOVE', 'CABINET_EDITOR', 'CHECK_ITEM')
+_HUD_ITEM_MAX = 4
+
+
+def item_actions(context):
+    try:
+        from ..ui import context_menu
+        actions = context_menu.item_actions(context)
+    except (AttributeError, ReferenceError):
+        return []
+    return [a for a in actions if a[0] in _HUD_ITEM_KEYS][:_HUD_ITEM_MAX]
+
+
+class _ItemActionButton:
+    """Botão da linha de ações do item: a ação de número `slot` de `item_actions`."""
+
+    def __init__(self, slot):
+        self.slot = slot
+
+    def _action(self, context):
+        actions = item_actions(context)
+        return actions[self.slot] if self.slot < len(actions) else None
+
+    def _label(self, context):
+        from ..ui import sidebar_vocab
+        action = self._action(context)
+        return tr(sidebar_vocab.action(action[0])[1]) if action else ""
+
     @property
     def width(self):
-        return int(130 * _s())
+        s = _s()
+        blf.size(0, FONT_SIZE * s)
+        return int(blf.dimensions(0, self._label(bpy.context))[0] + 24 * s)
 
     def visible(self, context):
-        return True
+        return self._action(context) is not None
 
     def draw(self, shader, font_id, rect, context, mouse):
         rx, ry, rw, rh = rect
         hovered = point_in_rect(mouse[0], mouse[1], rect)
         draw_rect(shader, rx, ry, rw, rh, BTN_HOVER_BG if hovered else BTN_BG)
         draw_rect_outline(shader, rx, ry, rw, rh, BTN_BORDER)
-        _draw_centered_text(font_id, rect, FONT_SIZE * _s(), TEXT_NORMAL, "🧱 Editor de Parede")
+        _draw_centered_text(font_id, rect, FONT_SIZE * _s(), TEXT_NORMAL, self._label(context))
 
     def on_click(self, context, area, region):
-        bpy.ops.home_builder_walls.interactive_wall_editor('INVOKE_DEFAULT')
+        from ..ui import sidebar_vocab
+        action = self._action(context)
+        if action is None:
+            return
+        idname = sidebar_vocab.action(action[0])[0]
+        ns, name = idname.split('.')
+        try:
+            with context.temp_override(area=area, region=region):
+                getattr(getattr(bpy.ops, ns), name)('INVOKE_DEFAULT', **action[1])
+        except Exception:
+            pass
 
 
-_WALL_EDITOR_BUTTON = _WallEditorButton()
+_ITEM_BUTTONS = [_ItemActionButton(i) for i in range(_HUD_ITEM_MAX)]
+
+
+def inventory_operators():
+    """Operadores alcançáveis pelo HUD (inventário da barra lateral, feature 005)."""
+    from ..ui import sidebar_vocab
+    ops = [b.op_idname for b in _MODAL_TOGGLE_BUTTONS]
+    ops += [sidebar_vocab.action(k)[0] for k in _HUD_ITEM_KEYS]
+    return sorted(set(ops))
 
 
 def _rows():
     """Centered HUD rows, top to bottom. Each row is a list of widget groups;
     groups are separated by GROUP_GAP, widgets within a group by BTN_GAP, and
-    the whole row is centered along the top of the viewport."""
+    the whole row is centered along the top of the viewport.
+
+    The scene-navigator button is NOT in these rows -- compute_layout places
+    it separately, left-anchored just past the toolbar.
+
+    The first row holds the selection-mode picker; the second holds the grab
+    toggles. The toggles' visible() checks gate on selection mode and
+    modal-active state, so that row contains at most one rendered button at a
+    time (or zero, in which case compute_layout skips the row entirely)."""
     return [
-        [[_WALL_EDITOR_BUTTON] + _MODE_BUTTONS],
+        [_MODE_BUTTONS],
         [_MODAL_TOGGLE_BUTTONS],
+        [_ITEM_BUTTONS],
     ]
 
+
+def _library_label(context, area, nav_right):
+    try:
+        from ..library_panel import draw as library
+        return library.label_rect(context, area, nav_right)
+    except (AttributeError, ImportError, ReferenceError):
+        return None
 
 
 def compute_layout(context, area):
@@ -454,11 +603,17 @@ def compute_layout(context, area):
     # The scene-navigator button is left-anchored just past the toolbar,
     # not part of the centered rows -- a fixed spot makes it easy to find
     # and its panel opens directly below it.
+    nav_right = None
     if _NAV_BUTTON.visible(context):
         placed.append((_NAV_BUTTON, (x_min + margin_x, top_y,
                                      _NAV_BUTTON.width, btn_h)))
+        nav_right = x_min + margin_x + _NAV_BUTTON.width
 
+    # The BIBLIOTECA CAFFMOB label sits right of the nav button on the top line. A centered row that would run
+    # under it starts past the label when it fits; otherwise the rows drop one line (BUG-20261023-EI4W).
+    label = _library_label(context, area, nav_right)
     cursor_y = top_y
+    first = True
     for row in _rows():
         groups = [[w for w in g if w.visible(context)] for g in row]
         groups = [g for g in groups if g]
@@ -468,6 +623,14 @@ def compute_layout(context, area):
         for g in groups:
             row_w += sum(w.width for w in g) + btn_gap * (len(g) - 1)
         cursor_x = x_min + (visible_w - row_w) / 2.0
+        if first and label is not None and cursor_x < label[0] + label[2] + group_gap \
+                and cursor_y < label[1] + label[3] and label[1] < cursor_y + btn_h:
+            shifted = label[0] + label[2] + group_gap
+            if shifted + row_w <= x_max - margin_x:
+                cursor_x = shifted
+            else:
+                cursor_y -= btn_h + row_gap
+        first = False
         for gi, group in enumerate(groups):
             if gi > 0:
                 cursor_x += group_gap
@@ -561,6 +724,28 @@ def click_hits_widget(context, area, region_x, region_y):
     return False
 
 
+def occupied_rects(context, area):
+    """Retângulos de tela ocupados pelo plugin na região WINDOW da área, em pixels da região: os botões do HUD, o
+    navegador de cenas fixado e o aviso de medidas. A BIBLIOTECA CAFFMOB se posiciona fora deles (feature 014, T029).
+    As cotas de seleção acompanham os objetos na vista e ficam de fora: o retângulo se moveria a cada giro."""
+    from ..overlays import element_toast
+    rects = []
+    region = next((r for r in area.regions if r.type == 'WINDOW'), None) if area else None
+    if region is None:
+        return rects
+    if _hud_enabled():
+        rects += [tuple(rect) for _widget, rect in compute_layout(context, area)]
+        if scene_navigator.is_pinned():
+            ax, atop = _nav_anchor(context, area)
+            layout = scene_navigator.build_pinned_layout(context, area, region, ax, atop)
+            if layout:
+                rects.append(tuple(layout[0]))
+    toast = element_toast.rect(context, region)
+    if toast:
+        rects.append(tuple(toast))
+    return rects
+
+
 # ---- Draw handler -----------------------------------------------------------
 
 def _nav_anchor(context, area):
@@ -616,6 +801,46 @@ def _draw_hud():
                 layout[0], layout[1], mouse[0], mouse[1])
 
 
+# ---- Destaque do conta-gotas -------------------------------------------------
+# O conta-gotas (`texture_library/ops_pick`) marca a peça sob o cursor; este handler pinta a caixa dela e o nome da
+# parte, Porta/Exterior/Interior (018, T019; RF-10, RN-18). Fora do conta-gotas `pick.ativo()` é falso: o handler
+# não desenha nada, e o `unregister` o remove como qualquer outro.
+
+_texture_highlight_handle = None
+PART_HIGHLIGHT = (1.0, 0.62, 0.12, 0.95)
+PART_HIGHLIGHT_TEXT = (1.0, 0.80, 0.40, 1.0)
+
+
+def _draw_texture_highlight():
+    """POST_PIXEL: caixa da peça e nome da parte por cima da vista, só durante o conta-gotas."""
+    from ..texture_library import pick
+    if _hud_shutdown or not pick.ativo():
+        return
+    obj = pick.alvo()
+    context = bpy.context
+    region = context.region
+    if obj is None or region is None or region.type != 'WINDOW':
+        return
+    segmentos, ancora = pick.pontos_do_destaque(obj, region, context.region_data)
+    if not segmentos:
+        return
+    shader = gpu.shader.from_builtin('UNIFORM_COLOR')
+    gpu.state.blend_set('ALPHA')
+    shader.bind()
+    pontos = [valor for seg in segmentos for valor in ((seg[0], seg[1]), (seg[2], seg[3]))]
+    draw_lines(shader, pontos, PART_HIGHLIGHT)
+    texto = pick.rotulo()
+    if ancora is not None and texto:
+        font_id = 0
+        font_sz = FONT_SIZE * _s()
+        blf.size(font_id, font_sz)
+        largura = blf.dimensions(font_id, texto)[0]
+        x, y = ancora[0] - largura / 2.0, ancora[1] + 6 * _s()
+        draw_text(font_id, x + 1, y - 1, font_sz, (0.0, 0.0, 0.0, 0.9), texto)
+        draw_text(font_id, x, y, font_sz, PART_HIGHLIGHT_TEXT, texto)
+    gpu.state.blend_set('NONE')
+
+
 # ---- Click + hover routing (addon keymap) -----------------------------------
 # Replaces the old persistent modal listener. Blender's autosave timer skips
 # the save and merely reschedules whenever ANY modal operator handler is
@@ -642,8 +867,8 @@ class home_builder_OT_hud_click(bpy.types.Operator):
     pinned navigator panel or a widget rect is handled and consumed; any
     other press passes through, so selection, gizmos, tools and other
     modals behave exactly as before."""
-    bl_idname = "home_builder.hud_click"
-    bl_label = "Home Builder HUD Click"
+    bl_idname = "caffmob.hud_click"
+    bl_label = "CAFFMob Draw HUD Click"
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -681,8 +906,8 @@ class home_builder_OT_hud_hover(bpy.types.Operator):
     hovered widget changes (or while the pinned navigator is open, which
     paints its own internal hover) -- cheaper than the old listener, which
     redrew the viewport on every mouse move."""
-    bl_idname = "home_builder.hud_hover"
-    bl_label = "Home Builder HUD Hover"
+    bl_idname = "caffmob.hud_hover"
+    bl_label = "CAFFMob Draw HUD Hover"
     bl_options = {'INTERNAL'}
 
     @classmethod
@@ -749,10 +974,10 @@ classes = (
 
 
 def register():
-    global _draw_handle, _hud_shutdown
+    global _draw_handle, _texture_highlight_handle, _hud_shutdown
     _hud_shutdown = False
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -768,11 +993,17 @@ def register():
                 _draw_hud, (), 'WINDOW', 'POST_PIXEL')
         except Exception:
             pass
+    if _texture_highlight_handle is None:
+        try:
+            _texture_highlight_handle = bpy.types.SpaceView3D.draw_handler_add(
+                _draw_texture_highlight, (), 'WINDOW', 'POST_PIXEL')
+        except Exception:
+            pass
     _register_keymaps()
 
 
 def unregister():
-    global _draw_handle, _hud_shutdown
+    global _draw_handle, _texture_highlight_handle, _hud_shutdown
     _hud_shutdown = True
     _unregister_keymaps()
     if _draw_handle is not None:
@@ -781,6 +1012,12 @@ def unregister():
         except Exception:
             pass
         _draw_handle = None
+    if _texture_highlight_handle is not None:
+        try:
+            bpy.types.SpaceView3D.draw_handler_remove(_texture_highlight_handle, 'WINDOW')
+        except Exception:
+            pass
+        _texture_highlight_handle = None
     for cls in reversed(classes):
         try:
             bpy.utils.unregister_class(cls)

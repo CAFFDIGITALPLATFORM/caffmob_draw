@@ -276,4 +276,4 @@ def unregister():
     _conhecidos.clear()
     _vistos.clear()
     _falhas.clear()
-
+

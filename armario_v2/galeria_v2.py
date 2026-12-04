@@ -324,4 +324,4 @@ def register():
 def unregister():
     for cls in reversed(_CLASSES):
         if cls.is_registered:
-            bpy.utils.unregister_class(cls)
+            bpy.utils.unregister_class(cls)

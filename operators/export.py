@@ -1,4 +1,5 @@
 import bpy
+from ..data.i18n import tr
 
 # Custom properties that mark objects we should DELETE during export prep
 DELETE_FLAGS = {
@@ -65,7 +66,7 @@ def should_delete_object(obj):
 
 
 class HOME_BUILDER_OT_prepare_for_export(bpy.types.Operator):
-    bl_idname = "home_builder.prepare_for_export"
+    bl_idname = "caffmob.prepare_for_export"
     bl_label = "Prepare for Export"
     bl_description = "Flatten the scene for export to Unreal, Unity, or other 3D platforms. This will modify the current file"
 
@@ -176,9 +177,7 @@ class HOME_BUILDER_OT_prepare_for_export(bpy.types.Operator):
         context.window.scene = original_scene
 
         self.report({'INFO'},
-            f"Export prep complete: {converted_count} objects converted, "
-            f"{deleted_count} helper objects removed, {driver_count} drivers removed. "
-            f"You can now export using File > Export > FBX or glTF.")
+            tr("Export prep complete: {} objects converted, {} helper objects removed, {} drivers removed. You can now export using File > Export > FBX or glTF.").format(converted_count, deleted_count, driver_count))
 
         return {'FINISHED'}
 
@@ -190,7 +189,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -204,7 +203,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
