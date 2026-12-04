@@ -71,9 +71,11 @@ def alvo_de(context):
 
 
 def _deslocado(obj):
-    """A peça saiu do lugar: `build.gerar` nasce com a matriz identidade e só a animação a desloca ou gira."""
-    local, rotacao, _escala = obj.matrix_world.decompose()
-    return local.length > 1e-4 or abs(rotacao.angle) > 1e-4
+    """A peça saiu do lugar em relação ao **armário**: `build.gerar` nasce com a matriz local identidade e só a
+    animação a desloca ou gira. A matriz é a local (`matrix_basis`), não a de mundo: com o armário no Cursor 3D a
+    matriz de mundo tem a translação do vão e toda peça parecia aberta (bug de 2026-12-04)."""
+    local = obj.matrix_basis
+    return local.translation.length > 1e-4 or abs(local.to_quaternion().angle) > 1e-4
 
 
 def estado(obj):
@@ -357,6 +359,21 @@ def alternar(alvo):
     if not _iniciar(alvo, abrir, progresso):
         return None
     return abrir
+
+
+def definir(alvo, progresso):
+    """Leva o alvo a `progresso` (0 fechado .. 1 aberto) sem inverter o que está.
+
+    É o que a inspeção ("Abrir Portas e Gavetas", T076) precisa: ela pede um valor, não um toggle. Os destinos são os
+    extremos, então `progresso >= 0.5` abre e o resto fecha, sempre a partir do progresso atual (inverter no meio não
+    perde o ponto). Devolve `True` quando há movimento animável.
+    """
+    if not animavel(alvo):
+        return False
+    atual = _progresso_atual(alvo)
+    if abs(float(progresso) - atual) <= 1e-6:
+        return True
+    return _iniciar(alvo, float(progresso) >= 0.5, atual)
 
 
 @persistent
