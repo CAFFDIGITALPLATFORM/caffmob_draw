@@ -230,6 +230,60 @@ def _hole_to_leaf(kind, axis, value):
     return door_core.leaf_size(0.0, value)[1]
 
 
+def _caixa_de_corte(cutting_obj, uid):
+    """Caixa de malha do tamanho do vão, filha da abertura: é ela que corta a parede.
+
+    BUG-20261204-CORTE: o operador do boolean era a própria caixa (`GeoNodeCage`) e a malha que ela gera **não
+    corta** — o furo nunca abria. A caixa de malha simples, do mesmo tamanho e no mesmo referencial, corta; é a
+    mesma ideia da ferramenta de corte de parede. Fica em arame, sem render, e anda junto com a abertura.
+    """
+    import bpy  # type: ignore
+    from .. import stable_id
+    largura, espessura, altura = _dims_do_vao(cutting_obj)
+    nome = "Corte_" + stable_id.short(uid)
+    caixa = bpy.data.objects.get(nome)
+    malha = caixa.data if caixa is not None else None
+    if caixa is None or malha is None:
+        vertices = [(0.0, 0.0, 0.0), (largura, 0.0, 0.0), (largura, espessura, 0.0), (0.0, espessura, 0.0),
+                    (0.0, 0.0, altura), (largura, 0.0, altura), (largura, espessura, altura), (0.0, espessura, altura)]
+        faces = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+        if caixa is None:
+            malha = bpy.data.meshes.new(nome)
+            caixa = bpy.data.objects.new(nome, malha)
+            (cutting_obj.users_collection or (bpy.context.scene.collection,))[0].objects.link(caixa)
+        malha.clear_geometry()
+        malha.from_pydata(vertices, [], faces)
+        malha.update()
+    # Sem pai: o cortador filho da abertura (que é filha da parede) fecha um ciclo parede → boolean → cortador →
+    # abertura → parede, e o Blender avalia o boolean com matriz inválida (o furo não abria). Em espaço de mundo ele
+    # corta; o preço é refazer o corte quando a abertura ou a parede mudar de lugar (`cut_wall` é chamado de novo no
+    # aplicar do modal e no "Atualizar portas e janelas").
+    caixa.parent = None
+    caixa.matrix_world = cutting_obj.matrix_world.copy()
+    caixa.display_type = 'WIRE'
+    caixa.hide_render = True
+    caixa['IS_WALL_CUTTER'] = True            # o mesmo marcador da ferramenta de corte de parede
+    caixa['IS_CUTTING_OBJ'] = True
+    return caixa
+
+
+def _dims_do_vao(abertura):
+    """(largura, espessura, altura) do vão, em metros: as entradas da caixa ou a caixa envolvente dela."""
+    try:
+        from .. import hb_types
+        geo = hb_types.GeoNodeCage(abertura)
+        if geo.has_modifier():
+            largura = float(geo.get_input('Dim X')) or 0.0
+            espessura = float(geo.get_input('Dim Y')) or 0.0
+            altura = float(geo.get_input('Dim Z')) or 0.0
+            if largura > 0.0 and espessura > 0.0 and altura > 0.0:
+                return largura, espessura, altura
+    except Exception:
+        pass
+    dims = tuple(float(valor) for valor in abertura.dimensions)
+    return (dims[0] or 0.8), (dims[1] or 0.15), (dims[2] or 2.1)
+
+
 def cut_wall(wall_obj, cutting_obj):
     """Corta o vão na parede com um boolean DIFFERENCE (EXACT) pelo objeto cortador; devolve o modificador.
 
@@ -240,8 +294,10 @@ def cut_wall(wall_obj, cutting_obj):
     uid = stable_id.ensure_uid(data)
     if cutting_obj.get('IS_ENTRY_DOOR_BP') or cutting_obj.get('IS_WINDOW_BP'):
         data.host_wall = wall_obj
+    # O furo é cortado por uma caixa de malha (a malha da `GeoNodeCage` não corta: BUG-20261204-CORTE).
+    cortador = _caixa_de_corte(cutting_obj, uid) if hasattr(cutting_obj, 'btm_opening_real') else cutting_obj
     mod_name = "Boolean_" + stable_id.short(uid)
-    matches = [m for m in wall_obj.modifiers if m.type == 'BOOLEAN' and m.object == cutting_obj]
+    matches = [m for m in wall_obj.modifiers if m.type == 'BOOLEAN' and m.object == cortador]
     if matches:
         for extra in matches[1:]:
             wall_obj.modifiers.remove(extra)
@@ -249,9 +305,9 @@ def cut_wall(wall_obj, cutting_obj):
         return matches[0]
     mod = wall_obj.modifiers.new(name=mod_name, type='BOOLEAN')
     mod.operation = 'DIFFERENCE'
-    mod.object = cutting_obj
+    mod.object = cortador
     mod.solver = 'EXACT'
-    cutting_obj.hide_render = True
+    cortador.hide_render = True
     return mod
 
 

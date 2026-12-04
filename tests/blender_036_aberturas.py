@@ -131,6 +131,24 @@ def script():
           f"{resultado} kind={getattr(getattr(raiz, 'btm_opening_real', None), 'kind', '?')}")
     nomes = {slot.material.name for filho in raiz.children for slot in filho.material_slots if slot.material}
     check("porta da biblioteca sai branca", 'Porta branca laqueada' in nomes, str(sorted(nomes)))
+
+    # o acabamento padrão vale também para a caixa da parede, sem modelo escolhido (BUG-20261204-MATB)
+    from caffmob_draw.openings import sync as openings_sync
+    check("o sync usa branca como padrão de material", openings_sync.padrao_de_material() == 'branca',
+          openings_sync.padrao_de_material())
+    # a galeria reconhece a abertura da biblioteca como abertura (para aplicar o acabamento)
+    for outro in list(bpy.context.selected_objects):
+        outro.select_set(False)
+    raiz.select_set(True)
+    bpy.context.view_layer.objects.active = raiz
+    check("a galeria acha a abertura da biblioteca na seleção",
+          raiz in finish.aberturas_da_selecao(bpy.context),
+          str([o.name for o in finish.aberturas_da_selecao(bpy.context)]))
+    mudadas = finish.aplicar(bpy.context, 'madeira')
+    nomes = {slot.material.name for filho in raiz.children for slot in filho.material_slots if slot.material}
+    check("aplicar na abertura da biblioteca troca o material",
+          mudadas >= 1 and 'Nogueira verniz acetinado' in nomes, f"{mudadas} {sorted(nomes)}")
+    finish.aplicar(bpy.context, 'branca')
     for obj in [o for o in bpy.data.objects if o.name not in antes]:
         bpy.data.objects.remove(obj, do_unlink=True)
 

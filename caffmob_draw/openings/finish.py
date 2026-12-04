@@ -36,20 +36,74 @@ def atual(context):
     return str(getattr(estado, 'opening_material', '') or PADRAO)
 
 
+def _e_abertura(obj):
+    """`obj` é abertura: caixa da parede (modal) ou raiz vinda da biblioteca (`btm_plane` = OPENING)."""
+    if obj is None:
+        return False
+    if obj.get('IS_ENTRY_DOOR_BP') or obj.get('IS_WINDOW_BP') or obj.get('caffmob_tipo') == 'abertura':
+        return True
+    if getattr(getattr(obj, 'btm_opening_real', None), 'kind', 'NONE') in ('DOOR', 'DOUBLE_DOOR', 'WINDOW',
+                                                                          'OPEN_DOOR'):
+        return True
+    plano = getattr(obj, 'btm_plane', None)
+    return bool(plano is not None and getattr(plano, 'object_kind', '') == 'OPENING')
+
+
 def aberturas_da_selecao(context):
-    """Aberturas (porta/janela) na seleção, considerando a raiz do componente."""
+    """Aberturas (porta/janela) na seleção, subindo da peça até a raiz."""
     achadas = []
     for obj in getattr(context, 'selected_objects', ()) or ():
         alvo = obj
-        while alvo is not None:
-            if getattr(alvo, 'btm_opening_real', None) is not None and alvo.get('IS_OPENING'):
-                break
-            if alvo.get('IS_ENTRY_DOOR_BP') or alvo.get('IS_WINDOW_BP') or alvo.get('caffmob_tipo') == 'abertura':
-                break
+        while alvo is not None and not _e_abertura(alvo):
             alvo = alvo.parent
         if alvo is not None and alvo not in achadas:
             achadas.append(alvo)
     return achadas
+
+
+def _remontar_da_biblioteca(abertura, acabamento):
+    """Refaz as peças da abertura vinda da biblioteca com o acabamento pedido.
+
+    A abertura da biblioteca é uma raiz simples (não é a caixa da parede), então o `update` do
+    `btm_opening_real` não a remonta: aqui as malhas são refeitas pelo mesmo caminho do insert.
+    """
+    import bpy  # type: ignore
+    from . import build, door_core, window_core
+    dados = getattr(abertura, 'btm_opening_real', None)
+    if dados is None:
+        return False
+    pecas = [filho for filho in abertura.children if filho.type == 'MESH']
+    if not pecas:
+        return False
+    from mathutils import Vector  # type: ignore
+    guardada_w = float(abertura.get('btm_opening_w') or 0.0)
+    guardada_h = float(abertura.get('btm_opening_h') or 0.0)
+    if guardada_w > 0.0 and guardada_h > 0.0:
+        largura, altura = guardada_w, guardada_h
+    else:
+        cantos = [filho.matrix_world @ Vector(canto) for filho in pecas for canto in filho.bound_box]
+        largura = max(ponto.x for ponto in cantos) - min(ponto.x for ponto in cantos)
+        altura = max(ponto.z for ponto in cantos) - min(ponto.z for ponto in cantos)
+        abertura['btm_opening_w'] = float(largura)      # grava para as próximas trocas não crescerem a peça
+        abertura['btm_opening_h'] = float(altura)
+    modelo = dados.opening_model or 'porta_giro_almofadada'
+    janela = dados.kind == 'WINDOW'
+    parede = 0.15
+    if janela:
+        partes = window_core.window_parts(largura, altura, parede, model=modelo, material=acabamento)
+    else:
+        folha_l, folha_a = door_core.leaf_size(largura, altura, model=modelo)
+        partes = door_core.door_parts(folha_l, folha_a, parede, model=modelo, material=acabamento)
+    colecao = (abertura.users_collection or (bpy.context.scene.collection,))[0]
+    for filho in pecas:
+        malha = filho.data
+        bpy.data.objects.remove(filho, do_unlink=True)
+        if malha is not None and malha.users == 0:
+            bpy.data.meshes.remove(malha)
+    for chave, objeto in build.build(partes, colecao, window=janela).items():
+        objeto.parent = abertura
+        objeto['caffmob_papel'] = str(chave)
+    return True
 
 
 def aplicar(context, acabamento):
@@ -68,10 +122,14 @@ def aplicar(context, acabamento):
             continue
         try:
             if dados.opening_material != acabamento:
-                dados.opening_material = acabamento      # o update remonta as peças com o material novo
+                dados.opening_material = acabamento      # caixa da parede: o update remonta as peças
                 mudadas += 1
         except TypeError:            # idem: enum antigo na memória desta sessão
             continue
+        # Abertura da biblioteca (raiz simples): o update não remonta, então as peças são refeitas aqui.
+        if not abertura.get('IS_ENTRY_DOOR_BP') and not abertura.get('IS_WINDOW_BP'):
+            if _remontar_da_biblioteca(abertura, acabamento):
+                mudadas += 1 if dados.opening_material != acabamento else 0
     return mudadas
 
 

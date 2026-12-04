@@ -122,6 +122,9 @@ class BTM_OT_LibraryInsertModel(bpy.types.Operator):
                 root.location.z = model.sill_mm / 1000.0
             root.btm_plane.object_kind = 'OPENING'
             root.btm_opening_real['opening_model'] = model.opening_model
+            # Medidas do vão guardadas na raiz: a troca de acabamento refaz as peças por elas, sem crescer a porta.
+            root['btm_opening_w'] = float(w)
+            root['btm_opening_h'] = float(h)
             from ..openings import props as openings_props
             indice = openings_props.material_index(mat)
             if indice >= 0:

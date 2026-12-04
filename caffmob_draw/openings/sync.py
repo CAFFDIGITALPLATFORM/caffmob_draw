@@ -63,13 +63,23 @@ def _dims(cage):
     return geo.get_input('Dim X'), geo.get_input('Dim Y'), geo.get_input('Dim Z')
 
 
+def padrao_de_material():
+    """Acabamento padrão da abertura (o primeiro da lista: **branca**).
+
+    BUG-20261204-MATB: sem modelo escolhido e com a propriedade não escrita, `_parts` passava `material=None`,
+    `door_core.resolve_finish(None)` caía em `'madeira'` e a porta nascia nogueira mesmo com o padrão branco.
+    """
+    return props.MATERIAL_ITEMS[0][0]
+
+
 def signature(cage):
     kind = kind_of(cage)
     dims = _dims(cage)
     _swing_obj, left, inside, _double = _swing(cage)
     data = cage.btm_opening_real
     model = data.opening_model or ""
-    mat = data.opening_material if data.opening_model or data.is_property_set('opening_material') else ""
+    mat = data.opening_material if (data.opening_model or data.is_property_set('opening_material')) \
+        else padrao_de_material()
     return "{}|{:.5f}|{:.5f}|{:.5f}|{}|{}|{}|{}|v{}".format(
         kind, *dims, left, inside, model, mat, props.MODEL_VERSION
     )
@@ -79,7 +89,8 @@ def _parts(cage, kind):
     width, wall, height = _dims(cage)
     data = cage.btm_opening_real
     model = data.opening_model or (window_core.SLIDING_WINDOW_MODELS[0] if kind == 'WINDOW' else None)
-    material = data.opening_material if data.opening_model or data.is_property_set('opening_material') else None
+    material = data.opening_material if (data.opening_model or data.is_property_set('opening_material')) \
+        else padrao_de_material()
     if kind == 'WINDOW':
         return window_core.window_parts(width, height, wall, model=model, material=material)
     _swing_obj, left, inside, _double = _swing(cage)
