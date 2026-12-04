@@ -572,6 +572,20 @@ def _redesenhar():
         area.tag_redraw()
 
 
+def cota_no_ponto(s, x, y):
+    """Campo do spec (LARGURA/ALTURA/PROFUNDIDADE) da cota sob o ponto da previa, ou ''.
+
+    A regua e clicavel como no mockup: clicar na cota abre o popup de medida com o eixo ja escolhido.
+    """
+    if s is None:
+        return ''
+    for item in getattr(s, 'cotas', ()) or ():
+        x0, y0, x1, y1 = item.get('rect') or (0.0, 0.0, 0.0, 0.0)
+        if x0 <= x <= x1 and y0 <= y <= y1:
+            return item.get('campo') or ''
+    return ''
+
+
 def iniciar_toque(s, x, y, agora=None):
     """Marca o início da pressão; o menu abre quando `toque_expirou` disser que passaram 4 s (RN-04)."""
     if s is None:

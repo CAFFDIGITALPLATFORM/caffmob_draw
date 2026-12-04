@@ -355,6 +355,11 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
 
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
             x, y = win_mod._coordenada_do_mouse(event)
+            campo = win_mod.cota_no_ponto(s, x, y)
+            if campo:
+                # Regua clicavel (mockup): a cota de largura/altura abre a medida no eixo dela.
+                bpy.ops.caffmob.armario_v2_window_medida('INVOKE_DEFAULT', eixo=campo)
+                return {'RUNNING_MODAL'}
             if win_mod.menu_aberto(s):
                 from . import menu as menu_mod
                 acao = menu_mod.acao_no_ponto(s.menu.get('rects', ()), x, y, s.menu.get('disponiveis'))
@@ -686,6 +691,39 @@ class BTM_OT_ArmarioV2WindowPainel(_WindowOperator, bpy.types.Operator):
         return {'FINISHED'}
 
 
+class BTM_OT_ArmarioV2WindowGirar(_WindowOperator, bpy.types.Operator):
+    """Troca a divisoria por prateleira (e vice-versa) pela peca escolhida no preview"""
+    bl_idname = "caffmob.armario_v2_window_girar"
+    bl_label = "Girar (divisória <-> prateleira)"
+
+    @classmethod
+    def poll(cls, context):
+        s = win_mod.sessao()
+        return s is not None and bool(win_mod.uid_selecionado(s))
+
+    def execute(self, context):
+        s = win_mod.sessao()
+        root = s.armario_root if s is not None else None
+        if root is None:
+            return {'CANCELLED'}
+        anteriores = win_mod._divisoes_do_armario(root)
+        divisoes, nova, motivo = vaos_mod.girar(anteriores, win_mod.uid_selecionado(s), win_mod.spec_da_sessao(s))
+        if nova is None:
+            self.report({'WARNING'}, motivo)
+            return {'CANCELLED'}
+        win_mod._gravar_divisoes(root, divisoes)
+        s.suja = True
+        if root.btm_armario.gerado:
+            gerou, avisos = ops_v2.gerar_armario(root, context)
+            for aviso in avisos:
+                self.report({'WARNING'}, aviso)
+            if not gerou:
+                win_mod._gravar_divisoes(root, anteriores)
+                return {'CANCELLED'}
+        win_mod._redesenhar()
+        return {'FINISHED'}
+
+
 class BTM_OT_ArmarioV2WindowMedida(_WindowOperator, bpy.types.Operator):
     """Popover de medida: altera largura/altura/profundidade do armário e regenera"""
     bl_idname = "caffmob.armario_v2_window_medida"
@@ -798,16 +836,24 @@ class BTM_MT_ArmarioV2WindowContext(bpy.types.Menu):
     def draw(self, context):
         layout = self.layout
         sessao = win_mod.sessao()
-        escolhido = win_mod.uid_selecionado(sessao) if sessao is not None else ''
-        # Sem peca escolhida, o clique e dentro do armario: o menu e o de inserir (contextual ao lugar).
-        layout.operator("caffmob.armario_v2_inserir_prateleira", text="Adicionar prateleira",
-                        icon='MESH_PLANE')
-        layout.operator("caffmob.armario_v2_inserir_divisoria", text="Adicionar divisória",
-                        icon='MESH_CUBE')
-        layout.operator("caffmob.armario_v2_inserir_matriz", text="Adicionar matriz", icon='MESH_GRID')
-        if not escolhido:
+        peca = (getattr(sessao, 'selecionado', None) or {}) if sessao is not None else {}
+        papel = str(peca.get('papel') or '')
+        uid = win_mod.uid_selecionado(sessao) if sessao is not None else ''
+        if not peca.get('nome'):
+            # Clique no vazio, dentro do armario: o menu e o do LUGAR (inserir).
+            layout.operator("caffmob.armario_v2_inserir_prateleira", text="Adicionar prateleira",
+                            icon='MESH_PLANE')
+            layout.operator("caffmob.armario_v2_inserir_divisoria", text="Adicionar divisória",
+                            icon='MESH_CUBE')
+            layout.operator("caffmob.armario_v2_inserir_matriz", text="Adicionar matriz", icon='MESH_GRID')
             return
+        # Peca escolhida: o menu e o DA PECA. Prateleira e divisoria levam o giro (spec 3.1).
+        layout.label(text=tr("Peça: {}").format(peca.get('nome')))
         layout.separator()
+        if papel in ('DIVISORIA', 'PRATELEIRA') and uid:
+            layout.operator("caffmob.armario_v2_window_girar", text="Girar (divisória <-> prateleira)",
+                            icon='LOOP_BACK')
+            layout.separator()
         layout.operator("caffmob.armario_v2_window_duplicar", text="Duplicar", icon="DUPLICATE")
         layout.operator("caffmob.armario_v2_window_medida", text="Medida do armário", icon="DRIVER_DISTANCE")
         layout.separator()
@@ -1116,6 +1162,7 @@ classes = (
     BTM_OT_ArmarioV2WindowRotacionar,
     BTM_OT_ArmarioV2WindowFixarLargura,
     BTM_OT_ArmarioV2WindowDuplicar,
+    BTM_OT_ArmarioV2WindowGirar,
     BTM_OT_ArmarioV2WindowExportJson,
     BTM_MT_ArmarioV2WindowContext,
     BTM_OT_ArmarioV2WindowAplicar,

@@ -231,6 +231,23 @@ def _estrutura(layout, context, raiz):
     caixa.label(text=tr("Dimensões do armário"), icon='FULLSCREEN_ENTER')
     for campo in ('largura', 'altura', 'profundidade'):
         caixa.prop(armario, campo)
+    caixa = layout.box()
+    caixa.label(text=tr("Espessuras do armário"), icon='MOD_SOLIDIFY')
+    grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
+    for campo in spec_mod.THICKNESS_FIELDS:
+        grade.prop(armario, campo)
+    caixa.prop(armario, 'bloquear_chapa', text=tr("Bloquear peça fora da chapa"))
+
+    caixa = layout.box()
+    caixa.label(text=tr("Caixa do armário"), icon='CUBE')
+    linha = caixa.row(align=True)
+    linha.prop(armario, 'lateral_esq_ativa')
+    linha.prop(armario, 'lateral_dir_ativa')
+    linha = caixa.row(align=True)
+    linha.prop(armario, 'base_inf_ativa')
+    linha.prop(armario, 'base_sup_ativa')
+    caixa.prop(armario, 'acabamento')
+
 
     caixa = layout.box()
     caixa.label(text=tr("Montagem e orientações"), icon='MOD_BUILD')
@@ -345,22 +362,6 @@ def _estrutura(layout, context, raiz):
         for item in usinagens:
             caixa.label(text='  ' + str(item.get('tipo', '')) + ' ' +                        ' '.join(f'{k} {v}' for k, v in item.items() if k != 'tipo'), icon='TOOL_SETTINGS')
 
-    caixa = layout.box()
-    caixa.label(text=tr("Espessuras do armário"), icon='MOD_SOLIDIFY')
-    grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
-    for campo in spec_mod.THICKNESS_FIELDS:
-        grade.prop(armario, campo)
-    caixa.prop(armario, 'bloquear_chapa', text=tr("Bloquear peça fora da chapa"))
-
-    caixa = layout.box()
-    caixa.label(text=tr("Caixa do armário"), icon='CUBE')
-    linha = caixa.row(align=True)
-    linha.prop(armario, 'lateral_esq_ativa')
-    linha.prop(armario, 'lateral_dir_ativa')
-    linha = caixa.row(align=True)
-    linha.prop(armario, 'base_inf_ativa')
-    linha.prop(armario, 'base_sup_ativa')
-    caixa.prop(armario, 'acabamento')
 
 
 def _divisoes(layout, _context, raiz):

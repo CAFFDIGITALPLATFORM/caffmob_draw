@@ -230,12 +230,14 @@ def _cota(shader, x, y, comprimento, valor, horizontal=True):
         _linha(shader, x, linha_y - traco, x, linha_y + traco, COR_MUTED)
         _linha(shader, x + comprimento, linha_y - traco, x + comprimento, linha_y + traco, COR_MUTED)
         _rotulo(texto, x + max(0.0, comprimento / 2.0 - 18.0), linha_y + 3.0, COR_MUTED, 10)
+        return (x, linha_y - 12.0, x + comprimento, linha_y + 16.0)
     else:
         linha_x = x + 16.0
         _linha(shader, linha_x, y, linha_x, y + comprimento, COR_MUTED)
         _linha(shader, linha_x - traco, y, linha_x + traco, y, COR_MUTED)
         _linha(shader, linha_x - traco, y + comprimento, linha_x + traco, y + comprimento, COR_MUTED)
         _rotulo(texto, linha_x + 6.0, y + comprimento / 2.0, COR_MUTED, 10)
+        return (linha_x - 8.0, y, linha_x + 46.0, y + comprimento)
 
 
 def _rotulo(texto, x, y, cor, tamanho=12):
@@ -307,6 +309,7 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
     hits = []
     rects = []
     escalas = {}
+    cotas = []
     # Encaixe de cada vista na celula; com mais de uma vista aberta vale a MENOR escala, para frontal e lateral
     # ficarem na mesma proporcao (modo dividido, spec 8.2).
     encaixes = []
@@ -332,14 +335,21 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
                        spec.profundidade if vista == 'PLANTA' else 0.0, vista == 'ESQUERDA')
         _rotulo(tr(ROTULOS_DE_VISTA.get(vista, vista)), ox, oy + altura_desenho + 5.0, COR_ACCENT, 12)
         if sessao is not None and sessao.mostrar_cotas:
-            # Regua do mockup: largura em cima e altura a direita da vista, fora do desenho.
-            _cota(shader, ox, oy + altura_desenho, largura_desenho, largura_vista, horizontal=True)
-            _cota(shader, ox + largura_desenho, oy, altura_desenho, altura_vista, horizontal=False)
+            # Regua do mockup: largura em cima e altura a direita da vista, fora do desenho, e clicavel.
+            campo_h = 'PROFUNDIDADE' if vista in ('DIREITA', 'ESQUERDA') else 'LARGURA'
+            campo_v = 'PROFUNDIDADE' if vista == 'PLANTA' else 'ALTURA'
+            cotas.append({'campo': campo_h,
+                          'rect': _cota(shader, ox, oy + altura_desenho, largura_desenho, largura_vista,
+                                        horizontal=True)})
+            cotas.append({'campo': campo_v,
+                          'rect': _cota(shader, ox + largura_desenho, oy, altura_desenho, altura_vista,
+                                        horizontal=False)})
         rects.append((vista, (ox, oy, ox + largura_desenho, oy + altura_desenho)))
         escalas[vista] = escala
 
     if sessao is not None:
         sessao.hits = hits
+        sessao.cotas = cotas      # reguas clicaveis (campo do spec + retangulo)
         sessao.vistas_rects = rects
         sessao.escala_frontal = escalas.get('FRONTAL', 1.0)
         sessao.escala_lateral = escalas.get('DIREITA', escalas.get('FRONTAL', 1.0))
