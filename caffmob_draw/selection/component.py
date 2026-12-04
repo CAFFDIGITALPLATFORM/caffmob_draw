@@ -96,6 +96,11 @@ def component_root(obj, modes=None):
     if obj is None:
         return None
     chain = list(classify._ancestors(obj))
+    # O cortador de parede resolve para a abertura que ele corta (o clique na porta atinge ele primeiro).
+    for node in chain:
+        abertura = classify.opening_of_cutter(node)
+        if abertura is not None:
+            return abertura
     for node in chain:
         if is_opening_root(node):
             return node

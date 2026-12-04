@@ -64,6 +64,21 @@ class ResolverTest(unittest.TestCase):
         self.assertTrue(target.has_member)
         self.assertEqual(r.resolve(s.part, [s.part]).kind, r.PART)       # o ativo sozinho não é múltiplo
 
+    def test_selecao_de_um_componente_so_nao_e_multipla(self):
+        """As peças de um componente só (vão + folha da porta) resolvem para o componente, não para múltipla.
+
+        É o que o painel da porta precisa: a seleção por componente marca a subárvore inteira do vão, e o
+        resolvedor devolvia "Seleção múltipla" só com cotas.
+        """
+        s = self.s
+        folha = stubs.Obj("Folha", parent=s.room_door)
+        target = r.resolve(s.room_door, [s.room_door, folha])
+        self.assertEqual((target.kind, target.detail, target.count), (r.OPENING, 'DOOR', 2))
+        self.assertEqual(target.selected_uids, (s.room_door.session_uid, folha.session_uid))
+        # Dois componentes diferentes continuam sendo seleção múltipla.
+        target = r.resolve(s.room_door, [s.room_door, s.window])
+        self.assertEqual(target.kind, r.MULTIPLE)
+
     def test_snapshot_imutavel_e_vazio(self):
         target = r.resolve(self.s.part)
         with self.assertRaises(dataclasses.FrozenInstanceError):

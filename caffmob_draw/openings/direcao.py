@@ -44,12 +44,66 @@ def simbolo(cage):
 
 
 def porta(obj):
-    """Caixa da porta (com o símbolo de giro) que contém `obj`, subindo da folha ou da peça."""
+    """Caixa da porta que contém `obj`, subindo da folha ou da peça.
+
+    O símbolo de giro não é exigido: a porta real pode não ter um (folha gerada por versão antiga ou por
+    script) e mesmo assim a direção pode ser escolhida ou invertida — `definir` cria o símbolo quando falta.
+    """
     while obj is not None:
-        if obj.get('IS_ENTRY_DOOR_BP') and simbolo(obj) is not None:
+        if obj.get('IS_ENTRY_DOOR_BP'):
             return obj
         obj = obj.parent
     return None
+
+
+def _alvo_armario(context):
+    """(raiz, folha) do armário v2 da seleção ativa, ou `(None, None)` fora de uma porta de armário.
+
+    A folha de porta de abrir (ou a dobradiça dela) resolve para o armário dono; a raiz com porta de abrir vale
+    porque o painel do armário trabalha com o armário inteiro. A porta deslizante não é alvo: ela não tem
+    dobradiça para inverter (`armario_v2.direcao` avisa nesse caso).
+    """
+    try:
+        from ..armario_v2 import direcao as direcao_armario
+    except (ImportError, AttributeError):
+        return None, None
+    try:
+        return direcao_armario.alvo(context)
+    except (AttributeError, ReferenceError, TypeError):
+        return None, None
+
+
+def _alvo(context):
+    """('abertura', caixa) ou ('armario', raiz) da seleção ativa, ou `(None, None)` sem porta."""
+    ativo = getattr(context, 'active_object', None)
+    caixa = porta(ativo)
+    if caixa is not None:
+        return 'abertura', caixa
+    raiz, _folha = _alvo_armario(context)
+    if raiz is not None:
+        return 'armario', raiz
+    return None, None
+
+
+def _poll_direcao(context):
+    """A direção vale para a porta de parede ou para a porta de armário selecionada (044)."""
+    return _alvo(context)[0] is not None
+
+
+def _reativar_folha(context, raiz):
+    """Ativa a primeira folha do armário regenerado, quando a folha ativa foi recriada pelo Gerar.
+
+    O `definir`/`inverter` do armário remove as peças e as recria: o objeto ativo antigo deixa de existir e o
+    Blender fica sem ativo. A reativação é o melhor esforço — sem folha (porta removida) não faz nada.
+    """
+    try:
+        from ..armario_v2 import direcao as direcao_armario
+        folha = direcao_armario.primeira_folha(raiz)
+        camada = getattr(context, 'view_layer', None)
+        if folha is not None and camada is not None:
+            camada.objects.active = folha
+    except (AttributeError, ReferenceError, TypeError):
+        pass
 
 
 def ler(cage):
@@ -61,6 +115,36 @@ def ler(cage):
     geo = hb_types.GeoNodeObject(alvo)
     dentro = bool(geo.get_input('Swing Inside'))
     esquerda = bool(geo.get_input('Is Left'))
+    for chave, _rotulo, _icone, swing_inside, is_left in DIRECOES:
+        if bool(swing_inside) is dentro and bool(is_left) is esquerda:
+            return chave
+    return None
+
+
+def _direcao_da_folha(cage):
+    """Direção atual lida da folha gerada (dobradiça + sentido), sem precisar do símbolo.
+
+    A montagem grava na folha (`openings/sync`): `hinge` RIGHT quando `Is Left` e `swing_sign` OUT quando
+    `Swing Inside`. Sem folha (vão vazio, portal) ou sem esses dados, None.
+    """
+    if cage is None:
+        return None
+    from . import sync
+    try:
+        folhas = sync.door_leaves(cage)
+    except (AttributeError, ReferenceError, TypeError):
+        return None
+    if not folhas:
+        return None
+    agg = getattr(folhas[0], 'btm_aggregate', None)
+    if agg is None:
+        return None
+    dobradica = getattr(agg, 'hinge', None)
+    sentido = getattr(agg, 'swing_sign', None)
+    if dobradica not in ('LEFT', 'RIGHT') or sentido not in ('IN', 'OUT'):
+        return None
+    esquerda = dobradica == 'RIGHT'
+    dentro = sentido == 'OUT'
     for chave, _rotulo, _icone, swing_inside, is_left in DIRECOES:
         if bool(swing_inside) is dentro and bool(is_left) is esquerda:
             return chave
@@ -109,8 +193,14 @@ def definir(cage, chave):
 
 
 def inverter(cage):
-    """Troca a dobradiça de lado (esquerda ↔ direita), mantendo o sentido de abertura."""
+    """Troca a dobradiça de lado (esquerda ↔ direita), mantendo o sentido de abertura.
+
+    Sem símbolo, a direção atual é lida da folha gerada (`_direcao_da_folha`) e o símbolo é criado por
+    `definir`, como ao escolher a direção; sem folha para ler, avisa como antes.
+    """
     atual = ler(cage)
+    if atual is None:
+        atual = _direcao_da_folha(cage)
     if atual is None:
         return [tr("A porta não tem símbolo de giro para inverter")]
     oposto = {'DENTRO_ESQ': 'DENTRO_DIR', 'DENTRO_DIR': 'DENTRO_ESQ',
@@ -132,13 +222,19 @@ class BTM_OT_DoorDirecaoAplicar(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return porta(getattr(context, 'active_object', None)) is not None
+        return _poll_direcao(context)
 
     def execute(self, context):
-        alvo = porta(context.active_object)
-        if alvo is None:
+        tipo, alvo = _alvo(context)
+        if tipo is None:
             self.report({'WARNING'}, tr("Selecione uma porta"))
             return {'CANCELLED'}
+        if tipo == 'armario':
+            from ..armario_v2 import direcao as direcao_armario
+            for aviso in direcao_armario.definir(alvo, self.direcao, context):
+                self.report({'WARNING'}, aviso)
+            _reativar_folha(context, alvo)
+            return {'FINISHED'}
         for aviso in definir(alvo, self.direcao):
             self.report({'WARNING'}, aviso)
         return {'FINISHED'}
@@ -157,18 +253,28 @@ class BTM_OT_DoorDirecao(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return porta(getattr(context, 'active_object', None)) is not None
+        return _poll_direcao(context)
 
     def invoke(self, context, event):
-        alvo = porta(context.active_object)
-        atual = ler(alvo) if alvo is not None else None
+        tipo, alvo = _alvo(context)
+        atual = None
+        if tipo == 'abertura':
+            atual = ler(alvo)
+        elif tipo == 'armario':
+            from ..armario_v2 import direcao as direcao_armario
+            atual = direcao_armario.ler(alvo)
         if atual:
             self.direcao = atual
         return context.window_manager.invoke_props_dialog(self, width=300)
 
     def draw(self, context):
-        alvo = porta(context.active_object)
-        atual = ler(alvo) if alvo is not None else None
+        tipo, alvo = _alvo(context)
+        atual = None
+        if tipo == 'abertura':
+            atual = ler(alvo)
+        elif tipo == 'armario':
+            from ..armario_v2 import direcao as direcao_armario
+            atual = direcao_armario.ler(alvo)
         coluna = self.layout.column(align=True)
         coluna.label(text=tr("Para que lado a folha abre"), icon='ANIM')
         grade = coluna.grid_flow(columns=2, even_columns=True, align=True)
@@ -177,7 +283,11 @@ class BTM_OT_DoorDirecao(bpy.types.Operator):
                                    depress=(chave == atual))
             botao.direcao = chave
         coluna.separator()
-        coluna.label(text=tr("A dobradiça vai para o lado escolhido e o arco acompanha"), icon='INFO')
+        if tipo == 'armario':
+            coluna.label(text=tr("A dobradiça vai para o lado escolhido e o arco do overlay acompanha"),
+                         icon='INFO')
+        else:
+            coluna.label(text=tr("A dobradiça vai para o lado escolhido e o arco acompanha"), icon='INFO')
         coluna.operator("caffmob.door_inverter_lado", text=tr("Inverter a folha"), icon='ARROW_LEFTRIGHT')
 
     def execute(self, context):          # OK do diálogo aplica a direção do campo
@@ -189,16 +299,28 @@ class BTM_OT_DoorInverterLado(bpy.types.Operator):
 
     bl_idname = "caffmob.door_inverter_lado"
     bl_label = "Inverter a folha"
+    bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
     def poll(cls, context):
-        return porta(getattr(context, 'active_object', None)) is not None
+        return _poll_direcao(context)
 
     def execute(self, context):
-        alvo = porta(context.active_object)
-        if alvo is None:
+        tipo, alvo = _alvo(context)
+        if tipo is None:
             self.report({'WARNING'}, tr("Selecione uma porta"))
             return {'CANCELLED'}
+        if tipo == 'armario':
+            from ..armario_v2 import direcao as direcao_armario
+            antes = direcao_armario.ler(alvo)
+            avisos = direcao_armario.inverter(alvo, context=context)
+            if avisos:
+                for aviso in avisos:
+                    self.report({'WARNING'}, aviso)
+                return {'CANCELLED'}
+            _reativar_folha(context, alvo)
+            self.report({'INFO'}, tr("{} → {}").format(antes, direcao_armario.ler(alvo)))
+            return {'FINISHED'}
         antes = ler(alvo)
         avisos = inverter(alvo)
         if avisos:
@@ -221,6 +343,11 @@ def register():
     config = gerenciador.keyconfigs.addon if gerenciador else None
     if config is not None:
         mapa = config.keymaps.new(name='Object Mode', space_type='EMPTY')
+        # Recarregar o módulo zera `_addon_keymaps` e o item antigo fica órfão no keymap: tira qualquer item
+        # com este operador antes de pôr o novo, para não acumular atalhos duplicados.
+        for item in [i for i in mapa.keymap_items if i.idname == BTM_OT_DoorInverterLado.bl_idname]:
+            mapa.keymap_items.remove(item)
+        _addon_keymaps.clear()
         item = mapa.keymap_items.new(BTM_OT_DoorInverterLado.bl_idname, 'I', 'PRESS', ctrl=True, shift=True)
         _addon_keymaps.append((mapa, item))
 

@@ -46,22 +46,20 @@ class AggregateLeafFront(fronts.Front):
             return pivot_math.clamp_angle(value, self.obj.btm_aggregate.max_angle)
         return pivot_math.clamp_fraction(value)
 
-    def open_value(self, degrees=pivot_math.MAX_ANGLE):
-        return self.clamp(degrees) if self.hinged else 1.0
-
-    def _to_fraction(self, value):
-        agg = self.obj.btm_aggregate
-        return self.clamp(value) / agg.max_angle if self.hinged else self.clamp(value)
+    def open_value(self, degrees=None):
+        if self.hinged:
+            return self.max_value if degrees is None else self.clamp(degrees)
+        return 1.0
 
     def get(self):
         fraction = leaf.current_fraction(self.obj)
         return fraction * self.obj.btm_aggregate.max_angle if self.hinged else fraction
 
     def apply(self, value):
-        leaf.apply_fraction(self.obj, self._to_fraction(value))
+        leaf.apply_fraction(self.obj, self.to_fraction(value))
 
     def commit(self, value):
-        self.obj.btm_aggregate.open_value = self._to_fraction(value)
+        self.obj.btm_aggregate.open_value = self.to_fraction(value)
 
     def hinge_frame(self):
         agg = self.obj.btm_aggregate

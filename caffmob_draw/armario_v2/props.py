@@ -112,6 +112,11 @@ DOOR_HINGE_ITEMS = [
     ('DIREITA', "Direita", ""),
     ('ALTERNADA', "Alternada", ""),
 ]
+# Sentido de abertura da porta de giro (044, direção do armário): para fora (ambiente) ou para dentro (armário).
+PORTA_SENTIDO_ITEMS = [
+    ('FORA', "Para fora (ambiente)", ""),
+    ('DENTRO', "Para dentro (armário)", ""),
+]
 SLIDING_MATERIAL_ITEMS = [
     ('MDF', "MDF", ""),
     ('VIDRO', "Vidro", ""),
@@ -335,6 +340,8 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     porta_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
     porta_folhas: bpy.props.IntProperty(min=1, max=4, default=1)  # type: ignore
     porta_dobradica: bpy.props.EnumProperty(items=DOOR_HINGE_ITEMS, default='ESQUERDA')  # type: ignore
+    # Sentido de abertura da porta de giro (044, direção do armário): com `porta_dobradica` dá os quatro lados.
+    porta_sentido: bpy.props.EnumProperty(items=PORTA_SENTIDO_ITEMS, default='FORA')  # type: ignore
     # Dobradiça do catálogo v2 (031): o lado fica em `porta_dobradica`; aqui vão tipo, ângulo, tecnologia e fixação.
     dobradica_tipo: bpy.props.EnumProperty(items=DOBRADICA_TIPO_ITEMS, default='RETA')  # type: ignore
     dobradica_angulo: bpy.props.EnumProperty(items=DOBRADICA_ANGULO_ITEMS, default='110')  # type: ignore

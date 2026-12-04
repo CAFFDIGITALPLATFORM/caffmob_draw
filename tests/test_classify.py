@@ -49,6 +49,41 @@ class ClassifyTest(unittest.TestCase):
         self.check(so_nome, c.PART, "BTM_Cabinet", 'BTM')        # 067 RF-102: o sufixo do nome não faz frente
         self.check(cota, c.ANNOTATION, "Dimension", 'HB')
 
+    def test_cortador_resolve_para_a_abertura(self):
+        """O cortador de parede (`Corte_<uid>`) é a abertura que ele corta (bug da Porta da sala)."""
+        janela2 = Obj("Janela 2", wall, IS_WINDOW_BP=True)
+        cortador = Obj("Corte_abc", IS_WALL_CUTTER=True, btm_opening='Janela 2')
+        objetos = {'Janela 2': janela2, 'Corte_abc': cortador}
+        self.assertIs(c.opening_of_cutter(cortador, objetos), janela2)
+        self.assertIsNone(c.opening_of_cutter(Obj("Corte_orfao", IS_WALL_CUTTER=True, btm_opening='Sumida'),
+                                               objetos))
+        self.assertIsNone(c.opening_of_cutter(Obj("Corte_sem_nome", IS_WALL_CUTTER=True), objetos))
+        self.assertIsNone(c.opening_of_cutter(Obj("Solto")))
+        self.assertIsNone(c.opening_of_cutter(Obj("Corte_eu", IS_WALL_CUTTER=True, btm_opening='Corte_eu'),
+                                              objetos))
+        # Sem o mapa, a busca usa bpy.data.objects: sem bpy, devolve None sem explodir.
+        self.assertIsNone(c.opening_of_cutter(cortador))
+
+    def test_cortador_e_simbolo_classificam_como_a_abertura(self):
+        """O cortador e o símbolo da janela classificam como a janela (não como objeto solto / anotação)."""
+        import sys
+        import types
+        janela2 = Obj("Janela 2", wall, IS_WINDOW_BP=True)
+        cortador = Obj("Corte_abc", IS_WALL_CUTTER=True, btm_opening='Janela 2')
+        simbolo = Obj("Door Swing", janela2, IS_2D_ANNOTATION=True)
+        fake_bpy = types.SimpleNamespace(data=types.SimpleNamespace(objects={'Janela 2': janela2}))
+        anterior = sys.modules.get('bpy')
+        sys.modules['bpy'] = fake_bpy
+        try:
+            self.check(cortador, c.WINDOW, "Janela 2", 'HB')
+            self.check(simbolo, c.WINDOW, "Janela 2", 'HB')
+        finally:
+            if anterior is None:
+                del sys.modules['bpy']
+            else:
+                sys.modules['bpy'] = anterior
+        self.check(cota, c.ANNOTATION, "Dimension", 'HB')      # a cota solta continua sendo anotação
+
     def test_mover_sobre(self):
         self.assertIs(c.movable_root(puxador), balcao)
         self.assertIsNone(c.movable_root(wall))

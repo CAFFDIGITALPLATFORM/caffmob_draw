@@ -183,7 +183,7 @@ class BTM_OT_InspectFronts(bpy.types.Operator):
             tween.update(start=current, target=target, t0=now)
             return
         current = front.get()
-        opened = front.open_value(default_angle(context))
+        opened = front.open_value()     # 045: o toque abre até o ângulo configurado da frente, não o padrão
         self._tweens[front.key] = {'front': front, 'start': current, 'target': 0.0 if front.is_open() else opened,
                                    'open': opened, 't0': now}
 
