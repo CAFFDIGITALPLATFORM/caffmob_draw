@@ -270,6 +270,16 @@ def _estrutura(layout, context, raiz):
     grade.prop(armario, 'puxador_furacao')
 
     caixa = layout.box()
+    caixa.label(text=tr("Base do módulo"), icon='MOD_BUILD')
+    caixa.prop(armario, 'base_tipo')
+    grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
+    grade.prop(armario, 'base_altura')
+    grade.prop(armario, 'rodape_recuo')
+    grade.prop(armario, 'pes_quantidade')
+    linha = caixa.row()
+    linha.prop(armario, 'rodizio_trava')
+
+    caixa = layout.box()
     caixa.label(text=tr("Espessuras do armário"), icon='MOD_SOLIDIFY')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
     for campo in spec_mod.THICKNESS_FIELDS:

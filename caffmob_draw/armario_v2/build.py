@@ -31,6 +31,7 @@ from pathlib import Path
 
 from . import corredica as corredica_mod
 from . import puxadores as puxadores_mod
+from . import base as base_mod
 from . import dobradica as dobradica_mod
 from . import gavetas as gavetas_mod
 from . import portas as portas_mod
@@ -148,6 +149,10 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             fx0, fx1, fz0, fz1 = x_interno0, x1 - dir_, inf, altura - sup
         fy1 = -medidas['recuo']
         itens.append(_peca('FUNDO', "Fundo", _caixa(fx0, fx1, fy1 - t_fundo, fy1, fz0, fz1), t_fundo))
+
+    # Base do módulo (spec 1.1): rodapé e sarrafos ficam abaixo de z = 0, então o corpo continua começando em 0.
+    for peca in base_mod.pecas(spec, x0, x1, y_frente, y_tras, altura, x_interno0, dir_):
+        itens.append(_peca(peca["papel"], peca["nome"], peca["box"], peca["espessura"]))
 
     # Contra-frente e peça de trás (RN-04, D-22): travessa de 90 mm entre as laterais, no topo interno, uma na face
     # da frente e outra na face de trás. A orientação decide em que eixo ficam os 90 mm.

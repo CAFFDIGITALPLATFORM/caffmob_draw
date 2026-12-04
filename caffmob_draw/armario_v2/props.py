@@ -252,6 +252,13 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     puxador_furacao: bpy.props.FloatProperty(name="Furação da alça (mm)", default=160.0,  # type: ignore
                                               min=0.0, max=640.0)
 
+    # Base do modulo (spec 1.1).
+    base_tipo: bpy.props.EnumProperty(name="Base", items=BASE_ITEMS, default="NENHUMA")  # type: ignore
+    base_altura: bpy.props.FloatProperty(name="Altura da base (mm)", default=0.0, min=0.0, max=300.0)  # type: ignore
+    rodape_recuo: bpy.props.FloatProperty(name="Recuo do rodapé (mm)", default=0.0, min=0.0, max=200.0)  # type: ignore
+    pes_quantidade: bpy.props.IntProperty(name="Pés", default=4, min=4, max=6)  # type: ignore
+    rodizio_trava: bpy.props.BoolProperty(name="Rodízio com trava", default=False)  # type: ignore
+
     # Presença das travessas (RF-05, D-22): desligadas como as chapas da caixa (RN-01).
     contra_frente_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
     peca_tras_ativa: bpy.props.BoolProperty(default=False)  # type: ignore

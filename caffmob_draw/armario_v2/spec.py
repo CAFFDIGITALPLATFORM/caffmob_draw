@@ -126,6 +126,13 @@ class Spec:
     puxador_modelo: str = ''
     puxador_altura_perfil: float = 20.0
     puxador_furacao: float = 160.0
+
+    # Base do modulo (spec 1.1): rodape, pes, rodizios ou suspenso, em milimetros.
+    base_tipo: str = 'NENHUMA'
+    base_altura: float = 0.0        # 0 = padrao do tipo
+    rodape_recuo: float = 0.0
+    pes_quantidade: int = 4
+    rodizio_trava: bool = False
     bloquear_chapa: bool = True
 
     # Presença das chapas da caixa (RN-01, D-18): Montar Caixa liga as quatro, o usuário alterna peça por peça.

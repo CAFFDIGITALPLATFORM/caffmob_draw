@@ -134,6 +134,25 @@ def _armario_v2_hinges(scene):
     return items
 
 
+def base_rows(scene):
+    """Linhas de BOM da base dos armarios v2 (spec 1.1): pes niveladores e rodizios."""
+    from ..armario_v2 import base as base_mod
+    from ..armario_v2 import spec as spec_mod
+    rows = []
+    for obj in scene.objects:
+        armario = getattr(obj, "btm_armario", None)
+        if armario is None:
+            continue
+        dados = {}
+        for campo in spec_mod.Spec.__dataclass_fields__:
+            if hasattr(armario, campo):
+                dados[campo] = getattr(armario, campo)
+        for item in base_mod.itens(spec_mod.Spec(**dados)):
+            rows.append({"code": item["code"], "name": item["name"], "quantity": item["quantity"],
+                         "module_uid": obj.name, "unit": item.get("unit", "un")})
+    return rows
+
+
 def puxador_rows(scene):
     """Linhas de BOM dos puxadores dos armarios v2 (spec 5): perfil em metros, dispositivos, haste e alca."""
     from ..armario_v2 import puxadores as puxadores_mod
@@ -174,4 +193,4 @@ def collect(scene, ensure_uid=True):
                 items += drawer_items(1, module.uid, _blum(obj, module.obj))
     items += _armario_v2_hinges(scene)
     return (summarize(items) + slide_rows(_drawer_slides(scene)) + handrail_rows(_stair_handrails(scene))
-            + puxador_rows(scene))
+            + puxador_rows(scene) + base_rows(scene))
