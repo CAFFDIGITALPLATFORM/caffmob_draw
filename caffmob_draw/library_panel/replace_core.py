@@ -5,9 +5,10 @@ Regras:
 - Preserva a posição, a orientação e as dimensões do item selecionado na cena:
   - Abertura (`DOOR` / `WINDOW`): mantém `width_mm`, `height_mm`, `sill_mm` e `wall_thickness_mm` do vão selecionado e
     troca `opening_model` e `opening_material`.
-  - Móvel (`MODULE`): mantém `width_mm`, `height_mm` e `depth_mm` do móvel selecionado. Na troca entre armário reto e
-    armário de canto (`L` ou `OBLIQUE`), `width_mm` e `depth_mm` vão para o braço principal e o segundo braço
-    (`right_width_mm`) usa a largura padrão da linha ativa no Padrão de Dimensões (ou é preservado entre dois cantos).
+  - Móvel (`MODULE`): mantém `width_mm`, `height_mm` e `depth_mm` do móvel selecionado. Na troca para armário de
+    canto (`L` ou `OBLIQUE`), `width_mm` e `depth_mm` vão para o braço principal e o segundo braço
+    (`right_width_mm`) usa a largura do móvel selecionado na cena — nunca a largura padrão (Leonardo, 2026-12-04) —
+    ou é preservado entre dois cantos. No canto reto (`CR`), o segundo braço é o vão cego do próprio modelo.
 """
 
 from collections import namedtuple
@@ -125,7 +126,7 @@ def resolve_candidate_model(candidate):
     return None
 
 
-def plan_replacement(target, candidate, *, active_material=None, standard_width_mm=800.0):
+def plan_replacement(target, candidate, *, active_material=None):
     """Calcula o `ReplacementPlan` preservando as medidas do `target`.
 
     Levanta `ValueError` com a mensagem traduzida se a combinação for inválida.
@@ -176,13 +177,21 @@ def plan_replacement(target, candidate, *, active_material=None, standard_width_
     line = target.line or 'COZ'
     if model is not None:
         corner_kind = model.corner_kind or 'NONE'
-        if corner_kind in ('L', 'OBLIQUE'):
-            if target.corner_kind in ('L', 'OBLIQUE') and float(target.right_width_mm) > 0:
+        if corner_kind in ('L', 'OBLIQUE', 'CR'):
+            if corner_kind == 'CR':
+                # Vão cego é do modelo (350 mm no catálogo), não do móvel substituído: o segundo braço de
+                # um canto L/OBLIQUE não serve como vão cego (o spec exige vão cego menor que a largura).
+                # Só preserva quando o alvo já é um canto reto.
+                if target.corner_kind == 'CR' and float(target.right_width_mm) > 0:
+                    right_width_mm = float(target.right_width_mm)
+                else:
+                    right_width_mm = float(model.right_width_mm or target.width_mm)
+            elif target.corner_kind in ('L', 'OBLIQUE') and float(target.right_width_mm) > 0:
                 right_width_mm = float(target.right_width_mm)
-            elif float(standard_width_mm or 0.0) > 0:
-                right_width_mm = float(standard_width_mm)
             else:
-                right_width_mm = float(model.right_width_mm or target.width_mm)
+                # Segundo braço com a largura do que está na cena, nunca com a largura padrão
+                # (Leonardo, 2026-12-04): é o único comprimento que a cena oferece para o braço novo.
+                right_width_mm = float(target.width_mm)
         else:
             right_width_mm = 0.0
         return ReplacementPlan(

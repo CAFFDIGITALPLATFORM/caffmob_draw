@@ -1,0 +1,107 @@
+"""079: Regressão de "Substituir pelo selecionado" em armário v2 (bug do Leonardo, 2026-12-04).
+
+Antes da correção, selecionar um armário v2 e clicar em "Substituir pelo selecionado" era recusado
+("não é uma porta, janela ou móvel substituível"), porque o resolvedor não reconhecia a raiz v2; e a
+troca reto -> canto inicializava o segundo braço com a largura padrão (800 mm). Agora a largura (e o
+segundo braço do canto) vêm do que está na cena: reto -> canto L usa a largura do armário (920 mm),
+canto reto usa o vão cego do modelo (350 mm), e canto -> reto zera o segundo braço.
+"""
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+import bpy
+
+sys.stdout.reconfigure(line_buffering=True)
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+_TMP_STANDARDS = tempfile.TemporaryDirectory()
+os.environ.setdefault("CAFFMOB_DRAW_STANDARDS_DB", os.path.join(_TMP_STANDARDS.name, "padroes.sqlite3"))
+
+import caffmob_draw as addon  # noqa: E402
+from caffmob_draw.armario_v2 import galeria_v2  # noqa: E402
+
+addon.register()
+addon.load_file_post(None)
+
+FALHAS = []
+
+
+def check(nome, condicao, detalhe=""):
+    print(("OK  " if condicao else "FALHA ") + nome + ("" if condicao else " :: " + str(detalhe)), flush=True)
+    if not condicao:
+        FALHAS.append(nome)
+
+
+def _selecionar_unico(obj):
+    for o in bpy.context.scene.objects:
+        o.select_set(False)
+    if obj is not None:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+
+# Armário v2 fora do padrão: 920 × 870 × 560 mm
+raiz, gerou, _avisos = galeria_v2.inserir(
+    bpy.context, "balcao_1p", linha="COZ", largura=920.0, altura=870.0, profundidade=560.0)
+check("insere armário v2 920 mm", raiz is not None and gerou, str(gerou))
+check("spec v2 com 920 mm", abs(raiz.btm_armario.largura - 920.0) < 1e-6, raiz.btm_armario.largura)
+posicao = tuple(raiz.location)
+
+# 1. Balcão 1P -> Gaveteiro 4G: troca e mantém 920 × 870 × 560 mm, sem sair do lugar
+_selecionar_unico(raiz)
+res = bpy.ops.caffmob.library_replace_selected(model_id="gaveteiro_4g")
+check("substituir v2 por gaveteiro executa", res == {"FINISHED"}, str(res))
+check("v2 continua raiz v2", bool(raiz.get("btm_armario_v2_root")))
+check("v2 mantém a largura da cena", abs(raiz.btm_armario.largura - 920.0) < 1e-6, raiz.btm_armario.largura)
+check("v2 mantém a altura da cena", abs(raiz.btm_armario.altura - 870.0) < 1e-6, raiz.btm_armario.altura)
+check("v2 mantém a profundidade da cena",
+      abs(raiz.btm_armario.profundidade - 560.0) < 1e-6, raiz.btm_armario.profundidade)
+check("v2 não sai do lugar", tuple(raiz.location) == posicao, raiz.location)
+check("v2 vira gaveteiro", raiz.get("btm_model_id") == "gaveteiro_4g", raiz.get("btm_model_id"))
+
+# 2. Gaveteiro (reto) -> Canto L: segundo braço com a largura da cena (920 mm), não com o padrão
+_selecionar_unico(raiz)
+res = bpy.ops.caffmob.library_replace_selected(model_id="canto_l_balcao")
+check("substituir v2 por canto L executa", res == {"FINISHED"}, str(res))
+check("v2 vira canto L", raiz.btm_armario.corner_kind == "L", raiz.btm_armario.corner_kind)
+check("v2 mantém a largura no canto L", abs(raiz.btm_armario.largura - 920.0) < 1e-6,
+      raiz.btm_armario.largura)
+check("segundo braço usa a largura da cena",
+      abs(float(raiz.btm_armario.right_width_mm or 0.0) - 920.0) < 1e-4, raiz.btm_armario.right_width_mm)
+
+# 3. Canto L -> Canto reto: segundo braço é o vão cego do modelo (350 mm), largura mantida
+_selecionar_unico(raiz)
+res = bpy.ops.caffmob.library_replace_selected(model_id="canto_cr_esq_950")
+check("substituir v2 por canto reto executa", res == {"FINISHED"}, str(res))
+check("v2 vira canto reto", raiz.btm_armario.corner_kind == "CR", raiz.btm_armario.corner_kind)
+check("vão cego usa o do modelo", abs(float(raiz.btm_armario.right_width_mm or 0.0) - 350.0) < 1e-4,
+      raiz.btm_armario.right_width_mm)
+check("v2 mantém a largura no canto reto", abs(raiz.btm_armario.largura - 920.0) < 1e-6,
+      raiz.btm_armario.largura)
+
+# 4. Canto reto -> Balcão 2P reto: zera o segundo braço e mantém a largura
+_selecionar_unico(raiz)
+res = bpy.ops.caffmob.library_replace_selected(model_id="balcao_2p")
+check("substituir v2 por balcão reto executa", res == {"FINISHED"}, str(res))
+check("v2 volta a reto", raiz.btm_armario.corner_kind == "NONE", raiz.btm_armario.corner_kind)
+check("segundo braço zerado", abs(float(raiz.btm_armario.right_width_mm or 0.0)) < 1e-4,
+      raiz.btm_armario.right_width_mm)
+check("v2 mantém a largura no reto", abs(raiz.btm_armario.largura - 920.0) < 1e-6, raiz.btm_armario.largura)
+
+# 5. Clicar numa peça filha (prateleira/lateral) resolve a raiz e substitui do mesmo jeito
+filha = next((o for o in raiz.children if o.type == "MESH"), None)
+check("armário v2 tem peça filha", filha is not None)
+if filha is not None:
+    _selecionar_unico(filha)
+    res = bpy.ops.caffmob.library_replace_selected(model_id="gaveteiro_4g")
+    check("substituir pela peça filha executa", res == {"FINISHED"}, str(res))
+    check("largura mantida pela peça filha", abs(raiz.btm_armario.largura - 920.0) < 1e-6,
+          raiz.btm_armario.largura)
+
+print("blender_079_substituir_v2: " + ("OK" if not FALHAS else "FALHAS: " + ", ".join(FALHAS)), flush=True)
+os._exit(1 if FALHAS else 0)
