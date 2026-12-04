@@ -4,12 +4,18 @@ As peças do construtor v2 já trazem o movimento pronto em `armario_v2/anim.py`
 e `eixo`: gaveta corre em Y, folha deslizante em X, porta gira em torno da dobradiça). O que faltava era a ponte com a
 inspeção: sem adaptador, `fronts.front_for_object` não achava nenhuma frente do v2 e clicar na gaveta ou na porta não
 fazia nada (bug de 2026-12-04).
+
+045: o `apply` antigo passava graus para `anim.definir` como se fossem fração (`1.0 if value >= 0.5`), então
+qualquer valor acima de 0,5° já contava como "abrir" — no meio de um tween de fechar, cada quadro mandava
+abrir de novo e a porta só acumulava abertura a cada toque. Agora `apply` é só a pose (`anim.aplicar`,
+absoluta a partir do repouso, no progresso 0..1) e `commit` é a pose final + estado (`anim.confirmar`); o
+teto da porta é o curso configurado (`curso_mm` em graus), não os 90° fixos da base.
 """
 
 from mathutils import Vector  # type: ignore
 
 from ...armario_v2 import anim, build
-from .. import fronts
+from .. import fronts, pivot_math
 
 GAVETA, FOLHA, PORTA = 'FRENTE_GAVETA', 'FOLHA', 'PORTA'
 
@@ -42,14 +48,31 @@ class ArmarioV2Front(fronts.Front):
     def __init__(self, obj):
         super().__init__(_tipo(obj), build.raiz_de(obj) or obj.parent, obj, f"V2:{obj.name}")
 
+    @property
+    def max_value(self):
+        """Teto da frente: o ângulo configurado da dobradiça (`curso_mm` em graus) ou o curso total (045)."""
+        if self.hinged:
+            curso = float(_parte(self.obj).curso_mm)
+            return curso if curso > 0.0 else pivot_math.MAX_ANGLE
+        return 1.0
+
+    def open_value(self, degrees=None):
+        if self.hinged:
+            return self.max_value if degrees is None else self.clamp(degrees)
+        return 1.0
+
     def get(self):
-        return 1.0 if anim.estado(self.obj) else 0.0
+        """Progresso atual na unidade da frente: graus nas portas, fração nas gavetas (045)."""
+        progresso = anim.progresso(self.obj)
+        return progresso * self.max_value if self.hinged else progresso
 
     def apply(self, value):
-        anim.definir(self.obj, 1.0 if float(value) >= 0.5 else 0.0)
+        """Só a pose, absoluta a partir do repouso (`anim.aplicar`): o tween já interpola (045)."""
+        anim.aplicar(self.obj, self.to_fraction(value))
 
     def commit(self, value):
-        self.apply(value)
+        """Pose final + estado gravado + passo de desfazer (`anim.confirmar`, RF-16)."""
+        anim.confirmar(self.obj, self.to_fraction(value))
 
     def travel(self):
         return float(_parte(self.obj).curso_mm) / 1000.0
