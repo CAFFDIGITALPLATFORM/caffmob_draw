@@ -22,7 +22,25 @@ EXIBICAO_ITEMS = [
     (EXIBICAO_LINHAS, N_("Textura com linhas"), N_("Material com as arestas de todos os objetos")),
 ]
 VARIANTES = {EXIBICAO_SO: (True, False), EXIBICAO_LINHAS: (True, True)}
-VERSAO_ATUAL = 1
+
+
+# Vista de conferencia (spec 8.2): montado normal ou raio-X de arame para ver canais, travessas e ferragens.
+VISTA_MONTADA, VISTA_RAIO_X = 'MONTADA', 'RAIO_X'
+VISTA_ITEMS = [('MONTADA', N_("Montado"), N_("Vista normal")),
+               ('RAIO_X', N_("Raio-X (arame)"), N_("Pecas em arame, para conferir o interior"))]
+
+
+def aplicar_vista(root, modo):
+    """Leva o armario para a vista escolhida (arame ou normal); devolve True quando e raio-X."""
+    if root is None:
+        return False
+    raio = str(modo or '').upper() == VISTA_RAIO_X
+    for filho in root.children_recursive:
+        if getattr(filho, 'type', '') != 'MESH':
+            continue
+        filho.display_type = 'WIRE' if raio else 'TEXTURED'
+        filho.show_in_front = raio
+    return raio
 
 
 def linhas(variante):

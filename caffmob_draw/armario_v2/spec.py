@@ -150,6 +150,7 @@ class Spec:
 
     # Modulo misto (spec 3.1): portas de abrir abaixo do bloco de gavetas.
     porta_abaixo_das_gavetas: bool = False
+    vista: str = 'MONTADA'         # MONTADA ou RAIO_X (spec 8.2)
     bloquear_chapa: bool = True
 
     # Presença das chapas da caixa (RN-01, D-18): Montar Caixa liga as quatro, o usuário alterna peça por peça.

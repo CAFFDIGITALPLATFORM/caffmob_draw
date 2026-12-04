@@ -17,6 +17,7 @@ dado e os itens dos enums, lidos por atributo (`obj.btm_armario.largura`), nunca
 import bpy  # type: ignore
 
 from .exibicao import EXIBICAO_ITEMS
+from .exibicao import VISTA_ITEMS
 
 # Itens do enum de corrediça (spec §4.1); os dados de cada modelo ficam em corredica.MODELOS, lidos pelo build.
 # Layouts de frente e montagem (spec 3.1 e 3.2).
@@ -351,6 +352,8 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     # fixo porque `bpy.props` não herda default de preferência; quem aplica `exibicao_armario` é a geração/migração.
     exibicao_versao: bpy.props.IntProperty(default=0)  # type: ignore
     exibicao: bpy.props.EnumProperty(items=EXIBICAO_ITEMS, default='TEXTURA_SO')  # type: ignore
+    # Vista de conferencia (spec 8.2): montado ou raio-X.
+    vista: bpy.props.EnumProperty(items=VISTA_ITEMS, default='MONTADA')  # type: ignore
 
 
 # Chapa gerada e contrato de chapas -------------------------------------------------------------------------------

@@ -35,6 +35,7 @@ from . import puxadores as puxadores_mod
 from . import base as base_mod
 from . import tamponamento as tamponamento_mod
 from . import usinagem as usinagem_mod
+from . import exibicao as exibicao_mod
 from . import dobradica as dobradica_mod
 from . import gavetas as gavetas_mod
 from . import portas as portas_mod
@@ -832,4 +833,6 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             copia.location.x += 0.02
             objetos.append(copia)
         armario.gerado = True
+    # Vista de conferencia (spec 8.2): montado ou raio-X, aplicada nas pecas recem-geradas.
+    exibicao_mod.aplicar_vista(root, getattr(spec, 'vista', ''))
     return objetos

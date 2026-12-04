@@ -298,6 +298,52 @@ def _estrutura(layout, context, raiz):
     grade.prop(armario, 'acessorio_divisor')
     grade.prop(armario, 'acessorio_led')
     grade.prop(armario, 'acessorio_lixeira')
+    caixa = layout.box()
+    caixa.label(text=tr("Exibição"), icon='HIDE_OFF')
+    caixa.prop(armario, 'vista')
+
+    # Alertas inteligentes (spec 8.3): leem o spec e as frentes geradas.
+    from . import alertas as alertas_mod
+    from . import spec as spec_mod
+    raiz = context.active_object
+    while raiz is not None and getattr(raiz, 'btm_armario', None) is None:
+        raiz = raiz.parent
+    if raiz is not None:
+        dados = {campo: getattr(armario, campo) for campo in spec_mod.Spec.__dataclass_fields__
+                 if hasattr(armario, campo)}
+        larguras = [o.dimensions.x * 1000.0 for o in raiz.children_recursive
+                    if getattr(o, 'btm_armario_parte', None) is not None
+                    and o.btm_armario_parte.papel == 'FRENTE_GAVETA']
+        interna = any(getattr(g, 'interna', False) for g in armario.gavetas)
+        avisos = alertas_mod.alertas(spec_mod.Spec(**dados), larguras, interna)
+        caixa = layout.box()
+        caixa.label(text=tr('Alertas'), icon='ERROR' if avisos else 'CHECKMARK')
+        if not avisos:
+            caixa.label(text=tr('Nenhum alerta.'), icon='CHECKMARK')
+        for aviso in avisos:
+            caixa.label(text=aviso['texto'], icon='CANCEL' if aviso['nivel'] == 'ERROR' else 'ERROR')
+
+    # Inspetor da peça (spec 8.1): mostra a peça ativa do armário.
+    ativo = context.active_object
+    parte = getattr(ativo, 'btm_armario_parte', None) if ativo is not None else None
+    caixa = layout.box()
+    caixa.label(text=tr('Peça selecionada'), icon='OBJECT_DATA')
+    if parte is None:
+        caixa.label(text=tr('Clique numa peça do armário.'), icon='INFO')
+    else:
+        caixa.label(text=f"{parte.papel or '-'}  {parte.ferragem if parte.ferragem != 'NENHUMA' else ''}")
+        caixa.label(text=f"{parte.comprimento_mm:.0f} x {parte.largura_mm:.0f} x {parte.espessura_mm:.0f} mm")
+        caixa.label(text=f"{parte.material or '-'}  |  veio {parte.veio}")
+        fitas = [nome for nome, ativa in (('C1', parte.fita_l1), ('C2', parte.fita_l2),
+                                          ('L1', parte.fita_w1), ('L2', parte.fita_w2)) if ativa]
+        caixa.label(text=tr('Fita: {}').format(', '.join(fitas) if fitas else tr('nenhuma')))
+        try:
+            import json as _json
+            usinagens = _json.loads(getattr(parte, 'usinagens', '') or '[]')
+        except Exception:
+            usinagens = []
+        for item in usinagens:
+            caixa.label(text='  ' + str(item.get('tipo', '')) + ' ' +                        ' '.join(f'{k} {v}' for k, v in item.items() if k != 'tipo'), icon='TOOL_SETTINGS')
 
     caixa = layout.box()
     caixa.label(text=tr("Espessuras do armário"), icon='MOD_SOLIDIFY')
