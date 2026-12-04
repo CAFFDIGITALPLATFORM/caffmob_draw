@@ -327,6 +327,13 @@ def gerar_do_modulo(context, modulo):
     armario = raiz.btm_armario
     armario.origem = modulo.name
     _gravar_spec(armario, spec)
+    # BUG-20261204-CHOC: módulo antigo com duas prateleiras quase na mesma altura (15 mm de diferença) gerava duas
+    # peças encostadas no armário novo. A peça de menor prioridade sai, com aviso: melhor uma prateleira do que duas
+    # sobrepostas que ninguém consegue separar depois.
+    divisoes, encostadas = vaos_mod.depurar(divisoes)
+    if encostadas:
+        avisos.append(tr("{} peça(s) do módulo encostadas foram descartadas: o armário nasceria com peças "
+                         "sobrepostas").format(len(encostadas)))
     ops.gravar_divisoes(armario, divisoes)
     gavetas, total_gavetas = gavetas_do_modulo(modulo, spec)
     ops.gravar_gavetas(armario, gavetas)

@@ -605,8 +605,10 @@ def run_ajuste(ctx):
     selecionar(root)
     bpy.ops.caffmob.armario_v2_gerar()
     nova = next((item for item in pecas(root) if papel(item) == 'PRATELEIRA'), None)
-    check("Gerar reaplica o arraste em metros",
-          nova is not None and abs((nova.location.x - antes.x) - 0.0214) < 1e-4
+    # BUG-20261204-CHOC: a prateleira ocupa a largura inteira do vão, então o arraste em X é recortado (fica 0);
+    # o arraste em Z (para cima) continua valendo em metros.
+    check("Gerar reaplica o arraste em metros (X recortado pela lateral, Z aplicado)",
+          nova is not None and abs(nova.location.x - antes.x) < 1e-6
           and abs((nova.location.z - antes.z) - 0.23456) < 1e-4,
           f"dx={nova.location.x - antes.x:.4f} dz={nova.location.z - antes.z:.4f}" if nova else "sem peça")
 
@@ -621,6 +623,56 @@ def run_ajuste(ctx):
           f"z={antiga.location.z:.3f}" if antiga else "sem peça")
     check("caixa do componente volta ao tamanho do armário",
           antiga is not None and all(0.0 <= abs(v) <= 3.0 for v in antiga.location), "peça dentro do armário")
+
+
+def run_estrutura(ctx):
+    """BUG-20261204-CHOC: prateleiras encostadas, gêmea em cima da original e ajuste que vaza pela lateral."""
+    from caffmob_draw.armario_v2 import spec as spec_mod
+    from caffmob_draw.armario_v2 import window as win_mod
+
+    env.clean_scene()
+    selecionar(None)
+    bpy.ops.caffmob.cabinet_editor()
+    root = raiz_v2()
+    if root is None:
+        check("armário para o teste da estrutura", False)
+        return
+    selecionar(root)
+    bpy.ops.caffmob.armario_v2_montar_caixa()
+    bpy.ops.caffmob.armario_v2_inserir_prateleira()
+    spec = ops.spec_do_armario(root)
+    divisoes = ops.divisoes_do_armario(root.btm_armario)
+    if not divisoes:
+        check("prateleira para o teste da estrutura", False)
+        return
+
+    colou = False
+    try:
+        vaos.inserir_horizontal(divisoes, spec, divisoes[0].vao, 'prat_s_recuo', float(divisoes[0].posicao) + 15.0)
+    except ValueError:
+        colou = True
+    check("prateleira encostada na vizinha é recusada", colou)
+
+    apertadas = [divisoes[0],
+                 vaos.Divisao('x1', 'HORIZONTAL', divisoes[0].vao, float(divisoes[0].posicao) + 15.0, 'MOVEL', 15.0)]
+    limpas, descartadas = vaos.depurar(apertadas)
+    check("estrutura com duas peças encostadas fica com uma", len(limpas) == 1 and len(descartadas) == 1,
+          f"{len(limpas)} mantida(s), {len(descartadas)} descartada(s)")
+
+    prateleira = next((item for item in pecas(root) if papel(item) == 'PRATELEIRA'), None)
+    check("gêmea não é criada quando a prateleira ocupa o vão inteiro",
+          prateleira is not None and win_mod.deslocamento_da_copia(root, prateleira) is None,
+          str(win_mod.deslocamento_da_copia(root, prateleira)) if prateleira else "sem peça")
+
+    meia = spec_mod.largura_interna(spec) / 2000.0
+    win_mod.registrar_movimento(root, prateleira, 21.4, 0.0)        # arraste de 21,4 mm para a direita
+    selecionar(root)
+    bpy.ops.caffmob.armario_v2_gerar()
+    nova = next((item for item in pecas(root) if papel(item) == 'PRATELEIRA'), None)
+    cantos = [nova.location.x + canto[0] for canto in nova.bound_box] if nova is not None else []
+    check("ajuste que vazaria pela lateral é recortado para dentro do vão",
+          bool(cantos) and max(cantos) <= meia + 1e-6 and min(cantos) >= -meia - 1e-6,
+          f"{min(cantos) * 1000:.1f}..{max(cantos) * 1000:.1f} mm (vão ±{meia * 1000:.1f} mm)" if cantos else "sem peça")
 
 
 def run_unregister(ctx):
@@ -662,6 +714,7 @@ def script():
     run_ponte(ctx, root)
     run_ponte_btm(ctx)
     run_ajuste(ctx)
+    run_estrutura(ctx)
     run_construcao_antiga(ctx)
     run_unregister(ctx)
 

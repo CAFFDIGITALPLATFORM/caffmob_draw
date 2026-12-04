@@ -476,6 +476,40 @@ def _ajuste_de(root, obj):
     return ajuste
 
 
+def deslocamento_da_copia(root, obj, folga_mm=20.0):
+    """Deslocamento em X (metros) que deixa a cópia **ao lado** da peça, sem encostar; `None` quando não cabe.
+
+    BUG-20261204-CHOC: a cópia nascia com 20 mm fixos em X, ou seja, praticamente **sobre** a peça original (duas
+    prateleiras na mesma posição), e podia sair do vão. Agora ela anda a própria largura mais a folga, para o lado
+    direito ou, se não couber, para o esquerdo; sem lugar dos dois lados, o Duplicar recusa.
+    """
+    from mathutils import Vector  # type: ignore
+    from .spec import largura_interna
+    from . import ops
+    if root is None or obj is None or getattr(obj, 'type', '') != 'MESH':
+        return None
+    spec = ops.spec_do_armario(root)
+    try:
+        matriz = root.matrix_world.inverted() @ obj.matrix_world
+    except (ValueError, ReferenceError):
+        return None
+    cantos = [(matriz @ Vector(canto)) * 1000.0 for canto in obj.bound_box]      # mm, no referencial do armário
+    esquerda, direita = min(c.x for c in cantos), max(c.x for c in cantos)
+    largura = direita - esquerda
+    meia = largura_interna(spec) / 2.0
+    passo = largura + float(folga_mm)
+    if direita + passo <= meia + 1e-6:                 # cabe à direita
+        return passo / 1000.0
+    if esquerda - passo >= -meia - 1e-6:               # cabe à esquerda
+        return -passo / 1000.0
+    return None
+
+
+def pode_duplicar(root, obj, folga_mm=20.0):
+    """Cabe uma segunda peça inteira ao lado desta, dentro do vão interno?"""
+    return deslocamento_da_copia(root, obj, folga_mm) is not None
+
+
 def registrar_movimento(root, obj, dx_mm, dz_mm, dy_mm=0.0):
     """Grava no armário o deslocamento já aplicado ao objeto (arraste), para o Gerar reaplicar.
 

@@ -780,6 +780,58 @@ def _fora_do_armario(loc, spec, folga=1.0):
             or loc.z > spec.altura / 1000.0 + folga)
 
 
+PAPEIS_DA_CAIXA = ('LATERAL', 'BASE_INF', 'BASE_SUP', 'FUNDO', 'RODAPE', 'PES', 'RODIZIO',
+                   'CONTRA_FRENTE', 'PECA_TRAS', 'TRAVESSA', 'TAMPONAMENTO')
+
+
+def _deslocamento_da_copia(objeto, spec, folga_mm=20.0):
+    """Deslocamento em X que deixa a cópia ao lado da peça, sem encostar e dentro do vão; `None` quando não cabe.
+
+    BUG-20261204-CHOC: a duplicata nascia com 20 mm fixos em X — em cima da original, no caso da prateleira de
+    largura inteira. Agora anda a própria largura mais a folga, e sem lugar ao lado ela não é criada.
+    """
+    from mathutils import Vector  # type: ignore
+    cantos = [objeto.location + Vector(canto) for canto in objeto.bound_box]     # metros, referencial do armário
+    esquerda, direita = min(c.x for c in cantos), max(c.x for c in cantos)
+    passo = (direita - esquerda) + float(folga_mm) * MM
+    meia = spec_mod.largura_interna(spec) / 2000.0
+    if direita + passo <= meia + 1e-6:
+        return passo
+    if esquerda - passo >= -meia - 1e-6:
+        return -passo
+    return None
+
+
+def _clamp_no_interior(objeto, spec):
+    """Devolve para o vão interno a peça que o ajuste empurrou para fora; devolve (dx, dz) aplicados.
+
+    BUG-20261204-AJST: a prateleira arrastada 21,4 mm em X vazava para fora da lateral. As chapas da caixa, o rodapé
+    e as travessas ocupam a largura inteira de propósito e ficam de fora do recorte.
+    """
+    from mathutils import Vector  # type: ignore
+    parte = getattr(objeto, 'btm_armario_parte', None)
+    if parte is not None and (parte.papel or '') in PAPEIS_DA_CAIXA:
+        return 0.0, 0.0
+    cantos = [objeto.location + Vector(canto) for canto in objeto.bound_box]
+    meia = spec_mod.largura_interna(spec) / 2000.0
+    altura = spec_mod.altura_interna(spec) / 1000.0
+    xmin, xmax = min(c.x for c in cantos), max(c.x for c in cantos)
+    zmin, zmax = min(c.z for c in cantos), max(c.z for c in cantos)
+    dx = dz = 0.0
+    if xmax > meia:
+        dx -= xmax - meia
+    elif xmin < -meia:
+        dx += -meia - xmin
+    if zmax > altura:
+        dz -= zmax - altura
+    elif zmin < 0.0:
+        dz += -zmin
+    if dx or dz:
+        objeto.location.x += dx
+        objeto.location.z += dz
+    return dx, dz
+
+
 def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     """Refaz as chapas do armário a partir do spec e devolve [objetos] na cena."""
     import bpy  # type: ignore
@@ -842,6 +894,8 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                     # Rede de segurança (BUG-20261204-AJST): ajuste que joga a peça para fora do armário é
                     # descartado em vez de deixar a peça a 157 m e a caixa de seleção gigante.
                     objeto.location, objeto.scale.x = cofre
+                else:
+                    _clamp_no_interior(objeto, spec)      # ajuste pequeno também não vaza pela lateral
             objetos.append(objeto)
     # Feature 026: duplicata manual de uma peça. O ajuste guarda o uid/nome de origem; o Gerar recria a peça e
     # acrescenta uma cópia deslocada, em vez de perder a duplicata na próxima geração.
@@ -860,7 +914,11 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             copia.parent = root
             copia.matrix_parent_inverse = Matrix.Identity(4)
             copia.name = origem.name + " (cópia)"
-            copia.location.x += 0.02
+            deslocamento = _deslocamento_da_copia(origem, spec)
+            if deslocamento is None:
+                bpy.data.objects.remove(copia, do_unlink=True)     # BUG-20261204-CHOC: sem lugar, sem gêmea em cima
+                continue
+            copia.location.x += deslocamento
             objetos.append(copia)
         armario.gerado = True
     # Vista de conferencia (spec 8.2): montado ou raio-X, aplicada nas pecas recem-geradas.
