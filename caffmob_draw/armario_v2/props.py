@@ -372,6 +372,8 @@ class BTM_PG_ArmarioParte(bpy.types.PropertyGroup):
     curso_mm: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
     eixo: bpy.props.EnumProperty(items=AXIS_ITEMS, default='Y')  # type: ignore
     ferragem: bpy.props.EnumProperty(items=FERRAGEM_ITEMS, default='NENHUMA')  # type: ignore
+    # Usinagens CNC da peca em JSON (spec 6): canal do fundo, furos 32, rebaixo, duplagem.
+    usinagens: bpy.props.StringProperty()  # type: ignore
 
 
 class BTM_PG_ContratoChapas(bpy.types.PropertyGroup):

@@ -25,6 +25,7 @@ de porta de abrir recebe as dobradiças na aresta dela (`ferragem = 'DOBRADICA'`
 as gira no pivô da folha dona.
 """
 
+import json
 import math
 import os
 from pathlib import Path
@@ -33,6 +34,7 @@ from . import corredica as corredica_mod
 from . import puxadores as puxadores_mod
 from . import base as base_mod
 from . import tamponamento as tamponamento_mod
+from . import usinagem as usinagem_mod
 from . import dobradica as dobradica_mod
 from . import gavetas as gavetas_mod
 from . import portas as portas_mod
@@ -283,6 +285,10 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                _caixa(px, px + folha.largura, py1 - folha.espessura, py1, z_interno0, topo),
                                folha.espessura, veio='VERTICAL', fitas=SEM_FITA, material=material,
                                movel=True, curso=folha.largura * 0.8, eixo='X'))
+    # Usinagens CNC (spec 6): canal do fundo, furos da linha de 32, rebaixo da oculta e duplagem.
+    alturas = [round((p['box'][0][2] + p['box'][1][2]) / 2.0, 1) for p in itens
+               if p['papel'] == 'FRENTE_GAVETA']
+    usinagem_mod.aplicar(itens, spec, alturas)
     return itens
 
 
@@ -767,6 +773,7 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             parte.origem = dados.get('origem_uid') or ''
             parte.movel = dados['movel']
             parte.curso_mm = dados['curso']
+            parte.usinagens = json.dumps(dados.get("usinagens") or [], ensure_ascii=False)
             parte.eixo = dados['eixo']
             # As edições em lote (mover/espelhar/apagar) sobrevivem ao Gerar: o ajuste gravado no armário é
             # reaplicado em cada peça recriada, casando uid + papel + nome para não cair na peça errada (T020).
