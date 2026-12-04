@@ -444,6 +444,12 @@ def objetos_da_selecao(root, s):
     if root is None or s is None:
         return []
     nomes = {item.get('nome') for item in s.selecionados if item.get('nome')}
+    if not nomes:
+        # Sem clique na previa, vale a selecao da cena: e o que o botao direito do viewport enxerga
+        # (o menu de contexto nao passa pelo clique da previa).
+        import bpy as _bpy
+        nomes = {obj.name for obj in (getattr(_bpy.context, "selected_objects", None) or ())
+                 if getattr(obj, "parent", None) is root}
     mapa, _motivo = _mapa_da_estrutura(root)
     alvos = []
     for filho in root.children:

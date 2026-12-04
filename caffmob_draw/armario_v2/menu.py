@@ -172,6 +172,33 @@ class BTM_OT_ArmarioV2Girar(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class BTM_OT_ArmarioV2ApagarPeca(bpy.types.Operator):
+    """Apaga a peca para valer: grava o ajuste de remocao e regera, entao o Gerar nao traz a peca de volta"""
+
+    bl_idname = "caffmob.armario_v2_apagar_peca"
+    bl_label = "Apagar peça"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        raiz, peca = _alvo(context)
+        return raiz is not None and peca is not None
+
+    def execute(self, context):
+        from . import window as win
+        raiz, peca = _alvo(context)
+        if raiz is None or peca is None:
+            self.report({'WARNING'}, tr("Selecione uma peça do armário"))
+            return {'CANCELLED'}
+        ajuste = win._ajuste_de(raiz, peca)
+        if ajuste is None:
+            self.report({'WARNING'}, tr("Esta peça não tem ajuste para gravar"))
+            return {'CANCELLED'}
+        ajuste.removida = True
+        ops.gerar_armario(raiz, context)
+        return {'FINISHED'}
+
+
 def desenhar_menu(layout, context):
     """Itens do menu de contexto para a peça sob a seleção; sem armário v2, nada é desenhado."""
     raiz, peca = _alvo(context)
@@ -179,6 +206,8 @@ def desenhar_menu(layout, context):
         return
     layout.separator()
     layout.operator("caffmob.armario_v2_window_open", text=tr("Abrir janela do construtor"), icon='WINDOW')
+    if peca is not None:
+        layout.operator("caffmob.armario_v2_apagar_peca", text=tr("Apagar peça"), icon='TRASH')
     if anim.animavel(peca):
         aberto = anim.estado(peca)
         layout.separator()
@@ -196,7 +225,8 @@ def _menu(self, context):
     desenhar_menu(self.layout, context)
 
 
-classes = (BTM_OT_ArmarioV2Duplicar, BTM_OT_ArmarioV2Excluir, BTM_OT_ArmarioV2Girar)
+classes = (BTM_OT_ArmarioV2Duplicar, BTM_OT_ArmarioV2Excluir, BTM_OT_ArmarioV2Girar,
+           BTM_OT_ArmarioV2ApagarPeca)
 
 
 def register():
