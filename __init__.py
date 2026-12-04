@@ -1,28 +1,77 @@
+# O hot-reload precisa ocorrer antes das importações dos submódulos.
+# ruff: noqa: E402
 import sys
 import importlib
 import bpy  # type: ignore
+from bpy.app.handlers import persistent  # type: ignore
 
-# Hot-reload submodules if already imported in the active Python session
+# Hot-reload submodules during active development
 _submodule_names = [
+    "compat", "data", "standards", "geometry", "cutting", "inspection", "move_over", "walls2d", "geometry_free", "customize", "armario_v2", "aggregates", "stick", "collision", "cabinet_editor",
+    "compat_identity", "target",
+    "ui", "overlays",
     "hb_props", "hb_project", "hb_props_obstacles", "ops",
     "view3d_sidebar", "menu_apend", "menus",
     "walls", "doors_windows", "layouts", "rooms", "details",
     "ops_obstacles", "export", "ops_stairs", "scene_navigator",
     "viewport_hud", "ops_general", "closets", "face_frame",
-    "frameless", "wood_hoods", "molding", "hb_layouts", "hb_assets"
+    "frameless", "wood_hoods", "molding", "hb_layouts", "hb_assets", "mesh_measure",
+    "selection.overlap_core", "selection.overlap_select",
+    "onboarding", "premium"
 ]
 for _mod_name in _submodule_names:
     _full_name = f"{__name__}.{_mod_name}"
     if _full_name in sys.modules:
         importlib.reload(sys.modules[_full_name])
 
+# Import modern modules
+from . import compat as compat
+from . import data
+from . import standards
+from . import geometry as geometry
+from . import cutting as cutting
+from . import inspection
+from . import move_over
+from . import walls2d
+from . import geometry_free
+from . import customize
+from . import aggregates
+from . import stick
+from .stick import migrate as _stick_migrate  # noqa: F401
+from . import collision
+from . import cabinet_editor
+from . import armario_v2  # feature 017: construtor de armário v2 (registra depois de customize)
+from . import object_library
+from . import openings
+from . import cladding
+from . import edgeband  # feature 067 onda 4: fita de borda visual
+from .selection import component_overlay, component_props, component_select, component_pick, overlap_select
+from . import target  # feature 067: alvo da seleção, depois de selection e antes de ui
+from . import mechanisms  # feature 067 onda 5: mecanismos e editor animado
+from .selection import migration_front_roles  # feature 067 onda 5: M-08
+from . import legacy
+from . import library_panel
+from . import texture_library
+from . import mobi
+from . import updater  # feature 029: verificação de atualização uma vez por sessão
+from . import onboarding  # feature 030: tela inicial, contribuição e bug
+from . import promob  # feature 071: projeto do Promob no Blender
+from . import stairs  # feature 071: editor de escadas
+from . import drawers  # feature 072: construtor de gavetas
+from . import mesh_measure  # feature 027: janela V-Ray Mesh Measure
+from . import compat_identity
+from . import ui
+from . import overlays
+from . import operators as btm_operators
+
+# Import legacy modules
 from . import hb_props
 from . import hb_project
 from . import hb_props_obstacles
 from . import ops
-from .ui import view3d_sidebar  # type: ignore
-from .ui import menu_apend  # type: ignore
-from .ui import menus  # type: ignore
+from .ui import view3d_sidebar
+from .ui import menu_apend
+from .ui import menus
 from .operators import walls
 from .operators import doors_windows
 from .operators import layouts
@@ -39,19 +88,13 @@ from .product_libraries import face_frame
 from .product_libraries import frameless
 from .product_libraries.common import wood_hoods
 from . import molding
-# Catalog browser - intentionally disabled. The package lives at
-# home_builder_5/catalog/ for future revisit. Re-enable by uncommenting
-# the import here plus the register()/unregister() calls below.
-# from . import catalog
-from . import hb_layouts
+from . import hb_layouts as hb_layouts
 from . import hb_assets
 
-from bpy.app.handlers import persistent  # type: ignore
 
 @persistent
 def load_file_post(scene):
-    """ Load Default Drivers and ensure project data exists
-    """
+    """ Load Default Drivers and ensure project data exists """
     import inspect
     from . import hb_driver_functions
     from . import hb_project
@@ -68,14 +111,24 @@ def load_file_post(scene):
     if main_scene and hasattr(main_scene, "hb_frameless"):
         main_scene.hb_frameless.ensure_default_style()
 
+    # Padrão de Dimensões: definições embutidas e migrações M-01/M-02 (uma vez por arquivo).
+    standards.migration.run(main_scene)
+
+    # 067 onda 8 (D-37, M-10): a unidade da cena segue a do projeto, inclusive em arquivo novo.
+    from .data import units as btm_units
+    for each in bpy.data.scenes:
+        btm_units.alinhar_cena(each)
+
+    # Módulos já postos na parede viram elementos filhos dela (feature 004, D-08); nada se move.
+    stick.migrate.run(bpy.context.scene)
+
     # Modal operators do not survive a .blend load -- re-arm the HUD listener.
     from .operators import viewport_hud
     viewport_hud.ensure_listener()
 
 
 def _update_use_viewport_hud(self, context):
-    """Flipping the HUD preference: redraw every 3D viewport so the change
-    shows immediately in both the viewport and the sidebar."""
+    """Flipping the HUD preference: redraw every 3D viewport so the change shows immediately."""
     if bpy.context.window_manager:
         for window in bpy.context.window_manager.windows:
             if window.screen:
@@ -84,170 +137,244 @@ def _update_use_viewport_hud(self, context):
                         area.tag_redraw()
 
 
-class Home_Builder_AddonPreferences(bpy.types.AddonPreferences):
+def _update_mobi_url(self, context):
+    """Servidor trocado: encerra a rede e relê a sessão (ela vale só para o servidor em que foi feita)."""
+    from .texture_library import auth, downloads
+    from .mobi import tarefas
+    tarefas.cancel_all()
+    auth.cancel_login()
+    downloads.shutdown()
+    auth.reload()
+
+
+class BTM_AddonPreferences(bpy.types.AddonPreferences):
     bl_idname = __package__ or __name__
 
     use_viewport_hud: bpy.props.BoolProperty(
-        name="Viewport Controls",
-        description="Draw the scene navigator and selection mode controls "
-                    "in the 3D viewport instead of the sidebar",
-        default=False,
+        name="Controles na Viewport",
+        description=("Desenhar na Viewport 3D os atalhos de navegação, os modos de seleção e as ações do item "
+                     "selecionado"),
+        default=True,     # feature 005 (RF-11): ligado em instalações novas; o valor salvo pelo usuário prevalece
         update=_update_use_viewport_hud,
     )  # type: ignore
 
     hide_2d_drawing_panels: bpy.props.BoolProperty(
-        name="Hide 2D Drawing Panels",
-        description="Hide the Layout Views, 2D Details, and Annotations ",
+        name="Ocultar Painéis 2D",
+        description="Ocultar as abas de Views 2D, Detalhes e Anotações na barra lateral",
         default=False,
     )  # type: ignore
 
-    wall_color = bpy.props.FloatVectorProperty(name="Wall Color",
-                                   description="The color of walls",
-                                   size=4,
-                                   min=0,
-                                   max=1,
-                                   default=(0.252832,0.500434,0.735662,1.000000),
-                                   subtype="COLOR")  # type: ignore
+    # Feature 012 (D-01): as bibliotecas herdadas (frameless, face frame, closets) e a de molduras saem da interface;
+    # o código fica só para abrir e converter arquivos antigos. Ligar é só para suporte.
+    show_legacy_libraries: bpy.props.BoolProperty(
+        name="Mostrar bibliotecas herdadas",
+        description=("Mostra a interface das bibliotecas frameless, face frame, closets e de molduras, que foram "
+                     "substituídas pelos armários CAFFMob. Use só para suporte ou para comparar uma conversão"),
+        default=False,
+    )  # type: ignore
 
-    cabinet_color = bpy.props.FloatVectorProperty(name="Cabinet Color",
-                                   description="The color of cabinets",
-                                   size=4,
-                                   min=0,
-                                   max=1,
-                                   default=(0.000000,0.500000,0.700000,0.300000),
-                                   subtype="COLOR")  # type: ignore
+    # Spec do construtor de armários (blocos 1 a 9): a galeria da barra lateral ainda é a das bibliotecas herdadas,
+    # então o que se insere por ela nasceria no motor antigo. Com esta preferência ligada, o módulo que aparece na
+    # cena é convertido na hora pelo motor novo (`armario_v2/galeria.py`), sem o usuário converter nada à mão.
+    converter_galeria_em_v2: bpy.props.BoolProperty(
+        name="Converter a galeria no construtor novo",
+        description=("Converte automaticamente, pelo construtor v2, os módulos que a galeria insere ou que já estão "
+                     "na cena na construção antiga. Desligue para trabalhar com os módulos antigos como eram"),
+        default=True,
+    )  # type: ignore
 
-    door_window_color = bpy.props.FloatVectorProperty(name="Door Window Color",
-                                   description="The color of doors and windows",
-                                   size=4,
-                                   min=0,
-                                   max=1,
-                                   default=(0.000000,0.500000,0.700000,0.100000),
-                                   subtype="COLOR")  # type: ignore
+    # Feature 067 (D-05): o modo da janela de propriedades é do usuário, não do arquivo: fora da cena e do Undo.
+    panel_mode: bpy.props.EnumProperty(
+        name="Modo do painel",
+        description="Essencial mostra o que mais se usa; Completa mostra todos os campos e ações do selecionado",
+        items=[
+            ('ESSENTIAL', "Essencial", "Só o que mais se usa"),
+            ('COMPLETE', "Completa", "Todos os campos e ações do selecionado"),
+        ],
+        default='ESSENTIAL',
+        update=_update_use_viewport_hud,
+    )  # type: ignore
 
-    annotation_color = bpy.props.FloatVectorProperty(name="Text Color",
-                                description="The color of text",
-                                size=4,
-                                min=0,
-                                max=1,
-                                default=(0.000000, 0.000000, 0.000000, 1.000000),
-                                subtype="COLOR")  # type: ignore
+    # Feature 024 (RN-01, D-08): padrão de fábrica da exibição dos armários novos. A cena continua com o estado
+    # próprio (`Scene.btm_view_mode`), então abrir outro arquivo não muda a leitura do armário.
+    exibicao_armario: bpy.props.EnumProperty(
+        name="Textura do armário",
+        description="Leitura de exibição dos armários novos: só a textura ou textura com as arestas",
+        items=[('TEXTURA_SO', "Somente textura", "Material puro, sem linhas de aresta"),
+               ('TEXTURA_LINHAS', "Textura com linhas", "Material com as arestas de todos os objetos")],
+        default='TEXTURA_SO',
+    )  # type: ignore
 
-    annotation_highlight_color = bpy.props.FloatVectorProperty(name="Text Highlight Color",
-                            description="The color of text when highlighted",
-                            size=4,
-                            min=0,
-                            max=1,
-                            default=(1.000000, 1.000000, 0.000000, 1.000000),
-                            subtype="COLOR")  # type: ignore
+    # Feature 027 (RF-03): as arestas do interruptor Linhas são desenhadas em preto com esta espessura, em pixels.
+    espessura_aresta: bpy.props.FloatProperty(
+        name="Espessura da aresta",
+        description=("Espessura da linha preta das arestas no viewport, em pixels. 0,2 é a linha mais fina que a "
+                     "placa de vídeo desenha"),
+        default=0.2, min=0.2, max=3.0, precision=2, step=10,
+        update=_update_use_viewport_hud,
+    )  # type: ignore
 
-    obstacle_color = bpy.props.FloatVectorProperty(name="Obstacle Color",
-                            description="The default color of obstacles",
-                            size=4,
-                            min=0,
-                            max=1,
-                            default=(0.900000, 0.700000, 0.400000, 0.800000),
-                            subtype="COLOR")  # type: ignore
+    # Feature 027 (RF-04): com vários objetos selecionados, editar uma medida pede confirmação e aplica em todos.
+    aplicar_em_todos: bpy.props.BoolProperty(
+        name="Aplicar transformações em todos os selecionados",
+        description=("Com vários objetos selecionados, largura, altura, profundidade e espessura valem para todos: "
+                     "o painel pede confirmação antes de aplicar num só passo de Desfazer"),
+        default=True,
+    )  # type: ignore
+
+    wall_color: bpy.props.FloatVectorProperty(name="Cor das Paredes", size=4, min=0, max=1, default=(0.252832, 0.500434, 0.735662, 1.0), subtype="COLOR")  # type: ignore
+    cabinet_color: bpy.props.FloatVectorProperty(name="Cor dos Armários", size=4, min=0, max=1, default=(0.0, 0.5, 0.7, 0.3), subtype="COLOR")  # type: ignore
+    door_window_color: bpy.props.FloatVectorProperty(name="Cor de Portas/Janelas", size=4, min=0, max=1, default=(0.0, 0.5, 0.7, 0.1), subtype="COLOR")  # type: ignore
+    annotation_color: bpy.props.FloatVectorProperty(name="Cor dos Textos", size=4, min=0, max=1, default=(0.0, 0.0, 0.0, 1.0), subtype="COLOR")  # type: ignore
+    annotation_highlight_color: bpy.props.FloatVectorProperty(name="Cor de Destaque", size=4, min=0, max=1, default=(1.0, 1.0, 0.0, 1.0), subtype="COLOR")  # type: ignore
+    obstacle_color: bpy.props.FloatVectorProperty(name="Cor dos Obstáculos", size=4, min=0, max=1, default=(0.9, 0.7, 0.4, 0.8), subtype="COLOR")  # type: ignore
 
     designer_name: bpy.props.StringProperty(
-		name="Designer name",
-        description="Enter the designer name you want to have appear on reports"
-	)  # type: ignore
+        name="Nome do Designer",
+        description="Nome impresso nas pranchas e relatórios técnicos"
+    )  # type: ignore
 
     # Layout view defaults
     line_engine: bpy.props.EnumProperty(
-        name="2D Line Engine",
-        description="How newly generated 2D layout views draw their line work",
+        name="Engine 2D",
         items=[
-            ('FREESTYLE', 'Freestyle',
-             'Classic Freestyle lines. Only visible in the final render'),
-            ('LINEART', 'Grease Pencil Line Art',
-             'Grease Pencil Line Art strokes. Visible live in the viewport '
-             'and much faster to render'),
+            ('FREESTYLE', 'Freestyle', 'Freestyle clássico'),
+            ('LINEART', 'Grease Pencil Line Art', 'Linhas em tempo real (Line Art)'),
         ],
         default='FREESTYLE'
     )  # type: ignore
 
     default_paper_size: bpy.props.EnumProperty(
-        name="Default Paper Size",
-        description="Default paper size for new layout views",
+        name="Tamanho de Papel Padrão",
         items=[
-            ('LETTER', 'Letter (8.5" x 11")', ''),
-            ('LEGAL', 'Legal (8.5" x 14")', ''),
-            ('TABLOID', 'Tabloid (11" x 17")', ''),
-            ('A4', 'A4 (210 x 297mm)', ''),
-            ('A3', 'A3 (297 x 420mm)', ''),
+            ('LETTER', 'Letter (Carta)', ''),
+            ('LEGAL', 'Ofício', ''),
+            ('TABLOID', 'Tabloide', ''),
+            ('A4', 'A4', ''),
+            ('A3', 'A3', ''),
         ],
         default='LEGAL'
     )  # type: ignore
 
     default_layout_scale: bpy.props.EnumProperty(
-        name="Default Scale",
-        description="Default drawing scale for new layout views",
+        name="Escala Padrão",
         items=[
-            ('3"=1\'', '3" = 1\'', 'Very detailed - 1:4'),
-            ('1-1/2"=1\'', '1-1/2" = 1\'', '1:8'),
-            ('1"=1\'', '1" = 1\'', '1:12'),
-            ('3/4"=1\'', '3/4" = 1\'', '1:16'),
-            ('1/2"=1\'', '1/2" = 1\'', '1:24'),
-            ('3/8"=1\'', '3/8" = 1\'', '1:32'),
-            ('1/4"=1\'', '1/4" = 1\'', '1:48 - Common for elevations'),
-            ('3/16"=1\'', '3/16" = 1\'', '1:64'),
-            ('1/8"=1\'', '1/8" = 1\'', '1:96 - Common for floor plans'),
-            ('1/16"=1\'', '1/16" = 1\'', '1:192'),
-            ('1:1', '1:1', 'Full size'),
-            ('1:5', '1:5', 'Detail drawings'),
-            ('1:10', '1:10', 'Detail drawings'),
-            ('1:20', '1:20', 'Sections and elevations'),
-            ('1:25', '1:25', 'Sections and elevations'),
-            ('1:50', '1:50', 'Common for floor plans'),
-            ('1:100', '1:100', 'Floor plans and site plans'),
-            ('1:200', '1:200', 'Site plans'),
+            ('1:1', '1:1', ''),
+            ('1:5', '1:5', ''),
+            ('1:10', '1:10', ''),
+            ('1:20', '1:20', ''),
+            ('1:25', '1:25', ''),
+            ('1:50', '1:50', ''),
+            ('1:100', '1:100', ''),
         ],
-        default='1/4"=1\''
+        default='1:50'
     )  # type: ignore
 
     default_paper_landscape: bpy.props.BoolProperty(
-        name="Default Landscape",
-        description="Default orientation for new layout views",
+        name="Orientação Paisagem",
         default=True
     )  # type: ignore
 
-    asset_libraries = bpy.props.CollectionProperty(
-		type=hb_assets.BTM_AssetLibraryEntry,
-	)  # type: ignore
+    stick_magnet: bpy.props.BoolProperty(
+        name="Ímã",
+        description=("Ao inserir ou mover pelo plugin, perto de uma face plana o item encosta nela e fica grudado "
+                     "(elemento filho). Desligado, só o comando Grudar gruda"),
+        default=True,
+    )  # type: ignore
+    stick_magnet_distance: bpy.props.FloatProperty(
+        name="Distância do ímã",
+        description="Distância até a face em que o ímã puxa o item",
+        default=0.05, min=0.001, max=0.5, subtype='DISTANCE', unit='LENGTH',
+    )  # type: ignore
 
-    asset_libraries_index = bpy.props.IntProperty(
-		name="Active Library Index",
-		default=0,
-	)  # type: ignore
+    # Feature 063 (RN-04): endereço único do MOBI; CAFFMOB_BASE sobrepõe nos testes.
+    mobi_url: bpy.props.StringProperty(
+        name="Endereço do MOBI",
+        description="Endereço do CAFF MOBI (sem /api/draw/v1 no final)",
+        default="https://mobi.caff.digital",
+        update=_update_mobi_url,
+    )  # type: ignore
+
+    # Feature 030: tela inicial e estado premium local.
+    mostrar_tela_inicial: bpy.props.BoolProperty(
+        name="Mostrar tela inicial ao abrir",
+        description="Exibe a tela de contribuição, bug e chave premium uma vez por sessão",
+        default=True,
+    )  # type: ignore
+    premium_ativo: bpy.props.BoolProperty(name="Premium ativo", default=False)  # type: ignore
+    chave_premium: bpy.props.StringProperty(name="Chave premium", default="")  # type: ignore
+    premium_validado_em: bpy.props.StringProperty(name="Premium validado em", default="")  # type: ignore
+
+    asset_libraries: bpy.props.CollectionProperty(type=hb_assets.BTM_AssetLibraryEntry)  # type: ignore
+    asset_libraries_index: bpy.props.IntProperty(name="Biblioteca Ativa", default=0)  # type: ignore
 
     def draw(self, context):
         layout = self.layout
-
         layout.prop(self, "use_viewport_hud")
         layout.prop(self, "hide_2d_drawing_panels")
+        box_armario = layout.box()
+        box_armario.label(text="Construtor de armários", icon='MOD_SOLIDIFY')
+        box_armario.prop(self, "converter_galeria_em_v2")
 
-        # Layout view defaults
+        advanced = layout.box()
+        advanced.label(text="Avançado", icon='PREFERENCES')
+        advanced.prop(self, "show_legacy_libraries")
+
         box = layout.box()
-        box.label(text="Layout View Defaults", icon='RENDERLAYERS')
+        box.label(text="Padrões do Layout 2D", icon='RENDERLAYERS')
         col = box.column(align=True)
         col.prop(self, "line_engine")
         col.prop(self, "default_paper_size")
         col.prop(self, "default_layout_scale")
         col.prop(self, "default_paper_landscape")
 
+        box = layout.box()
+        box.label(text="Grudar em superfície", icon='SNAP_FACE')
+        row = box.row(align=True)
+        row.prop(self, "stick_magnet")
+        sub = row.row(align=True)
+        sub.active = self.stick_magnet
+        sub.prop(self, "stick_magnet_distance")
+
+        box = layout.box()
+        from .data.i18n import tr
+        from .ui.sidebar_project import draw_mobi_account
+        box.label(text=tr("Conta CAFF MOBI"), icon='USER')
+        box.prop(self, "mobi_url")
+        draw_mobi_account(box.column())
+
+        box = layout.box()
+        box.label(text=tr("CAFFMob Draw"), icon='INFO')
+        box.prop(self, "mostrar_tela_inicial")
+        if self.premium_ativo:
+            box.label(text=tr("Premium ativo"), icon='CHECKMARK')
+        else:
+            box.operator("caffmob.onboarding_premium", text=tr("Ativar chave premium"), icon='KEY_HLT')
+        box.operator("caffmob.onboarding", text=tr("Abrir tela inicial"), icon='HOME')
+
+        box = layout.box()
+        box.label(text=tr("Atualizações"), icon='IMPORT')
+        updater_prefs = getattr(self, "btm_updater", None)
+        if updater_prefs is not None:
+            box.prop(updater_prefs, "verificar_no_startup")
+            box.prop(updater_prefs, "canal")
+            box.operator("caffmob.updater_check", text=tr("Verificar agora"), icon='FILE_REFRESH')
+
         layout.separator()
 
         box = layout.box()
-        box.label(text="Asset Libraries", icon='ASSET_MANAGER')
+        box.label(text="Bibliotecas de Ativos", icon='ASSET_MANAGER')
         row = box.row()
         row.template_list("HB_UL_asset_libraries", "", self, "asset_libraries", self, "asset_libraries_index", rows=3)
         col = row.column(align=True)
-        col.operator("home_builder.add_asset_library", text="", icon='ADD')
-        col.operator("home_builder.remove_asset_library", text="", icon='REMOVE')
+        col.operator("caffmob.add_asset_library", text="", icon='ADD')
+        col.operator("caffmob.remove_asset_library", text="", icon='REMOVE')
         col.separator()
-        col.operator("home_builder.refresh_asset_libraries", text="", icon='FILE_REFRESH')
+        col.operator("caffmob.refresh_asset_libraries", text="", icon='FILE_REFRESH')
+
+        layout.prop(self, "exibicao_armario")
+        layout.prop(self, "espessura_aresta")
+        layout.prop(self, "aplicar_em_todos")
         layout.prop(self, "wall_color")
         layout.prop(self, "cabinet_color")
         layout.prop(self, "door_window_color")
@@ -255,17 +382,36 @@ class Home_Builder_AddonPreferences(bpy.types.AddonPreferences):
         layout.prop(self, "annotation_highlight_color")
         layout.prop(self, "obstacle_color")
 
+
+@persistent
+def _updater_load_post(_dummy=None):
+    """Verificação de atualização depois de abrir um arquivo: uma vez por sessão, em thread (029, T037)."""
+    try:
+        updater.iniciar_verificacao_no_startup()
+    except Exception as erro:                          # noqa: BLE001 - startup nunca pode falhar por causa disso
+        print('[CAFFMob] verificação de atualização falhou:', erro)
+
+
 def register():
+    # Register assets first
     hb_assets.register()
-    if not hasattr(bpy.types, Home_Builder_AddonPreferences.__name__):
+    if not hasattr(bpy.types, BTM_AddonPreferences.__name__):
         try:
-            bpy.utils.register_class(Home_Builder_AddonPreferences)
+            bpy.utils.register_class(BTM_AddonPreferences)
         except Exception:
             pass
 
+    # Register modern data layer and translation
+    data.register()
+    standards.register()
+    cutting.register()
+
+    # Register legacy properties
     hb_props.register()
     hb_project.register()
     hb_props_obstacles.register()
+
+    # Register legacy operators
     ops_obstacles.register()
     walls.register()
     layouts.register()
@@ -278,65 +424,166 @@ def register():
     viewport_hud.register()
     ops_general.register()
     ops.register()
+
+    # Register modern UI, operators & draw handlers
+    btm_operators.register()
+    inspection.register()
+    move_over.register()
+    walls2d.register()
+    geometry_free.register()
+    ui.register()
+    overlays.register()
+    customize.register()
+    armario_v2.register()      # feature 017: depois de customize e antes do editor 2D (D-03, D-05)
+    aggregates.register()
+    stick.register()
+    collision.register()
+    cabinet_editor.register()
+    object_library.register()
+    openings.register()
+    cladding.register()
+    edgeband.register()
+    # Seleção por componente (feature 011)
+    for _module in (component_props, component_select, component_pick, component_overlay):
+        _module.register()
+    # Seletor de sobreposição (feature 016, D-09): depois da seleção por componente, que continua com Alt.
+    overlap_select.register()
+    # Feature 067 (D-02): depois da seleção por componente, para o snapshot ver a seleção já promovida ao dono.
+    target.register()
+    migration_front_roles.register()
+    mechanisms.register()
+    legacy.register()           # feature 012: bibliotecas herdadas fora da interface e conversão
+    library_panel.register()    # feature 012: painel BIBLIOTECA CAFFMOB
+    texture_library.register()  # feature 014: texturas dos fabricantes, conta CAF Mob e download
+    mobi.register()  # feature 063: operadores e estado único do aparelho
+    promob.register()  # feature 071: importar .promob
+    stairs.register()  # feature 071: editor de escadas
+    drawers.register()  # feature 072: construtor de gavetas
+    mesh_measure.register()  # feature 027: janela de medição de malha
+    updater.register()  # feature 029 onda 2: preferências, diálogo e reinício
+    onboarding.register()  # feature 030: tela inicial, contribuição e bug
+
+    # Register legacy UI
     view3d_sidebar.register()
     menu_apend.register()
     menus.register()
+
+    # Register product libraries
     closets.register()
     face_frame.register()
     frameless.register()
     wood_hoods.register()
     molding.register()
-    # catalog.register()
 
+    # Identidade CAFFMob Draw: migra dados do usuário da extensão antiga (BUG-20261006-QAVK).
+    compat_identity.register(__package__)
+
+    # Re-arm asset library and handlers
     hb_assets.ensure_asset_libraries()
-
     if load_file_post not in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.append(load_file_post)
+    if _updater_load_post not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(_updater_load_post)
+    # Sem arquivo aberto o `load_post` não dispara: agenda uma vez no fim do registro (RN-17).
+    bpy.app.timers.register(updater.iniciar_verificacao_no_startup, first_interval=2.0)
 
-    # Load driver functions on first enable
     import inspect
     from . import hb_driver_functions
     for name, obj in inspect.getmembers(hb_driver_functions):
         if name not in bpy.app.driver_namespace:
             bpy.app.driver_namespace[name] = obj
 
-def unregister():
-    try:
-        bpy.utils.unregister_class(Home_Builder_AddonPreferences)
-    except Exception:
-        pass
 
-    hb_props.unregister()
-    hb_project.unregister()
-    hb_props_obstacles.unregister()
-    ops_obstacles.unregister()
-    walls.unregister()
-    layouts.unregister()
-    rooms.unregister()
-    details.unregister()
-    doors_windows.unregister()
-    export.unregister()
-    scene_navigator.unregister()
-    viewport_hud.unregister()
-    ops_stairs.unregister()
-    ops_general.unregister()
-    ops.unregister()
-    view3d_sidebar.unregister()
-    menu_apend.unregister()
-    menus.unregister()
-    # catalog.unregister()
+def unregister():
+    if load_file_post in bpy.app.handlers.load_post:
+        try:
+            bpy.app.handlers.load_post.remove(load_file_post)
+        except Exception:
+            pass
+
+    # Unregister libraries
     closets.unregister()
     molding.unregister()
     wood_hoods.unregister()
     face_frame.unregister()
     frameless.unregister()
 
-    if load_file_post in bpy.app.handlers.load_post:
+    # Unregister legacy UI
+    menus.unregister()
+    menu_apend.unregister()
+    view3d_sidebar.unregister()
+
+    if _updater_load_post in bpy.app.handlers.load_post:
         try:
-            bpy.app.handlers.load_post.remove(load_file_post)
+            bpy.app.handlers.load_post.remove(_updater_load_post)
         except Exception:
             pass
+
+    # Unregister modern UI, operators & draw handlers
+    onboarding.unregister()
+    updater.unregister()
+    mesh_measure.unregister()
+    drawers.unregister()
+    stairs.unregister()
+    promob.unregister()
+    mobi.unregister()
+    texture_library.unregister()
+    library_panel.unregister()
+    legacy.unregister()
+    mechanisms.unregister()
+    migration_front_roles.unregister()
+    target.unregister()
+    overlap_select.unregister()
+    for _module in (component_overlay, component_pick, component_select, component_props):
+        _module.unregister()
+    edgeband.unregister()
+    cladding.unregister()
+    openings.unregister()
+    object_library.unregister()
+    armario_v2.unregister()    # feature 017: antes de cabinet_editor, como a ação pede (D-05)
+    cabinet_editor.unregister()
+    collision.unregister()
+    stick.unregister()
+    aggregates.unregister()
+    customize.unregister()
+    overlays.unregister()
+    ui.unregister()
+    geometry_free.unregister()
+    walls2d.unregister()
+    move_over.unregister()
+    inspection.unregister()
+    btm_operators.unregister()
+
+    # Unregister legacy operators
+    ops.unregister()
+    ops_general.unregister()
+    viewport_hud.unregister()
+    scene_navigator.unregister()
+    ops_stairs.unregister()
+    export.unregister()
+    doors_windows.unregister()
+    details.unregister()
+    rooms.unregister()
+    layouts.unregister()
+    walls.unregister()
+    ops_obstacles.unregister()
+
+    # Unregister properties
+    hb_props_obstacles.unregister()
+    hb_project.unregister()
+    hb_props.unregister()
+
+    # Unregister modern data
+    cutting.unregister()
+    standards.unregister()
+    data.unregister()
+
+    try:
+        bpy.utils.unregister_class(BTM_AddonPreferences)
+    except Exception:
+        pass
     hb_assets.unregister()
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     register()
