@@ -180,6 +180,20 @@ def script():
     finally:
         galeria.preferencia_ligada = original
 
+    # Módulo Rápido do painel: agora é o construtor novo, com as medidas digitadas.
+    nomes = {obj.name for obj in armarios(ctx)}
+    resultado = bpy.ops.caffmob.armario_v2_modulo_rapido(largura=600.0, altura=800.0, profundidade=500.0,
+                                                         portas=2, prateleiras=1)
+    novas = [obj for obj in armarios(ctx) if obj.name not in nomes]
+    rapido = novas[0] if novas else None
+    check("Módulo Rápido cria o armário v2 com as medidas digitadas",
+          resultado == {'FINISHED'} and rapido is not None
+          and abs(rapido.btm_armario.largura - 600.0) < 0.5 and abs(rapido.btm_armario.altura - 800.0) < 0.5
+          and abs(rapido.btm_armario.profundidade - 500.0) < 0.5 and rapido.btm_armario.gerado
+          and rapido.btm_armario.porta_folhas == 2 and 'PORTA' in papeis(rapido),
+          f"{resultado} {rapido.btm_armario.largura if rapido else '?'}×"
+          f"{rapido.btm_armario.altura if rapido else '?'}×{rapido.btm_armario.profundidade if rapido else '?'}")
+
 
 try:
     script()

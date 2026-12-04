@@ -265,7 +265,55 @@ class BTM_OT_ArmarioV2GaleriaInserir(bpy.types.Operator):
         return {'FINISHED'}
 
 
-_CLASSES = (BTM_OT_ArmarioV2GaleriaInserir,)
+class BTM_OT_ArmarioV2ModuloRapido(bpy.types.Operator):
+    """Cria um armário v2 com as medidas digitadas, já gerado (o Módulo Rápido no construtor novo)"""
+
+    bl_idname = "caffmob.armario_v2_modulo_rapido"
+    bl_label = "Módulo Rápido (v2)"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    nome: bpy.props.StringProperty(name="Nome", default="")  # type: ignore
+    tipo: bpy.props.EnumProperty(name="Tipo", items=[('BASE', "Balcão", ""), ('WALL', "Aéreo", ""),
+                                                     ('TALL', "Torre", "")], default='BASE')  # type: ignore
+    largura: bpy.props.FloatProperty(name="Largura (mm)", default=800.0, min=100.0, max=6000.0)  # type: ignore
+    altura: bpy.props.FloatProperty(name="Altura (mm)", default=720.0, min=100.0, max=3000.0)  # type: ignore
+    profundidade: bpy.props.FloatProperty(name="Profundidade (mm)", default=550.0, min=100.0,
+                                          max=1200.0)  # type: ignore
+    portas: bpy.props.IntProperty(name="Portas", default=0, min=0, max=4)  # type: ignore
+    prateleiras: bpy.props.IntProperty(name="Prateleiras", default=1, min=0, max=10)  # type: ignore
+    gavetas: bpy.props.IntProperty(name="Gavetas", default=0, min=0, max=6)  # type: ignore
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self, width=320)
+
+    def execute(self, context):
+        dados = {'label': self.nome or f"Módulo {self.tipo.title()} {self.largura:.0f}",
+                 'tipo': self.tipo, 'largura': self.largura, 'altura': self.altura,
+                 'profundidade': self.profundidade, 'z': ALTURAS_Z.get(self.tipo, 0.0),
+                 'folhas': self.portas, 'dobradica': 'ESQUERDA', 'prateleiras': self.prateleiras,
+                 'gavetas': self.gavetas,
+                 'layout': LAYOUT_GAVETAS.get(self.gavetas, LAYOUT_PADRAO_GAVETAS),
+                 'base': BASES.get(self.tipo, 'RODAPE')}
+        raiz = build.criar_raiz(context.scene, nome=dados['label'])
+        montar(raiz, dados)
+        cursor = context.scene.cursor.location
+        raiz.location = (cursor.x, cursor.y, cursor.z + dados['z'] / 1000.0)
+        ops.semear_contrato(context.scene)
+        gerou, avisos = ops.gerar_armario(raiz, context)
+        for aviso in avisos:
+            self.report({'WARNING'}, aviso)
+        if getattr(context, 'view_layer', None) is not None:
+            for obj in list(context.view_layer.objects.selected):
+                if obj is not None and obj is not raiz:
+                    obj.select_set(False)
+            raiz.select_set(True)
+            context.view_layer.objects.active = raiz
+        if not gerou:
+            self.report({'WARNING'}, "Módulo criado, mas o Gerar recusou: confira o contrato de chapas")
+        return {'FINISHED'}
+
+
+_CLASSES = (BTM_OT_ArmarioV2GaleriaInserir, BTM_OT_ArmarioV2ModuloRapido)
 
 
 def register():

@@ -360,7 +360,7 @@ class BTM_PT_EnvironmentBuilder(bpy.types.Panel):
             box = layout.box()
             box.label(text="Mobiliário & Iluminação", icon='LIGHT')
             grid = box.grid_flow(columns=2, even_columns=True, even_rows=True, align=True)
-            grid.operator("caffmob.cabinet_builder", text="Módulo Rápido", icon='OUTLINER_OB_MESH')
+            grid.operator("caffmob.armario_v2_modulo_rapido", text="Módulo Rápido", icon='OUTLINER_OB_MESH')
             grid.operator("caffmob.standards_configurator", text="Config. Dimensões", icon='PREFERENCES')
             grid.operator("caffmob_walls.add_room_lights", text="Luzes do Quarto", icon='LIGHT')
             grid.operator("caffmob_obstacles.place_obstacle", text="Inserir Obstáculo", icon='ERROR')
