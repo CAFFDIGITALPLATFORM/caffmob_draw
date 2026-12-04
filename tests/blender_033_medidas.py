@@ -181,6 +181,20 @@ def script():
           str(desenhados))
     check("painel mostra o texto com os números", any('mm' in str(texto) for texto in textos), str(textos[:3]))
 
+    # O texto do overlay (em cima do objeto) tem de acompanhar o redimensionar, como a barra lateral.
+    from caffmob_draw.selection import component_overlay
+    campos.travar_proporcao = False
+    campos.largura = 2.5
+    caixa_local = component_overlay.caixa(raiz)
+    sem_escala = component_overlay.medidas_mm(*caixa_local)
+    com_escala = component_overlay.medidas_mm(*caixa_local, escala=raiz.scale)
+    medidas_do_painel = medidas.medidas(raiz)
+    check("o texto do overlay usa a escala do objeto",
+          abs(com_escala[0] - 2500.0) < 2.0 and abs(com_escala[0] - medidas_do_painel[0]) < 2.0,
+          f"overlay {com_escala} x painel {medidas_do_painel}")
+    check("sem a escala o texto ficaria no tamanho original", abs(sem_escala[0] - 2000.0) < 2.0,
+          f"{sem_escala[0]} mm (o valor de antes de redimensionar)")
+
 
 try:
     script()
@@ -189,4 +203,4 @@ except Exception:
     FAILURES.append("exceção no roteiro")
 
 print(f"blender_033_medidas: {'OK' if not FAILURES else 'FALHAS: ' + ', '.join(FAILURES)}", flush=True)
-os._exit(1 if FAILURES else 0)
+os._exit(1 if FAILURES else 0)
