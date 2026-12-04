@@ -267,6 +267,9 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     topo = altura - sup - folga_sup
     # Módulo misto (spec 3.1): com portas abaixo, o bloco de gavetas encosta no topo do vão.
     porta_abaixo = bool(getattr(spec, 'porta_abaixo_das_gavetas', False))
+    # Misto lado a lado (Leonardo, 2026-12-04): as frentes de gaveta saem do vão da coluna de gavetas
+    # (a da direita); a sobreposta não pode cobrir o módulo inteiro e invadir a coluna das portas.
+    misto = bool(getattr(spec, 'misto_lado_a_lado', False))
     preenchido = {}
     ultimo = {}
     for gaveta in lista_gavetas:
@@ -288,7 +291,7 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             ultimo[gaveta.vao] = pz
         t_frente = spec.espessura_porta
         px0 = x_interno0 + reg_x                  # vao: e dele que sai a caixa da gaveta
-        if sobreposta:
+        if sobreposta and not misto:
             x_frente, largura_frente = x0 + recuo_lat, (x1 - x0) - 2.0 * recuo_lat
         else:
             x_frente, largura_frente = px0 + recuo_lat, reg_largura - 2.0 * recuo_lat
@@ -312,6 +315,16 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     # Portas de abrir e folhas deslizantes são exclusivas (RN-14). A faixa da frente sai do canto (032,
     # Pacote E): o CR tira o vão cego (com painel fixo) e o oblíquo tira o chanfro.
     x_porta0, x_porta1, painel_cego = cantos_mod.faixa_frente(spec, quadro)
+    if misto and lista_gavetas:
+        # Misto lado a lado: as portas ocupam só a coluna da esquerda. O vão das gavetas é o `.b` da
+        # divisória; a coluna das portas é a célula irmã, que herda o caminho do pai.
+        vao_gavetas = str(getattr(lista_gavetas[0], 'vao', '') or '')
+        if '.' in vao_gavetas:
+            celula_portas = regioes.get(vao_gavetas.rsplit('.', 1)[0])
+            if celula_portas is not None:
+                x_porta0 = x_interno0 + celula_portas[0]
+                x_porta1 = x_porta0 + celula_portas[2]
+                painel_cego = None
     comprimento_frente = x_porta1 - x_porta0
     if painel_cego is not None:
         itens.append(_peca('PORTA', "Porta cega (fixa)", painel_cego, spec.espessura_porta,

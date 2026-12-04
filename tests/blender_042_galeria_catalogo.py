@@ -2,7 +2,7 @@
 
     blender --background --factory-startup --python tests/blender_042_galeria_catalogo.py
 
-O catálogo com 82 armários e as 9 abas (113 itens, 78 implementados); o preset traduz o modelo
+O catálogo com 85 armários e as 9 abas (113 itens, 81 implementados); o preset traduz o modelo
 (altura por modelo, deslizante, canto, misto, bifold, basculante, dupla-face, nicho vazado); cada
 entrada nova monta um módulo válido no construtor v2, com a geometria certa (vão cego, perna em L,
 porta diagonal, folhas deslizantes/bifold/basculante, portas traseiras, LED do vazado); os tampos e
@@ -69,13 +69,19 @@ def script():
 
     # Catálogo e índice das 9 abas.
     todos = galeria_v2.modelos('')
-    check("catálogo tem 82 armários", len(todos) == 82, f"{len(todos)} modelos")
+    check("catálogo tem 85 armários", len(todos) == 85, f"{len(todos)} modelos")
     grupos = galeria_v2.catalogo(ctx)
     total_coz = sum(len(itens) for itens in grupos.values())
-    check("linha COZ tem 75 modelos (15 antigos + 60 novos)", total_coz == 75, f"{total_coz}")
-    check("índice das 9 abas: 113 itens, 78 implementados",
-          catalogo_galeria.total_itens() == 113 and catalogo_galeria.total_implementados() == 78,
+    check("linha COZ tem 78 modelos (15 antigos + 63 novos)", total_coz == 78, f"{total_coz} modelos")
+    check("índice das 9 abas: 113 itens, 81 implementados",
+          catalogo_galeria.total_itens() == 113 and catalogo_galeria.total_implementados() == 81,
           f"{catalogo_galeria.total_itens()}/{catalogo_galeria.total_implementados()}")
+    rotulos = {modelo.id: modelo.label for modelo in todos}
+    check("rótulos sem abreviações (CR/Ct/Sup por extenso)",
+          rotulos.get('gaveteiro_ct_4g_950') == 'Gaveteiro de Canto 4 gavetas 950'
+          and rotulos.get('sup_baixo_cr_esq_800') == 'Superior Baixo Canto Reto esquerdo 800'
+          and rotulos.get('sup_baixo_obliquo_1p_400') == 'Superior Baixo oblíquo 1 porta 400',
+          f"{rotulos.get('gaveteiro_ct_4g_950')} / {rotulos.get('sup_baixo_cr_esq_800')}")
 
     # P0 — só dados: altos 1P 300/400/600 e gaveteiro Ct 950.
     for modelo_id, largura in (('aereo_1p_300', 300.0), ('aereo_1p_400', 400.0),
@@ -173,6 +179,14 @@ def script():
           ajust is not None and gerou and len(testas) == 1
           and abs((caixa(testas[0])[1][0] - caixa(testas[0])[0][0]) - 0.03) < 0.001,
           f"testas={len(testas)}")
+    # Oblíquo 1P 400 mm (Leonardo, 2026-12-04): largura padrão 400 mm nos três Sup.
+    obl1p, gerou, _avisos = galeria_v2.inserir(ctx, 'sup_baixo_obliquo_1p_400')
+    diagonais1p = por_nome(obl1p, "Porta diagonal") if obl1p is not None else []
+    check("oblíquo 1P 400 monta gerado com porta diagonal e 400 mm de largura e altura",
+          obl1p is not None and gerou and len(diagonais1p) == 1
+          and abs(obl1p.btm_armario.largura - 400.0) < 0.5
+          and abs(obl1p.btm_armario.altura - 400.0) < 0.5,
+          f"diagonais={len(diagonais1p)}")
 
     # P2 — Bifold 2P/3P: folhas articuladas.
     bif, gerou, _avisos = galeria_v2.inserir(ctx, 'aereo_bifold_2p_800')
@@ -193,17 +207,23 @@ def script():
     check("basculante tem o pistão ligado no armário",
           basc is not None and basc.btm_armario.pistao and basc.btm_armario.basculante, "")
 
-    # P2 — Misto empilhado: 4 gavetas em cima, 1 porta embaixo.
+    # P2 — Misto lado a lado (Leonardo, 2026-12-04): 4 gavetas na coluna da direita, 1 porta na da
+    # esquerda, as duas em altura inteira, separadas por uma divisória.
     misto, gerou, _avisos = galeria_v2.inserir(ctx, 'aereo_misto_1p_4g_400')
     check("misto 1P+4G monta com 4 frentes de gaveta e 1 porta",
           misto is not None and gerou and len(por_papel(misto, 'FRENTE_GAVETA')) == 4
           and len(por_papel(misto, 'PORTA')) == 1,
           str(papeis(misto) if misto else '?'))
     if misto is not None:
-        (gx0, _gy0, gz0), (_gx1, _gy1, gz1) = caixa(por_papel(misto, 'FRENTE_GAVETA')[0])
-        (dx0, _dy0, dz0), (_dx1, _dy1, dz1) = caixa(por_papel(misto, 'PORTA')[0])
-        check("misto: as gavetas ficam em cima e a porta embaixo",
-              gz0 > dz1, f"gaveta z0={gz0:.3f} porta z1={dz1:.3f}")
+        (gx0, _gy0, gz0), (gx1, _gy1, gz1) = caixa(por_papel(misto, 'FRENTE_GAVETA')[0])
+        (dx0, _dy0, dz0), (dx1, _dy1, dz1) = caixa(por_papel(misto, 'PORTA')[0])
+        check("misto: as gavetas ficam à direita da porta",
+              gx0 > dx1, f"gaveta x0={gx0:.3f} porta x1={dx1:.3f}")
+        check("misto: porta e gavetas ocupam a altura inteira (lado a lado, não empilhado)",
+              gz0 < dz1 and dz0 < gz1, f"gaveta z={gz0:.3f}..{gz1:.3f} porta z={dz0:.3f}..{dz1:.3f}")
+        divisorias = por_papel(misto, 'DIVISORIA')
+        check("misto: uma divisória separa as colunas",
+              len(divisorias) == 1, f"{len(divisorias)} divisórias")
 
     # P2 — Ilha dupla-face 4P: 2 portas na frente e 2 atrás, sem fundo.
     dupla, gerou, _avisos = galeria_v2.inserir(ctx, 'ilha_4p_dupla_face_800')

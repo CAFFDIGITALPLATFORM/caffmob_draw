@@ -1,18 +1,18 @@
-"""Cantos da galeria (032, Pacote E): geometria em L, oblíqua e de canto reto/cego.
+"""Cantos da galeria (032, Pacote E): geometria em L, oblíqua e de canto reto.
 
 Python puro, em milímetros, no referencial do armário (`build.pecas`): X centrado na largura, Y de
 -profundeidade (frente) a 0 (trás) e Z de 0 (piso do corpo) a altura. A segunda perna do L/obliquo
 estende-se para trás (Y positivo) — é o que o `build._caixa` retangular não faz.
 
-Hipóteses de trabalho (a spec não define "CR"/"Ct" nem o lado — ver auditoria §6; confirmar com Leonardo):
+Definições confirmadas por Leonardo (2026-12-04):
 
-- "CR" = canto reto/cego (blind corner): caixa retangular, um vão cego de `right_width_mm` (350 mm nos
+- "CR" = canto reto: caixa retangular, um vão cego de `right_width_mm` (350 mm nos
   presets) fechado por um painel fixo ("porta cega") e as folhas só na zona aberta, com dobradiça de 95°
   (canto falso, `dobradica.py: ANGULO_CANTO_FALSO`). O vão cego não ganha divisória nem prateleira.
-- "L": duas pernas retangulares. A perna principal é a caixa normal; a segunda perna é um compartimento
-  separado (o fundo da perna principal fecha a passagem entre elas), com porta na face interna voltada para
-  a sala e a lateral oposta estendida para fechar o vão morto do canto. "L Esq" = 1 folha na frente + porta
-  lateral; "L 2P Esq" = 2 folhas na frente + porta lateral.
+- "Ct" = canto: o "Gaveteiro Ct" é o gaveteiro de canto.
+- "L Esq" = 1 folha na frente + porta lateral; "L 2P Esq" = 2 folhas na frente + porta lateral
+  (o "2P" acrescenta duas portas; a largura padrão do L 2P nos Sup é 800 mm).
+- "Oblíquo 1P" = 1 porta, largura padrão 400 mm.
 - "Oblíquo": quina frontal cortada a 45° com chanfro de 300 mm por face (porta diagonal de ~424 mm). A
   lateral do lado do chanfro é encurtada e as bases são prismas pentagonais; prateleiras e divisórias
   recuam o chanfro para não furar a diagonal.

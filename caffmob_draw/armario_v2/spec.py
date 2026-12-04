@@ -157,7 +157,7 @@ class Spec:
     led_intensidade: float = 80.0
 
     # Cantos da galeria (032, Pacote E): 'NONE' reto, 'L' duas pernas, 'OBLIQUE' quina cortada a 45°,
-    # 'CR' canto reto/cego (hipótese de trabalho para "CR" — ver `cantos.py`; confirmar com Leonardo).
+    # 'CR' canto reto (confirmado por Leonardo, 2026-12-04; o vão sem uso ao lado do canto é o vão cego).
     # `right_width_mm` é a segunda perna (L/obliquo) ou a largura do vão cego (CR); `testa_ajuste_mm` é a
     # testa lateral de 15–60 mm do oblíquo com ajuste.
     corner_kind: str = 'NONE'
@@ -183,7 +183,11 @@ class Spec:
     # pede 18 mm para a peça avulsa 18×100×2100 — a espessura é parametrizada, não hardcodada.
     rodape_espessura: float = 15.0
 
-    # Modulo misto (spec 3.1): portas de abrir abaixo do bloco de gavetas.
+    # Módulo misto lado a lado (Leonardo, 2026-12-04): portas na coluna da esquerda, gavetas na da
+    # direita, em altura inteira. O `porta_abaixo_das_gavetas` abaixo é o outro misto, o empilhado
+    # (gavetas em cima, porta embaixo), hoje só no basculante de 3 gavetas.
+    misto_lado_a_lado: bool = False
+    # Modulo misto empilhado (spec 3.1): portas de abrir abaixo do bloco de gavetas.
     porta_abaixo_das_gavetas: bool = False
     vista: str = 'MONTADA'         # MONTADA ou RAIO_X (spec 8.2)
     bloquear_chapa: bool = True

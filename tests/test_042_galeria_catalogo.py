@@ -66,10 +66,10 @@ def _quadro(spec):
 
 
 class CatalogoTest(unittest.TestCase):
-    def test_catalogo_tem_82_armarios_sem_avisos(self):
+    def test_catalogo_tem_85_armarios_sem_avisos(self):
         cabs, _openings, warnings = mc.parse_all(mc.CATALOG.read_text(encoding='utf-8'))
         self.assertEqual(warnings, [])
-        self.assertEqual(len(cabs), 82)
+        self.assertEqual(len(cabs), 85)
 
     def test_altura_por_modelo_nos_sup(self):
         cabs, _avisos = mc.load_all_cabinets()
@@ -96,6 +96,50 @@ class CatalogoTest(unittest.TestCase):
         self.assertEqual(por_id['gaveteiro_ct_2gav_950'].drawers, 2)
         self.assertEqual(por_id['ilha_vazado_led'].door_swing, 'NONE')
 
+    def test_obliquo_1p_400_nos_tres_sup(self):
+        """Oblíquo 1P, largura padrão 400 mm (Leonardo, 2026-12-04)."""
+        cabs, _avisos = mc.load_all_cabinets()
+        por_id = {m.id: m for m in cabs}
+        for modelo_id, altura in (('sup_baixo_obliquo_1p_400', 400),
+                                  ('sup_medio_obliquo_1p_400', 700),
+                                  ('sup_alto_obliquo_1p_400', 1050)):
+            self.assertEqual(por_id[modelo_id].width_mm, 400)
+            self.assertEqual(por_id[modelo_id].height_mm, altura)
+            self.assertEqual(por_id[modelo_id].corner_kind, 'OBLIQUE')
+            self.assertEqual(por_id[modelo_id].door_swing, 'LEFT')
+
+    def test_rotulos_sem_abreviacoes(self):
+        """Rótulos por extenso (Leonardo, 2026-12-04): sem CR/Ct/Sup/1P/2P; os IDs não mudam."""
+        import json
+        import re
+        dados = json.loads(mc.CATALOG.read_text(encoding='utf-8'))
+        abreviacao = re.compile(r'\b(CR|Ct|Sup|Esq|Dir|[123]P)\b')
+        for item in list(dados.get('models') or []) + list(dados.get('presets') or []):
+            self.assertNotRegex(str(item.get('label', '')), abreviacao, item.get('id'))
+        cabs, _avisos = mc.load_all_cabinets()
+        por_id = {m.id: m for m in cabs}
+        self.assertEqual(por_id['gaveteiro_ct_4g_950'].label, 'Gaveteiro de Canto 4 gavetas 950')
+        self.assertEqual(por_id['sup_baixo_cr_esq_800'].label,
+                         'Superior Baixo Canto Reto esquerdo 800')
+        self.assertEqual(por_id['sup_baixo_l_2p_esq_800'].label,
+                         'Superior Baixo em L 2 portas esquerdo 800')
+
+    def test_misto_lado_a_lado_no_json_e_basculante_empilhado(self):
+        """Mistos lado a lado (Leonardo, 2026-12-04); o basculante segue empilhado."""
+        import json
+        dados = json.loads(mc.CATALOG.read_text(encoding='utf-8'))
+        por_id = {item['id']: item for item in dados.get('presets') or []}
+        for modelo_id in ('aereo_misto_1p_4g_400', 'aereo_misto_2p_4g_600',
+                          'aereo_misto_1p_2gav_300', 'aereo_misto_2p_2gav_600',
+                          'aereo_misto_1p_1g_2gav_300', 'aereo_misto_2p_1g_2gav_600'):
+            self.assertTrue(por_id[modelo_id].get('misto_lado_a_lado'))
+            self.assertEqual(por_id[modelo_id].get('misto_fracao'), 0.55)
+            self.assertNotIn('porta_abaixo', por_id[modelo_id])
+        basculante = por_id['aereo_basculante_3gav_1b_800']
+        self.assertTrue(basculante.get('porta_abaixo'))
+        self.assertEqual(basculante.get('bloco_fracao'), 0.55)
+        self.assertNotIn('misto_lado_a_lado', basculante)
+
     def test_miniatura_correr_bifold_e_cr(self):
         caixa = (0.0, 0.0, 140.0, 140.0)
         correr = mc.thumb_shapes('WALL', 1200, 700, 1500, 'SLIDE', 1, caixa)
@@ -110,19 +154,21 @@ class CatalogoTest(unittest.TestCase):
 
 
 class IndiceNoveAbasTest(unittest.TestCase):
-    def test_indice_fecha_113_itens_78_implementados(self):
+    def test_indice_fecha_113_itens_81_implementados(self):
         self.assertEqual(catalogo_galeria.total_itens(), 113)
-        self.assertEqual(catalogo_galeria.total_implementados(), 78)
+        self.assertEqual(catalogo_galeria.total_implementados(), 81)
         resumo = dict((aba, (feitos, total)) for aba, _rot, feitos, total in
                       catalogo_galeria.resumo_por_aba())
         self.assertEqual(resumo['inferiores'], (14, 15))
         self.assertEqual(resumo['altos'], (14, 14))
         self.assertEqual(resumo['ilhas'], (7, 7))
-        self.assertEqual(resumo['sup_baixos'], (9, 11))
+        self.assertEqual(resumo['sup_baixos'], (10, 11))
+        self.assertEqual(resumo['sup_medios'], (10, 11))
+        self.assertEqual(resumo['sup_altos'], (10, 11))
         self.assertEqual(resumo['tampos'], (7, 17))
         self.assertEqual(resumo['componentes'], (2, 10))
         self.assertEqual(resumo['frentes'], (7, 17))
-        self.assertEqual(len(catalogo_galeria.pendentes()), 35)
+        self.assertEqual(len(catalogo_galeria.pendentes()), 32)
 
 
 class SpecCantoTest(unittest.TestCase):

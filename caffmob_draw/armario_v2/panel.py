@@ -306,6 +306,7 @@ def _estrutura(layout, context, raiz):
     grade.prop(armario, 'folga_inferior')
     grade.prop(armario, 'folga_frentes')
     grade.prop(armario, 'recuo_lateral_frente')
+    caixa.prop(armario, 'misto_lado_a_lado')
     caixa.prop(armario, 'porta_abaixo_das_gavetas')
 
     caixa = layout.box()

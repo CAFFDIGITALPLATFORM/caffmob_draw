@@ -32,7 +32,7 @@ PUXADOR_ITEMS = [('NENHUM', "Sem puxador", ""), ('CAVA', "Cava usinada no MDF", 
 # Orientação do puxador e cantos da galeria (032, Pacote E).
 PUXADOR_ORIENTACAO_ITEMS = [('HORIZONTAL', "Horizontal", ""), ('VERTICAL', "Vertical", "")]
 CORNER_KIND_ITEMS = [('NONE', "Reto", ""), ('L', "Em L", ""), ('OBLIQUE', "Oblíquo", ""),
-                     ('CR', "Canto reto/cego", "")]
+                     ('CR', "Canto reto", "")]
 CORNER_SIDE_ITEMS = [('ESQ', "Esquerda", ""), ('DIR', "Direita", "")]
 LAYOUT_FRENTES_ITEMS = [('IGUAIS', "Gavetas iguais", ""), ('GAVETAO_2', "2 gavetões", ""),
                         ('GAVETA_2_GAVETOES', "1 gaveta + 2 gavetões", ""),
@@ -351,7 +351,10 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                             default='3000')
     led_intensidade: bpy.props.FloatProperty(name="Intensidade (%)", default=80.0, min=0.0,  # type: ignore
                                              max=100.0)
-    # Modulo misto (spec 3.1): portas abaixo do bloco de gavetas.
+    # Modulo misto lado a lado (Leonardo, 2026-12-04): portas e gavetas em colunas.
+    misto_lado_a_lado: bpy.props.BoolProperty(name="Misto lado a lado (portas e gavetas em colunas)",
+                                             default=False)  # type: ignore
+    # Modulo misto empilhado (spec 3.1): portas abaixo do bloco de gavetas (basculante).
     porta_abaixo_das_gavetas: bpy.props.BoolProperty(name="Portas abaixo das gavetas", default=False)  # type: ignore
 
     # Presença das travessas (RF-05, D-22): desligadas como as chapas da caixa (RN-01).

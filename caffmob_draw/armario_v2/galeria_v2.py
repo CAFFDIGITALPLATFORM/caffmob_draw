@@ -63,9 +63,12 @@ def _layouts_do_catalogo():
 def _extras_do_catalogo():
     """{id: extras} dos campos opcionais do catálogo que o `Model` não carrega (032, Pacote E).
 
-    `porta_abaixo` (misto empilhado), `bloco_fracao` (fração da altura interna do bloco de gavetas do
-    misto), `folhas` (nº de folhas do bifold), `pistao`, `dupla_face`, `nicho`, `vazado`, `led_ativo`,
-    `ilha`, `puxador`, `puxador_orientacao`, `borda_aluminio`, `dobradica_angulo`.
+    `porta_abaixo` (misto empilhado: gavetas em cima, porta embaixo — hoje só o basculante),
+    `bloco_fracao` (fração da altura interna do bloco de gavetas empilhado), `misto_lado_a_lado`
+    (misto lado a lado: portas na coluna da esquerda, gavetas na da direita — Leonardo, 2026-12-04),
+    `misto_fracao` (fração da largura interna da coluna de gavetas do misto), `folhas` (nº de folhas
+    do bifold), `pistao`, `dupla_face`, `nicho`, `vazado`, `led_ativo`, `ilha`, `puxador`,
+    `puxador_orientacao`, `borda_aluminio`, `dobradica_angulo`.
     """
     import json
     try:
@@ -74,8 +77,9 @@ def _extras_do_catalogo():
     except (ImportError, OSError, ValueError, AttributeError):
         return {}
     itens = list(dados.get('models') or []) + list(dados.get('presets') or [])
-    chaves = ('porta_abaixo', 'bloco_fracao', 'folhas', 'pistao', 'dupla_face', 'nicho', 'vazado',
-              'led_ativo', 'ilha', 'puxador', 'puxador_orientacao', 'borda_aluminio', 'dobradica_angulo')
+    chaves = ('porta_abaixo', 'bloco_fracao', 'misto_lado_a_lado', 'misto_fracao', 'folhas', 'pistao',
+              'dupla_face', 'nicho', 'vazado', 'led_ativo', 'ilha', 'puxador', 'puxador_orientacao',
+              'borda_aluminio', 'dobradica_angulo')
     return {str(item.get('id')): {chave: item[chave] for chave in chaves if chave in item}
             for item in itens if isinstance(item, dict) and item.get('id')}
 
@@ -140,7 +144,8 @@ def preset(context, modelo, linha=LINHA_PADRAO):
     folhas = {'LEFT': 1, 'RIGHT': 1, 'DOUBLE': 2, 'FLIP': 1,
               'BIFOLD': int(extras.get('folhas') or 2)}.get(abertura, 0)
     porta_abaixo = bool(extras.get('porta_abaixo', False))
-    if gavetas and not porta_abaixo:
+    misto = bool(extras.get('misto_lado_a_lado', False))
+    if gavetas and not (porta_abaixo or misto):
         folhas = 0                       # gaveteiro tem frente de gaveta, não porta
     if deslizante:
         folhas = 0                       # deslizante tem folhas próprias, não porta de abrir
@@ -173,6 +178,8 @@ def preset(context, modelo, linha=LINHA_PADRAO):
         'led': bool(extras.get('led_ativo', False)),
         'porta_abaixo': porta_abaixo,
         'bloco_fracao': float(extras.get('bloco_fracao') or 0.0),
+        'misto_lado_a_lado': misto,
+        'misto_fracao': float(extras.get('misto_fracao') or 0.0),
         'puxador': str(extras.get('puxador') or 'NENHUM').upper(),
         'puxador_orientacao': str(extras.get('puxador_orientacao') or 'HORIZONTAL').upper(),
         'borda_aluminio': bool(extras.get('borda_aluminio', False)),
@@ -220,10 +227,12 @@ def _prateleiras(raiz, quantidade):
     ops.gravar_divisoes(armario, divisoes)
 
 
-def _bloco_gavetas(raiz, quantidade, layout=LAYOUT_PADRAO_GAVETAS, altura_bloco=None):
+def _bloco_gavetas(raiz, quantidade, layout=LAYOUT_PADRAO_GAVETAS, altura_bloco=None,
+                   vao=None):
     """Cria o bloco de gavetas ocupando a altura interna do armário (o gaveteiro do catálogo).
 
     Com `altura_bloco`, o bloco ocupa só essa altura (o misto empilhado: gavetas em cima, porta embaixo).
+    Com `vao`, o bloco nasce dentro desse vão (o misto lado a lado: gavetas na coluna da direita).
     """
     if quantidade <= 0:
         return
@@ -231,10 +240,30 @@ def _bloco_gavetas(raiz, quantidade, layout=LAYOUT_PADRAO_GAVETAS, altura_bloco=
     spec = ops.spec_do_armario(raiz)
     altura = float(altura_bloco) if altura_bloco else spec_mod.altura_interna(spec)
     try:
-        lista = gavetas_mod.bloco(altura, quantidade, vao=vaos_mod.RAIZ, layout=layout)
+        lista = gavetas_mod.bloco(altura, quantidade, vao=vao or vaos_mod.RAIZ, layout=layout)
     except ValueError:
         return
     ops.gravar_gavetas(armario, lista)
+
+
+def _coluna_gavetas_misto(raiz, dados):
+    """Vão da coluna de gavetas do misto lado a lado: parte o vão raiz com uma divisória fixa.
+
+    Portas na coluna da esquerda, gavetas na da direita, em altura inteira (Leonardo, 2026-12-04).
+    A dobradiça esquerda do modelo 1P fica na borda externa — hipótese a confirmar com ele.
+    `misto_fracao` é a fração da largura interna da coluna de gavetas (0,55 nos presets).
+    Devolve o caminho do vão das gavetas.
+    """
+    armario = raiz.btm_armario
+    spec = ops.spec_do_armario(raiz)
+    fracao = min(max(float(dados.get('misto_fracao') or 0.5), 0.1), 0.9)
+    largura = spec_mod.largura_interna(spec)
+    divisoes = ops.divisoes_do_armario(armario)
+    posicao = largura * (1.0 - fracao)      # largura da coluna das portas, a da esquerda
+    divisoes, _divisao = vaos_mod.inserir_vertical(divisoes, spec, vaos_mod.RAIZ, 'montante', posicao)
+    ops.gravar_divisoes(armario, divisoes)
+    regioes = vaos_mod.regioes(divisoes, spec)
+    return max(regioes.items(), key=lambda item: item[1][0])[0]    # coluna da direita: maior x
 
 
 def montar(raiz, dados):
@@ -275,6 +304,7 @@ def montar(raiz, dados):
         armario.led_posicao = 'PRAT_FRENTE'
     armario.fundo_ativo = not (dados.get('dupla_face', False) or dados.get('vazado', False))
     armario.porta_abaixo_das_gavetas = bool(dados.get('porta_abaixo', False))
+    armario.misto_lado_a_lado = bool(dados.get('misto_lado_a_lado', False))
     armario.puxador = dados.get('puxador', 'NENHUM')
     armario.puxador_orientacao = dados.get('puxador_orientacao', 'HORIZONTAL')
     armario.borda_aluminio = bool(dados.get('borda_aluminio', False))
@@ -282,9 +312,13 @@ def montar(raiz, dados):
         armario.dobradica_angulo = str(int(dados['dobradica_angulo']))
     armario.layout_frentes = dados['layout']
     _prateleiras(raiz, dados['prateleiras'])
-    fracao = float(dados.get('bloco_fracao') or 0.0)
-    if fracao > 0.0 and dados['gavetas'] > 0:
-        altura_bloco = spec_mod.altura_interna(ops.spec_do_armario(raiz)) * fracao
+    if dados.get('misto_lado_a_lado', False) and dados['gavetas'] > 0:
+        # Misto lado a lado: divisória fixa separa as colunas; o bloco ocupa a altura inteira da
+        # coluna de gavetas (direita). A fração é de largura, não de altura.
+        vao_gavetas = _coluna_gavetas_misto(raiz, dados)
+        _bloco_gavetas(raiz, dados['gavetas'], dados['layout'], vao=vao_gavetas)
+    elif float(dados.get('bloco_fracao') or 0.0) > 0.0 and dados['gavetas'] > 0:
+        altura_bloco = spec_mod.altura_interna(ops.spec_do_armario(raiz)) * float(dados['bloco_fracao'])
         _bloco_gavetas(raiz, dados['gavetas'], dados['layout'], altura_bloco=altura_bloco)
     else:
         _bloco_gavetas(raiz, dados['gavetas'], dados['layout'])

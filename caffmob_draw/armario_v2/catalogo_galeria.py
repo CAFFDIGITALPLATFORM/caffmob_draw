@@ -15,7 +15,7 @@ motivo e a pergunta para o Leonardo, sem inflar o status. A contagem fecha com a
 # (id, rótulo, [(item_id, tipo, estado, nota), ...])
 ABAS = (
     ('inferiores', "Inferiores", [
-        ('canto_cr_esq_950', 'armario', 'ok', "CR = canto reto/cego (hipótese; confirmar)"),
+        ('canto_cr_esq_950', 'armario', 'ok', "Canto reto (confirmado por Leonardo)"),
         ('canto_cr_2p_esq_1245', 'armario', 'ok', ""),
         ('canto_cr_dir_950', 'armario', 'ok', ""),
         ('canto_cr_2p_dir_1245', 'armario', 'ok', ""),
@@ -27,7 +27,7 @@ ABAS = (
         ('canto_obliquo_2p_900', 'armario', 'ok', ""),
         ('canto_obliquo_1p_ajust_900', 'armario', 'ok', "Testa de ajuste de 30 mm (faixa 15–60 mm)"),
         ('inferiores_concavo_900', 'armario', 'pendente', "Frente curva côncava (P3, geometria nova)"),
-        ('gaveteiro_ct_4g_950', 'armario', 'ok', '"Ct" lido como gaveteiro (hipótese; confirmar)'),
+        ('gaveteiro_ct_4g_950', 'armario', 'ok', 'Gaveteiro de canto ("Ct" = canto, confirmado por Leonardo)'),
         ('gaveteiro_ct_2g_1gav_950', 'armario', 'ok', ""),
         ('gaveteiro_ct_2gav_950', 'armario', 'ok', ""),
     ]),
@@ -36,7 +36,7 @@ ABAS = (
         ('aereo_1p_400', 'armario', 'ok', ""),
         ('aereo_1p_600', 'armario', 'ok', ""),
         ('aereo_2p', 'armario', 'ok', "2P 800 — já existia"),
-        ('aereo_misto_1p_4g_400', 'armario', 'ok', "Misto empilhado: gavetas em cima, porta embaixo"),
+        ('aereo_misto_1p_4g_400', 'armario', 'ok', "Misto lado a lado: portas na coluna da esquerda, gavetas na da direita"),
         ('aereo_misto_2p_4g_600', 'armario', 'ok', ""),
         ('aereo_misto_1p_2gav_300', 'armario', 'ok', ""),
         ('aereo_misto_2p_2gav_600', 'armario', 'ok', ""),
@@ -48,7 +48,7 @@ ABAS = (
         ('aereo_correr_2p_1200', 'armario', 'ok', ""),
     ]),
     ('ilhas', "Ilhas", [
-        ('ilha_cr_esq_950', 'armario', 'ok', "CR = canto reto/cego (hipótese; confirmar)"),
+        ('ilha_cr_esq_950', 'armario', 'ok', "Canto reto (confirmado por Leonardo)"),
         ('ilha_cr_dir_950', 'armario', 'ok', ""),
         ('ilha_vazado_led', 'armario', 'ok', "Nicho passante com LED (reutiliza o Pacote D)"),
         ('ilha_1p_400', 'armario', 'ok', "Ilha = balcão (hipótese; sem semântica própria)"),
@@ -56,7 +56,7 @@ ABAS = (
         ('ilha_2p_800', 'armario', 'ok', ""),
         ('ilha_4p_dupla_face_800', 'armario', 'ok', "Dupla-face 2+2, sem fundo"),
     ]),
-    ('sup_baixos', "Sup Baixos (~400 mm)", [
+    ('sup_baixos', "Superiores Baixos (~400 mm)", [
         ('sup_baixo_cr_esq_800', 'armario', 'ok', ""),
         ('sup_baixo_cr_2p_esq_1176', 'armario', 'ok', ""),
         ('sup_baixo_cr_dir_800', 'armario', 'ok', ""),
@@ -65,11 +65,11 @@ ABAS = (
         ('sup_baixo_l_2p_esq_800', 'armario', 'ok', ""),
         ('sup_baixo_l_dir_800', 'armario', 'ok', ""),
         ('sup_baixo_l_2p_dir_800', 'armario', 'ok', ""),
-        ('sup_baixo_obliquo_1p', 'armario', 'pendente', "Sem largura na spec — aguardar Leonardo"),
+        ('sup_baixo_obliquo_1p_400', 'armario', 'ok', "Oblíquo 1 porta, largura padrão 400 mm (Leonardo)"),
         ('sup_baixo_obliquo_2p_800', 'armario', 'ok', ""),
         ('sup_baixo_concavo_600', 'armario', 'pendente', "Frente curva côncava (P3)"),
     ]),
-    ('sup_medios', "Sup Médios (~700 mm)", [
+    ('sup_medios', "Superiores Médios (~700 mm)", [
         ('sup_medio_cr_esq_800', 'armario', 'ok', ""),
         ('sup_medio_cr_2p_esq_1176', 'armario', 'ok', ""),
         ('sup_medio_cr_dir_800', 'armario', 'ok', ""),
@@ -78,11 +78,11 @@ ABAS = (
         ('sup_medio_l_2p_esq_800', 'armario', 'ok', ""),
         ('sup_medio_l_dir_800', 'armario', 'ok', ""),
         ('sup_medio_l_2p_dir_800', 'armario', 'ok', ""),
-        ('sup_medio_obliquo_1p', 'armario', 'pendente', "Sem largura na spec — aguardar Leonardo"),
+        ('sup_medio_obliquo_1p_400', 'armario', 'ok', "Oblíquo 1 porta, largura padrão 400 mm (Leonardo)"),
         ('sup_medio_obliquo_2p_800', 'armario', 'ok', ""),
         ('sup_medio_concavo_600', 'armario', 'pendente', "Frente curva côncava (P3)"),
     ]),
-    ('sup_altos', "Sup Altos (~1050 mm)", [
+    ('sup_altos', "Superiores Altos (~1050 mm)", [
         ('sup_alto_cr_esq_800', 'armario', 'ok', ""),
         ('sup_alto_cr_2p_esq_1176', 'armario', 'ok', ""),
         ('sup_alto_cr_dir_800', 'armario', 'ok', ""),
@@ -91,7 +91,7 @@ ABAS = (
         ('sup_alto_l_2p_esq_800', 'armario', 'ok', ""),
         ('sup_alto_l_dir_800', 'armario', 'ok', ""),
         ('sup_alto_l_2p_dir_800', 'armario', 'ok', ""),
-        ('sup_alto_obliquo_1p', 'armario', 'pendente', "Sem largura na spec — aguardar Leonardo"),
+        ('sup_alto_obliquo_1p_400', 'armario', 'ok', "Oblíquo 1 porta, largura padrão 400 mm (Leonardo)"),
         ('sup_alto_obliquo_2p_800', 'armario', 'ok', ""),
         ('sup_alto_concavo_600', 'armario', 'pendente', "Frente curva côncava (P3)"),
     ]),
@@ -139,7 +139,7 @@ ABAS = (
         ('frente_gola_horizontal', 'frente', 'ok', "Puxador GOLA (horizontal por construção)"),
         ('frente_gola_vertical', 'frente', 'ok', "Puxador GOLA com orientação vertical"),
         ('frente_gola_vertical_2l', 'frente', 'pendente', '"2L" = 2 lados? (confirmar)'),
-        ('frente_borda_aluminio', 'frente', 'ok', "Perfil perimetral no BOM"),
+        ('frente_borda_aluminio', 'frente', 'ok', "Moldura de alumínio perimetral na frente (não é puxador; item de BOM)"),
         ('frente_cava_horizontal', 'frente', 'ok', "Puxador CAVA (horizontal por construção)"),
         ('frente_cava_vertical', 'frente', 'ok', "Puxador CAVA com orientação vertical"),
         ('frente_chanfrada', 'frente', 'pendente', "Borda chanfrada (P3)"),
