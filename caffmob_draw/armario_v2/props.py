@@ -29,6 +29,11 @@ BASE_ITEMS = [('NENHUMA', "Sem base", ""), ('RODAPE', "Rodape em MDF", ""),
 PUXADOR_ITEMS = [('NENHUM', "Sem puxador", ""), ('CAVA', "Cava usinada no MDF", ""),
                  ('PERFIL', "Perfil de alumínio", ""), ('GOLA', "Perfil gola na caixaria", ""),
                  ('TIP_ON', "Tip-On (toque)", ""), ('ALCA', "Alça / ponto", "")]
+# Orientação do puxador e cantos da galeria (032, Pacote E).
+PUXADOR_ORIENTACAO_ITEMS = [('HORIZONTAL', "Horizontal", ""), ('VERTICAL', "Vertical", "")]
+CORNER_KIND_ITEMS = [('NONE', "Reto", ""), ('L', "Em L", ""), ('OBLIQUE', "Oblíquo", ""),
+                     ('CR', "Canto reto/cego", "")]
+CORNER_SIDE_ITEMS = [('ESQ', "Esquerda", ""), ('DIR', "Direita", "")]
 LAYOUT_FRENTES_ITEMS = [('IGUAIS', "Gavetas iguais", ""), ('GAVETAO_2', "2 gavetões", ""),
                         ('GAVETA_2_GAVETOES', "1 gaveta + 2 gavetões", ""),
                         ('2_GAVETAS_1_GAVETAO', "2 gavetas + 1 gavetão", ""),
@@ -287,11 +292,33 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                                     min=0.0, max=60.0)
     puxador_furacao: bpy.props.FloatProperty(name="Furação da alça (mm)", default=160.0,  # type: ignore
                                               min=0.0, max=640.0)
+    # Orientação do puxador e borda de alumínio (032, Pacote E): a gola e a cava nascem horizontais.
+    puxador_orientacao: bpy.props.EnumProperty(name="Orientação do puxador", items=PUXADOR_ORIENTACAO_ITEMS,
+                                               default="HORIZONTAL")  # type: ignore
+    borda_aluminio: bpy.props.BoolProperty(name="Borda de alumínio na frente", default=False)  # type: ignore
+
+    # Cantos da galeria (032, Pacote E): tipo, lado, segunda perna/vão cego e testa de ajuste.
+    corner_kind: bpy.props.EnumProperty(name="Canto", items=CORNER_KIND_ITEMS, default="NONE")  # type: ignore
+    corner_side: bpy.props.EnumProperty(name="Lado do canto", items=CORNER_SIDE_ITEMS,
+                                        default="ESQ")  # type: ignore
+    right_width_mm: bpy.props.FloatProperty(name="Segunda perna / vão cego (mm)", default=0.0,  # type: ignore
+                                            min=0.0, max=6000.0)
+    testa_ajuste_mm: bpy.props.FloatProperty(name="Testa de ajuste (mm)", default=0.0,  # type: ignore
+                                             min=0.0, max=60.0)
+    # Frentes especiais da galeria (032, Pacote E).
+    bifold: bpy.props.BoolProperty(name="Porta bifold (articulada)", default=False)  # type: ignore
+    basculante: bpy.props.BoolProperty(name="Porta basculante", default=False)  # type: ignore
+    pistao: bpy.props.BoolProperty(name="Pistão da basculante", default=False)  # type: ignore
+    dupla_face: bpy.props.BoolProperty(name="Dupla-face (portas atrás)", default=False)  # type: ignore
+    nicho_vazado: bpy.props.BoolProperty(name="Nicho vazado (passante)", default=False)  # type: ignore
 
     # Base do modulo (spec 1.1).
     base_tipo: bpy.props.EnumProperty(name="Base", items=BASE_ITEMS, default="NENHUMA")  # type: ignore
     base_altura: bpy.props.FloatProperty(name="Altura da base (mm)", default=0.0, min=0.0, max=300.0)  # type: ignore
     rodape_recuo: bpy.props.FloatProperty(name="Recuo do rodapé (mm)", default=0.0, min=0.0, max=200.0)  # type: ignore
+    # Espessura do rodapé (032, Pacote E): 15 mm no módulo, 18 mm na peça avulsa do catálogo.
+    rodape_espessura: bpy.props.FloatProperty(name="Espessura do rodapé (mm)", default=15.0,  # type: ignore
+                                              min=6.0, max=25.0)
     pes_quantidade: bpy.props.IntProperty(name="Pés", default=4, min=4, max=6)  # type: ignore
     rodizio_trava: bpy.props.BoolProperty(name="Rodízio com trava", default=False)  # type: ignore
 
