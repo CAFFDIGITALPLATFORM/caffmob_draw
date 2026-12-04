@@ -171,7 +171,7 @@ def _grupo(alvo):
 
 
 # Deslocamento de cada peça ----------------------------------------------------------------------------------------
-def _limites(obj):
+def _limites(obj, raiz=None):
     """(x mínimo, x máximo, y mínimo) da peça em coordenadas de mundo, para achar a linha da dobradiça.
 
     Vale a pose de quando a peça estava **fechada**: com ela já aberta, o `matrix_world` está girado e o pivô sairia
@@ -180,6 +180,11 @@ def _limites(obj):
     if obj.type != 'MESH':
         return None
     matriz = _fechadas.get(obj.name, obj.matrix_world)
+    if raiz is not None:          # limites no referencial do movel (o armario pode estar girado)
+        try:
+            matriz = raiz.matrix_world.inverted() @ matriz
+        except (ValueError, ReferenceError):
+            pass
     pontos = [matriz @ vertice.co for vertice in obj.data.vertices]
     if not pontos:
         return None
@@ -192,6 +197,14 @@ def _lado_da_dobradica(obj, raiz):
     if escolha == portas_mod.ALTERNADA:
         return portas_mod.ESQUERDA if _indice_entre_irmaos(obj, 'PORTA') % 2 == 0 else portas_mod.DIREITA
     return escolha
+
+
+def _no_mundo(raiz, vetor):
+    """Vetor no referencial do armario levado ao mundo (o movel pode estar girado)."""
+    try:
+        return raiz.matrix_world.to_3x3() @ vetor
+    except (ReferenceError, AttributeError):
+        return vetor
 
 
 def _deslocamento_de(obj, raiz):
@@ -207,12 +220,16 @@ def _deslocamento_de(obj, raiz):
         referencia = obj
         if getattr(parte, 'ferragem', 'NENHUMA') == 'DOBRADICA':
             referencia = _porta_da_dobradica(obj) or obj
-        limites = _limites(referencia)
+        limites = _limites(referencia, raiz)
         if limites is None:
             return None
         x_min, x_max, y_min = limites
         esquerda = _lado_da_dobradica(referencia, raiz) == portas_mod.ESQUERDA
         pivo = Vector((x_min if esquerda else x_max, y_min, 0.0))
+        try:                                     # pivo do referencial do movel para o mundo
+            pivo = raiz.matrix_world @ pivo
+        except (ReferenceError, AttributeError):
+            pass
         # Sentido da dobradiça igual ao de `portas.portas_de_abrir`: esquerda abre para −95°, direita para +95°.
         sentido = -1.0 if esquerda else 1.0
         return ('girar', pivo, sentido * math.radians(float(parte.curso_mm)))
@@ -220,11 +237,11 @@ def _deslocamento_de(obj, raiz):
     if getattr(parte, 'ferragem', 'NENHUMA') == 'GAIOLA':
         curso *= CURSO_GAIOLA
     if parte.eixo == 'Y':
-        return ('mover', Vector((0.0, -curso, 0.0)))
+        return ('mover', _no_mundo(raiz, Vector((0.0, -curso, 0.0))))
     if parte.eixo == 'X':
         # Sentidos opostos entre folhas vizinhas, como em `portas.folhas_deslizantes` (índice par para a esquerda).
         sentido = -1.0 if _indice_entre_irmaos(obj, 'FOLHA') % 2 == 0 else 1.0
-        return ('mover', Vector((sentido * curso, 0.0, 0.0)))
+        return ('mover', _no_mundo(raiz, Vector((sentido * curso, 0.0, 0.0))))
     return None
 
 
