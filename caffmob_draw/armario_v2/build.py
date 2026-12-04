@@ -30,6 +30,7 @@ import os
 from pathlib import Path
 
 from . import corredica as corredica_mod
+from . import puxadores as puxadores_mod
 from . import dobradica as dobradica_mod
 from . import gavetas as gavetas_mod
 from . import portas as portas_mod
@@ -161,7 +162,10 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             dy, dz = t_travessa, medidas['altura']
         else:
             dy, dz = medidas['altura'], t_travessa
-        py0 = y_frente if na_frente else y_tras - (spec.espessura_fundo if spec.fundo_ativo else 0.0) - dy
+        if na_frente:
+            py0 = y_frente + puxadores_mod.recuo_travessa(spec)     # spec 5: a gola recua a travessa
+        else:
+            py0 = y_tras - (spec.espessura_fundo if spec.fundo_ativo else 0.0) - dy
         itens.append(_peca(papel, nome, _caixa(x_interno0, x1 - dir_, py0, py0 + dy,
                                                topo_travessa - dz, topo_travessa),
                            t_travessa, veio='HORIZONTAL', fitas=FITA_FRENTE if na_frente else SEM_FITA))
@@ -205,7 +209,8 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     # decide a largura — sobreposta cobre as laterais, embutida fica no vao com recuo perimetral.
     folga_sup = float(getattr(spec, 'folga_superior', gavetas_mod.FOLGA))
     folga_inf = float(getattr(spec, 'folga_inferior', gavetas_mod.FOLGA))
-    folga_entre = float(getattr(spec, 'folga_frentes', gavetas_mod.FOLGA))
+    folga_entre = puxadores_mod.folga_entre(spec)          # spec 5: a gola abre a folga para 30 mm
+    desconto_puxador = puxadores_mod.desconto(spec)      # spec 5: o perfil de aluminio encurta a frente
     recuo_lat = float(getattr(spec, 'recuo_lateral_frente', 0.0))
     sobreposta = str(getattr(spec, 'frente_montagem', '')).upper() == 'SOBREPOSTA'
     topo = altura - sup - folga_sup
@@ -224,9 +229,10 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             x_frente, largura_frente = x0 + recuo_lat, (x1 - x0) - 2.0 * recuo_lat
         else:
             x_frente, largura_frente = px0 + recuo_lat, reg_largura - 2.0 * recuo_lat
+        altura_frente = max(60.0, gaveta.altura - desconto_puxador)
         itens.append(_peca('FRENTE_GAVETA', f"Frente da gaveta {gaveta.indice + 1}",
                            _caixa(x_frente, x_frente + largura_frente, y_frente - t_frente + recuo_gaveta,
-                                  y_frente + recuo_gaveta, pz, min(pz + gaveta.altura, topo)),
+                                  y_frente + recuo_gaveta, pz, min(pz + altura_frente, topo)),
                            t_frente, veio='HORIZONTAL', fitas=FITA_FRENTE, movel=True,
                            curso=profundidade * 0.72, eixo='Y'))
         itens.extend(_caixa_da_gaveta(gaveta, spec, px0, pz, reg_largura, profundidade - recuo_gaveta))

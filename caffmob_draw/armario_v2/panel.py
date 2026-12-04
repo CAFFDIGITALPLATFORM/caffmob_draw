@@ -262,6 +262,14 @@ def _estrutura(layout, context, raiz):
     grade.prop(armario, 'recuo_lateral_frente')
 
     caixa = layout.box()
+    caixa.label(text=tr("Puxadores"), icon='HAND')
+    caixa.prop(armario, 'puxador')
+    caixa.prop(armario, 'puxador_modelo')
+    grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
+    grade.prop(armario, 'puxador_altura_perfil')
+    grade.prop(armario, 'puxador_furacao')
+
+    caixa = layout.box()
     caixa.label(text=tr("Espessuras do armário"), icon='MOD_SOLIDIFY')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
     for campo in spec_mod.THICKNESS_FIELDS:

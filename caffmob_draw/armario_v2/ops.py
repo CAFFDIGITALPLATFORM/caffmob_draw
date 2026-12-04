@@ -34,6 +34,7 @@ from . import build
 from . import chapas as chapas_mod
 from . import conferencia
 from . import gavetas as gavetas_mod
+from . import puxadores as puxadores_mod
 from . import internos as internos_mod
 from . import spec as spec_mod
 from . import vaos as vaos_mod
@@ -628,7 +629,8 @@ class BTM_OT_ArmarioV2CriarBlocoGavetas(_InserirOperator, bpy.types.Operator):
                     f"{altura_bloco:g}", f"{altura_vao:g}"))
             lista = gavetas_do_armario(armario)
             novas = gavetas_mod.bloco(altura_bloco, armario.bloco_quantidade,
-                                      modelo=armario.bloco_modelo, vao=vao, layout=armario.layout_frentes)
+                                      modelo=armario.bloco_modelo, vao=vao, layout=armario.layout_frentes,
+                                      folga=puxadores_mod.folga_entre(spec_do_armario(root)))
             base = len([item for item in lista if item.vao == vao])
             novas = [replace(item, indice=item.indice + base) for item in novas]
             return lista + novas

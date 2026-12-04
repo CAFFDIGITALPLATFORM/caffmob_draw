@@ -20,6 +20,10 @@ from .exibicao import EXIBICAO_ITEMS
 
 # Itens do enum de corrediça (spec §4.1); os dados de cada modelo ficam em corredica.MODELOS, lidos pelo build.
 # Layouts de frente e montagem (spec 3.1 e 3.2).
+# Sistemas de puxador (spec 5).
+PUXADOR_ITEMS = [('NENHUM', "Sem puxador", ""), ('CAVA', "Cava usinada no MDF", ""),
+                 ('PERFIL', "Perfil de alumínio", ""), ('GOLA', "Perfil gola na caixaria", ""),
+                 ('TIP_ON', "Tip-On (toque)", ""), ('ALCA', "Alça / ponto", "")]
 LAYOUT_FRENTES_ITEMS = [('IGUAIS', "Gavetas iguais", ""), ('GAVETAO_2', "2 gavetões", ""),
                         ('GAVETA_2_GAVETOES', "1 gaveta + 2 gavetões", ""),
                         ('2_GAVETAS_1_GAVETAO', "2 gavetas + 1 gavetão", ""),
@@ -239,6 +243,14 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     folga_frentes: bpy.props.FloatProperty(name="Folga entre frentes (mm)", default=3.0, min=0.0, max=40.0)  # type: ignore
     recuo_lateral_frente: bpy.props.FloatProperty(name="Recuo lateral da frente (mm)", default=1.5,  # type: ignore
                                                   min=0.0, max=20.0)
+
+    # Puxadores (spec 5): sistema, modelo livre, altura do perfil e furacao da alca.
+    puxador: bpy.props.EnumProperty(name="Puxador", items=PUXADOR_ITEMS, default="NENHUM")  # type: ignore
+    puxador_modelo: bpy.props.StringProperty(name="Modelo do puxador", default="")  # type: ignore
+    puxador_altura_perfil: bpy.props.FloatProperty(name="Altura do perfil (mm)", default=20.0,  # type: ignore
+                                                    min=0.0, max=60.0)
+    puxador_furacao: bpy.props.FloatProperty(name="Furação da alça (mm)", default=160.0,  # type: ignore
+                                              min=0.0, max=640.0)
 
     # Presença das travessas (RF-05, D-22): desligadas como as chapas da caixa (RN-01).
     contra_frente_ativa: bpy.props.BoolProperty(default=False)  # type: ignore

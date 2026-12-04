@@ -134,6 +134,28 @@ def _armario_v2_hinges(scene):
     return items
 
 
+def puxador_rows(scene):
+    """Linhas de BOM dos puxadores dos armarios v2 (spec 5): perfil em metros, dispositivos, haste e alca."""
+    from ..armario_v2 import puxadores as puxadores_mod
+    from ..armario_v2 import spec as spec_mod
+    rows = []
+    for obj in scene.objects:
+        armario = getattr(obj, "btm_armario", None)
+        if armario is None:
+            continue
+        dados = {}
+        for campo in spec_mod.Spec.__dataclass_fields__:
+            if hasattr(armario, campo):
+                dados[campo] = getattr(armario, campo)
+        larguras = [o.dimensions.x * 1000.0 for o in obj.children_recursive
+                    if getattr(o, "btm_armario_parte", None) is not None
+                    and o.btm_armario_parte.papel in ("FRENTE_GAVETA", "PORTA", "FOLHA")]
+        for item in puxadores_mod.itens(spec_mod.Spec(**dados), larguras):
+            rows.append({"code": item["code"], "name": item["name"], "quantity": item["quantity"],
+                         "module_uid": obj.name, "unit": item.get("unit", "un")})
+    return rows
+
+
 def collect(scene, ensure_uid=True):
     """Linhas de `hardware[]` de todos os módulos e armários visíveis da cena (`ensure_uid=False` na interface)."""
     from .part_sources import _visible, iter_modules
@@ -151,4 +173,5 @@ def collect(scene, ensure_uid=True):
             elif _is_drawer_front(obj):
                 items += drawer_items(1, module.uid, _blum(obj, module.obj))
     items += _armario_v2_hinges(scene)
-    return summarize(items) + slide_rows(_drawer_slides(scene)) + handrail_rows(_stair_handrails(scene))
+    return (summarize(items) + slide_rows(_drawer_slides(scene)) + handrail_rows(_stair_handrails(scene))
+            + puxador_rows(scene))

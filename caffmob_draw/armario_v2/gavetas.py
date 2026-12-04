@@ -49,15 +49,16 @@ class Gaveta:
     corredica_3d: bool = True
 
 
-def alturas(altura_bloco, quantidade):
+def alturas(altura_bloco, quantidade, folga=FOLGA):
     """Altura de cada gaveta: (bloco − (n + 1) × folga) / n, todas iguais (RN-07)."""
     quantidade = int(quantidade)
     if quantidade <= 0:
         raise ValueError("O bloco precisa de pelo menos uma gaveta")
-    livre = float(altura_bloco) - (quantidade + 1) * FOLGA
+    folga = float(folga)
+    livre = float(altura_bloco) - (quantidade + 1) * folga
     if livre <= 0.0:
         raise ValueError(f"Bloco de {float(altura_bloco):g} mm não comporta {quantidade} gavetas com folga de "
-                         f"{FOLGA:g} mm")
+                         f"{folga:g} mm")
     return [livre / quantidade] * quantidade
 
 
@@ -73,14 +74,15 @@ LAYOUTS = {
 }
 
 
-def alturas_layout(altura_bloco, quantidade, layout='IGUAIS'):
+def alturas_layout(altura_bloco, quantidade, layout='IGUAIS', folga=FOLGA):
     """Alturas por layout: os pesos do preset repartem a altura livre; preset que nao casa com a quantidade
     cai nas gavetas iguais (spec 3.1)."""
     quantidade = int(quantidade)
     pesos = LAYOUTS.get(str(layout or 'IGUAIS').upper())
     if pesos is None or len(pesos) != quantidade:
-        return alturas(altura_bloco, quantidade)
-    livre = float(altura_bloco) - (quantidade + 1) * FOLGA
+        return alturas(altura_bloco, quantidade, folga)
+    folga = float(folga)
+    livre = float(altura_bloco) - (quantidade + 1) * folga
     if livre <= 0.0:
         raise ValueError(f"Bloco de {float(altura_bloco):g} mm nao comporta {quantidade} gavetas")
     total = sum(pesos)
@@ -88,9 +90,9 @@ def alturas_layout(altura_bloco, quantidade, layout='IGUAIS'):
 
 
 def bloco(altura_bloco, quantidade, modelo=None, modelos=None, vao='', uid=None,
-          layout='IGUAIS'):
+          layout='IGUAIS', folga=FOLGA):
     """Gavetas do bloco: `modelo` único vale para todas; `modelos` dá um por gaveta (RN-07, RF-09)."""
-    alturas_ = alturas_layout(altura_bloco, quantidade, layout)
+    alturas_ = alturas_layout(altura_bloco, quantidade, layout, folga)
     if modelos is not None:
         modelos = list(modelos)
         if len(modelos) != len(alturas_):

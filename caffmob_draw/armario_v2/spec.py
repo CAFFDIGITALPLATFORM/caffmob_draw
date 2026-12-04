@@ -120,6 +120,12 @@ class Spec:
     folga_inferior: float = 2.0
     folga_frentes: float = 3.0
     recuo_lateral_frente: float = 1.5
+
+    # Puxadores (spec 5): sistema, modelo livre, altura do perfil e furacao da alca, em milimetros.
+    puxador: str = 'NENHUM'
+    puxador_modelo: str = ''
+    puxador_altura_perfil: float = 20.0
+    puxador_furacao: float = 160.0
     bloquear_chapa: bool = True
 
     # Presença das chapas da caixa (RN-01, D-18): Montar Caixa liga as quatro, o usuário alterna peça por peça.
