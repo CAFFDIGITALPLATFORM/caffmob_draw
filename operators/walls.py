@@ -8,6 +8,7 @@ from mathutils import Vector
 from mathutils.geometry import intersect_line_plane
 from bpy_extras import view3d_utils
 from gpu_extras.batch import batch_for_shader
+from ..data.i18n import N_, tr
 from .. import hb_types, hb_snap, hb_placement, hb_utils, units
 
 # Wall Miter Angle Calculation
@@ -32,8 +33,10 @@ def calculate_wall_miter_angles(wall_obj):
         prev_rot = left_wall.obj.rotation_euler.z
         turn = this_rot - prev_rot
         # Normalize turn angle to -pi to pi
-        while turn > math.pi: turn -= 2 * math.pi
-        while turn < -math.pi: turn += 2 * math.pi
+        while turn > math.pi:
+            turn -= 2 * math.pi
+        while turn < -math.pi:
+            turn += 2 * math.pi
 
         left_angle = turn / 2
         wall.set_input('Left Angle', left_angle)
@@ -46,8 +49,10 @@ def calculate_wall_miter_angles(wall_obj):
         next_rot = right_wall.obj.rotation_euler.z
         turn = next_rot - this_rot
         # Normalize turn angle to -pi to pi
-        while turn > math.pi: turn -= 2 * math.pi
-        while turn < -math.pi: turn += 2 * math.pi
+        while turn > math.pi:
+            turn -= 2 * math.pi
+        while turn < -math.pi:
+            turn += 2 * math.pi
 
         right_angle = -turn / 2
         wall.set_input('Right Angle', right_angle)
@@ -55,15 +60,61 @@ def calculate_wall_miter_angles(wall_obj):
         wall.set_input('Right Angle', 0)
 
 
+def mitras_da_cadeia(rotacoes, fechada):
+    """[(índice da parede, 'Left' ou 'Right', ângulo)] de cada canto da cadeia, em radianos.
+
+    Função pura (`sem bpy`) para o teste da costura. Numa cadeia **fechada** existe também o canto entre a última
+    parede e a primeira — o canto que fecha a sala. A versão anterior recalculava as mitras parede por parede,
+    olhando só o vizinho preso por `COPY_LOCATION`: no fechamento não há restrição, os dois lados ficavam em 0 e
+    sobrava um vão do tamanho da espessura (parede, buraco, parede no viewport — BUG-20261204-CANTO).
+    """
+    import math
+
+    total = len(rotacoes)
+    if total == 0:
+        return []
+    saida = []
+    cantos = total if fechada else total - 1
+    for indice in range(cantos):
+        a_rot = rotacoes[indice]
+        b_rot = rotacoes[(indice + 1) % total]
+        turn = (b_rot - a_rot + math.pi) % (2.0 * math.pi) - math.pi
+        saida.append((indice, 'Right', -turn / 2.0))
+        saida.append(((indice + 1) % total, 'Left', turn / 2.0))
+    if not fechada:
+        saida.append((0, 'Left', 0.0))
+        saida.append((total - 1, 'Right', 0.0))
+    return saida
+
+
 def update_all_wall_miters():
-    """Update miter angles for all walls in the scene."""
+    """Update miter angles for all walls in the scene, including the closing seam of a closed room.
+
+    Cada cadeia é tratada como um todo (`mitras_da_cadeia`): a fechada ganha o canto da costura, a aberta fica com
+    as pontas soltas em 0. Parede que não entra em cadeia nenhuma cai no cálculo vizinho a vizinho de antes.
+    """
+    vistos = set()
+    for chain in find_wall_chains():
+        if not chain:
+            continue
+        fechada = is_closed_loop(get_room_boundary_points(chain))
+        _update_chain_miters(chain, fechada)
+        vistos.update(obj.name for obj in chain)
     for obj in bpy.data.objects:
-        if 'IS_WALL_BP' in obj:
+        if 'IS_WALL_BP' in obj and obj.name not in vistos:
             calculate_wall_miter_angles(obj)
 
 
 def update_connected_wall_miters(wall_obj):
-    """Update miter angles for a wall and all walls connected to it."""
+    """Update miter angles for a wall and all walls connected to it.
+
+    BUG-20261204-CANTO: quando a parede faz parte de uma cadeia fechada (sala fechada), a cadeia inteira é refeita —
+    inclusive o canto da costura, que o cálculo vizinho a vizinho não enxerga.
+    """
+    chain = next((c for c in find_wall_chains() if wall_obj in c), None)
+    if chain:
+        _update_chain_miters(chain, is_closed_loop(get_room_boundary_points(chain)))
+        return
     wall = hb_types.GeoNodeWall(wall_obj)
 
     # Update this wall
@@ -276,8 +327,10 @@ def _miter_between(a_obj, b_obj):
     turn angle between their rotations."""
     import math
     turn = b_obj.rotation_euler.z - a_obj.rotation_euler.z
-    while turn >  math.pi: turn -= 2 * math.pi
-    while turn < -math.pi: turn += 2 * math.pi
+    while turn >  math.pi:
+        turn -= 2 * math.pi
+    while turn < -math.pi:
+        turn += 2 * math.pi
     hb_types.GeoNodeWall(a_obj).set_input('Right Angle', -turn / 2)
     hb_types.GeoNodeWall(b_obj).set_input('Left Angle',   turn / 2)
 
@@ -287,15 +340,10 @@ def _update_chain_miters(chain, is_closed):
     closure seam of a closed loop. Walks the chain directly rather than
     following COPY_LOCATION constraints, which is what lets the closure
     corner (normally invisible to get_connected_wall) get proper miters."""
-    n = len(chain)
-    if n == 0:
+    if not chain:
         return
-    if not is_closed:
-        hb_types.GeoNodeWall(chain[0]).set_input('Left Angle', 0.0)
-        hb_types.GeoNodeWall(chain[-1]).set_input('Right Angle', 0.0)
-    corners = n if is_closed else n - 1
-    for i in range(corners):
-        _miter_between(chain[i], chain[(i + 1) % n])
+    for indice, lado, angulo in mitras_da_cadeia([obj.rotation_euler.z for obj in chain], is_closed):
+        hb_types.GeoNodeWall(chain[indice]).set_input(lado, angulo)
 
 
 def offset_wall_perpendicular(wall_obj, offset, tolerance_deg=None):
@@ -326,7 +374,7 @@ def offset_wall_perpendicular(wall_obj, offset, tolerance_deg=None):
 
     chain, idx, is_closed = get_wall_chain_info(wall_obj)
     if chain is None:
-        return False, "Selected wall is not part of a detected chain"
+        return False, tr("Selected wall is not part of a detected chain")
 
     n = len(chain)
     this_rot = wall_obj.rotation_euler.z
@@ -373,8 +421,8 @@ def offset_wall_perpendicular(wall_obj, offset, tolerance_deg=None):
     # So pred new_vec = old + delta, succ new_vec = old - delta.
     planned = []
     for neighbor_obj, sign, label in (
-        (pred_obj, +1.0, "predecessor"),
-        (succ_obj, -1.0, "successor"),
+        (pred_obj, +1.0, N_("predecessor")),
+        (succ_obj, -1.0, N_("successor")),
     ):
         if neighbor_obj is None:
             continue
@@ -382,14 +430,12 @@ def offset_wall_perpendicular(wall_obj, offset, tolerance_deg=None):
         new_vec = old_vec + sign * delta
         new_len = new_vec.length
         if new_len <= 0.001:
-            return False, (f"Offset would collapse {label} wall "
-                           f"(new length would be {new_len:.3f} m)")
+            return False, (tr("Offset would collapse {} wall (new length would be {:.3f} m)").format(tr(label), new_len))
         # Reject drags large enough to reverse a neighbor's direction. The
         # geometry would still be "valid" but the wall flips, which is almost
         # never what the user wants.
         if old_vec.dot(new_vec) <= 0.0:
-            return False, (f"Offset would reverse {label} wall direction "
-                           f"(try a smaller offset)")
+            return False, (tr("Offset would reverse {} wall direction (try a smaller offset)").format(tr(label)))
         new_rot = math.atan2(new_vec.y, new_vec.x)
         planned.append((neighbor_obj, new_len, new_rot, label))
 
@@ -411,7 +457,7 @@ def offset_wall_perpendicular(wall_obj, offset, tolerance_deg=None):
     # closure seam for closed loops, which update_connected_wall_miters misses).
     _update_chain_miters(chain, is_closed)
 
-    return True, f"Offset wall by {offset:.3f} m"
+    return True, tr("Offset wall by {:.3f} m").format(offset)
 
 
 
@@ -691,6 +737,10 @@ def _draw_wall_snap_dimensions(region, wall_obj, snap_point_3d, face,
     gpu.state.line_width_set(1.0)
 
 
+CLOSE_SNAP_PX = 15          # BlenderToMob (D-39): raio do ímã do ponto inicial, em pixels de tela
+CLOSE_TYPED_TOLERANCE = 0.01  # comprimento digitado que termina a até 10 mm do início também pergunta
+
+
 def _draw_snap_point(x, y, color, radius, cross_size, diamond=False):
     """Draw a snap crosshair + circle at screen position (x, y)."""
     shader = gpu.shader.from_builtin('UNIFORM_COLOR')
@@ -875,7 +925,7 @@ def draw_wall_snap_indicator(op, context):
                 # wall body (thickness) extends in the target wall's
                 # +Y direction, which projects as +X along the face.
                 # Front face is the opposite.
-                draw_thickness = context.scene.blendertomob.wall_thickness
+                draw_thickness = context.scene.home_builder.wall_thickness
                 p1_gap_dir = 1.0 if op.snap_surface == 'back' else -1.0
                 _draw_wall_snap_dimensions(
                     region, op.snap_wall,
@@ -914,6 +964,13 @@ def draw_wall_snap_indicator(op, context):
             # Closing the room - bright green diamond at the start point
             color = (0.2, 1.0, 0.2, 0.95)
             _draw_snap_point(end_2d.x, end_2d.y, color, 14, 9, diamond=True)
+            # BlenderToMob (D-39): pergunta de fechamento junto do ponto inicial
+            label = (tr("Deseja fechar a parede?  Enter/clique: Sim · Esc: Não")
+                     if getattr(op, 'pending_close', False) else "Fechar")
+            blf.size(0, 14)
+            blf.color(0, *color)
+            blf.position(0, end_2d.x + 16, end_2d.y + 14, 0)
+            blf.draw(0, label)
         elif op.end_snap_wall:
             color = (0.0, 1.0, 0.4, 0.9)
             _draw_snap_point(end_2d.x, end_2d.y, color, 12, 8, diamond=True)
@@ -939,7 +996,7 @@ def draw_wall_snap_indicator(op, context):
     gpu.state.blend_set('NONE')
 
 class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.PlacementMixin):
-    bl_idname = "home_builder_walls.draw_walls"
+    bl_idname = "caffmob_walls.draw_walls"
     bl_label = "Draw Walls"
     bl_description = "Enter Draw Walls Mode. Click to place points, type for exact length, Escape to cancel"
     bl_options = {'UNDO'}
@@ -952,6 +1009,7 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
 
     # Track if we've placed the first point
     has_start_point: bool = False
+    pending_close: bool = False     # BlenderToMob (D-39): aguardando "Deseja fechar a parede?"
 
     # Tracking-distance typing state: set at typing-start when the cursor is
     # snapped to a single tracking axis, used to interpret the typed value as
@@ -1581,6 +1639,19 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
         if parsed is not None and self.current_wall:
             self.current_wall.set_input('Length', parsed)
             self.update_dimension(bpy.context)
+            # BlenderToMob (D-39): comprimento digitado que termina no ponto inicial pergunta antes de fechar.
+            if (self.confirmed_wall_count >= 2 and self.first_wall is not None
+                    and self.first_start_point is not None):
+                angle = self.current_wall.obj.rotation_euler.z
+                end = Vector((self.start_point[0] + math.cos(angle) * parsed,
+                              self.start_point[1] + math.sin(angle) * parsed, 0))
+                first = Vector((self.first_start_point.x, self.first_start_point.y, 0))
+                if (end - first).length <= CLOSE_TYPED_TOLERANCE:
+                    self.close_snap_active = True
+                    self.pending_close = True
+                    self.stop_typing()
+                    self.update_header(bpy.context)
+                    return
             commit_error = self._wall_commit_error()
             if commit_error:
                 self.report({'WARNING'}, commit_error)
@@ -1849,10 +1920,17 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
             if (self.first_start_point is not None
                     and self.confirmed_wall_count >= 2
                     and self.first_wall is not None):
-                close_threshold = 0.15
+                # BlenderToMob (D-39): ímã de 15 px de tela, como no Editor de Paredes; 0,15 m se a vista não projetar.
                 d = (Vector((eff_vec.x, eff_vec.y, 0))
                      - Vector((self.first_start_point.x, self.first_start_point.y, 0))).length
-                if d < close_threshold:
+                near = d < 0.15
+                if self.region is not None and self.mouse_pos is not None:
+                    start_2d = view3d_utils.location_3d_to_region_2d(
+                        self.region, self.region.data,
+                        Vector((self.first_start_point.x, self.first_start_point.y, 0)))
+                    if start_2d is not None:
+                        near = (start_2d - Vector(self.mouse_pos)).length <= CLOSE_SNAP_PX
+                if near:
                     cx = self.first_start_point.x - self.start_point[0]
                     cy = self.first_start_point.y - self.start_point[1]
                     close_len = math.sqrt(cx * cx + cy * cy)
@@ -1921,6 +1999,16 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
 
             self.update_dimension(bpy.context)
 
+    def _finish_close_room(self, context):
+        """Fecha a sala e encerra o modal (clique/Enter na pergunta ou tecla C)."""
+        self.close_room(context)
+        self.clear_wall_highlight()
+        self._remove_snap_indicator()
+        self._remove_dim_handler()
+        self._remove_track_timer(context)
+        hb_placement.clear_header_text(context)
+        return {'FINISHED'}
+
     def close_room(self, context):
         """Close the room by connecting the current wall back to the first wall."""
         closing_wall = self.current_wall
@@ -1940,7 +2028,7 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
         closing_wall.set_input('Length', closing_length)
 
         # Connect closing wall's end to first wall
-        closing_wall.obj_x.blendertomob.connected_object = first_wall.obj
+        closing_wall.obj_x.home_builder.connected_object = first_wall.obj
 
         context.view_layer.update()
 
@@ -1952,8 +2040,10 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
         closing_rot = closing_wall.obj.rotation_euler.z
         first_rot = first_wall.obj.rotation_euler.z
         turn = first_rot - closing_rot
-        while turn > math.pi: turn -= 2 * math.pi
-        while turn < -math.pi: turn += 2 * math.pi
+        while turn > math.pi:
+            turn -= 2 * math.pi
+        while turn < -math.pi:
+            turn += 2 * math.pi
         closing_wall.set_input('Right Angle', -turn / 2)
         first_wall.set_input('Left Angle', turn / 2)
 
@@ -1976,7 +2066,7 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
         tolerance = 0.01
         wall_length = self.current_wall.get_input('Length')
         if wall_length < tolerance:
-            return "Wall is too short to place"
+            return tr("Wall is too short to place")
 
         angle = self.current_wall.obj.rotation_euler.z
         direction = Vector((math.cos(angle), math.sin(angle)))
@@ -2005,7 +2095,7 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
             t2 = (p2 - start).dot(seg_dir)
             overlap = min(max(t1, t2), seg_length) - max(min(t1, t2), 0.0)
             if overlap > tolerance:
-                return "Wall overlaps an existing wall"
+                return tr("Wall overlaps an existing wall")
         return None
 
     def confirm_current_wall(self):
@@ -2070,37 +2160,38 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
                     axis_label = "+X" if d.x > 0 else "-X"
                 else:
                     axis_label = "+Y" if d.y > 0 else "-Y"
-                text = (f"Distance from tracked point ({axis_label}): "
-                        f"{self.typed_value}_ | Enter to place first point | "
-                        f"Esc to cancel typing")
+                text = (tr("Distance from tracked point ({}): {}_ | Enter to place first point | Esc to cancel typing").format(axis_label, self.typed_value))
             else:
-                text = f"Wall Length: {self.typed_value}_ | Enter to confirm | Esc to cancel typing"
+                text = tr("Wall Length: {}_ | Enter to confirm | Esc to cancel typing").format(self.typed_value)
         elif self.has_start_point:
             length = self.current_wall.get_input('Length')
             length_str = units.unit_to_string(context.scene.unit_settings, length)
             angle_deg = round(math.degrees(self.current_wall.obj.rotation_euler.z))
-            rotation_mode = "Free (15°)" if self.free_rotation else "Ortho (90°)"
-            close_hint = " | C: close room (or click start)" if self.confirmed_wall_count >= 2 and self.first_wall is not None else ""
-            snap_hint = f" [Snap: {self.end_snap_face} face]" if self.end_snap_wall else ""
+            rotation_mode = tr("Free (15°)") if self.free_rotation else tr("Ortho (90°)")
+            close_hint = tr(" | C: close room (or click start)") if self.confirmed_wall_count >= 2 and self.first_wall is not None else ""
+            snap_hint = tr(" [Snap: {} face]").format(self.end_snap_face) if self.end_snap_wall else ""
             if self.close_snap_active:
-                snap_hint = " [CLOSE]"
-            fine_hint = " [Fine: 1/16\"]" if self.fine_snap else ""
+                snap_hint = tr(" [CLOSE]")
+            if getattr(self, 'pending_close', False):
+                context.area.header_text_set(tr("Deseja fechar a parede?  Enter ou clique: Sim  |  Esc: Não"))
+                return
+            fine_hint = tr(" [Fine: 1/16\"]") if self.fine_snap else ""
             tp_count = len(self.track_points)
-            track_hint = f" [Track: {tp_count}]" if tp_count else ""
+            track_hint = tr(" [Track: {}]").format(tp_count) if tp_count else ""
             if self._active_track_lines:
-                track_hint += " [TRACKING]"
-            text = f"Length: {length_str} | Angle: {angle_deg}°{snap_hint}{fine_hint}{track_hint} | {rotation_mode} | Shift: fine | Alt: rotation | T: track | Click to place{close_hint}"
+                track_hint += tr(" [TRACKING]")
+            text = tr("Length: {} | Angle: {}°{}{}{} | {} | Shift: fine | Alt: rotation | T: track | Click to place{}").format(length_str, angle_deg, snap_hint, fine_hint, track_hint, rotation_mode, close_hint)
         else:
             tp_count = len(self.track_points)
-            track_hint = f" [Track: {tp_count}]" if tp_count else ""
+            track_hint = tr(" [Track: {}]").format(tp_count) if tp_count else ""
             if self._active_track_lines:
-                track_hint += " [TRACKING]"
+                track_hint += tr(" [TRACKING]")
             if self.snap_wall and self.snap_endpoint:
-                text = f"Click to connect to wall endpoint{track_hint} | T: track | Esc to cancel"
+                text = tr("Click to connect to wall endpoint{} | T: track | Esc to cancel").format(track_hint)
             elif self.snap_wall and self.snap_surface:
-                text = f"Click to start on wall ({self.snap_surface} face){track_hint} | T: track | Esc to cancel"
+                text = tr("Click to start on wall ({} face){} | T: track | Esc to cancel").format(self.snap_surface, track_hint)
             else:
-                text = f"Click to place first point{track_hint} | T: track point (hover 0.5s or press T) | Esc to cancel"
+                text = tr("Click to place first point{} | T: track point (hover 0.5s or press T) | Esc to cancel").format(track_hint)
 
         hb_placement.draw_header_text(context, text)
 
@@ -2157,6 +2248,7 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
 
         # Close-room snap state (active when cursor is near first wall's start point)
         self.close_snap_active = False
+        self.pending_close = False
 
         # Wall tracking state (object snap tracking)
         self.track_points = []
@@ -2177,6 +2269,18 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
 
         # Skip intermediate mouse moves
         if event.type == "INBETWEEN_MOUSEMOVE":
+            return {'RUNNING_MODAL'}
+
+        # BlenderToMob (D-39): "Deseja fechar a parede?" — Enter/clique fecha, Esc/botão direito continua desenhando.
+        if self.pending_close:
+            if event.type in {'MIDDLEMOUSE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE'}:
+                return {'PASS_THROUGH'}
+            if event.value == 'PRESS' and event.type in {'RET', 'NUMPAD_ENTER', 'LEFTMOUSE'}:
+                self.pending_close = False
+                return self._finish_close_room(context)
+            if event.value == 'PRESS' and event.type in {'ESC', 'RIGHTMOUSE'}:
+                self.pending_close = False
+                self.update_header(context)
             return {'RUNNING_MODAL'}
 
         # Let mixin handle typing events first
@@ -2274,13 +2378,9 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
             else:
                 # If close-snap is active, close the room instead of confirming
                 if self.close_snap_active and self.confirmed_wall_count >= 2 and self.first_wall is not None:
-                    self.close_room(context)
-                    self.clear_wall_highlight()
-                    self._remove_snap_indicator()
-                    self._remove_dim_handler()
-                    self._remove_track_timer(context)
-                    hb_placement.clear_header_text(context)
-                    return {'FINISHED'}
+                    self.pending_close = True            # BlenderToMob (D-39): pergunta antes de fechar
+                    self.update_header(context)
+                    return {'RUNNING_MODAL'}
                 # Confirm wall and start next
                 commit_error = self._wall_commit_error()
                 if commit_error:
@@ -2315,13 +2415,7 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
         # C key - close room (requires 2+ confirmed walls)
         if event.type == 'C' and event.value == 'PRESS' and self.has_start_point:
             if self.confirmed_wall_count >= 2 and self.first_wall is not None:
-                self.close_room(context)
-                self.clear_wall_highlight()
-                self._remove_snap_indicator()
-                self._remove_dim_handler()
-                self._remove_track_timer(context)
-                hb_placement.clear_header_text(context)
-                return {'FINISHED'}
+                return self._finish_close_room(context)
             return {'RUNNING_MODAL'}
 
         # T key - acquire/remove track point at cursor
@@ -2344,7 +2438,7 @@ class home_builder_walls_OT_draw_walls(bpy.types.Operator, hb_placement.Placemen
 
 
 class home_builder_walls_OT_wall_prompts(bpy.types.Operator):
-    bl_idname = "home_builder_walls.wall_prompts"
+    bl_idname = "caffmob_walls.wall_prompts"
     bl_label = "Wall Prompts"
     bl_description = "This shows the prompts for the selected wall"
 
@@ -2729,7 +2823,7 @@ class home_builder_walls_OT_change_room_size(bpy.types.Operator):
     so the typed wall lands on the target length — same guards and miter
     recompute as a body drag."""
 
-    bl_idname = "home_builder_walls.change_room_size"
+    bl_idname = "caffmob_walls.change_room_size"
     bl_label = "Change Room Size"
     bl_description = (
         "Click and drag walls to resize the room. Left-click a wall, drag "
@@ -2955,10 +3049,10 @@ class home_builder_walls_OT_change_room_size(bpy.types.Operator):
         fixed, dragged = (start_2d, end_2d) if which == 'end' else (end_2d, start_2d)
         axis = dragged - fixed
         if axis.length < 1e-6:
-            return False, "Wall has zero length"
+            return False, tr("Wall has zero length")
         hit = self._mouse_to_world_z0(context, event)
         if hit is None:
-            return False, "Cannot project cursor onto Z=0 plane"
+            return False, tr("Cannot project cursor onto Z=0 plane")
         cur_len = hb_types.GeoNodeWall(wall_obj).get_input('Length')
         self._drag_snapshot = self._snapshot_walls()
         self._drag_wall = wall_obj
@@ -3116,14 +3210,14 @@ class home_builder_walls_OT_change_room_size(bpy.types.Operator):
         succ_obj = chain[(idx + 1) % len(chain)]
         outward, _closed = self._compute_outward_normal(succ_obj)
         if outward is None:
-            return False, "Next wall is not part of a detected chain"
+            return False, tr("Next wall is not part of a detected chain")
         rot = wall_obj.rotation_euler.z
         cur_len = gw.get_input('Length')
         v = Vector((math.cos(rot) * cur_len, math.sin(rot) * cur_len, 0))
         vn = v.dot(outward)
         disc = vn * vn - v.length_squared + new_len * new_len
         if disc < 0.0:
-            return False, "Length not reachable by moving the next wall"
+            return False, tr("Length not reachable by moving the next wall")
         root = math.sqrt(disc)
         d1 = -vn + root
         d2 = -vn - root
@@ -3139,7 +3233,7 @@ class home_builder_walls_OT_change_room_size(bpy.types.Operator):
     def _start_drag(self, context, event, wall_obj):
         outward, _is_closed = self._compute_outward_normal(wall_obj)
         if outward is None:
-            return False, "Wall is not part of a detected chain"
+            return False, tr("Wall is not part of a detected chain")
 
         # Feasibility check via a tiny offset, immediately rolled back
         snap = self._snapshot_walls()
@@ -3150,7 +3244,7 @@ class home_builder_walls_OT_change_room_size(bpy.types.Operator):
 
         hit = self._mouse_to_world_z0(context, event)
         if hit is None:
-            return False, "Cannot project cursor onto Z=0 plane"
+            return False, tr("Cannot project cursor onto Z=0 plane")
 
         # Identify the loop-adjacent neighbors that will have their lengths
         # adjusted, and cache their outward normals for the dim text.
@@ -3289,7 +3383,7 @@ class home_builder_walls_OT_change_room_size(bpy.types.Operator):
         if self._pill_edit_wall is not None:
             if val < ENDPOINT_MIN_LENGTH:
                 self._current_offset = self._baseline_offset()
-                self._last_error = "Length must be positive"
+                self._last_error = tr("Length must be positive")
                 return
             ok, msg = self._apply_pill_length(self._drag_wall, val)
             if not ok:
@@ -3303,7 +3397,7 @@ class home_builder_walls_OT_change_room_size(bpy.types.Operator):
         if self._drag_mode == 'ENDPOINT':
             if val < ENDPOINT_MIN_LENGTH:
                 self._current_offset = self._baseline_offset()
-                self._last_error = "Length must be positive"
+                self._last_error = tr("Length must be positive")
                 return
             self._apply_endpoint_length(val)
             self._last_error = None
@@ -3324,25 +3418,22 @@ class home_builder_walls_OT_change_room_size(bpy.types.Operator):
         if area is None:
             return
         if self._typing:
-            label = ("length" if (self._drag_mode == 'ENDPOINT'
-                                  or self._pill_edit_wall is not None) else "offset")
-            text = (f"Change Room Size — Typing {label}: {self._typed_value}_   |   "
-                    "Enter: commit   |   Backspace: erase   |   Esc: stop typing")
+            label = (tr("length") if (self._drag_mode == 'ENDPOINT'
+                                      or self._pill_edit_wall is not None) else tr("offset"))
+            text = (tr("Change Room Size — Typing {}: {}_   |   Enter: commit   |   Backspace: erase   |   Esc: stop typing").format(label, self._typed_value))
         elif self._drag_active and self._drag_mode == 'ENDPOINT':
-            msg = f"Length: {self._current_offset:.3f} m"
+            msg = tr("Length: {:.3f} m").format(self._current_offset)
             if self._last_error:
                 msg += f"   [{self._last_error}]"
-            text = (f"Change Room Size — {msg}   |   "
-                    "Release: commit drag   |   Type digits for exact length   |   Esc: cancel drag")
+            text = (tr("Change Room Size — {}   |   Release: commit drag   |   Type digits for exact length   |   Esc: cancel drag").format(msg))
         elif self._drag_active:
-            msg = f"Offset: {self._current_offset:+.3f} m"
+            msg = tr("Offset: {:+.3f} m").format(self._current_offset)
             if self._last_error:
                 msg += f"   [{self._last_error}]"
-            text = (f"Change Room Size — {msg}   |   "
-                    "Release: commit drag   |   Type digits for exact value   |   Esc: cancel drag")
+            text = (tr("Change Room Size — {}   |   Release: commit drag   |   Type digits for exact value   |   Esc: cancel drag").format(msg))
         else:
-            text = ("Change Room Size — click+drag a wall body or a free wall end   |   "
-                    "Click a length pill to type   |   Enter: confirm   |   Esc: cancel all")
+            text = (tr("Change Room Size — click+drag a wall body or a free wall end   |   "
+                    "Click a length pill to type   |   Enter: confirm   |   Esc: cancel all"))
         area.header_text_set(text)
 
     def _cleanup(self, context):
@@ -3520,7 +3611,7 @@ class home_builder_walls_OT_change_room_size(bpy.types.Operator):
 
 
 class home_builder_walls_OT_add_floor(bpy.types.Operator):
-    bl_idname = "home_builder_walls.add_floor"
+    bl_idname = "caffmob_walls.add_floor"
     bl_label = "Add Floor"
     bl_description = "This will add a floor to the room based on the wall layout"
     bl_options = {'UNDO'}
@@ -3607,6 +3698,8 @@ class home_builder_walls_OT_add_floor(bpy.types.Operator):
                 name = "Floor" if floors_created == 0 else f"Floor.{floors_created:03d}"
                 floor_obj = self.create_floor_mesh(name, points)
                 floor_obj['IS_FLOOR_BP'] = True
+                from ..data import layers as data_layers
+                data_layers.place(floor_obj, data_layers.ensure_arquitetura(context.scene, 'FLOOR'), context.scene)
                 floors_created += 1
         else:
             # No closed loops — create bounding box floors from open chains
@@ -3642,10 +3735,12 @@ class home_builder_walls_OT_add_floor(bpy.types.Operator):
                 name = "Floor" if floors_created == 0 else f"Floor.{floors_created:03d}"
                 floor_obj = self.create_floor_mesh(name, points)
                 floor_obj['IS_FLOOR_BP'] = True
+                from ..data import layers as data_layers
+                data_layers.place(floor_obj, data_layers.ensure_arquitetura(context.scene, 'FLOOR'), context.scene)
                 floors_created += 1
 
         if floors_created > 0:
-            self.report({'INFO'}, f"Created {floors_created} floor(s)")
+            self.report({'INFO'}, tr("Created {} floor(s)").format(floors_created))
             return {'FINISHED'}
         else:
             self.report({'WARNING'}, "Could not create floor - insufficient wall data")
@@ -3654,7 +3749,7 @@ class home_builder_walls_OT_add_floor(bpy.types.Operator):
 
 
 class home_builder_walls_OT_add_ceiling(bpy.types.Operator):
-    bl_idname = "home_builder_walls.add_ceiling"
+    bl_idname = "caffmob_walls.add_ceiling"
     bl_label = "Add Ceiling"
     bl_description = "This will add a ceiling to the room based on the wall layout"
     bl_options = {'UNDO'}
@@ -3733,6 +3828,8 @@ class home_builder_walls_OT_add_ceiling(bpy.types.Operator):
                 name = "Ceiling" if ceilings_created == 0 else f"Ceiling.{ceilings_created:03d}"
                 ceiling_obj = self.create_ceiling_mesh(name, points, chain_height)
                 ceiling_obj['IS_CEILING_BP'] = True
+                from ..data import layers as data_layers
+                data_layers.place(ceiling_obj, data_layers.ensure_arquitetura(context.scene, 'CEILING'), context.scene)
                 ceilings_created += 1
         else:
             for chain in open_chains:
@@ -3771,10 +3868,12 @@ class home_builder_walls_OT_add_ceiling(bpy.types.Operator):
                 name = "Ceiling" if ceilings_created == 0 else f"Ceiling.{ceilings_created:03d}"
                 ceiling_obj = self.create_ceiling_mesh(name, points, chain_height)
                 ceiling_obj['IS_CEILING_BP'] = True
+                from ..data import layers as data_layers
+                data_layers.place(ceiling_obj, data_layers.ensure_arquitetura(context.scene, 'CEILING'), context.scene)
                 ceilings_created += 1
 
         if ceilings_created > 0:
-            self.report({'INFO'}, f"Created {ceilings_created} ceiling(s)")
+            self.report({'INFO'}, tr("Created {} ceiling(s)").format(ceilings_created))
             return {'FINISHED'}
         else:
             self.report({'WARNING'}, "Could not create ceiling - insufficient wall data")
@@ -3782,7 +3881,7 @@ class home_builder_walls_OT_add_ceiling(bpy.types.Operator):
 
 
 class home_builder_walls_OT_add_room_lights(bpy.types.Operator):
-    bl_idname = "home_builder_walls.add_room_lights"
+    bl_idname = "caffmob_walls.add_room_lights"
     bl_label = "Add Room Lights"
     bl_description = "Add ceiling lights to the room based on room size"
     bl_options = {'UNDO'}
@@ -4067,7 +4166,7 @@ class home_builder_walls_OT_add_room_lights(bpy.types.Operator):
             total_lights += len(lights)
 
         if total_lights > 0:
-            self.report({'INFO'}, f"Created {total_lights} light(s)")
+            self.report({'INFO'}, tr("Created {} light(s)").format(total_lights))
             return {'FINISHED'}
         else:
             self.report({'WARNING'}, "No closed wall loops found for light placement")
@@ -4076,7 +4175,7 @@ class home_builder_walls_OT_add_room_lights(bpy.types.Operator):
 
 
 class home_builder_walls_OT_delete_room_lights(bpy.types.Operator):
-    bl_idname = "home_builder_walls.delete_room_lights"
+    bl_idname = "caffmob_walls.delete_room_lights"
     bl_label = "Delete All Room Lights"
     bl_description = "Remove all room lights from the scene"
     bl_options = {'UNDO'}
@@ -4105,12 +4204,12 @@ class home_builder_walls_OT_delete_room_lights(bpy.types.Operator):
                         scene.collection.children.unlink(col)
                     bpy.data.collections.remove(col)
 
-        self.report({'INFO'}, f"Deleted {count} room light(s)")
+        self.report({'INFO'}, tr("Deleted {} room light(s)").format(count))
         return {'FINISHED'}
 
 
 class home_builder_walls_OT_update_room_lights(bpy.types.Operator):
-    bl_idname = "home_builder_walls.update_room_lights"
+    bl_idname = "caffmob_walls.update_room_lights"
     bl_label = "Update Room Lights"
     bl_description = "Update properties of all room lights"
     bl_options = {'UNDO'}
@@ -4204,12 +4303,12 @@ class home_builder_walls_OT_update_room_lights(bpy.types.Operator):
             obj.data.color = color
             obj.data.shadow_soft_size = self.light_radius
 
-        self.report({'INFO'}, f"Updated {len(light_objects)} room light(s)")
+        self.report({'INFO'}, tr("Updated {} room light(s)").format(len(light_objects)))
         return {'FINISHED'}
 
 
 class home_builder_walls_OT_update_wall_height(bpy.types.Operator):
-    bl_idname = "home_builder_walls.update_wall_height"
+    bl_idname = "caffmob_walls.update_wall_height"
     bl_label = "Update Wall Height"
     bl_description = "Update wall heights for walls matching the current wall type"
 
@@ -4244,12 +4343,12 @@ class home_builder_walls_OT_update_wall_height(bpy.types.Operator):
 
         if count and context.area is not None:
             context.area.tag_redraw()
-        self.report({'INFO'}, f"Updated height on {count} {wall_type} wall(s)")
+        self.report({'INFO'}, tr("Updated height on {} {} wall(s)").format(count, wall_type))
         return {'FINISHED'}
 
 
 class home_builder_walls_OT_update_wall_thickness(bpy.types.Operator):
-    bl_idname = "home_builder_walls.update_wall_thickness"
+    bl_idname = "caffmob_walls.update_wall_thickness"
     bl_label = "Update Wall Thickness"
     bl_description = "Update wall thickness for walls matching the current wall type"
 
@@ -4282,14 +4381,14 @@ class home_builder_walls_OT_update_wall_thickness(bpy.types.Operator):
 
         if count and context.area is not None:
             context.area.tag_redraw()
-        self.report({'INFO'}, f"Updated thickness on {count} {wall_type} wall(s)")
+        self.report({'INFO'}, tr("Updated thickness on {} {} wall(s)").format(count, wall_type))
         return {'FINISHED'}
 
 
 
 class home_builder_walls_OT_update_wall_miters(bpy.types.Operator):
     """Update miter angles for all walls based on their connections"""
-    bl_idname = "home_builder_walls.update_wall_miters"
+    bl_idname = "caffmob_walls.update_wall_miters"
     bl_label = "Update Wall Miters"
     bl_options = {'UNDO'}
 
@@ -4302,7 +4401,7 @@ class home_builder_walls_OT_update_wall_miters(bpy.types.Operator):
 
 
 class home_builder_walls_OT_setup_world_lighting(bpy.types.Operator):
-    bl_idname = "home_builder_walls.setup_world_lighting"
+    bl_idname = "caffmob_walls.setup_world_lighting"
     bl_label = "Setup World Lighting"
     bl_description = "Setup world environment lighting using HDRI or Sky texture"
     bl_options = {'REGISTER', 'UNDO'}
@@ -4431,7 +4530,7 @@ class home_builder_walls_OT_setup_world_lighting(bpy.types.Operator):
             img = bpy.data.images.load(hdri_path, check_existing=True)
             env_tex.image = img
         else:
-            self.report({'WARNING'}, f"HDRI file not found: {hdri_path}")
+            self.report({'WARNING'}, tr("HDRI file not found: {}").format(hdri_path))
             return False
 
         # Connect nodes
@@ -4506,12 +4605,12 @@ class home_builder_walls_OT_setup_world_lighting(bpy.types.Operator):
     def execute(self, context):
         if self.lighting_type == 'HDRI':
             if self.setup_hdri(context):
-                self.report({'INFO'}, f"Setup HDRI environment: {self.hdri_choice}")
+                self.report({'INFO'}, tr("Setup HDRI environment: {}").format(self.hdri_choice))
             else:
                 return {'CANCELLED'}
         else:
             if self.setup_sky(context):
-                self.report({'INFO'}, f"Setup {self.sky_type} sky texture")
+                self.report({'INFO'}, tr("Setup {} sky texture").format(self.sky_type))
             else:
                 return {'CANCELLED'}
 
@@ -4519,7 +4618,7 @@ class home_builder_walls_OT_setup_world_lighting(bpy.types.Operator):
 
 
 class home_builder_walls_OT_apply_wall_material(bpy.types.Operator):
-    bl_idname = "home_builder_walls.apply_wall_material"
+    bl_idname = "caffmob_walls.apply_wall_material"
     bl_label = "Apply Wall Material"
     bl_description = "Apply the wall material to all walls in the scene"
     bl_options = {'UNDO'}
@@ -4544,7 +4643,7 @@ class home_builder_walls_OT_apply_wall_material(bpy.types.Operator):
                     wall.set_input(input_name, mat)
                 wall_count += 1
 
-        self.report({'INFO'}, f"Applied material to {wall_count} wall(s)")
+        self.report({'INFO'}, tr("Applied material to {} wall(s)").format(wall_count))
         return {'FINISHED'}
 
 
@@ -4552,7 +4651,7 @@ class home_builder_walls_OT_apply_wall_material(bpy.types.Operator):
 
 class home_builder_walls_OT_add_soffit(bpy.types.Operator):
     """Add a soffit to the selected walls"""
-    bl_idname = "home_builder_walls.add_soffit"
+    bl_idname = "caffmob_walls.add_soffit"
     bl_label = "Add Soffit"
     bl_description = "Add a soffit to the selected wall(s)"
     bl_options = {'UNDO'}
@@ -4650,16 +4749,16 @@ class home_builder_walls_OT_add_soffit(bpy.types.Operator):
                 continue
             self.create_soffit(context, wall_obj)
             added += 1
-        msg = f"Added {added} soffit{'s' if added != 1 else ''}"
+        msg = tr("Added {} soffit(s)").format(added)
         if skipped:
-            msg += f" ({skipped} wall{'s' if skipped != 1 else ''} already had one)"
+            msg += tr(" ({} wall(s) already had one)").format(skipped)
         self.report({'INFO'}, msg)
         return {'FINISHED'}
 
 
 class home_builder_walls_OT_soffit_prompts(bpy.types.Operator):
     """Edit the selected soffit's dimensions"""
-    bl_idname = "home_builder_walls.soffit_prompts"
+    bl_idname = "caffmob_walls.soffit_prompts"
     bl_label = "Soffit Prompts"
     bl_description = "Edit the soffit's height and depth"
     bl_options = {'UNDO'}
@@ -4704,7 +4803,7 @@ class home_builder_walls_OT_soffit_prompts(bpy.types.Operator):
 
 class home_builder_walls_OT_delete_soffit(bpy.types.Operator):
     """Delete the selected soffit"""
-    bl_idname = "home_builder_walls.delete_soffit"
+    bl_idname = "caffmob_walls.delete_soffit"
     bl_label = "Delete Soffit"
     bl_description = "Delete the selected soffit"
     bl_options = {'UNDO'}
@@ -4725,7 +4824,7 @@ class home_builder_walls_OT_delete_soffit(bpy.types.Operator):
 
 class home_builder_walls_OT_delete_wall(bpy.types.Operator):
     """Delete selected walls and properly disconnect from adjacent walls"""
-    bl_idname = "home_builder_walls.delete_wall"
+    bl_idname = "caffmob_walls.delete_wall"
     bl_label = "Delete Wall"
     bl_description = "Delete the selected wall(s), removing all children and disconnecting from adjacent walls"
     bl_options = {'UNDO'}
@@ -4793,7 +4892,7 @@ class home_builder_walls_OT_delete_wall(bpy.types.Operator):
         if left_wall:
             # Clear the connected_object reference on the left wall's obj_x
             if left_wall.obj_x:
-                left_wall.obj_x.blendertomob.connected_object = None
+                left_wall.obj_x.home_builder.connected_object = None
 
         # Collect all objects to delete (wall bp + all children recursively)
         objects_to_delete = set()
@@ -4846,7 +4945,7 @@ class home_builder_walls_OT_delete_wall(bpy.types.Operator):
         if deleted_count == 1:
             self.report({'INFO'}, "Wall deleted")
         else:
-            self.report({'INFO'}, f"{deleted_count} walls deleted")
+            self.report({'INFO'}, tr("{} walls deleted").format(deleted_count))
         return {'FINISHED'}
 
 
@@ -4861,7 +4960,7 @@ ISOLATE_HIDDEN_TAG = 'HB_ISOLATED_HIDDEN'
 
 class home_builder_walls_OT_hide_wall(bpy.types.Operator):
     """Hide the selected wall and all its children"""
-    bl_idname = "home_builder_walls.hide_wall"
+    bl_idname = "caffmob_walls.hide_wall"
     bl_label = "Hide Wall"
     bl_description = "Hide the selected wall and all of its children"
     bl_options = {'UNDO'}
@@ -4895,13 +4994,13 @@ class home_builder_walls_OT_hide_wall(bpy.types.Operator):
                 obj.hide_viewport = True
                 obj[ISOLATE_HIDDEN_TAG] = True
 
-        self.report({'INFO'}, f"{len(wall_bps)} wall(s) hidden")
+        self.report({'INFO'}, tr("{} wall(s) hidden").format(len(wall_bps)))
         return {'FINISHED'}
 
 
 class home_builder_walls_OT_show_all_walls(bpy.types.Operator):
     """Show all objects hidden by Hide Wall / Isolate Selected Walls"""
-    bl_idname = "home_builder_walls.show_all_walls"
+    bl_idname = "caffmob_walls.show_all_walls"
     bl_label = "Show All Walls"
     bl_description = "Unhide everything hidden by Hide Wall or Isolate Selected Walls"
     bl_options = {'UNDO'}
@@ -4932,7 +5031,7 @@ class home_builder_walls_OT_show_all_walls(bpy.types.Operator):
                 count += 1
 
         if count > 0:
-            self.report({'INFO'}, f"Restored {count} hidden object(s)")
+            self.report({'INFO'}, tr("Restored {} hidden object(s)").format(count))
         else:
             self.report({'INFO'}, "No hidden objects found")
         return {'FINISHED'}
@@ -4941,7 +5040,7 @@ class home_builder_walls_OT_show_all_walls(bpy.types.Operator):
 
 class home_builder_walls_OT_isolate_selected_walls(bpy.types.Operator):
     """Isolate selected walls by hiding all other walls"""
-    bl_idname = "home_builder_walls.isolate_selected_walls"
+    bl_idname = "caffmob_walls.isolate_selected_walls"
     bl_label = "Isolate Selected Walls"
     bl_description = "Hide all walls except the selected ones"
     bl_options = {'UNDO'}
@@ -4995,7 +5094,7 @@ class home_builder_walls_OT_isolate_selected_walls(bpy.types.Operator):
             obj[ISOLATE_HIDDEN_TAG] = True
             hidden_count += 1
 
-        self.report({'INFO'}, f"Isolated {len(selected_wall_bps)} wall(s), hid {hidden_count} object(s)")
+        self.report({'INFO'}, tr("Isolated {} wall(s), hid {} object(s)").format(len(selected_wall_bps), hidden_count))
         return {'FINISHED'}
 
 
@@ -5105,7 +5204,7 @@ def draw_floor_cutter_preview(op, context):
 
 
 class home_builder_walls_OT_draw_floor_cutter(bpy.types.Operator, hb_placement.PlacementMixin):
-    bl_idname = "home_builder_walls.draw_floor_cutter"
+    bl_idname = "caffmob_walls.draw_floor_cutter"
     bl_label = "Draw Floor Cutter"
     bl_description = "Draw a polygon shape to cut a hole in the floor (stairwells, pass-throughs, etc.)"
     bl_options = {'UNDO'}
@@ -5241,7 +5340,7 @@ class home_builder_walls_OT_draw_floor_cutter(bpy.types.Operator, hb_placement.P
         # Parent cutter to the floor so they stay linked
         cutter.parent = self.floor_obj
 
-        self.report({'INFO'}, f"Created floor cutter with {len(self.confirmed_points)} points")
+        self.report({'INFO'}, tr("Created floor cutter with {} points").format(len(self.confirmed_points)))
         return {'FINISHED'}
 
     def cancel(self, context):
@@ -5256,13 +5355,13 @@ class home_builder_walls_OT_draw_floor_cutter(bpy.types.Operator, hb_placement.P
         n = len(self.confirmed_points)
         parts = []
         if n == 0:
-            parts.append("Click to place first point")
+            parts.append(tr("Click to place first point"))
         elif n < 3:
-            parts.append(f"{n} point(s) — click to add more (need {3 - n} more minimum)")
+            parts.append(tr("{} point(s) — click to add more (need {} more minimum)").format(n, 3 - n))
         else:
-            close_text = " [CLOSE SNAP]" if self.close_snap else ""
-            parts.append(f"{n} points — click to add, Enter to finish{close_text}")
-        parts.append("Backspace: undo point | Esc: cancel")
+            close_text = tr(" [CLOSE SNAP]") if self.close_snap else ""
+            parts.append(tr("{} points — click to add, Enter to finish{}").format(n, close_text))
+        parts.append(tr("Backspace: undo point | Esc: cancel"))
         hb_placement.draw_header_text(context, " | ".join(parts))
 
     def execute(self, context):
@@ -5322,7 +5421,7 @@ class home_builder_walls_OT_draw_floor_cutter(bpy.types.Operator, hb_placement.P
             if len(self.confirmed_points) >= 3:
                 return self.finish(context)
             else:
-                self.report({'WARNING'}, f"Need at least 3 points (have {len(self.confirmed_points)})")
+                self.report({'WARNING'}, tr("Need at least 3 points (have {})").format(len(self.confirmed_points)))
                 return {'RUNNING_MODAL'}
 
         # --- Backspace: remove last point ---
@@ -5464,7 +5563,7 @@ def draw_wall_cutter_preview(op, context):
 
 
 class home_builder_walls_OT_draw_wall_cutter(bpy.types.Operator, hb_placement.PlacementMixin):
-    bl_idname = "home_builder_walls.draw_wall_cutter"
+    bl_idname = "caffmob_walls.draw_wall_cutter"
     bl_label = "Draw Wall Cutter"
     bl_description = "Click two points on a wall to cut a rectangular hole through it"
     bl_options = {'UNDO'}
@@ -5616,7 +5715,7 @@ class home_builder_walls_OT_draw_wall_cutter(bpy.types.Operator, hb_placement.Pl
         cutter = self.create_wall_cutter(context, self.target_wall, self.first_point, self.cursor_point)
         self.add_boolean_to_wall(self.target_wall, cutter)
 
-        self.report({'INFO'}, f"Created wall cutter on {self.target_wall.name}")
+        self.report({'INFO'}, tr("Created wall cutter on {}").format(self.target_wall.name))
         return {'FINISHED'}
 
     def cancel_op(self, context):
@@ -5630,10 +5729,10 @@ class home_builder_walls_OT_draw_wall_cutter(bpy.types.Operator, hb_placement.Pl
     def update_header(self, context):
         parts = []
         if self.first_point is None:
-            parts.append("Click on a wall to place first corner")
+            parts.append(tr("Click on a wall to place first corner"))
         else:
-            parts.append(f"Click to place second corner on {self.target_wall.name}")
-        parts.append("Esc: cancel")
+            parts.append(tr("Click to place second corner on {}").format(self.target_wall.name))
+        parts.append(tr("Esc: cancel"))
         hb_placement.draw_header_text(context, " | ".join(parts))
 
     def execute(self, context):
@@ -5732,7 +5831,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -5746,7 +5845,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
