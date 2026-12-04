@@ -148,6 +148,14 @@ class Spec:
     acessorio_led: bool = False
     acessorio_lixeira: bool = False
 
+    # Nicho com LED (032): modulo sem portas; a caixaria é a do armário, as prateleiras são as divisórias
+    # horizontais e o LED usa os campos abaixo (`nicho.py`/`led.py`).
+    nicho: bool = False
+    led_ativo: bool = False
+    led_posicao: str = 'PRAT_FRENTE'
+    led_temperatura: int = 3000
+    led_intensidade: float = 80.0
+
     # Modulo misto (spec 3.1): portas de abrir abaixo do bloco de gavetas.
     porta_abaixo_das_gavetas: bool = False
     vista: str = 'MONTADA'         # MONTADA ou RAIO_X (spec 8.2)
@@ -230,6 +238,9 @@ def validate(spec):
         problemas.append(tr("Ângulo da dobradiça fora do catálogo: {}°").format(spec.dobradica_angulo))
     if dados_dobradica['tipo'] == 'SUPERCURVA' and min(spec.folga_superior, spec.folga_inferior) < 2.0:
         problemas.append(tr("Dobradiça supercurva (embutida) exige folga perimetral de 2 a 3 mm"))
+    # Nicho com LED (032): sem portas, temperatura e intensidade dentro do catálogo (sem as divisórias aqui).
+    from . import nicho as nicho_mod
+    problemas.extend(nicho_mod.validar_nicho(spec))
     return problemas
 
 

@@ -39,6 +39,7 @@ from . import usinagem as usinagem_mod
 from . import exibicao as exibicao_mod
 from . import dobradica as dobradica_mod
 from . import gavetas as gavetas_mod
+from . import nicho as nicho_mod
 from . import portas as portas_mod
 from . import spec as spec_mod
 from . import vaos as vaos_mod
@@ -209,6 +210,12 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                       z_interno0 + reg_z, z_interno0 + reg_z + reg_altura),
                                divisao.espessura, veio='VERTICAL', fitas=FITA_FRENTE, origem_uid=divisao.uid))
         else:
+            # Nicho (032): o recuo frontal da prateleira é automático — 15 mm no geral, 35 mm com LED lateral —
+            # porque o `ops.divisoes_do_armario` zera os recuos gravados e a prateleira encostaria no perfil.
+            if getattr(spec, 'nicho', False):
+                posicao_led = spec.led_posicao if getattr(spec, 'led_ativo', False) else nicho_mod.PRAT_FRENTE
+                py0 = (y_frente + max(divisao.recuo_frente, nicho_mod.recuo_frontal_minimo(posicao_led))
+                       + recuo['DIVISORIA'])
             pz = z_interno0 + reg_z + divisao.posicao
             itens.append(_peca('PRATELEIRA', "Prateleira",
                                _caixa(x_interno0 + reg_x, x_interno0 + reg_x + reg_largura, py0, py1,
@@ -509,6 +516,9 @@ def limpar(root):
     """Remove as peças geradas (filhas com `btm_armario_parte`), sem tocar no resto da cena."""
     import bpy  # type: ignore
 
+    from . import led as led_mod
+
+    led_mod.remover_sistema(root)
     for filho in list(root.children):
         if getattr(filho, 'btm_armario_parte', None) is None:
             continue
@@ -1137,6 +1147,10 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             copia.location.x += deslocamento
             objetos.append(copia)
         armario.gerado = True
+    # Nicho com LED (032): o sistema LED é refeito junto com as chapas, a partir do mesmo spec e da mesma lista.
+    from . import led as led_mod
+
+    objetos.extend(led_mod.aplicar_led(root, spec, lista))
     # Vista de conferencia (spec 8.2): montado ou raio-X, aplicada nas pecas recem-geradas.
     exibicao_mod.aplicar_vista(root, getattr(spec, 'vista', ''))
     return objetos

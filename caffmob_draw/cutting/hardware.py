@@ -152,6 +152,15 @@ def _armario_v2_hinges(scene):
     return items
 
 
+def _metros_perfil_led(spec, n_prateleiras):
+    """Metros de perfil LED do nicho (032): 0 sem LED ativo; as prateleiras são as peças geradas."""
+    from ..armario_v2 import nicho as nicho_mod
+
+    if not getattr(spec, 'led_ativo', False):
+        return 0.0
+    return nicho_mod.metros_perfil(spec, getattr(spec, 'led_posicao', nicho_mod.PRAT_FRENTE), n_prateleiras)
+
+
 def bom_v2_rows(scene):
     """BOM do armario v2 (spec 7): chapa por espessura, fita, ferragens e acessorios.
 
@@ -170,7 +179,9 @@ def bom_v2_rows(scene):
         dados = {}
         for campo in spec_mod.Spec.__dataclass_fields__:
             if hasattr(armario, campo):
-                dados[campo] = getattr(armario, campo)
+                # As espessuras são enums de texto no armário ("18"): o Spec quer float, como em `ops._dados`.
+                valor = getattr(armario, campo)
+                dados[campo] = float(valor) if campo in spec_mod.THICKNESS_FIELDS else valor
         spec = spec_mod.Spec(**dados)
         partes = []
         gavetas = 0
@@ -208,7 +219,7 @@ def bom_v2_rows(scene):
                 continue  # 031: substituida pela linha por modelo de _armario_v2_slide_rows
             linha["module_uid"] = obj.name
             rows.append(linha)
-        for linha in bom_mod.acessorios(spec, gavetas, area_gavetas):
+        for linha in bom_mod.acessorios(spec, gavetas, area_gavetas, _metros_perfil_led(spec, prateleiras)):
             linha["module_uid"] = obj.name
             rows.append(linha)
     return rows
@@ -228,7 +239,9 @@ def base_rows(scene):
         dados = {}
         for campo in spec_mod.Spec.__dataclass_fields__:
             if hasattr(armario, campo):
-                dados[campo] = getattr(armario, campo)
+                # As espessuras são enums de texto no armário ("18"): o Spec quer float, como em `ops._dados`.
+                valor = getattr(armario, campo)
+                dados[campo] = float(valor) if campo in spec_mod.THICKNESS_FIELDS else valor
         for item in base_mod.itens(spec_mod.Spec(**dados)):
             rows.append({"code": item["code"], "name": item["name"], "quantity": item["quantity"],
                          "module_uid": obj.name, "unit": item.get("unit", "un")})

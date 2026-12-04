@@ -76,8 +76,14 @@ def ferragens(n_gavetas=0, n_portas=0, n_prateleiras=0, oculta=False):
     return linhas
 
 
-def acessorios(spec, n_gavetas=0, area_gavetas_m2=0.0):
-    """[{code, name, quantity, unit}] dos acessorios internos opcionais (spec 7)."""
+def acessorios(spec, n_gavetas=0, area_gavetas_m2=0.0, metros_perfil_led=0.0):
+    """[{code, name, quantity, unit}] dos acessorios internos opcionais (spec 7).
+
+    O `KIT_LED` é o kit genérico com sensor do `acessorio_led` antigo; o perfil da fita do nicho entra à parte, em
+    metros (`PERFIL_LED`), sem duplicar o kit.
+    """
+    from . import nicho as nicho_mod
+
     linhas = []
     if getattr(spec, 'acessorio_tapete', False) and area_gavetas_m2 > 0.0:
         linhas.append({'code': 'TAPETE', 'name': 'Tapete antiderrapante (fundo das gavetas)',
@@ -87,6 +93,8 @@ def acessorios(spec, n_gavetas=0, area_gavetas_m2=0.0):
                        'quantity': int(n_gavetas), 'unit': 'un'})
     if getattr(spec, 'acessorio_led', False):
         linhas.append({'code': 'KIT_LED', 'name': 'Kit de iluminacao LED com sensor', 'quantity': 1, 'unit': 'kit'})
+    if getattr(spec, 'led_ativo', False):
+        linhas.extend(nicho_mod.linhas_bom(metros_perfil_led))
     if getattr(spec, 'acessorio_lixeira', False):
         linhas.append({'code': 'LIXEIRA', 'name': 'Lixeira embutida', 'quantity': 1, 'unit': 'un'})
     return linhas

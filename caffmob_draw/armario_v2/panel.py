@@ -343,6 +343,7 @@ def _estrutura(layout, context, raiz):
     grade.prop(armario, 'acessorio_divisor')
     grade.prop(armario, 'acessorio_led')
     grade.prop(armario, 'acessorio_lixeira')
+    desenhar_led(layout, raiz)
     caixa = layout.box()
     caixa.label(text=tr("Exibição"), icon='HIDE_OFF')
     caixa.prop(armario, 'vista')
@@ -390,6 +391,41 @@ def _estrutura(layout, context, raiz):
         for item in usinagens:
             caixa.label(text='  ' + str(item.get('tipo', '')) + ' ' +                        ' '.join(f'{k} {v}' for k, v in item.items() if k != 'tipo'), icon='TOOL_SETTINGS')
 
+
+
+def desenhar_led(layout, raiz):
+    """Painel "Iluminação LED" do nicho (032), em PT-BR: só desenha, quem escreve é o operador.
+
+    O checkbox "Nicho" marca o módulo sem portas; com o LED ativo aparecem posição, temperatura e intensidade, a
+    informação automática do plano de corte e os problemas da validação. A intensidade vale no Gerar e no botão
+    "Aplicar intensidade", que atualiza a luz e o difusor sem refazer as chapas.
+    """
+    from . import nicho as nicho_mod
+
+    armario = raiz.btm_armario
+    caixa = layout.box()
+    caixa.label(text=tr("Iluminação LED"), icon='LIGHT')
+    caixa.prop(armario, 'nicho')
+    if not armario.nicho:
+        return
+    caixa.prop(armario, 'led_ativo')
+    if not armario.led_ativo:
+        return
+    caixa.prop(armario, 'led_posicao')
+    caixa.prop(armario, 'led_temperatura')
+    caixa.prop(armario, 'led_intensidade')
+    linha = caixa.row(align=True)
+    linha.operator("caffmob.armario_v2_led_aplicar", text=tr("Aplicar intensidade"), icon='LIGHT')
+    spec = ops.spec_do_armario(raiz)
+    n_prateleiras = sum(1 for item in armario.divisoes if item.eixo == 'HORIZONTAL')
+    metros = nicho_mod.metros_perfil(spec, spec.led_posicao, n_prateleiras)
+    caixa.label(text=tr("Usinagem de canaleta 17x8mm incluída + Perfil LED {} metros na Lista de Materiais").format(
+        f"{metros:g}"), icon='INFO')
+    if spec.led_posicao == nicho_mod.LATERAIS:
+        caixa.label(text=tr("LED lateral: recuo frontal mínimo de 35 mm nas prateleiras (aplicado no Gerar)"),
+                    icon='INFO')
+    for problema in nicho_mod.validar_nicho(spec, ops.divisoes_do_armario(armario)):
+        caixa.label(text=problema, icon='ERROR')
 
 
 def _divisoes(layout, _context, raiz):

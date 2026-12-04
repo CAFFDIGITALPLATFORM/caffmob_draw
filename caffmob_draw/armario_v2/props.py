@@ -161,6 +161,13 @@ DRAWER_MODEL_ITEMS = [
     ('c_cf_gola', "c/ CF Gola", "Gaveta com contra-frente, perfil gola"),
     ('c_cf_cava', "c/ CF Cava", "Gaveta com contra-frente, puxador cava"),
 ]
+# Posição da fita LED do nicho (032) e temperatura de cor (mesmas grafias de `nicho.py`).
+LED_POSICAO_ITEMS = [('PRAT_FRENTE', "Prateleiras — Frente", "Rasgo inferior, a 30 mm da borda frontal"),
+                     ('PRAT_FUNDO', "Prateleiras — Fundo", "Rasgo inferior, encostado no fundo"),
+                     ('LATERAIS', "Laterais Verticais", "Rasgo vertical nas faces internas, 25 mm da frente"),
+                     ('TOPO_BASE', "Topo e Base", "Rasgo na face inferior do topo e superior da base")]
+LED_TEMPERATURA_ITEMS = [('2700', "2700K Quente", ""), ('3000', "3000K Aconchegante", ""),
+                         ('4000', "4000K Neutra", ""), ('6000', "6000K Fria", "")]
 GRAIN_ITEMS = [
     ('NONE', "Sem veio", ""),
     ('HORIZONTAL', "Horizontal", ""),
@@ -303,6 +310,15 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     acessorio_divisor: bpy.props.BoolProperty(name="Divisor de talheres", default=False)  # type: ignore
     acessorio_led: bpy.props.BoolProperty(name="Iluminação LED", default=False)  # type: ignore
     acessorio_lixeira: bpy.props.BoolProperty(name="Lixeira embutida", default=False)  # type: ignore
+    # Nicho com LED (032): o nicho é um módulo sem portas; o LED tem painel próprio (`panel.desenhar_led`).
+    nicho: bpy.props.BoolProperty(name="Nicho (módulo sem portas)", default=False)  # type: ignore
+    led_ativo: bpy.props.BoolProperty(name="Ativar Fita LED", default=False)  # type: ignore
+    led_posicao: bpy.props.EnumProperty(name="Posição", items=LED_POSICAO_ITEMS,  # type: ignore
+                                        default='PRAT_FRENTE')
+    led_temperatura: bpy.props.EnumProperty(name="Temperatura de Cor", items=LED_TEMPERATURA_ITEMS,  # type: ignore
+                                            default='3000')
+    led_intensidade: bpy.props.FloatProperty(name="Intensidade (%)", default=80.0, min=0.0,  # type: ignore
+                                             max=100.0)
     # Modulo misto (spec 3.1): portas abaixo do bloco de gavetas.
     porta_abaixo_das_gavetas: bpy.props.BoolProperty(name="Portas abaixo das gavetas", default=False)  # type: ignore
 
