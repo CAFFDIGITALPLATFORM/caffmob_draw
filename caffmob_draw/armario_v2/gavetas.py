@@ -47,6 +47,7 @@ class Gaveta:
     afastador_esq: bool = True
     afastador_dir: bool = True
     corredica_3d: bool = True
+    interna: bool = False            # gaveta oculta atras do gavetao ou da porta (spec 3.1)
 
 
 def alturas(altura_bloco, quantidade, folga=FOLGA):

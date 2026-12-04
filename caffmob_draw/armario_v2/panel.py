@@ -260,6 +260,7 @@ def _estrutura(layout, context, raiz):
     grade.prop(armario, 'folga_inferior')
     grade.prop(armario, 'folga_frentes')
     grade.prop(armario, 'recuo_lateral_frente')
+    caixa.prop(armario, 'porta_abaixo_das_gavetas')
 
     caixa = layout.box()
     caixa.label(text=tr("Puxadores"), icon='HAND')

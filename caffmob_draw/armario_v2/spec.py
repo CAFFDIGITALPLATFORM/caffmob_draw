@@ -147,6 +147,9 @@ class Spec:
     acessorio_divisor: bool = False
     acessorio_led: bool = False
     acessorio_lixeira: bool = False
+
+    # Modulo misto (spec 3.1): portas de abrir abaixo do bloco de gavetas.
+    porta_abaixo_das_gavetas: bool = False
     bloquear_chapa: bool = True
 
     # Presença das chapas da caixa (RN-01, D-18): Montar Caixa liga as quatro, o usuário alterna peça por peça.

@@ -189,6 +189,7 @@ class BTM_PG_ArmarioGaveta(bpy.types.PropertyGroup):
     afastador_esq: bpy.props.BoolProperty(default=True)  # type: ignore
     afastador_dir: bpy.props.BoolProperty(default=True)  # type: ignore
     corredica_3d: bpy.props.BoolProperty(default=True)  # type: ignore
+    interna: bpy.props.BoolProperty(name="Gaveta interna (oculta)", default=False)  # type: ignore
 
 
 class BTM_PG_ArmarioInterno(bpy.types.PropertyGroup):
@@ -278,6 +279,8 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     acessorio_divisor: bpy.props.BoolProperty(name="Divisor de talheres", default=False)  # type: ignore
     acessorio_led: bpy.props.BoolProperty(name="Iluminação LED", default=False)  # type: ignore
     acessorio_lixeira: bpy.props.BoolProperty(name="Lixeira embutida", default=False)  # type: ignore
+    # Modulo misto (spec 3.1): portas abaixo do bloco de gavetas.
+    porta_abaixo_das_gavetas: bpy.props.BoolProperty(name="Portas abaixo das gavetas", default=False)  # type: ignore
 
     # Presença das travessas (RF-05, D-22): desligadas como as chapas da caixa (RN-01).
     contra_frente_ativa: bpy.props.BoolProperty(default=False)  # type: ignore

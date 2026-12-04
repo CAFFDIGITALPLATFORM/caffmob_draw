@@ -83,6 +83,7 @@ SEM_FITA = (False, False, False, False)
 # Caixa da gaveta (spec §4.2): a caixa é 40 mm mais baixa que a frente e o fundo fica 10 mm acima da base (canal).
 CAIXA_DESCONTO = 40.0
 FUNDO_GAVETA_SUBIDA = 10.0
+CAIXA_INTERNA_RECUO = 20.0    # recuo da gaveta oculta atras do gavetao/porta (dobradica e puxador)
 
 ACABAMENTOS = {
     'MADEIRADO': (0.72, 0.53, 0.34, 1.0),
@@ -232,15 +233,27 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     recuo_lat = float(getattr(spec, 'recuo_lateral_frente', 0.0))
     sobreposta = str(getattr(spec, 'frente_montagem', '')).upper() == 'SOBREPOSTA'
     topo = altura - sup - folga_sup
+    # Módulo misto (spec 3.1): com portas abaixo, o bloco de gavetas encosta no topo do vão.
+    porta_abaixo = bool(getattr(spec, 'porta_abaixo_das_gavetas', False))
     preenchido = {}
+    ultimo = {}
     for gaveta in lista_gavetas:
         regiao = regioes.get(gaveta.vao)
         if regiao is None:
             continue
         reg_x, reg_z, reg_largura, _reg_altura = regiao
         base = preenchido.get(gaveta.vao, 0.0)
-        pz = z_interno0 + reg_z + folga_inf + base
-        preenchido[gaveta.vao] = base + gaveta.altura + folga_entre
+        interna = bool(getattr(gaveta, 'interna', False)) and gaveta.vao in ultimo
+        if interna:
+            # Gaveta oculta (spec 3.1): mesma faixa do gavetao/porta a frente e nao consome altura do vao.
+            pz = ultimo[gaveta.vao]
+        else:
+            if porta_abaixo:                       # empilha de cima para baixo
+                pz = z_interno0 + reg_z + _reg_altura - folga_sup - gaveta.altura - base
+            else:
+                pz = z_interno0 + reg_z + folga_inf + base
+            preenchido[gaveta.vao] = base + gaveta.altura + folga_entre
+            ultimo[gaveta.vao] = pz
         t_frente = spec.espessura_porta
         px0 = x_interno0 + reg_x                  # vao: e dele que sai a caixa da gaveta
         if sobreposta:
@@ -248,12 +261,21 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
         else:
             x_frente, largura_frente = px0 + recuo_lat, reg_largura - 2.0 * recuo_lat
         altura_frente = max(60.0, gaveta.altura - desconto_puxador)
-        itens.append(_peca('FRENTE_GAVETA', f"Frente da gaveta {gaveta.indice + 1}",
-                           _caixa(x_frente, x_frente + largura_frente, y_frente - t_frente + recuo_gaveta,
-                                  y_frente + recuo_gaveta, pz, min(pz + altura_frente, topo)),
-                           t_frente, veio='HORIZONTAL', fitas=FITA_FRENTE, movel=True,
-                           curso=profundidade * 0.72, eixo='Y'))
-        itens.extend(_caixa_da_gaveta(gaveta, spec, px0, pz, reg_largura, profundidade - recuo_gaveta))
+        if not interna:
+            itens.append(_peca('FRENTE_GAVETA', f"Frente da gaveta {gaveta.indice + 1}",
+                               _caixa(x_frente, x_frente + largura_frente, y_frente - t_frente + recuo_gaveta,
+                                      y_frente + recuo_gaveta, pz, min(pz + altura_frente, topo)),
+                               t_frente, veio='HORIZONTAL', fitas=FITA_FRENTE, movel=True,
+                               curso=profundidade * 0.72, eixo='Y'))
+        fundo = profundidade - recuo_gaveta - (CAIXA_INTERNA_RECUO if interna else 0.0)
+        itens.extend(_caixa_da_gaveta(gaveta, spec, px0, pz, reg_largura, fundo))
+
+    # Módulo misto (spec 3.1): com a opção ligada, as portas de abrir ficam abaixo do bloco de gavetas.
+    topo_porta = topo
+    if getattr(spec, 'porta_abaixo_das_gavetas', False):
+        frentes_gaveta = [p['box'][0][2] for p in itens if p['papel'] == 'FRENTE_GAVETA']
+        if frentes_gaveta:
+            topo_porta = max(z_interno0, min(frentes_gaveta) - folga_entre)
 
     # Portas de abrir e folhas deslizantes são exclusivas (RN-14).
     comprimento_frente = x1 - dir_ - x_interno0
@@ -264,7 +286,7 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
         cursor = x_interno0
         for folha in folhas:
             caixa_folha = _caixa(cursor, cursor + folha.largura, y_frente - folha.espessura, y_frente,
-                                 z_interno0, topo)
+                                 z_interno0, topo_porta)
             itens.append(_peca('PORTA', f"Porta {folha.indice + 1}", caixa_folha,
                                folha.espessura, veio='VERTICAL', fitas=SEM_FITA, movel=True,
                                curso=folha.graus, eixo='GIRO'))

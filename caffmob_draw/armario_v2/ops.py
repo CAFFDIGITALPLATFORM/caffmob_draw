@@ -55,7 +55,7 @@ COMPONENTES_CONTRATO = {
 }
 MONTAGEM_DA_API = {'LATERAL': 'LATERAL_PASSANTE', 'BASE': 'BASE_PASSANTE'}
 CAMPOS_GAVETA = ('uid', 'vao', 'indice', 'altura', 'modelo', 'separador_colunas', 'separador_linhas',
-                 'afastador_frente', 'afastador_tras', 'afastador_esq', 'afastador_dir', 'corredica_3d')
+                 'afastador_frente', 'afastador_tras', 'afastador_esq', 'afastador_dir', 'corredica_3d', 'interna')
 CAMPOS_INTERNO = ('uid', 'vao', 'tipo', 'altura')
 CAMPOS_AJUSTE = ('uid', 'nome', 'papel', 'dx', 'dy', 'dz', 'espelho_x', 'removida')
 
@@ -89,7 +89,9 @@ def spec_do_armario(root):
 
 
 def _itens(colecao, campos):
-    return [{campo: getattr(item, campo) for campo in campos} for item in colecao]
+    # Campo que a sessao ainda nao registra (codigo novo em arquivo aberto) fica de fora e o dataclass usa o
+    # padrao; sem isso, gerar levantaria AttributeError no meio.
+    return [{campo: getattr(item, campo) for campo in campos if hasattr(item, campo)} for item in colecao]
 
 
 def divisoes_do_armario(armario):
