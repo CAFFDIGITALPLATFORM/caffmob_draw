@@ -159,6 +159,15 @@ def _cor_do_papel(papel):
     }.get(papel, COR_WOOD_FILL)
 
 
+def entra_no_clique(peca, vista):
+    """A peca entra na escolha do clique nesta vista?
+
+    O FUNDO cobre a vista inteira: na frontal ele nao pode ser escolhido, senao todo clique dentro do armario caia
+    nele. Continua desenhado e passa a ser escolhido nos cortes laterais e na planta, que e onde a peca aparece.
+    """
+    return not (peca.get('papel') == 'FUNDO' and vista == 'FRONTAL')
+
+
 def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), eixo_vertical='z',
            deslocamento_vertical=0.0, espelhar=False):
     """Fundo, grade e peças de uma vista; devolve os retângulos desenhados (para o clique escolher a peça).
@@ -190,15 +199,43 @@ def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), e
         _contorno(shader, px0, py0, px1, py1, COR_WOOD_STROKE)
         if escolhida:
             selecionados.append((px0, py0, px1, py1))
-        hits.append({'nome': peca['nome'], 'papel': peca['papel'], 'ferragem': bool(peca.get('ferragem')),
-                     'vista': vista, 'componente': peca.get('componente', ''),
-                     'rect': (px0, py0, px1, py1)})
+        if entra_no_clique(peca, vista):
+            hits.append({'nome': peca['nome'], 'papel': peca['papel'],
+                         'ferragem': bool(peca.get('ferragem')), 'vista': vista,
+                         'componente': peca.get('componente', ''), 'rect': (px0, py0, px1, py1)})
     # O contorno da seleção é uma segunda passada: desenhado junto da peça, ele era coberto pelas peças
     # seguintes (porta sobre prateleira), e o usuário via só a raiz selecionada.
     for px0, py0, px1, py1 in selecionados:
         _contorno(shader, px0, py0, px1, py1, COR_SELECAO)
     _contorno(shader, x0, y0, x0 + largura, y0 + altura, COR_ACCENT)
     return hits
+
+
+def _linha(shader, x0, y0, x1, y1, cor):
+    """Segmento de reta em pixels da regiao (mesmo shader do resto do preview)."""
+    from gpu_extras.batch import batch_for_shader  # type: ignore
+
+    shader.bind()
+    shader.uniform_float('color', cor)
+    batch_for_shader(shader, 'LINE_STRIP', {'pos': [(x0, y0), (x1, y1)]}).draw(shader)
+
+
+def _cota(shader, x, y, comprimento, valor, horizontal=True):
+    """Linha de cota com as duas pontas e o valor em milimetros, fora do desenho (regua do mockup)."""
+    traco = 5.0
+    texto = '%g mm' % float(valor)
+    if horizontal:
+        linha_y = y + 16.0
+        _linha(shader, x, linha_y, x + comprimento, linha_y, COR_MUTED)
+        _linha(shader, x, linha_y - traco, x, linha_y + traco, COR_MUTED)
+        _linha(shader, x + comprimento, linha_y - traco, x + comprimento, linha_y + traco, COR_MUTED)
+        _rotulo(texto, x + max(0.0, comprimento / 2.0 - 18.0), linha_y + 3.0, COR_MUTED, 10)
+    else:
+        linha_x = x + 16.0
+        _linha(shader, linha_x, y, linha_x, y + comprimento, COR_MUTED)
+        _linha(shader, linha_x - traco, y, linha_x + traco, y, COR_MUTED)
+        _linha(shader, linha_x - traco, y + comprimento, linha_x + traco, y + comprimento, COR_MUTED)
+        _rotulo(texto, linha_x + 6.0, y + comprimento / 2.0, COR_MUTED, 10)
 
 
 def _rotulo(texto, x, y, cor, tamanho=12):
@@ -270,12 +307,21 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
     hits = []
     rects = []
     escalas = {}
+    # Encaixe de cada vista na celula; com mais de uma vista aberta vale a MENOR escala, para frontal e lateral
+    # ficarem na mesma proporcao (modo dividido, spec 8.2).
+    encaixes = []
     for vista, caixa in zip(vistas, caixas):
         eixo = 'y' if vista in ('DIREITA', 'ESQUERDA') else 'x'
         largura_vista = spec.profundidade if eixo == 'y' else spec.largura
         altura_vista = spec.profundidade if vista == 'PLANTA' else spec.altura
+        encaixes.append(min(caixa[2] / max(1.0, largura_vista), caixa[3] / max(1.0, altura_vista)))
+    comum = interacao.escala_compartilhada(encaixes)
+    for indice, (vista, caixa) in enumerate(zip(vistas, caixas)):
+        eixo = 'y' if vista in ('DIREITA', 'ESQUERDA') else 'x'
+        largura_vista = spec.profundidade if eixo == 'y' else spec.largura
+        altura_vista = spec.profundidade if vista == 'PLANTA' else spec.altura
         zoom = interacao.zoom_da_vista(sessao, vista) if sessao is not None else 1.0
-        escala = min(caixa[2] / max(1.0, largura_vista), caixa[3] / max(1.0, altura_vista)) * zoom
+        escala = (comum if len(vistas) > 1 else encaixes[indice]) * zoom
         largura_desenho, altura_desenho = largura_vista * escala, altura_vista * escala
         pan = interacao.pan_da_vista(sessao, vista) if sessao is not None else (0.0, 0.0)
         ox = caixa[0] + (caixa[2] - largura_desenho) / 2.0 + pan[0]
@@ -285,6 +331,10 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
                        vista, chaves, 'y' if vista == 'PLANTA' else 'z',
                        spec.profundidade if vista == 'PLANTA' else 0.0, vista == 'ESQUERDA')
         _rotulo(tr(ROTULOS_DE_VISTA.get(vista, vista)), ox, oy + altura_desenho + 5.0, COR_ACCENT, 12)
+        if sessao is not None and sessao.mostrar_cotas:
+            # Regua do mockup: largura em cima e altura a direita da vista, fora do desenho.
+            _cota(shader, ox, oy + altura_desenho, largura_desenho, largura_vista, horizontal=True)
+            _cota(shader, ox + largura_desenho, oy, altura_desenho, altura_vista, horizontal=False)
         rects.append((vista, (ox, oy, ox + largura_desenho, oy + altura_desenho)))
         escalas[vista] = escala
 

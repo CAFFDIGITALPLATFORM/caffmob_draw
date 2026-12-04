@@ -476,11 +476,16 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
             return {'PASS_THROUGH'}
 
         if event.type == 'RIGHTMOUSE' and event.value == 'PRESS':
-            escolhido = win_mod.selecionar_no_ponto(context, s, event.mouse_x, event.mouse_y, acumular=False)
-            if escolhido is not None:
-                bpy.ops.wm.call_menu(name=BTM_MT_ArmarioV2WindowContext.bl_idname)
-                return {'RUNNING_MODAL'}
-            return {'PASS_THROUGH'}
+            # Um menu so: o do addon, sempre. Antes, o clique no vazio caia em PASS_THROUGH e o menu nativo
+            # do Blender aparecia junto (dois menus, nenhum contextual). O conteudo decide pelo que esta sob
+            # o cursor: peca escolhida ou lugar vazio (inserir prateleira/divisoria).
+            # O clique direito tem o SEU menu: cancela o toque longo, senao o menu de 4 s abria depois do
+            # popup (era o segundo menu da mesma interacao).
+            if s.menu.get('pressionado'):
+                s.menu['pressionado'] = None
+            win_mod.selecionar_no_ponto(context, s, event.mouse_x, event.mouse_y, acumular=False)
+            bpy.ops.wm.call_menu(name=BTM_MT_ArmarioV2WindowContext.bl_idname)
+            return {'RUNNING_MODAL'}
 
         if event.type == 'N' and event.value == 'PRESS':
             bpy.ops.caffmob.armario_v2_window_painel()
@@ -792,6 +797,17 @@ class BTM_MT_ArmarioV2WindowContext(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
+        sessao = win_mod.sessao()
+        escolhido = win_mod.uid_selecionado(sessao) if sessao is not None else ''
+        # Sem peca escolhida, o clique e dentro do armario: o menu e o de inserir (contextual ao lugar).
+        layout.operator("caffmob.armario_v2_inserir_prateleira", text="Adicionar prateleira",
+                        icon='MESH_PLANE')
+        layout.operator("caffmob.armario_v2_inserir_divisoria", text="Adicionar divisória",
+                        icon='MESH_CUBE')
+        layout.operator("caffmob.armario_v2_inserir_matriz", text="Adicionar matriz", icon='MESH_GRID')
+        if not escolhido:
+            return
+        layout.separator()
         layout.operator("caffmob.armario_v2_window_duplicar", text="Duplicar", icon="DUPLICATE")
         layout.operator("caffmob.armario_v2_window_medida", text="Medida do armário", icon="DRIVER_DISTANCE")
         layout.separator()

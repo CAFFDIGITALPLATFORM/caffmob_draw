@@ -173,6 +173,19 @@ def lado_do_eixo(eixo, primeiro=True):
     return 'baixo' if primeiro else 'cima'
 
 
+def escala_compartilhada(escalas):
+    """Escala unica quando ha mais de uma vista aberta (frontal e lateral na mesma proporcao).
+
+    Cada vista calculava a sua escala para caber na celula; com larguras diferentes (625 na frontal e 500 no corte)
+    as duas saiam em tamanhos diferentes. Com a escala comum elas ficam na mesma proporcao, que e o padrao do modo
+    dividido.
+    """
+    valores = [float(valor) for valor in (escalas or ()) if valor and float(valor) > 0.0]
+    if not valores:
+        return 0.0
+    return min(valores) if len(valores) > 1 else valores[0]
+
+
 def layout_em_grade(quantidade, largura, altura, margem=18.0, espaco=18.0):
     """[(x0, y0, largura, altura)] das vistas no preview, em grade de até duas colunas (RN-13).
 
