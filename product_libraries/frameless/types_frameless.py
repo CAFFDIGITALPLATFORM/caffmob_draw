@@ -2037,6 +2037,36 @@ class CabinetPulloutFront(CabinetFront):
 # =============================================================================
 
 
+ROLLOUT_GAP = inch(0.5)          # folga entre gavetas internas e nas bordas da seção
+ROLLOUT_SIDE_CLEARANCE = inch(0.5)
+ROLLOUT_REAR_CLEARANCE = inch(1.0)
+
+
+def _add_rollout_boxes(section, qty=1):
+    """Gavetas internas (caixas de gaveta empilhadas) numa seção do interior (feature 003, D-09).
+
+    A seção é uma gaiola com X = largura, Y = profundidade (para dentro) e Z = altura; as caixas dividem a altura em
+    partes iguais, com `ROLLOUT_GAP` entre elas e nas bordas.
+    """
+    qty = max(1, int(qty))
+    dim_x = section.var_input('Dim X', 'dim_x')
+    dim_y = section.var_input('Dim Y', 'dim_y')
+    dim_z = section.var_input('Dim Z', 'dim_z')
+    gap, side, rear = ROLLOUT_GAP, ROLLOUT_SIDE_CLEARANCE, ROLLOUT_REAR_CLEARANCE
+    height = f'(dim_z-{gap}*{qty + 1})/{qty}'
+    for i in range(qty):
+        box = GeoNodeDrawerBox()
+        box.create('Rollout ' + str(i + 1))
+        box.obj['IS_FRAMELESS_INTERIOR_PART'] = True
+        box.obj['MENU_ID'] = 'HOME_BUILDER_MT_interior_part_commands'
+        box.obj.parent = section.obj
+        box.driver_location('x', str(side), [dim_x])
+        box.driver_location('z', f'{gap}+({height}+{gap})*{i}', [dim_z])
+        box.driver_input('Dim X', f'dim_x-{side}*2', [dim_x])
+        box.driver_input('Dim Y', f'dim_y-{rear}', [dim_y])
+        box.driver_input('Dim Z', height, [dim_z])
+
+
 class InteriorSection(GeoNodeCage):
     """A section within an interior that can contain shelves, rollouts, etc."""
 
@@ -2053,6 +2083,7 @@ class InteriorSplitterVertical(CabinetInterior):
     splitter_qty = 1
     section_sizes = []
     section_types = []  # 'SHELVES', 'ROLLOUTS', 'TRAY_DIVIDERS', 'EMPTY'
+    rollout_qty = 1     # gavetas internas por seção 'ROLLOUTS'
 
     def __init__(self, obj=None):
         super().__init__(obj)
@@ -2158,8 +2189,7 @@ class InteriorSplitterVertical(CabinetInterior):
         shelf.set_input("Thickness", props.default_carcass_part_thickness)
 
     def _add_rollouts_to_section(self, section):
-        # TODO: Implement rollout creation
-        pass
+        _add_rollout_boxes(section, getattr(self, 'rollout_qty', 1))
 
 
 class InteriorSplitterHorizontal(CabinetInterior):
@@ -2168,6 +2198,7 @@ class InteriorSplitterHorizontal(CabinetInterior):
     splitter_qty = 1
     section_sizes = []
     section_types = []
+    rollout_qty = 1
 
     def __init__(self, obj=None):
         super().__init__(obj)
@@ -2273,8 +2304,7 @@ class InteriorSplitterHorizontal(CabinetInterior):
         shelf.set_input("Thickness", props.default_carcass_part_thickness)
 
     def _add_rollouts_to_section(self, section):
-        # TODO: Implement rollout creation
-        pass
+        _add_rollout_boxes(section, getattr(self, 'rollout_qty', 1))
 
 
 class CornerCabinet(Cabinet):

@@ -27,6 +27,7 @@ from mathutils import Vector
 from gpu_extras.batch import batch_for_shader
 from bpy_extras import view3d_utils
 
+from ....data.i18n import tr
 from .. import solver_face_frame as solver
 from .. import types_face_frame
 from .... import hb_types
@@ -970,10 +971,7 @@ class _GrabBaseMixin:
         # convention. Mention click-to-unlock since the lock-icon
         # affordance is otherwise only discoverable by experiment.
         context.area.header_text_set(
-            f"{self.bl_label}  |  LMB: drag boundary or click lock"
-            f" to unlock  |  Type: numeric  |  Tab: cycle snap"
-            f"  |  Shift: hold to disable snap  |  Enter: confirm"
-            f"  |  Esc / RMB: cancel"
+            tr("{}  |  LMB: drag boundary or click lock to unlock  |  Type: numeric  |  Tab: cycle snap  |  Shift: hold to disable snap  |  Enter: confirm  |  Esc / RMB: cancel").format(self.bl_label)
         )
         context.window.cursor_modal_set('SCROLL_XY')
         context.area.tag_redraw()
@@ -1829,7 +1827,7 @@ class _GrabBaseMixin:
                 'COARSE': 'FINE',
                 'FINE': 'OFF',
             }[self._snap_mode]
-            self.report({'INFO'}, f"Snap: {self._snap_mode}")
+            self.report({'INFO'}, tr("Snap: {}").format(self._snap_mode))
             context.area.tag_redraw()
             return {'RUNNING_MODAL'}
 
@@ -1920,7 +1918,7 @@ def _opening_height_boundaries(cabinet_obj, layout):
 class hb_face_frame_OT_grab_opening(_GrabBaseMixin, bpy.types.Operator):
     """Modal: grab mid rails only - drag vertically to shift height
     between the two adjacent openings."""
-    bl_idname = "hb_face_frame.grab_opening"
+    bl_idname = "caffmob_face_frame.grab_opening"
     bl_label = "Grab Openings"
     bl_description = (
         "Click and drag mid rails to shift height between the two "
@@ -1934,7 +1932,7 @@ class hb_face_frame_OT_grab_opening(_GrabBaseMixin, bpy.types.Operator):
 class hb_face_frame_OT_grab_bay(_GrabBaseMixin, bpy.types.Operator):
     """Modal: grab bay boundaries only - bay edges to redistribute
     width, bay top/bottom handles to change bay heights."""
-    bl_idname = "hb_face_frame.grab_bay"
+    bl_idname = "caffmob_face_frame.grab_bay"
     bl_label = "Grab Bays"
     bl_description = (
         "Click and drag bay edges to redistribute width between bays, "
@@ -1948,7 +1946,7 @@ class hb_face_frame_OT_grab_bay(_GrabBaseMixin, bpy.types.Operator):
 class hb_face_frame_OT_grab_face_frame(_GrabBaseMixin, bpy.types.Operator):
     """Modal: grab face frame internals — bay edges, mid stiles, and
     mid rails — to resize bays and openings."""
-    bl_idname = "hb_face_frame.grab_face_frame"
+    bl_idname = "caffmob_face_frame.grab_face_frame"
     bl_label = "Grab Face Frame"
     bl_description = (
         "Click and drag face-frame boundaries (bay edges, mid stiles, "
@@ -1962,7 +1960,7 @@ class hb_face_frame_OT_grab_face_frame(_GrabBaseMixin, bpy.types.Operator):
 class hb_face_frame_OT_grab_cabinet(_GrabBaseMixin, bpy.types.Operator):
     """Modal: grab cabinet-level dims — outer right edge (width), outer
     top edge (height), and bay edges."""
-    bl_idname = "hb_face_frame.grab_cabinet"
+    bl_idname = "caffmob_face_frame.grab_cabinet"
     bl_label = "Grab Cabinet"
     bl_description = (
         "Click and drag the cabinet's outer edges to resize overall "
@@ -1984,7 +1982,7 @@ class hb_face_frame_OT_grab_cabinet_group(_GrabBaseMixin, bpy.types.Operator):
     outer-edge drags with lock_width-aware distribution land in a
     follow-up.
     """
-    bl_idname = "hb_face_frame.grab_cabinet_group"
+    bl_idname = "caffmob_face_frame.grab_cabinet_group"
     bl_label = "Grab Cabinet Group"
     bl_description = (
         "Click and drag boundaries between cabinets in the group to "
@@ -2023,7 +2021,7 @@ classes = (
 )
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -2037,7 +2035,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

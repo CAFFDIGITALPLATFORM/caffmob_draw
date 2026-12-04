@@ -13,6 +13,7 @@ from bpy.props import (
         CollectionProperty,
         EnumProperty,
         )
+from ...data.i18n import N_, tr
 from ... import units
 from ... import hb_types
 from ... import hb_utils
@@ -123,11 +124,11 @@ def get_pull_enum_items(self, context):
                 if pull['filename'] not in seen:
                     seen.add(pull['filename'])
                     items.append((pull['filename'], pull['name'],
-                                 f"Use {pull['name']}", 'OBJECT_DATA', len(items)))
+                                 tr("Use {}").format(pull['name']), 'OBJECT_DATA', len(items)))
     elif category:
         for pull in get_pulls_in_category(category):
             items.append((pull['filename'], pull['name'],
-                         f"Use {pull['name']}", 'OBJECT_DATA', len(items)))
+                         tr("Use {}").format(pull['name']), 'OBJECT_DATA', len(items)))
 
     items.append(('NONE', "No Pulls", "Don't add pulls to cabinets", 'X', len(items)))
     items.append(('CUSTOM', "Custom", "Use a custom pull object from the scene", 'EYEDROPPER', len(items)))
@@ -169,73 +170,73 @@ def get_cabinet_group_category_items(self, context):
 
 PULL_FINISHES = {
     'CHROME': {
-        'name': 'Chrome',
+        'name': N_('Chrome'),
         'color': (0.8, 0.8, 0.8, 1.0),
         'metallic': 1.0,
         'roughness': 0.1,
     },
     'BRUSHED_NICKEL': {
-        'name': 'Brushed Nickel',
+        'name': N_('Brushed Nickel'),
         'color': (0.6, 0.58, 0.55, 1.0),
         'metallic': 1.0,
         'roughness': 0.35,
     },
     'MATTE_BLACK': {
-        'name': 'Matte Black',
+        'name': N_('Matte Black'),
         'color': (0.02, 0.02, 0.02, 1.0),
         'metallic': 0.9,
         'roughness': 0.5,
     },
     'OIL_RUBBED_BRONZE': {
-        'name': 'Oil Rubbed Bronze',
+        'name': N_('Oil Rubbed Bronze'),
         'color': (0.15, 0.08, 0.05, 1.0),
         'metallic': 0.8,
         'roughness': 0.4,
     },
     'POLISHED_BRASS': {
-        'name': 'Polished Brass',
+        'name': N_('Polished Brass'),
         'color': (0.85, 0.65, 0.2, 1.0),
         'metallic': 1.0,
         'roughness': 0.15,
     },
     'SATIN_BRASS': {
-        'name': 'Satin Brass',
+        'name': N_('Satin Brass'),
         'color': (0.75, 0.6, 0.25, 1.0),
         'metallic': 1.0,
         'roughness': 0.35,
     },
     'ANTIQUE_BRASS': {
-        'name': 'Antique Brass',
+        'name': N_('Antique Brass'),
         'color': (0.5, 0.38, 0.15, 1.0),
         'metallic': 0.85,
         'roughness': 0.45,
     },
     'STAINLESS_STEEL': {
-        'name': 'Stainless Steel',
+        'name': N_('Stainless Steel'),
         'color': (0.55, 0.55, 0.55, 1.0),
         'metallic': 1.0,
         'roughness': 0.25,
     },
     'PEWTER': {
-        'name': 'Pewter',
+        'name': N_('Pewter'),
         'color': (0.4, 0.4, 0.42, 1.0),
         'metallic': 0.9,
         'roughness': 0.4,
     },
     'COPPER': {
-        'name': 'Copper',
+        'name': N_('Copper'),
         'color': (0.72, 0.45, 0.2, 1.0),
         'metallic': 1.0,
         'roughness': 0.2,
     },
     'MATTE_GOLD': {
-        'name': 'Matte Gold',
+        'name': N_('Matte Gold'),
         'color': (0.83, 0.69, 0.22, 1.0),
         'metallic': 1.0,
         'roughness': 0.4,
     },
     'POLISHED_GOLD': {
-        'name': 'Polished Gold',
+        'name': N_('Polished Gold'),
         'color': (1.0, 0.84, 0.0, 1.0),
         'metallic': 1.0,
         'roughness': 0.1,
@@ -247,7 +248,7 @@ def get_pull_finish_enum_items(self, context):
     """Generate enum items for pull finish dropdown"""
     items = []
     for key, data in PULL_FINISHES.items():
-        items.append((key, data['name'], f"Apply {data['name']} finish to pulls"))
+        items.append((key, data['name'], tr("Apply {} finish to pulls").format(tr(data['name']))))
     return items
 
 
@@ -453,7 +454,7 @@ def update_show_machining(self,context):
     print('UPDATE SHOW MACHINING',self.show_machining)
 
 def update_frameless_selection_mode(self,context):
-    bpy.ops.hb_frameless.toggle_mode(search_obj_name="")
+    bpy.ops.caffmob_frameless.toggle_mode(search_obj_name="")
 
 
 # =============================================================================
@@ -479,7 +480,7 @@ def get_stain_color_enum_items(self, context):
     colors = finish_colors.get_all_stain_colors()
     for i, name in enumerate(colors.keys()):
         is_custom = finish_colors.is_custom_color(name, 'stain')
-        desc = f"Custom: {name}" if is_custom else name
+        desc = tr("Custom: {}").format(name) if is_custom else name
         items.append((name, name, desc, i))
     if not items:
         items.append(('Natural', "Natural", "Natural", 0))
@@ -492,7 +493,7 @@ def get_paint_color_enum_items(self, context):
     colors = finish_colors.get_all_paint_colors()
     for i, name in enumerate(colors.keys()):
         is_custom = finish_colors.is_custom_color(name, 'paint')
-        desc = f"Custom: {name}" if is_custom else name
+        desc = tr("Custom: {}").format(name) if is_custom else name
         items.append((name, name, desc, i))
     if not items:
         items.append(('Arctic White', "Arctic White", "Arctic White", 0))
@@ -797,6 +798,10 @@ class Frameless_Cabinet_Style(PropertyGroup):
         if 'Half Overlay Outer' in cabinet_obj:
             cabinet_obj['Half Overlay Outer'] = is_half
 
+        # Personalização por instância (feature 003, D-04): o estilo não apaga o que foi personalizado no módulo.
+        from ...customize import reapply as _customize
+        _customize.after_rebuild(bpy.context, cabinet_obj)
+
     def draw_cabinet_style_ui(self, layout, context):
         box = layout.box()
         box.prop(self, "name", text="Style Name")
@@ -852,7 +857,7 @@ class Frameless_Cabinet_Style(PropertyGroup):
         # Action buttons
         row = box.row()
         row.scale_y = 1.3
-        row.operator("hb_frameless.assign_cabinet_style_to_selected_cabinets", text="Assign Style", icon='BRUSH_DATA')
+        row.operator("caffmob_frameless.assign_cabinet_style_to_selected_cabinets", text="Assign Style", icon='BRUSH_DATA')
 
         row = box.row()
         row.scale_y = 1.3
@@ -862,8 +867,8 @@ class Frameless_Cabinet_Style(PropertyGroup):
                 factor=context.window_manager.home_builder.progress
             )
         else:
-            row.operator("hb_frameless.update_cabinets_from_style", text="Update Cabinets", icon='FILE_REFRESH')
-            row.operator("hb_frameless.update_cabinet_materials", text="", icon='MATERIAL')
+            row.operator("caffmob_frameless.update_cabinets_from_style", text="Update Cabinets", icon='FILE_REFRESH')
+            row.operator("caffmob_frameless.update_cabinet_materials", text="", icon='MATERIAL')
 
 
 class HB_UL_cabinet_styles(UIList):
@@ -1073,7 +1078,7 @@ class Frameless_Door_Style(PropertyGroup):
                 front_height = front.get_input("Length")
                 front_width = front.get_input("Width")
             except Exception:
-                return "Could not read front dimensions"
+                return tr("Could not read front dimensions")
 
             print(f"Front height: {units.meter_to_inch(front_height)}, Front width: {units.meter_to_inch(front_width)}")
             # Calculate minimum dimensions needed
@@ -1087,10 +1092,10 @@ class Frameless_Door_Style(PropertyGroup):
 
             # Check if front is large enough
             if front_width < min_width:
-                return f"Front too narrow ({front_width:.3f}m) for stile widths ({min_width:.3f}m minimum)"
+                return tr("Front too narrow ({:.3f}m) for stile widths ({:.3f}m minimum)").format(front_width, min_width)
 
             if front_height < min_height:
-                return f"Front too short ({front_height:.3f}m) for rail widths ({min_height:.3f}m minimum)"
+                return tr("Front too short ({:.3f}m) for rail widths ({:.3f}m minimum)").format(front_height, min_height)
 
             # Check if door style modifier already exists
             existing_mod = None
@@ -1200,12 +1205,12 @@ class Frameless_Door_Style(PropertyGroup):
         # Assign button
         row = box.row()
         row.scale_y = 1.3
-        row.operator("hb_frameless.assign_door_style_to_selected_fronts", text="Assign Style", icon='BRUSH_DATA')
+        row.operator("caffmob_frameless.assign_door_style_to_selected_fronts", text="Assign Style", icon='BRUSH_DATA')
 
         # Update fronts button
         row = box.row()
         row.scale_y = 1.3
-        row.operator("hb_frameless.update_fronts_from_style", text="Update Fronts", icon='FILE_REFRESH')
+        row.operator("caffmob_frameless.update_fronts_from_style", text="Update Fronts", icon='FILE_REFRESH')
 
 
 class CalculatorCabinet(PropertyGroup):
@@ -1302,7 +1307,7 @@ class HB_MT_crown_detail_library(bpy.types.Menu):
         # Check if we're in a crown detail view - show save option
         is_crown_detail = context.scene.get('IS_CROWN_DETAIL', False)
         if is_crown_detail:
-            layout.operator("home_builder_details.save_to_library",
+            layout.operator("caffmob_details.save_to_library",
                            text="Save Current Crown Detail", icon='FILE_NEW')
             layout.separator()
 
@@ -1312,7 +1317,7 @@ class HB_MT_crown_detail_library(bpy.types.Menu):
         if crown_details:
             layout.label(text="Load from Library:", icon='FILE_FOLDER')
             for detail in crown_details:
-                op = layout.operator("home_builder_details.create_from_library",
+                op = layout.operator("caffmob_details.create_from_library",
                                     text=detail.get("name", "Unnamed"),
                                     icon='IMPORT')
                 op.filepath = detail.get("filepath", "")
@@ -1321,7 +1326,7 @@ class HB_MT_crown_detail_library(bpy.types.Menu):
             layout.label(text="No saved crown details", icon='INFO')
 
         layout.separator()
-        layout.operator("home_builder_details.open_library_folder",
+        layout.operator("caffmob_details.open_library_folder",
                        text="Open Library Folder", icon='FILE_FOLDER')
 
 
@@ -1737,10 +1742,10 @@ class Frameless_Scene_Props(PropertyGroup):
 
         # Add/Remove buttons
         col = row.column(align=True)
-        col.operator("hb_frameless.add_cabinet_style", icon='ADD', text="")
-        col.operator("hb_frameless.remove_cabinet_style", icon='REMOVE', text="")
+        col.operator("caffmob_frameless.add_cabinet_style", icon='ADD', text="")
+        col.operator("caffmob_frameless.remove_cabinet_style", icon='REMOVE', text="")
         col.separator()
-        col.operator("hb_frameless.duplicate_cabinet_style", icon='DUPLICATE', text="")
+        col.operator("caffmob_frameless.duplicate_cabinet_style", icon='DUPLICATE', text="")
 
         # Active style properties
         if props.cabinet_styles and props.active_cabinet_style_index < len(props.cabinet_styles):
@@ -1786,10 +1791,10 @@ class Frameless_Scene_Props(PropertyGroup):
 
         # Add/Remove buttons
         col = row.column(align=True)
-        col.operator("hb_frameless.add_door_style", icon='ADD', text="")
-        col.operator("hb_frameless.remove_door_style", icon='REMOVE', text="")
+        col.operator("caffmob_frameless.add_door_style", icon='ADD', text="")
+        col.operator("caffmob_frameless.remove_door_style", icon='REMOVE', text="")
         col.separator()
-        col.operator("hb_frameless.duplicate_door_style", icon='DUPLICATE', text="")
+        col.operator("caffmob_frameless.duplicate_door_style", icon='DUPLICATE', text="")
 
         # Active style properties
         if props.door_styles and props.active_door_style_index < len(props.door_styles):
@@ -1801,7 +1806,7 @@ class Frameless_Scene_Props(PropertyGroup):
         row = layout.row()
         row.label(text="Top Cabinet Clearance:")
         row.prop(self,'default_top_cabinet_clearance',text="")
-        row.operator('hb_frameless.update_cabinet_sizes',text="",icon='FILE_REFRESH')
+        row.operator('caffmob_frameless.update_cabinet_sizes',text="",icon='FILE_REFRESH')
         row = layout.row()
         row.label(text="Upper Cabinet Dim to Floor:")
         row.prop(self,'default_wall_cabinet_location',text="")
@@ -1834,13 +1839,13 @@ class Frameless_Scene_Props(PropertyGroup):
         # Header row with refresh and folder buttons
         row = layout.row()
         row.label(text="User Library")
-        row.operator('hb_frameless.refresh_user_library', text="", icon='FILE_REFRESH')
-        row.operator('hb_frameless.open_user_library_folder', text="", icon='FILE_FOLDER')
+        row.operator('caffmob_frameless.refresh_user_library', text="", icon='FILE_REFRESH')
+        row.operator('caffmob_frameless.open_user_library_folder', text="", icon='FILE_FOLDER')
 
         # Create/Save buttons
         col = layout.column(align=True)
-        col.operator('hb_frameless.create_cabinet_group', text="Create Cabinet Group", icon='ADD')
-        col.operator('hb_frameless.save_cabinet_group_to_user_library', text="Save to Library", icon='FILE_TICK')
+        col.operator('caffmob_frameless.create_cabinet_group', text="Create Cabinet Group", icon='ADD')
+        col.operator('caffmob_frameless.save_cabinet_group_to_user_library', text="Save to Library", icon='FILE_TICK')
 
         layout.separator()
 
@@ -1860,7 +1865,7 @@ class Frameless_Scene_Props(PropertyGroup):
         else:
             # Display library items
             box = layout.box()
-            box.label(text=f"Saved Groups ({len(library_items)})", icon='ASSET_MANAGER')
+            box.label(text=tr("Saved Groups ({})").format(len(library_items)), icon='ASSET_MANAGER')
 
             # Grid layout for items with thumbnails
             flow = box.column_flow(columns=2, align=True)
@@ -1871,7 +1876,7 @@ class Frameless_Scene_Props(PropertyGroup):
                 # Item name with delete button
                 row = item_box.row()
                 row.label(text=item['name'])
-                del_op = row.operator('hb_frameless.delete_library_item', text="", icon='X', emboss=False)
+                del_op = row.operator('caffmob_frameless.delete_library_item', text="", icon='X', emboss=False)
                 del_op.filepath = item['filepath']
                 del_op.item_name = item['name']
 
@@ -1882,24 +1887,24 @@ class Frameless_Scene_Props(PropertyGroup):
                         item_box.template_icon(icon_value=icon_id, scale=5.0)
 
                 # Load button
-                op = item_box.operator('hb_frameless.load_cabinet_group_from_library',
+                op = item_box.operator('caffmob_frameless.load_cabinet_group_from_library',
                                        text="Add to Scene", icon='IMPORT')
                 op.filepath = item['filepath']
 
     def draw_cabinet_library_ui(self,layout,context):
         # Cabinet definitions: (display_name, cabinet_name, thumbnail_name)
         base_cabinets = [
-            ("Door", "Base Door", "Base Door"),
-            ("Door Drw", "Base Door Drw", "Base Door Drw"),
-            ("Drawer", "Base Drawer", "Base Drw"),
-            ("Lap Drawer", "Lap Drawer", "Lap Drw"),
+            (N_("Door"), "Base Door", "Base Door"),
+            (N_("Door Drw"), "Base Door Drw", "Base Door Drw"),
+            (N_("Drawer"), "Base Drawer", "Base Drw"),
+            (N_("Lap Drawer"), "Lap Drawer", "Lap Drw"),
         ]
 
         upper_and_tall_cabinets = [
-            ("Upper", "Upper", "Upper"),
-            ("Upper Stacked", "Upper Stacked", "Upper Stacked"),
-            ("Tall", "Tall", "Tall"),
-            ("Tall Stacked", "Tall Stacked", "Tall Stacked"),
+            (N_("Upper"), "Upper", "Upper"),
+            (N_("Upper Stacked"), "Upper Stacked", "Upper Stacked"),
+            (N_("Tall"), "Tall", "Tall"),
+            (N_("Tall Stacked"), "Tall Stacked", "Tall Stacked"),
         ]
 
         # Base cabinets
@@ -1915,7 +1920,7 @@ class Frameless_Scene_Props(PropertyGroup):
                 box.template_icon(icon_value=icon_id, scale=4.0)
 
             # Button
-            op = box.operator('hb_frameless.draw_cabinet', text=display_name)
+            op = box.operator('caffmob_frameless.draw_cabinet', text=display_name)
             op.cabinet_name = cabinet_name
 
         # Upper and Tall cabinets combined on one line
@@ -1931,7 +1936,7 @@ class Frameless_Scene_Props(PropertyGroup):
                 box.template_icon(icon_value=icon_id, scale=4.0)
 
             # Button
-            op = box.operator('hb_frameless.draw_cabinet', text=display_name)
+            op = box.operator('caffmob_frameless.draw_cabinet', text=display_name)
             op.cabinet_name = cabinet_name
 
     def draw_corner_cabinet_library_ui(self,layout,context):
@@ -1961,15 +1966,15 @@ class Frameless_Scene_Props(PropertyGroup):
         #         cab_box.template_icon(icon_value=icon_id, scale=4.0)
 
         #     # Button
-        #     op = cab_box.operator('hb_frameless.draw_cabinet', text=display_name)
+        #     op = cab_box.operator('caffmob_frameless.draw_cabinet', text=display_name)
         #     op.cabinet_name = cabinet_name
 
         # Pie cut corner cabinet definitions
         layout.label(text="Pie Cut Corner")
         piecut_cabinets = [
-            ("Base", "Pie Cut Corner Base", "Frameless Base Corner"),
-            ("Tall", "Pie Cut Corner Tall", "Frameless Tall Corner"),
-            ("Upper", "Pie Cut Corner Upper", "Frameless Upper Corner"),
+            (N_("Base"), "Pie Cut Corner Base", "Frameless Base Corner"),
+            (N_("Tall"), "Pie Cut Corner Tall", "Frameless Tall Corner"),
+            (N_("Upper"), "Pie Cut Corner Upper", "Frameless Upper Corner"),
         ]
 
         flow = layout.grid_flow(row_major=True, columns=3, even_columns=True, even_rows=True, align=True)
@@ -1983,7 +1988,7 @@ class Frameless_Scene_Props(PropertyGroup):
                 cab_box.template_icon(icon_value=icon_id, scale=4.0)
 
             # Button
-            op = cab_box.operator('hb_frameless.draw_cabinet', text=display_name)
+            op = cab_box.operator('caffmob_frameless.draw_cabinet', text=display_name)
             op.cabinet_name = cabinet_name
 
     def draw_appliance_library_ui(self,layout,context):
@@ -2000,13 +2005,13 @@ class Frameless_Scene_Props(PropertyGroup):
 
         # Appliance cabinets: (display_name, cabinet_name, thumbnail_name)
         appliance_cabinets = [
-            ("Fridge Cabinet", "Refrigerator Cabinet", "Refrigerator Frameless Cabinet"),
+            (N_("Fridge Cabinet"), "Refrigerator Cabinet", "Refrigerator Frameless Cabinet"),
             # ("Base Built-In", "Base Built-In", "Base Built-In"),
             # ("Tall Built-In", "Tall Built-In", "Tall Built-In"),
-            ("Dishwasher", "Dishwasher", "Dishwasher"),
-            ("Refrigerator", "Refrigerator", "Refrigerator"),
-            ("Range", "Range", "Range"),
-            ("Range Hood", "Range Hood", "Range Hood"),
+            (N_("Dishwasher"), "Dishwasher", "Dishwasher"),
+            (N_("Refrigerator"), "Refrigerator", "Refrigerator"),
+            (N_("Range"), "Range", "Range"),
+            (N_("Range Hood"), "Range Hood", "Range Hood"),
         ]
 
         flow = layout.grid_flow(row_major=True, columns=4, even_columns=True, even_rows=True, align=True)
@@ -2020,21 +2025,21 @@ class Frameless_Scene_Props(PropertyGroup):
                 app_box.template_icon(icon_value=icon_id, scale=4.0)
 
             # Button
-            op = app_box.operator('hb_frameless.draw_cabinet', text=display_name)
+            op = app_box.operator('caffmob_frameless.draw_cabinet', text=display_name)
             op.cabinet_name = cabinet_name
 
     def draw_part_library_ui(self,layout,context):
         # Parts definitions: (display_name, cabinet_name, thumbnail_name)
         parts = [
-            ("Floating Shelves", "Floating Shelves", "Floating Shelves"),
-            ("Valance", "Valance", "Valance"),
-            ("Support Frame", "Support Frame", "Support Frame"),
-            ("Half Wall", "Half Wall", "Half Wall"),
-            ("Misc Part", "Misc Part", "Misc Part"),
-            ("Leg", "Leg", "Leg"),
-            ("Tall Leg", "Tall Leg", "Leg"),
-            ("Upper Leg", "Upper Leg", "Leg"),
-            ("Panel", "Panel", "Panel"),
+            (N_("Floating Shelves"), "Floating Shelves", "Floating Shelves"),
+            (N_("Valance"), "Valance", "Valance"),
+            (N_("Support Frame"), "Support Frame", "Support Frame"),
+            (N_("Half Wall"), "Half Wall", "Half Wall"),
+            (N_("Misc Part"), "Misc Part", "Misc Part"),
+            (N_("Leg"), "Leg", "Leg"),
+            (N_("Tall Leg"), "Tall Leg", "Leg"),
+            (N_("Upper Leg"), "Upper Leg", "Leg"),
+            (N_("Panel"), "Panel", "Panel"),
         ]
 
         flow = layout.grid_flow(row_major=True, columns=4, even_columns=True, even_rows=True, align=True)
@@ -2048,20 +2053,20 @@ class Frameless_Scene_Props(PropertyGroup):
                 part_box.template_icon(icon_value=icon_id, scale=4.0)
 
             # Button
-            op = part_box.operator('hb_frameless.draw_cabinet', text=display_name)
+            op = part_box.operator('caffmob_frameless.draw_cabinet', text=display_name)
             op.cabinet_name = cabinet_name
 
     def draw_cabinet_options_general(self,layout,context):
         size_box = layout.box()
         row = size_box.row()
         row.label(text="Carcass:")
-        row.operator('hb_frameless.update_material_thickness_prompts',text="",icon='FILE_REFRESH')
+        row.operator('caffmob_frameless.update_material_thickness_prompts',text="",icon='FILE_REFRESH')
         row = size_box.row()
         row.prop(self,'default_carcass_part_thickness',text="Material Thickness")
         size_box = layout.box()
         row = size_box.row()
         row.label(text="Toe Kick:")
-        row.operator('hb_frameless.update_toe_kick_prompts',text="",icon='FILE_REFRESH')
+        row.operator('caffmob_frameless.update_toe_kick_prompts',text="",icon='FILE_REFRESH')
         row = size_box.row()
         row.prop(self,'default_toe_kick_height',text="Height")
         row.prop(self,'default_toe_kick_setback',text="Setback")
@@ -2074,11 +2079,11 @@ class Frameless_Scene_Props(PropertyGroup):
         row = size_box.row()
         row.label(text="Base Top Construction:")
         row.prop(self,'base_top_construction',text="")
-        row.operator('hb_frameless.update_base_top_construction_prompts',text="",icon='FILE_REFRESH')
+        row.operator('caffmob_frameless.update_base_top_construction_prompts',text="",icon='FILE_REFRESH')
         size_box = layout.box()
         row = size_box.row()
         row.label(text="Drawers:")
-        row.operator('hb_frameless.update_drawer_front_height_prompts',text="",icon='FILE_REFRESH')
+        row.operator('caffmob_frameless.update_drawer_front_height_prompts',text="",icon='FILE_REFRESH')
         row = size_box.row()
         row.prop(self,'equal_drawer_stack_heights')
         if not self.equal_drawer_stack_heights:
@@ -2154,7 +2159,7 @@ class Frameless_Scene_Props(PropertyGroup):
 
         row = layout.row()
         row.scale_y = 1.3
-        row.operator('hb_frameless.update_all_pulls', text="Update Pulls", icon='FILE_REFRESH')
+        row.operator('caffmob_frameless.update_all_pulls', text="Update Pulls", icon='FILE_REFRESH')
 
     def draw_crown_details_ui(self, layout, context):
         """Draw the crown molding details UI section."""
@@ -2167,7 +2172,7 @@ class Frameless_Scene_Props(PropertyGroup):
         # Create new crown detail button with library dropdown
         row = layout.row(align=True)
         row.scale_y = 1.3
-        row.operator("hb_frameless.create_crown_detail", text="Create Crown Detail", icon='ADD')
+        row.operator("caffmob_frameless.create_crown_detail", text="Create Crown Detail", icon='ADD')
         row.menu("HB_MT_crown_detail_library", text="", icon='DOWNARROW_HLT')
 
         layout.separator()
@@ -2184,10 +2189,10 @@ class Frameless_Scene_Props(PropertyGroup):
 
             # Add/Remove buttons
             col = row.column(align=True)
-            col.operator("hb_frameless.create_crown_detail", icon='ADD', text="")
-            col.operator("hb_frameless.delete_crown_detail", icon='REMOVE', text="")
+            col.operator("caffmob_frameless.create_crown_detail", icon='ADD', text="")
+            col.operator("caffmob_frameless.delete_crown_detail", icon='REMOVE', text="")
             col.separator()
-            col.operator("hb_frameless.edit_crown_detail", icon='GREASEPENCIL', text="")
+            col.operator("caffmob_frameless.edit_crown_detail", icon='GREASEPENCIL', text="")
 
             # Active crown detail properties
             if props.crown_details and props.active_crown_detail_index < len(props.crown_details):
@@ -2201,7 +2206,7 @@ class Frameless_Scene_Props(PropertyGroup):
                 detail_scene = crown.get_detail_scene()
                 if detail_scene:
                     row = box.row()
-                    row.label(text=f"Profile Scene: {crown.detail_scene_name}", icon='CHECKMARK')
+                    row.label(text=tr("Profile Scene: {}").format(crown.detail_scene_name), icon='CHECKMARK')
                 else:
                     row = box.row()
                     row.label(text="No profile scene", icon='ERROR')
@@ -2209,10 +2214,10 @@ class Frameless_Scene_Props(PropertyGroup):
                 # Assign to cabinets button
                 row = layout.row()
                 row.scale_y = 1.3
-                row.operator("hb_frameless.assign_crown_to_cabinets", text="Assign to Selected Cabinets", icon='BRUSH_DATA')
+                row.operator("caffmob_frameless.assign_crown_to_cabinets", text="Assign to Selected Cabinets", icon='BRUSH_DATA')
                 row = layout.row()
                 row.scale_y = 1.3
-                row.operator("hb_frameless.assign_crown_to_room", text="Assign to Room", icon='HOME')
+                row.operator("caffmob_frameless.assign_crown_to_room", text="Assign to Room", icon='HOME')
         else:
             box = layout.box()
             box.label(text="No crown details defined", icon='INFO')
@@ -2234,7 +2239,7 @@ class Frameless_Scene_Props(PropertyGroup):
         # Create new toe kick detail button
         row = layout.row(align=True)
         row.scale_y = 1.3
-        row.operator("hb_frameless.create_toe_kick_detail", text="Create Toe Kick Detail", icon='ADD')
+        row.operator("caffmob_frameless.create_toe_kick_detail", text="Create Toe Kick Detail", icon='ADD')
 
         layout.separator()
 
@@ -2250,10 +2255,10 @@ class Frameless_Scene_Props(PropertyGroup):
 
             # Add/Remove buttons
             col = row.column(align=True)
-            col.operator("hb_frameless.create_toe_kick_detail", icon='ADD', text="")
-            col.operator("hb_frameless.delete_toe_kick_detail", icon='REMOVE', text="")
+            col.operator("caffmob_frameless.create_toe_kick_detail", icon='ADD', text="")
+            col.operator("caffmob_frameless.delete_toe_kick_detail", icon='REMOVE', text="")
             col.separator()
-            col.operator("hb_frameless.edit_toe_kick_detail", icon='GREASEPENCIL', text="")
+            col.operator("caffmob_frameless.edit_toe_kick_detail", icon='GREASEPENCIL', text="")
 
             # Active toe kick detail properties
             if props.toe_kick_details and props.active_toe_kick_detail_index < len(props.toe_kick_details):
@@ -2267,7 +2272,7 @@ class Frameless_Scene_Props(PropertyGroup):
                 detail_scene = toe_kick.get_detail_scene()
                 if detail_scene:
                     row = box.row()
-                    row.label(text=f"Profile Scene: {toe_kick.detail_scene_name}", icon='CHECKMARK')
+                    row.label(text=tr("Profile Scene: {}").format(toe_kick.detail_scene_name), icon='CHECKMARK')
                 else:
                     row = box.row()
                     row.label(text="No profile scene", icon='ERROR')
@@ -2275,7 +2280,7 @@ class Frameless_Scene_Props(PropertyGroup):
                 # Assign to cabinets button
                 row = layout.row(align=True)
                 row.scale_y = 1.3
-                row.operator("hb_frameless.assign_toe_kick_to_cabinets", text="Assign to Selected Cabinets", icon='CHECKMARK')
+                row.operator("caffmob_frameless.assign_toe_kick_to_cabinets", text="Assign to Selected Cabinets", icon='CHECKMARK')
         else:
             box = layout.box()
             box.label(text="No toe kick details defined", icon='INFO')
@@ -2292,7 +2297,7 @@ class Frameless_Scene_Props(PropertyGroup):
         # Create new upper bottom detail button
         row = layout.row(align=True)
         row.scale_y = 1.3
-        row.operator("hb_frameless.create_upper_bottom_detail", text="Create Upper Bottom Detail", icon='ADD')
+        row.operator("caffmob_frameless.create_upper_bottom_detail", text="Create Upper Bottom Detail", icon='ADD')
 
         layout.separator()
 
@@ -2308,10 +2313,10 @@ class Frameless_Scene_Props(PropertyGroup):
 
             # Add/Remove buttons
             col = row.column(align=True)
-            col.operator("hb_frameless.create_upper_bottom_detail", icon='ADD', text="")
-            col.operator("hb_frameless.delete_upper_bottom_detail", icon='REMOVE', text="")
+            col.operator("caffmob_frameless.create_upper_bottom_detail", icon='ADD', text="")
+            col.operator("caffmob_frameless.delete_upper_bottom_detail", icon='REMOVE', text="")
             col.separator()
-            col.operator("hb_frameless.edit_upper_bottom_detail", icon='GREASEPENCIL', text="")
+            col.operator("caffmob_frameless.edit_upper_bottom_detail", icon='GREASEPENCIL', text="")
 
             # Active upper bottom detail properties
             if props.upper_bottom_details and props.active_upper_bottom_detail_index < len(props.upper_bottom_details):
@@ -2325,7 +2330,7 @@ class Frameless_Scene_Props(PropertyGroup):
                 detail_scene = upper_bottom.get_detail_scene()
                 if detail_scene:
                     row = box.row()
-                    row.label(text=f"Profile Scene: {upper_bottom.detail_scene_name}", icon='CHECKMARK')
+                    row.label(text=tr("Profile Scene: {}").format(upper_bottom.detail_scene_name), icon='CHECKMARK')
                 else:
                     row = box.row()
                     row.label(text="No profile scene", icon='ERROR')
@@ -2333,7 +2338,7 @@ class Frameless_Scene_Props(PropertyGroup):
                 # Assign to cabinets button
                 row = layout.row(align=True)
                 row.scale_y = 1.3
-                row.operator("hb_frameless.assign_upper_bottom_to_cabinets", text="Assign to Selected Cabinets", icon='CHECKMARK')
+                row.operator("caffmob_frameless.assign_upper_bottom_to_cabinets", text="Assign to Selected Cabinets", icon='CHECKMARK')
         else:
             box = layout.box()
             box.label(text="No upper bottom details defined", icon='INFO')
@@ -2367,20 +2372,20 @@ class Frameless_Scene_Props(PropertyGroup):
 
         row = layout.row(align=True)
         row.scale_y = 1.3
-        row.operator('hb_frameless.add_countertops', text="Add Countertops", icon='MESH_PLANE').selected_only = False
-        row.operator('hb_frameless.remove_countertops', text="", icon='X')
+        row.operator('caffmob_frameless.add_countertops', text="Add Countertops", icon='MESH_PLANE').selected_only = False
+        row.operator('caffmob_frameless.remove_countertops', text="", icon='X')
 
         row = layout.row(align=True)
         row.scale_y = 1.3
-        row.operator('hb_frameless.add_countertops', text="Add to Selected", icon='RESTRICT_SELECT_OFF').selected_only = True
+        row.operator('caffmob_frameless.add_countertops', text="Add to Selected", icon='RESTRICT_SELECT_OFF').selected_only = True
 
         layout.separator()
 
         row = layout.row(align=True)
         row.scale_y = 1.3
-        row.operator('hb_frameless.countertop_boolean_cut', text="Cut Hole (Select 2)", icon='MOD_BOOLEAN')
+        row.operator('caffmob_frameless.countertop_boolean_cut', text="Cut Hole (Select 2)", icon='MOD_BOOLEAN')
 
-    def draw_library_ui(self,layout,context):
+    def draw_library_ui(self,layout,context,include_user=True):
 
         col = layout.column(align=True)
         row = col.row(align=True)
@@ -2424,12 +2429,13 @@ class Frameless_Scene_Props(PropertyGroup):
             if self.show_part_library:
                 self.draw_part_library_ui(box,context)
 
-            box = col.box()
-            row = box.row()
-            row.alignment = 'LEFT'
-            row.prop(self,'show_user_library',text="User",icon='TRIA_DOWN' if self.show_user_library else 'TRIA_RIGHT',emboss=False)
-            if self.show_user_library:
-                self.draw_user_library_ui(box,context)
+            if include_user:      # sem a biblioteca do usuário, ela aparece em Inserir › Meus módulos (feature 005)
+                box = col.box()
+                row = box.row()
+                row.alignment = 'LEFT'
+                row.prop(self,'show_user_library',text="User",icon='TRIA_DOWN' if self.show_user_library else 'TRIA_RIGHT',emboss=False)
+                if self.show_user_library:
+                    self.draw_user_library_ui(box,context)
 
             box = col.box()
             row = box.row()
@@ -2536,7 +2542,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -2550,7 +2556,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

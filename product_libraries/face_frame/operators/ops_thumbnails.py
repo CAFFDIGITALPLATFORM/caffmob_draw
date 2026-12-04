@@ -11,6 +11,7 @@ explicit allowlist is the safeguard against rendering misleading images.
 """
 import os
 import bpy
+from ....data.i18n import tr
 from .. import types_face_frame
 from .. import props_hb_face_frame
 from .. import thumbnail_render
@@ -111,7 +112,7 @@ def _build_in_scene(name):
 
 class hb_face_frame_OT_render_library_thumbnails(bpy.types.Operator):
     """Render workbench thumbnails for the built-in face frame catalog"""
-    bl_idname = "hb_face_frame.render_library_thumbnails"
+    bl_idname = "caffmob_face_frame.render_library_thumbnails"
     bl_label = "Render Library Thumbnails"
     bl_description = (
         "Build each catalog cabinet in a throwaway scene and render its "
@@ -161,9 +162,9 @@ class hb_face_frame_OT_render_library_thumbnails(bpy.types.Operator):
         for area in context.screen.areas:
             area.tag_redraw()
 
-        message = f"Rendered {len(rendered)}/{len(RENDERABLE_CATALOG)} thumbnails"
+        message = tr("Rendered {}/{} thumbnails").format(len(rendered), len(RENDERABLE_CATALOG))
         if failed:
-            message += f" - failed: {', '.join(failed)}"
+            message += tr(" - failed: {}").format(', '.join(failed))
         self.report({'INFO'}, message)
         return {'FINISHED'}
 
@@ -174,7 +175,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -188,7 +189,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

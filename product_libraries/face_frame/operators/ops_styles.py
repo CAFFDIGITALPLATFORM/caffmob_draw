@@ -5,6 +5,7 @@ material wiring.
 import bpy
 from bpy.types import Operator
 
+from ....data.i18n import tr
 from ..props_hb_face_frame import (get_style_props,
                                    _reapply_materials_for_door_style)
 from .. import style_options
@@ -95,7 +96,7 @@ def _copy_cabinet_style(src, dst):
 
 class hb_face_frame_OT_add_cabinet_style(Operator):
     """Add a new face frame cabinet style"""
-    bl_idname = "hb_face_frame.add_cabinet_style"
+    bl_idname = "caffmob_face_frame.add_cabinet_style"
     bl_label = "Add Cabinet Style"
     bl_description = "Add a new face frame cabinet style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -114,13 +115,13 @@ class hb_face_frame_OT_add_cabinet_style(Operator):
         if src is not None:
             _copy_cabinet_style(src, new_style)
         ff.active_cabinet_style_index = len(ff.cabinet_styles) - 1
-        self.report({'INFO'}, f"Added cabinet style: {new_style.name}")
+        self.report({'INFO'}, tr("Added cabinet style: {}").format(new_style.name))
         return {'FINISHED'}
 
 
 class hb_face_frame_OT_remove_cabinet_style(Operator):
     """Remove the active face frame cabinet style"""
-    bl_idname = "hb_face_frame.remove_cabinet_style"
+    bl_idname = "caffmob_face_frame.remove_cabinet_style"
     bl_label = "Remove Cabinet Style"
     bl_description = "Remove the active cabinet style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -144,13 +145,13 @@ class hb_face_frame_OT_remove_cabinet_style(Operator):
         ff.cabinet_styles.remove(idx)
         if ff.active_cabinet_style_index >= len(ff.cabinet_styles):
             ff.active_cabinet_style_index = max(0, len(ff.cabinet_styles) - 1)
-        self.report({'INFO'}, f"Removed cabinet style: {name}")
+        self.report({'INFO'}, tr("Removed cabinet style: {}").format(name))
         return {'FINISHED'}
 
 
 class hb_face_frame_OT_move_cabinet_style(Operator):
     """Move the active cabinet style up or down in the list"""
-    bl_idname = "hb_face_frame.move_cabinet_style"
+    bl_idname = "caffmob_face_frame.move_cabinet_style"
     bl_label = "Move Cabinet Style"
     bl_description = ("Reorder the active cabinet style. 2D shop-drawing fill "
                       "colours follow list order -- the first style is white, "
@@ -189,7 +190,7 @@ class hb_face_frame_OT_move_cabinet_style(Operator):
 
 class hb_face_frame_OT_add_door_style(Operator):
     """Add a new face frame door style"""
-    bl_idname = "hb_face_frame.add_door_style"
+    bl_idname = "caffmob_face_frame.add_door_style"
     bl_label = "Add Door Style"
     bl_description = "Add a new face frame door / drawer-front style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -211,13 +212,13 @@ class hb_face_frame_OT_add_door_style(Operator):
             # rail callouts are a drawer-rail concern.
             new_style.show_rail_annotation = False
         ff.active_door_style_index = len(ff.door_styles) - 1
-        self.report({'INFO'}, f"Added door style: {new_style.name}")
+        self.report({'INFO'}, tr("Added door style: {}").format(new_style.name))
         return {'FINISHED'}
 
 
 class hb_face_frame_OT_remove_door_style(Operator):
     """Remove the active face frame door style"""
-    bl_idname = "hb_face_frame.remove_door_style"
+    bl_idname = "caffmob_face_frame.remove_door_style"
     bl_label = "Remove Door Style"
     bl_description = "Remove the active door style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -239,13 +240,13 @@ class hb_face_frame_OT_remove_door_style(Operator):
         ff.door_styles.remove(idx)
         if ff.active_door_style_index >= len(ff.door_styles):
             ff.active_door_style_index = max(0, len(ff.door_styles) - 1)
-        self.report({'INFO'}, f"Removed door style: {name}")
+        self.report({'INFO'}, tr("Removed door style: {}").format(name))
         return {'FINISHED'}
 
 
 class hb_face_frame_OT_add_drawer_front_style(Operator):
     """Add a new face frame drawer front style"""
-    bl_idname = "hb_face_frame.add_drawer_front_style"
+    bl_idname = "caffmob_face_frame.add_drawer_front_style"
     bl_label = "Add Drawer Front Style"
     bl_description = "Add a new face frame drawer front style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -262,13 +263,13 @@ class hb_face_frame_OT_add_drawer_front_style(Operator):
         if src is not None:
             _copy_door_style(src, new_style)
         ff.active_drawer_front_style_index = len(ff.drawer_front_styles) - 1
-        self.report({'INFO'}, f"Added drawer front style: {new_style.name}")
+        self.report({'INFO'}, tr("Added drawer front style: {}").format(new_style.name))
         return {'FINISHED'}
 
 
 class hb_face_frame_OT_remove_drawer_front_style(Operator):
     """Remove the active face frame drawer front style"""
-    bl_idname = "hb_face_frame.remove_drawer_front_style"
+    bl_idname = "caffmob_face_frame.remove_drawer_front_style"
     bl_label = "Remove Drawer Front Style"
     bl_description = "Remove the active drawer front style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -290,13 +291,13 @@ class hb_face_frame_OT_remove_drawer_front_style(Operator):
         ff.drawer_front_styles.remove(idx)
         if ff.active_drawer_front_style_index >= len(ff.drawer_front_styles):
             ff.active_drawer_front_style_index = max(0, len(ff.drawer_front_styles) - 1)
-        self.report({'INFO'}, f"Removed drawer front style: {name}")
+        self.report({'INFO'}, tr("Removed drawer front style: {}").format(name))
         return {'FINISHED'}
 
 
 class hb_face_frame_OT_assign_style_to_selected_cabinets(Operator):
     """Apply the active cabinet style to every selected face frame cabinet"""
-    bl_idname = "hb_face_frame.assign_style_to_selected_cabinets"
+    bl_idname = "caffmob_face_frame.assign_style_to_selected_cabinets"
     bl_label = "Assign Style"
     bl_description = "Apply the active cabinet style to every selected face frame cabinet"
     bl_options = {'REGISTER', 'UNDO'}
@@ -342,13 +343,13 @@ class hb_face_frame_OT_assign_style_to_selected_cabinets(Operator):
         for hood in hood_roots:
             style.assign_style_to_hood(hood)
         n = len(cab_roots) + len(hood_roots)
-        self.report({'INFO'}, f"Applied '{style.name}' to {n} item(s)")
+        self.report({'INFO'}, tr("Applied '{}' to {} item(s)").format(style.name, n))
         return {'FINISHED'}
 
 
 class hb_face_frame_OT_update_cabinets_from_style(Operator):
     """Re-apply the active cabinet style to every cabinet already tagged with it"""
-    bl_idname = "hb_face_frame.update_cabinets_from_style"
+    bl_idname = "caffmob_face_frame.update_cabinets_from_style"
     bl_label = "Update Cabinets"
     bl_description = "Re-apply the active cabinet style to every cabinet already tagged with that style name"
     bl_options = {'REGISTER', 'UNDO'}
@@ -379,7 +380,7 @@ class hb_face_frame_OT_update_cabinets_from_style(Operator):
             elif obj.get('APPLIANCE_TYPE') == 'HOOD':
                 hood_roots.append(obj)
         if not cab_roots and not hood_roots:
-            self.report({'INFO'}, f"No cabinets or hoods tagged with '{target_name}'")
+            self.report({'INFO'}, tr("No cabinets or hoods tagged with '{}'").format(target_name))
             return {'FINISHED'}
 
         for root in cab_roots:
@@ -387,7 +388,7 @@ class hb_face_frame_OT_update_cabinets_from_style(Operator):
         for hood in hood_roots:
             style.assign_style_to_hood(hood)
         n = len(cab_roots) + len(hood_roots)
-        self.report({'INFO'}, f"Updated {n} item(s) tagged '{target_name}'")
+        self.report({'INFO'}, tr("Updated {} item(s) tagged '{}'").format(n, target_name))
         return {'FINISHED'}
 
 
@@ -396,7 +397,7 @@ class hb_face_frame_OT_paint_assign_cabinet_style(bpy.types.Operator):
     cabinet style. Each click resolves the part under the cursor up to its
     cabinet root and assigns the style to that one cabinet. Mirrors the
     front-style paint tool. Stays active until Esc / right-click."""
-    bl_idname = "hb_face_frame.paint_assign_cabinet_style"
+    bl_idname = "caffmob_face_frame.paint_assign_cabinet_style"
     bl_label = "Assign by Painting"
     bl_description = "Click cabinets in the viewport to assign the active cabinet style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -465,7 +466,7 @@ class hb_face_frame_OT_paint_assign_cabinet_style(bpy.types.Operator):
             self._painted.add(root.name)
             self._count += 1
         context.workspace.status_text_set(
-            f"Applied '{style.name}' to {self._count} item(s)  |  Esc / RMB to finish")
+            tr("Applied '{}' to {} item(s)  |  Esc / RMB to finish").format(style.name, self._count))
 
     def _set_hover(self, context, root):
         """Highlight the cabinet under the cursor by selecting its root, so it's
@@ -530,7 +531,7 @@ class hb_face_frame_OT_paint_assign_cabinet_style(bpy.types.Operator):
         context.workspace.status_text_set(None)
         if context.area is not None:
             context.area.tag_redraw()
-        self.report({'INFO'}, f"Assigned cabinet style to {self._count} cabinet(s)")
+        self.report({'INFO'}, tr("Assigned cabinet style to {} cabinet(s)").format(self._count))
         return {'FINISHED'}
 
     def invoke(self, context, event):
@@ -549,14 +550,14 @@ class hb_face_frame_OT_paint_assign_cabinet_style(bpy.types.Operator):
         self._orig_active = active.name if active else None
         context.window.cursor_modal_set('PAINT_BRUSH')
         context.workspace.status_text_set(
-            "Paint-assign: hover highlights a cabinet, click to assign  |  Esc / RMB to finish")
+            tr("Paint-assign: hover highlights a cabinet, click to assign  |  Esc / RMB to finish"))
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
 
 
 class hb_face_frame_OT_assign_door_style_to_selected_fronts(Operator):
     """Apply the active door style to every selected face frame front"""
-    bl_idname = "hb_face_frame.assign_door_style_to_selected_fronts"
+    bl_idname = "caffmob_face_frame.assign_door_style_to_selected_fronts"
     bl_label = "Assign Door Style"
     bl_description = "Apply the active door style to every selected face frame front"
     bl_options = {'REGISTER', 'UNDO'}
@@ -595,13 +596,13 @@ class hb_face_frame_OT_assign_door_style_to_selected_fronts(Operator):
             _reapply_materials_for_door_style(ds, context)
         for err in errors:
             self.report({'WARNING'}, err)
-        self.report({'INFO'}, f"Applied '{ds.name}' to {applied} front(s)")
+        self.report({'INFO'}, tr("Applied '{}' to {} front(s)").format(ds.name, applied))
         return {'FINISHED'}
 
 
 class hb_face_frame_OT_update_fronts_from_door_style(Operator):
     """Re-apply the active door style to every front tagged with it"""
-    bl_idname = "hb_face_frame.update_fronts_from_door_style"
+    bl_idname = "caffmob_face_frame.update_fronts_from_door_style"
     bl_label = "Update Fronts"
     bl_description = "Re-apply the active door style to every front already tagged with that style name"
     bl_options = {'REGISTER', 'UNDO'}
@@ -636,7 +637,7 @@ class hb_face_frame_OT_update_fronts_from_door_style(Operator):
             _reapply_materials_for_door_style(ds, context)
         for err in errors:
             self.report({'WARNING'}, err)
-        self.report({'INFO'}, f"Updated {applied} front(s) tagged '{target}'")
+        self.report({'INFO'}, tr("Updated {} front(s) tagged '{}'").format(applied, target))
         return {'FINISHED'}
 
 
@@ -645,7 +646,7 @@ class hb_face_frame_OT_paint_assign_front_style(bpy.types.Operator):
     door / drawer-front style. The brush only paints MATCHING fronts -- a
     DOOR brush paints door fronts, a DRAWER brush paints drawer fronts; a
     wrong-role click is skipped. Stays active until Esc / right-click."""
-    bl_idname = "hb_face_frame.paint_assign_front_style"
+    bl_idname = "caffmob_face_frame.paint_assign_front_style"
     bl_label = "Assign by Painting"
     bl_description = "Click fronts in the viewport to assign the active style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -718,7 +719,7 @@ class hb_face_frame_OT_paint_assign_front_style(bpy.types.Operator):
             return
         if front.get('hb_part_role') not in self._allowed_roles():
             context.workspace.status_text_set(
-                f"Skipped: not a {self.kind.lower()} front  |  Esc / RMB to finish")
+                tr("Skipped: not a {} front  |  Esc / RMB to finish").format(self.kind.lower()))
             return
         result = style.assign_style_to_front(front, record_override=True)
         if result is True:
@@ -727,9 +728,9 @@ class hb_face_frame_OT_paint_assign_front_style(bpy.types.Operator):
             # op) -- run it per click so a glass panel shows immediately.
             _reapply_materials_for_door_style(style, context)
             context.workspace.status_text_set(
-                f"Applied '{style.name}' to {self._count} front(s)  |  Esc / RMB to finish")
+                tr("Applied '{}' to {} front(s)  |  Esc / RMB to finish").format(style.name, self._count))
         elif isinstance(result, str):
-            context.workspace.status_text_set(result + "  |  Esc / RMB to finish")
+            context.workspace.status_text_set(tr("{}  |  Esc / RMB to finish").format(result))
 
     def _set_hover(self, context, front):
         """Highlight the assignable front under the cursor by selecting it (and
@@ -798,7 +799,7 @@ class hb_face_frame_OT_paint_assign_front_style(bpy.types.Operator):
         context.workspace.status_text_set(None)
         if context.area is not None:
             context.area.tag_redraw()
-        self.report({'INFO'}, f"Assigned {self.kind.lower()} style to {self._count} front(s)")
+        self.report({'INFO'}, tr("Assigned {} style to {} front(s)").format(self.kind.lower(), self._count))
         return {'FINISHED'}
 
     def invoke(self, context, event):
@@ -816,7 +817,7 @@ class hb_face_frame_OT_paint_assign_front_style(bpy.types.Operator):
         self._orig_active = active.name if active else None
         context.window.cursor_modal_set('PAINT_BRUSH')
         context.workspace.status_text_set(
-            "Paint-assign: hover highlights a front, click to assign  |  Esc / RMB to finish")
+            tr("Paint-assign: hover highlights a front, click to assign  |  Esc / RMB to finish"))
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
 
@@ -826,7 +827,7 @@ class hb_face_frame_OT_update_fronts_from_style(bpy.types.Operator):
     matching-role front already tagged with that style name. Pool-aware
     companion to the paint tool; role-scoped so a same-named style in the
     other pool is never touched."""
-    bl_idname = "hb_face_frame.update_fronts_from_style"
+    bl_idname = "caffmob_face_frame.update_fronts_from_style"
     bl_label = "Update Fronts"
     bl_description = "Re-apply the active style to every front already tagged with that style name"
     bl_options = {'REGISTER', 'UNDO'}
@@ -863,7 +864,7 @@ class hb_face_frame_OT_update_fronts_from_style(bpy.types.Operator):
         # Surfaces come from the cabinet material walk (see assign op).
         if applied:
             _reapply_materials_for_door_style(ds, context)
-        self.report({'INFO'}, f"Updated {applied} front(s) tagged '{target}'")
+        self.report({'INFO'}, tr("Updated {} front(s) tagged '{}'").format(applied, target))
         return {'FINISHED'}
 
 
@@ -886,7 +887,7 @@ def _active_cabinet_style(context):
 class hb_face_frame_OT_add_special_effects(Operator):
     """Add finish special effects to the active cabinet style. The offered
     list is the set compatible with the style's wood + color."""
-    bl_idname = "hb_face_frame.add_special_effects"
+    bl_idname = "caffmob_face_frame.add_special_effects"
     bl_label = "Add Special Effects"
     bl_description = ("Add finish special effects compatible with this style's "
                       "wood and color")
@@ -926,13 +927,13 @@ class hb_face_frame_OT_add_special_effects(Operator):
             if c.is_selected:
                 style.special_effects.add().name = c.name
                 added += 1
-        self.report({'INFO'}, f"Added {added} special effect(s).")
+        self.report({'INFO'}, tr("Added {} special effect(s).").format(added))
         return {'FINISHED'}
 
 
 class hb_face_frame_OT_remove_special_effect(Operator):
     """Remove a special effect from the active cabinet style."""
-    bl_idname = "hb_face_frame.remove_special_effect"
+    bl_idname = "caffmob_face_frame.remove_special_effect"
     bl_label = "Remove Special Effect"
     bl_description = "Remove this special effect from the cabinet style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -955,7 +956,7 @@ class hb_face_frame_OT_add_cabinet_extra_front_style(Operator):
     style. The row is shown on the Style Section page (DOORS / DRAWERS); it
     documents an additional front style assigned to this style's cabinets in
     3D and has no geometric effect."""
-    bl_idname = "hb_face_frame.add_cabinet_extra_front_style"
+    bl_idname = "caffmob_face_frame.add_cabinet_extra_front_style"
     bl_label = "Add Front Style"
     bl_description = ("Add an additional front style shown on the "
                       "Style Section page")
@@ -979,7 +980,7 @@ class hb_face_frame_OT_add_cabinet_extra_front_style(Operator):
 
 class hb_face_frame_OT_remove_cabinet_extra_front_style(Operator):
     """Remove an extra front-style row from the active cabinet style."""
-    bl_idname = "hb_face_frame.remove_cabinet_extra_front_style"
+    bl_idname = "caffmob_face_frame.remove_cabinet_extra_front_style"
     bl_label = "Remove Front Style"
     bl_description = "Remove this front style from the Style Section page"
     bl_options = {'REGISTER', 'UNDO'}
@@ -1008,7 +1009,7 @@ class hb_face_frame_OT_paint_part_material(bpy.types.Operator):
     choice is stored as a per-part override (hb_part_material_override) so it
     survives recalc; for any other object the material is assigned to its
     slots directly. 1 / 2 / 3 switch brush; Esc / RMB finishes."""
-    bl_idname = "hb_face_frame.paint_part_material"
+    bl_idname = "caffmob_face_frame.paint_part_material"
     bl_label = "Paint Part Material"
     bl_description = ("Click parts to paint the cabinet style's finish / "
                       "interior material onto them")
@@ -1195,18 +1196,23 @@ class hb_face_frame_OT_paint_part_material(bpy.types.Operator):
     def _status(self, context, count=False):
         tail = (f" - {len(self._painted)} painted" if count else "")
         context.workspace.status_text_set(
-            f"Paint Part [{self.brush.title()}]{tail}  |  "
-            f"1 Finish  2 Interior  3 Reset  |  click parts  |  Esc / RMB to finish")
+            tr("Paint Part [{}]{}  |  1 Finish  2 Interior  3 Reset  |  click parts  |  Esc / RMB to finish").format(self.brush.title(), tail))
 
     def modal(self, context, event):
         if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':
             return self._finish(context)
         if event.type in {'ONE', 'NUMPAD_1'} and event.value == 'PRESS':
-            self.brush = 'FINISH'; self._status(context); return {'RUNNING_MODAL'}
+            self.brush = 'FINISH'
+            self._status(context)
+            return {'RUNNING_MODAL'}
         if event.type in {'TWO', 'NUMPAD_2'} and event.value == 'PRESS':
-            self.brush = 'INTERIOR'; self._status(context); return {'RUNNING_MODAL'}
+            self.brush = 'INTERIOR'
+            self._status(context)
+            return {'RUNNING_MODAL'}
         if event.type in {'THREE', 'NUMPAD_3'} and event.value == 'PRESS':
-            self.brush = 'RESET'; self._status(context); return {'RUNNING_MODAL'}
+            self.brush = 'RESET'
+            self._status(context)
+            return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
             self._paint(context, event)
             return {'RUNNING_MODAL'}
@@ -1219,7 +1225,7 @@ class hb_face_frame_OT_paint_part_material(bpy.types.Operator):
         context.workspace.status_text_set(None)
         if context.area is not None:
             context.area.tag_redraw()
-        self.report({'INFO'}, f"Painted {len(self._painted)} part(s)")
+        self.report({'INFO'}, tr("Painted {} part(s)").format(len(self._painted)))
         return {'FINISHED'}
 
     def invoke(self, context, event):
@@ -1262,7 +1268,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -1276,7 +1282,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

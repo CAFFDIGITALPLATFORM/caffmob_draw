@@ -1,12 +1,13 @@
 import bpy
 import math
+from ....data.i18n import tr
 from .. import types_frameless
 from . import ops_placement
 from mathutils import Vector
 from .... import hb_utils, hb_types, hb_project, units
 
 class hb_frameless_OT_cabinet_prompts(bpy.types.Operator):
-    bl_idname = "hb_frameless.cabinet_prompts"
+    bl_idname = "caffmob_frameless.cabinet_prompts"
     bl_label = "Cabinet Prompts"
     bl_description = "Edit cabinet properties"
     bl_options = {'UNDO'}
@@ -49,11 +50,33 @@ class hb_frameless_OT_cabinet_prompts(bpy.types.Operator):
         if 'Remove Bottom' in cabinet_bp:
             self.remove_bottom = cabinet_bp['Remove Bottom']
         self.finished_interior = cabinet_bp.get('Finished Interior', False)
+        # Valores iniciais: o que o usuário alterar vira medida manual (btm_overrides), preservada
+        # quando o Padrão de Dimensões for reaplicado (D-16a).
+        self._initial = self._override_values()
 
         wm = context.window_manager
         return wm.invoke_props_dialog(self, width=300)
 
+    def _override_values(self):
+        return {
+            'Dim X': self.cabinet_width,
+            'Dim Z': self.cabinet_height,
+            'Dim Y': self.cabinet_depth,
+            'Toe Kick Height': self.toe_kick_height,
+            'Toe Kick Setback': self.toe_kick_setback,
+        }
+
+    def _register_overrides(self):
+        from ....standards import sync
+        initial = getattr(self, '_initial', None) or {}
+        for name, value in self._override_values().items():
+            if name in initial and abs(initial[name] - value) > 1e-9:
+                if name.startswith('Toe Kick') and name not in self.cabinet.obj:
+                    continue
+                sync.add_override(self.cabinet.obj, name)
+
     def check(self, context):
+        self._register_overrides()
         self.cabinet.set_input('Dim X', self.cabinet_width)
         self.cabinet.set_input('Dim Z', self.cabinet_height)
         self.cabinet.set_input('Dim Y', self.cabinet_depth)
@@ -135,7 +158,7 @@ class hb_frameless_OT_cabinet_prompts(bpy.types.Operator):
 
 
 class hb_frameless_OT_drop_cabinet_to_countertop(bpy.types.Operator):
-    bl_idname = "hb_frameless.drop_cabinet_to_countertop"
+    bl_idname = "caffmob_frameless.drop_cabinet_to_countertop"
     bl_label = "Drop to Countertop"
     bl_description = "Drop the bottom of an upper cabinet to the countertop surface"
     bl_options = {'UNDO'}
@@ -173,7 +196,7 @@ class hb_frameless_OT_drop_cabinet_to_countertop(bpy.types.Operator):
 
 
 class hb_frameless_OT_add_applied_end(bpy.types.Operator):
-    bl_idname = "hb_frameless.add_applied_end"
+    bl_idname = "caffmob_frameless.add_applied_end"
     bl_label = "Add Applied End"
     bl_description = "Add an applied finished end panel to the cabinet"
     bl_options = {'UNDO'}
@@ -333,7 +356,7 @@ class hb_frameless_OT_add_applied_end(bpy.types.Operator):
 
 
 class hb_frameless_OT_remove_applied_end(bpy.types.Operator):
-    bl_idname = "hb_frameless.remove_applied_end"
+    bl_idname = "caffmob_frameless.remove_applied_end"
     bl_label = "Remove Applied End"
     bl_description = "Remove an applied finished end panel from the cabinet"
     bl_options = {'UNDO'}
@@ -385,7 +408,7 @@ class hb_frameless_OT_remove_applied_end(bpy.types.Operator):
         return {'FINISHED'}
 
 class hb_frameless_OT_delete_cabinet(bpy.types.Operator):
-    bl_idname = "hb_frameless.delete_cabinet"
+    bl_idname = "caffmob_frameless.delete_cabinet"
     bl_label = "Delete Cabinet"
     bl_description = "Delete the selected cabinet and all its parts"
     bl_options = {'UNDO'}
@@ -410,7 +433,7 @@ class hb_frameless_OT_delete_cabinet(bpy.types.Operator):
 
 
 class hb_frameless_OT_create_cabinet_group(bpy.types.Operator):
-    bl_idname = "hb_frameless.create_cabinet_group"
+    bl_idname = "caffmob_frameless.create_cabinet_group"
     bl_label = "Create Cabinet Group"
     bl_description = "This will create a cabinet group for all of the selected cabinets"
 
@@ -461,7 +484,7 @@ class hb_frameless_OT_create_cabinet_group(bpy.types.Operator):
         cabinet_group.obj.select_set(True)
         context.view_layer.objects.active = cabinet_group.obj
 
-        bpy.ops.hb_frameless.select_cabinet_group(toggle_on=True,cabinet_group_name=cabinet_group.obj.name)
+        bpy.ops.caffmob_frameless.select_cabinet_group(toggle_on=True,cabinet_group_name=cabinet_group.obj.name)
 
         return {'FINISHED'}
 
@@ -542,7 +565,7 @@ class hb_frameless_OT_create_cabinet_group(bpy.types.Operator):
 
 class hb_frameless_OT_select_cabinet_group(bpy.types.Operator):
     """Select Cabinet Group"""
-    bl_idname = "hb_frameless.select_cabinet_group"
+    bl_idname = "caffmob_frameless.select_cabinet_group"
     bl_label = 'Select Cabinet Group'
     bl_description = "This will select the cabinet group"
 
@@ -565,7 +588,7 @@ class hb_frameless_OT_select_cabinet_group(bpy.types.Operator):
 
 class hb_frameless_OT_adjust_multiple_cabinet_widths(bpy.types.Operator):
     """Adjust widths, offsets, and quantity of selected cabinets"""
-    bl_idname = "hb_frameless.adjust_multiple_cabinet_widths"
+    bl_idname = "caffmob_frameless.adjust_multiple_cabinet_widths"
     bl_label = "Adjust Cabinet Sizes"
     bl_description = "Adjust widths, positions, and quantity of selected cabinets"
     bl_options = {'REGISTER', 'UNDO'}
@@ -970,16 +993,16 @@ class hb_frameless_OT_adjust_multiple_cabinet_widths(bpy.types.Operator):
         box = layout.box()
         for index, cabinet in enumerate(props.calculator_cabinets):
             row = box.row()
-            row.label(text='Cabinet ' + str(index + 1))
+            row.label(text=tr("Cabinet {}").format(index + 1))
             row.prop(cabinet, 'is_equal', text="")
             if cabinet.is_equal:
-                row.label(text="Width: " + units.unit_to_string(unit_settings, cabinet.cabinet_width))
+                row.label(text=tr("Width: {}").format(units.unit_to_string(unit_settings, cabinet.cabinet_width)))
             else:
                 row.prop(cabinet, 'cabinet_width', text="Width:")
 
 
 class hb_frameless_OT_finish_interior(bpy.types.Operator):
-    bl_idname = "hb_frameless.finish_interior"
+    bl_idname = "caffmob_frameless.finish_interior"
     bl_label = "Finish Interior"
     bl_description = "Change all interior surfaces of the cabinet to use the finish material"
     bl_options = {'UNDO'}
@@ -1061,7 +1084,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -1075,7 +1098,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

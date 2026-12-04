@@ -675,6 +675,35 @@ def run_estrutura(ctx):
           f"{min(cantos) * 1000:.1f}..{max(cantos) * 1000:.1f} mm (vão ±{meia * 1000:.1f} mm)" if cantos else "sem peça")
 
 
+def run_acabamento(ctx):
+    """Acabamento padrão branco (RF-17) e o operador que aplica em todos os armários da cena."""
+    env.clean_scene()
+    selecionar(None)
+    bpy.ops.caffmob.cabinet_editor()
+    root = raiz_v2()
+    if root is None:
+        check("armário para o teste do acabamento", False)
+        return
+    selecionar(root)
+    bpy.ops.caffmob.armario_v2_montar_caixa()
+    check("armário novo nasce branco", root.btm_armario.acabamento == 'BRANCO',
+          str(root.btm_armario.acabamento))
+    nomes = {slot.material.name for filho in root.children for slot in filho.material_slots if slot.material}
+    check("peça nova usa o material branco", 'Armário v2 branco' in nomes, str(sorted(nomes)))
+
+    root.btm_armario.acabamento = 'MADEIRADO'
+    selecionar(root)
+    bpy.ops.caffmob.armario_v2_gerar()
+    nomes = {slot.material.name for filho in root.children for slot in filho.material_slots if slot.material}
+    check("armário forçado ao madeirado fica madeirado", 'Armário v2 madeirado' in nomes, str(sorted(nomes)))
+
+    resultado = bpy.ops.caffmob.armario_v2_acabamento_todos()
+    nomes = {slot.material.name for filho in root.children for slot in filho.material_slots if slot.material}
+    check("acabamento em todos volta o armário para o branco",
+          resultado == {'FINISHED'} and root.btm_armario.acabamento == 'BRANCO'
+          and 'Armário v2 branco' in nomes, f"{resultado} {sorted(nomes)}")
+
+
 def run_unregister(ctx):
     timers = list(anim._handles.values())
     addon_ok = True
@@ -715,6 +744,7 @@ def script():
     run_ponte_btm(ctx)
     run_ajuste(ctx)
     run_estrutura(ctx)
+    run_acabamento(ctx)
     run_construcao_antiga(ctx)
     run_unregister(ctx)
 

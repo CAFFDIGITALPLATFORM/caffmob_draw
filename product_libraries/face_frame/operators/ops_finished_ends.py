@@ -11,6 +11,7 @@ Two operators:
 """
 import bpy
 
+from ....data.i18n import tr
 from .. import exposure
 from .. import types_face_frame
 from ..exposure import _is_face_frame_carcass
@@ -29,7 +30,7 @@ class HB_FACE_FRAME_OT_apply_finished_ends_to_exposed(bpy.types.Operator):
     to EXPOSED sides. UNEXPOSED sides are left alone. Honors the
     per-side auto flag so manually-pinned sides keep their user choice.
     """
-    bl_idname = "hb_face_frame.apply_finished_ends_to_exposed"
+    bl_idname = "caffmob_face_frame.apply_finished_ends_to_exposed"
     bl_label = "Apply Finished Ends to All Exposed"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -67,8 +68,7 @@ class HB_FACE_FRAME_OT_apply_finished_ends_to_exposed(bpy.types.Operator):
         target_type = scene_props.default_finished_end_type
         self.report(
             {'INFO'},
-            f"Updated {updated} exposed side(s); EXPOSED -> {target_type}, "
-            f"PARTIAL -> FINISHED",
+            tr("Updated {} exposed side(s); EXPOSED -> {}, PARTIAL -> FINISHED").format(updated, target_type),
         )
         return {'FINISHED'}
 
@@ -87,7 +87,7 @@ class HB_FACE_FRAME_OT_show_applied_panels(bpy.types.Operator):
     Reports "No applied panels in scene" and cancels if nothing is there to
     highlight, so the user isn't dropped into an empty viewport state.
     """
-    bl_idname = "hb_face_frame.show_applied_panels"
+    bl_idname = "caffmob_face_frame.show_applied_panels"
     bl_label = "Show Applied Panels"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -114,7 +114,7 @@ class HB_FACE_FRAME_OT_recalculate_side_exposure(bpy.types.Operator):
     wall geometry. Use this after a layout change to push manual side
     settings back to auto-pick.
     """
-    bl_idname = "hb_face_frame.recalculate_side_exposure"
+    bl_idname = "caffmob_face_frame.recalculate_side_exposure"
     bl_label = "Recalculate Side Exposure"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -133,7 +133,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -147,7 +147,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

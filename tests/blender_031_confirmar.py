@@ -146,4 +146,4 @@ except Exception:
     FAILURES.append("exceção no roteiro")
 
 print(f"blender_031_confirmar: {'OK' if not FAILURES else 'FALHAS: ' + ', '.join(FAILURES)}", flush=True)
-os._exit(1 if FAILURES else 0)
+os._exit(1 if FAILURES else 0)

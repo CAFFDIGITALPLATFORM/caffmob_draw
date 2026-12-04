@@ -15,6 +15,7 @@ import math
 import os
 from mathutils import Vector
 
+from ....data.i18n import N_, tr
 from .... import hb_types, hb_placement, hb_snap, units
 from ...frameless.operators.ops_placement import toggle_cabinet_color
 # Shared wall detection (raycast + nearest-wall floor fallback). Lives in
@@ -59,7 +60,7 @@ def _apply_selection_shading(context, root_obj, keep_active=True):
     if root_obj is None:
         return
     try:
-        bpy.ops.hb_closets.toggle_mode(search_obj_name=root_obj.name)
+        bpy.ops.caffmob_closets.toggle_mode(search_obj_name=root_obj.name)
         if keep_active:
             root_obj.select_set(True)
             context.view_layer.objects.active = root_obj
@@ -295,7 +296,7 @@ class hb_closets_OT_toggle_mode(bpy.types.Operator):
     """Apply visibility/highlighting for the current closet selection
     mode. Mirrors the face_frame toggle_mode operator, scoped to
     closet-tagged objects."""
-    bl_idname = "hb_closets.toggle_mode"
+    bl_idname = "caffmob_closets.toggle_mode"
     bl_label = "Toggle Closet Selection Mode"
     bl_description = "Highlight objects matching the current closet selection mode"
 
@@ -402,7 +403,7 @@ class hb_closets_OT_place_starter(bpy.types.Operator,
     gap; W or numbers type a width, Up/Down set bay quantity, Left/Right
     type gap-edge offsets, R rotates in free placement, click places,
     Right-click or Esc cancels."""
-    bl_idname = "hb_closets.place_starter"
+    bl_idname = "caffmob_closets.place_starter"
     bl_label = "Place Closet Starter"
     bl_options = {'UNDO'}
 
@@ -452,8 +453,7 @@ class hb_closets_OT_place_starter(bpy.types.Operator,
             src = bpy.data.objects.get(self.source_starter_name)
             if src is None or not src.get(types_closets.TAG_STARTER_CAGE):
                 self.report({'WARNING'},
-                            f"Source starter not found: "
-                            f"{self.source_starter_name}")
+                            tr("Source starter not found: {}").format(self.source_starter_name))
                 return {'CANCELLED'}
             name = _dispatch_name_for_starter(src)
             if name is None:
@@ -464,7 +464,7 @@ class hb_closets_OT_place_starter(bpy.types.Operator,
             self.starter_name = name
         cls = types_closets.get_starter_class(self.starter_name)
         if cls is None:
-            self.report({'WARNING'}, f"Unknown starter: {self.starter_name}")
+            self.report({'WARNING'}, tr("Unknown starter: {}").format(self.starter_name))
             return {'CANCELLED'}
 
         scene_props = context.scene.hb_closets
@@ -1188,38 +1188,35 @@ class hb_closets_OT_place_starter(bpy.types.Operator,
     # ---------------- header ----------------
 
     def _update_header(self, context):
-        title = (f"{self.starter_name} Starter" if self._source_obj is None
-                 else ("Duplicate Mirror " if self.mirror else "Duplicate ")
-                 + self._source_obj.name)
-        bay_label = f"{self.bay_qty} bay" + ("" if self.bay_qty == 1 else "s")
-        mode = "auto" if self._auto_bay_qty else "manual"
+        title = (tr("{} Starter").format(self.starter_name) if self._source_obj is None
+                 else tr("Duplicate Mirror {}" if self.mirror else "Duplicate {}").format(self._source_obj.name))
+        bay_label = tr("{} bay(s)").format(self.bay_qty)
+        mode = tr("auto") if self._auto_bay_qty else tr("manual")
         width_str = units.unit_to_string(
             context.scene.unit_settings, self._cabinet_width)
         if self.placement_state == hb_placement.PlacementState.TYPING:
             typed = self.get_typed_display_string()
             label = {
-                hb_placement.TypingTarget.WIDTH: "Width",
-                hb_placement.TypingTarget.OFFSET_X: "Offset (left)",
-                hb_placement.TypingTarget.OFFSET_RIGHT: "Offset (right)",
-            }.get(self.typing_target, "Value")
+                hb_placement.TypingTarget.WIDTH: N_("Width"),
+                hb_placement.TypingTarget.OFFSET_X: N_("Offset (left)"),
+                hb_placement.TypingTarget.OFFSET_RIGHT: N_("Offset (right)"),
+            }.get(self.typing_target, N_("Value"))
+            label = tr(label)
             if (getattr(self, '_is_island', False)
                     and self._gap_wall is None
                     and self.typing_target
                     == hb_placement.TypingTarget.OFFSET_X):
                 side = self._active_clearance_side.title()
-                label = f"Clearance ({side})"
+                label = tr("Clearance ({})").format(tr(side))
             hb_placement.draw_header_text(
                 context,
-                f"{title}  -  {label}: {typed}  -  "
-                "Enter: apply   Esc: cancel typing   Backspace: delete")
+                tr("{}  -  {}: {}  -  Enter: apply   Esc: cancel typing   Backspace: delete").format(title, label, typed))
         else:
             hb_placement.draw_header_text(
                 context,
-                f"{title}  -  {bay_label} ({mode})  -  "
-                f"width: {width_str}  -  "
-                + ("F: fill gap   " if self._source_obj is not None else "")
-                + "W/numbers: width   Up/Down: bays   Left/Right: gap offset   "
-                "R: rotate   Click: place   Esc: cancel")
+                tr("{}  -  {} ({})  -  width: {}  -  ").format(title, bay_label, mode, width_str)
+                + (tr("F: fill gap   ") if self._source_obj is not None else "")
+                + tr("W/numbers: width   Up/Down: bays   Left/Right: gap offset   R: rotate   Click: place   Esc: cancel"))
 
     # ---------------- modal ----------------
 
@@ -1355,7 +1352,7 @@ class hb_closets_OT_place_starter(bpy.types.Operator,
             starter.create_starter(f"{self.starter_name} Closet",
                                    captured_bay_qty)
         except Exception as e:
-            self.report({'ERROR'}, f"Starter creation failed: {e}")
+            self.report({'ERROR'}, tr("Starter creation failed: {}").format(e))
             hb_placement.clear_header_text(context)
             return {'CANCELLED'}
 
@@ -1395,7 +1392,7 @@ class hb_closets_OT_place_starter(bpy.types.Operator,
                     kwargs[f'neighbor_{k}'] = neighbor.name
                     kwargs[f'gap_{k}'] = gap
                 try:
-                    bpy.ops.hb_closets.set_corner_clearance(
+                    bpy.ops.caffmob_closets.set_corner_clearance(
                         'INVOKE_DEFAULT', **kwargs)
                 except RuntimeError:
                     pass
@@ -1405,7 +1402,7 @@ class hb_closets_OT_place_starter(bpy.types.Operator,
         width_str = units.unit_to_string(
             context.scene.unit_settings, captured_width)
         self.report({'INFO'},
-                    f"Placed {self.starter_name} starter ({width_str})")
+                    tr("Placed {} starter ({})").format(self.starter_name, width_str))
         return {'FINISHED'}
 
     def _finalize_duplicate(self, context, captured_parent, captured_world,
@@ -1470,7 +1467,7 @@ class hb_closets_OT_place_starter(bpy.types.Operator,
                     kwargs[f'neighbor_{k}'] = neighbor.name
                     kwargs[f'gap_{k}'] = gap
                 try:
-                    bpy.ops.hb_closets.set_corner_clearance(
+                    bpy.ops.caffmob_closets.set_corner_clearance(
                         'INVOKE_DEFAULT', **kwargs)
                 except RuntimeError:
                     pass
@@ -1488,7 +1485,7 @@ class hb_closets_OT_place_starter(bpy.types.Operator,
 # ---------------------------------------------------------------------------
 class hb_closets_OT_insert_bay(bpy.types.Operator):
     """Insert a bay next to the active bay."""
-    bl_idname = "hb_closets.insert_bay"
+    bl_idname = "caffmob_closets.insert_bay"
     bl_label = "Insert Closet Bay"
     bl_options = {'UNDO'}
 
@@ -1518,7 +1515,7 @@ class hb_closets_OT_insert_bay(bpy.types.Operator):
 
 class hb_closets_OT_delete_bay(bpy.types.Operator):
     """Delete the active bay (the remaining bays absorb its width)."""
-    bl_idname = "hb_closets.delete_bay"
+    bl_idname = "caffmob_closets.delete_bay"
     bl_label = "Delete Closet Bay"
     bl_options = {'UNDO'}
 
@@ -1539,7 +1536,7 @@ class hb_closets_OT_delete_bay(bpy.types.Operator):
             # the right-click Delete Starter command).
             name = root.name
             types_closets.delete_starter(root)
-            self.report({'INFO'}, f"Deleted starter {name}")
+            self.report({'INFO'}, tr("Deleted starter {}").format(name))
             return {'FINISHED'}
         starter = types_closets._wrap_starter(root)
         if not starter.delete_bay(bay.get('hb_bay_index', 0)):
@@ -1556,7 +1553,7 @@ class hb_closets_OT_add_part(bpy.types.Operator,
     """Modal add-part: hover an opening to preview the part at the cursor
     height (snapped), GPU dims show the clearances below/above, click to
     place and keep adding, Right-click or Esc to finish."""
-    bl_idname = "hb_closets.add_part"
+    bl_idname = "caffmob_closets.add_part"
     bl_label = "Add Closet Part"
     bl_options = {'UNDO'}
 
@@ -1719,12 +1716,11 @@ class hb_closets_OT_add_part(bpy.types.Operator,
             self.report({'WARNING'}, "No 3D viewport available")
             return {'CANCELLED'}
         self.add_placement_dim_handler(context)
-        label = ("fixed shelf" if self.part_type == 'FIXED_SHELF'
-                 else "closet rod")
+        label = (tr("fixed shelf") if self.part_type == 'FIXED_SHELF'
+                 else tr("closet rod"))
         hb_placement.draw_header_text(
             context,
-            f"Add {label}: hover an opening, click to place "
-            "(keeps adding), Right-click/Esc to finish")
+            tr("Add {}: hover an opening, click to place (keeps adding), Right-click/Esc to finish").format(label))
         context.window.cursor_set('CROSSHAIR')
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
@@ -1787,7 +1783,7 @@ class hb_closets_OT_add_part(bpy.types.Operator,
 class hb_closets_OT_add_adj_shelves(bpy.types.Operator):
     """Set the adjustable shelf count for the active opening (shelves
     space themselves evenly)."""
-    bl_idname = "hb_closets.add_adj_shelves"
+    bl_idname = "caffmob_closets.add_adj_shelves"
     bl_label = "Adjustable Shelves"
     bl_options = {'UNDO'}
 
@@ -1916,7 +1912,7 @@ class _ClosetInsertDialog:
 class hb_closets_OT_add_drawers(_ClosetInsertDialog, bpy.types.Operator):
     """Set the drawer stack for the active opening (fronts stack from
     the bottom; each drawer gets a box behind its front)."""
-    bl_idname = "hb_closets.add_drawers"
+    bl_idname = "caffmob_closets.add_drawers"
     bl_label = "Drawers"
     bl_options = {'UNDO'}
 
@@ -1984,7 +1980,7 @@ class hb_closets_OT_add_doors(_ClosetInsertDialog, bpy.types.Operator):
     entries bake the swing (left / right / double) and the hamper flag;
     picking a different entry replaces the existing fronts. Delete Part
     on a door removes it."""
-    bl_idname = "hb_closets.add_doors"
+    bl_idname = "caffmob_closets.add_doors"
     bl_label = "Add Door"
     bl_options = {'UNDO'}
 
@@ -2042,7 +2038,7 @@ class hb_closets_OT_add_doors(_ClosetInsertDialog, bpy.types.Operator):
 
 class hb_closets_OT_add_cubbies(_ClosetInsertDialog, bpy.types.Operator):
     """Set the cubby grid for the active opening (1x1 removes it)."""
-    bl_idname = "hb_closets.add_cubbies"
+    bl_idname = "caffmob_closets.add_cubbies"
     bl_label = "Cubbies"
     bl_options = {'UNDO'}
 
@@ -2067,7 +2063,7 @@ class hb_closets_OT_change_bay(bpy.types.Operator):
     """Rebuild every selected bay as a standard configuration (clears
     the bays' current contents first). Shift-select several bays to
     change them all at once; anything selected under a bay counts."""
-    bl_idname = "hb_closets.change_bay"
+    bl_idname = "caffmob_closets.change_bay"
     bl_label = "Bay Configuration"
     bl_options = {'UNDO'}
 
@@ -2104,7 +2100,7 @@ class hb_closets_OT_change_bay(bpy.types.Operator):
             _apply_selection_shading(context, root)
         _reselect_cages(context, bays)
         if applied > 1:
-            self.report({'INFO'}, f"Changed {applied} bays")
+            self.report({'INFO'}, tr("Changed {} bays").format(applied))
         return {'FINISHED'}
 
 
@@ -2117,7 +2113,7 @@ _opening_clipboard = None
 class hb_closets_OT_copy_bay(bpy.types.Operator):
     """Copy all contents of the active bay to the clipboard, to paste
     onto other bays."""
-    bl_idname = "hb_closets.copy_bay"
+    bl_idname = "caffmob_closets.copy_bay"
     bl_label = "Copy Bay"
 
     @classmethod
@@ -2136,7 +2132,7 @@ class hb_closets_OT_copy_bay(bpy.types.Operator):
 
 class hb_closets_OT_paste_bay(bpy.types.Operator):
     """Replace the active bay's contents with the copied bay."""
-    bl_idname = "hb_closets.paste_bay"
+    bl_idname = "caffmob_closets.paste_bay"
     bl_label = "Paste Bay"
     bl_options = {'UNDO'}
 
@@ -2159,7 +2155,7 @@ class hb_closets_OT_paste_bay(bpy.types.Operator):
 
 class hb_closets_OT_copy_opening(bpy.types.Operator):
     """Copy the active opening's contents to the clipboard."""
-    bl_idname = "hb_closets.copy_opening"
+    bl_idname = "caffmob_closets.copy_opening"
     bl_label = "Copy Opening"
 
     @classmethod
@@ -2179,7 +2175,7 @@ class hb_closets_OT_copy_opening(bpy.types.Operator):
 
 class hb_closets_OT_paste_opening(bpy.types.Operator):
     """Replace the active opening's contents with the copied opening."""
-    bl_idname = "hb_closets.paste_opening"
+    bl_idname = "caffmob_closets.paste_opening"
     bl_label = "Paste Opening"
     bl_options = {'UNDO'}
 
@@ -2204,7 +2200,7 @@ class hb_closets_OT_change_opening(bpy.types.Operator):
     """Swap every selected opening to a standard configuration (clears
     their current contents first). Shift-select several openings to
     change them all at once."""
-    bl_idname = "hb_closets.change_opening"
+    bl_idname = "caffmob_closets.change_opening"
     bl_label = "Change Opening"
     bl_options = {'UNDO'}
 
@@ -2244,14 +2240,14 @@ class hb_closets_OT_change_opening(bpy.types.Operator):
             _apply_selection_shading(context, root)
         _reselect_cages(context, openings)
         if applied > 1:
-            self.report({'INFO'}, f"Changed {applied} openings")
+            self.report({'INFO'}, tr("Changed {} openings").format(applied))
         return {'FINISHED'}
 
 
 class hb_closets_OT_clear_opening(bpy.types.Operator):
     """Remove all contents of the active opening (shelves stay - they
     are bay structure; use Clear Bay to remove those too)."""
-    bl_idname = "hb_closets.clear_opening"
+    bl_idname = "caffmob_closets.clear_opening"
     bl_label = "Clear Opening"
     bl_options = {'UNDO'}
 
@@ -2273,7 +2269,7 @@ class hb_closets_OT_clear_opening(bpy.types.Operator):
 class hb_closets_OT_clear_bay(bpy.types.Operator):
     """Remove all contents of the active bay, including its splitting
     fixed shelves - the bay merges back to one open section."""
-    bl_idname = "hb_closets.clear_bay"
+    bl_idname = "caffmob_closets.clear_bay"
     bl_label = "Clear Bay"
     bl_options = {'UNDO'}
 
@@ -2295,7 +2291,7 @@ class hb_closets_OT_clear_bay(bpy.types.Operator):
 class hb_closets_OT_adj_shelf_step(bpy.types.Operator):
     """Add or remove one adjustable shelf from the opening of the active
     adjustable shelf (right-click on a shelf). Re-spaces the rest."""
-    bl_idname = "hb_closets.adj_shelf_step"
+    bl_idname = "caffmob_closets.adj_shelf_step"
     bl_label = "Adjustable Shelf"
     bl_options = {'UNDO'}
 
@@ -2325,7 +2321,7 @@ class hb_closets_OT_delete_part(bpy.types.Operator):
     """Delete the active interior part. Config-driven parts (adjustable
     shelves, drawers, doors, cubby parts) decrement their opening's
     config instead of fighting the regenerator."""
-    bl_idname = "hb_closets.delete_part"
+    bl_idname = "caffmob_closets.delete_part"
     bl_label = "Delete Closet Part"
     bl_options = {'UNDO'}
 
@@ -2395,7 +2391,7 @@ class hb_closets_OT_delete_part(bpy.types.Operator):
 # ---------------------------------------------------------------------------
 class hb_closets_OT_delete_starter(bpy.types.Operator):
     """Delete every closet starter currently selected."""
-    bl_idname = "hb_closets.delete_starter"
+    bl_idname = "caffmob_closets.delete_starter"
     bl_label = "Delete Closet Starter"
     bl_options = {'UNDO'}
 
@@ -2416,7 +2412,7 @@ class hb_closets_OT_delete_starter(bpy.types.Operator):
 
 class hb_closets_OT_starter_prompts(bpy.types.Operator):
     """Edit the active starter's dimensions and options."""
-    bl_idname = "hb_closets.starter_prompts"
+    bl_idname = "caffmob_closets.starter_prompts"
     bl_label = "Closet Starter Properties"
     bl_options = {'UNDO'}
 
@@ -2465,7 +2461,7 @@ class hb_closets_OT_starter_prompts(bpy.types.Operator):
 
 class hb_closets_OT_bay_prompts(bpy.types.Operator):
     """Edit the active bay's overrides (width/height/depth/mounting)."""
-    bl_idname = "hb_closets.bay_prompts"
+    bl_idname = "caffmob_closets.bay_prompts"
     bl_label = "Closet Bay Properties"
     bl_options = {'UNDO'}
 
@@ -2510,7 +2506,7 @@ class hb_closets_OT_set_corner_clearance(bpy.types.Operator):
     invocation), or bare from the starter right-click menu, in which
     case invoke() re-detects corner neighbors for the active starter.
     """
-    bl_idname = "hb_closets.set_corner_clearance"
+    bl_idname = "caffmob_closets.set_corner_clearance"
     bl_label = "Corner Clearance"
     bl_options = {'UNDO'}
 
@@ -2604,8 +2600,7 @@ class hb_closets_OT_set_corner_clearance(bpy.types.Operator):
         for side in self._sides():
             box = layout.box()
             box.label(
-                text=f"{getattr(self, 'neighbor_' + side)} occupies "
-                     f"the corner on the {side}.")
+                text=tr("{} occupies the corner on the {}.").format(getattr(self, 'neighbor_' + side), side))
             box.prop(self, f'clearance_{side}')
             box.prop(self, f'top_{side}')
             if getattr(self, f'top_{side}'):
@@ -2656,7 +2651,7 @@ class hb_closets_OT_set_corner_clearance(bpy.types.Operator):
 class hb_closets_OT_change_hanger(bpy.types.Operator):
     """Pick the model for the selected hanger (Room Default follows the
     sidebar Hangers option). The dropdown previews live in the dialog."""
-    bl_idname = "hb_closets.change_hanger"
+    bl_idname = "caffmob_closets.change_hanger"
     bl_label = "Change Hanger"
     bl_options = {'UNDO'}
 
@@ -2713,7 +2708,7 @@ class hb_closets_OT_randomize_hangers(bpy.types.Operator):
     """Randomly assign a hanger model to every hanger in the room
     (stored as per-hanger overrides - right-click a hanger and pick
     Room Default to reset one)"""
-    bl_idname = "hb_closets.randomize_hangers"
+    bl_idname = "caffmob_closets.randomize_hangers"
     bl_label = "Randomize Hangers"
     bl_options = {'UNDO'}
 
@@ -2748,7 +2743,7 @@ class hb_closets_OT_randomize_hangers(bpy.types.Operator):
         if not count:
             self.report({'INFO'}, "No hangers in the room")
             return {'CANCELLED'}
-        self.report({'INFO'}, f"Randomized {count} hangers")
+        self.report({'INFO'}, tr("Randomized {} hangers").format(count))
         return {'FINISHED'}
 
 
@@ -2756,7 +2751,7 @@ class hb_closets_OT_install_model_pack(bpy.types.Operator):
     """Install a downloaded model pack (.zip of hanger .blend files)
     into the user data folder - packed models never live in the
     library itself"""
-    bl_idname = "hb_closets.install_model_pack"
+    bl_idname = "caffmob_closets.install_model_pack"
     bl_label = "Install Model Pack"
 
     filepath: bpy.props.StringProperty(
@@ -2795,7 +2790,7 @@ class hb_closets_OT_install_model_pack(bpy.types.Operator):
             self.report({'WARNING'}, "No models found in the pack")
             return {'CANCELLED'}
         pulls_closets.refresh()
-        self.report({'INFO'}, f"Installed {installed} models")
+        self.report({'INFO'}, tr("Installed {} models").format(installed))
         return {'FINISHED'}
 
 
@@ -2803,7 +2798,7 @@ class hb_closets_OT_add_molding(bpy.types.Operator):
     """Add crown molding along the top of every closet in the room
     using the selected profile (re-run after layout changes; clears
     each starter's previous crown first)."""
-    bl_idname = "hb_closets.add_molding"
+    bl_idname = "caffmob_closets.add_molding"
     bl_label = "Add Crown Molding"
     bl_options = {'UNDO'}
 
@@ -2826,13 +2821,13 @@ class hb_closets_OT_add_molding(bpy.types.Operator):
             self.report({'INFO'},
                         "No qualifying runs (bays under 60\" are skipped)")
             return {'CANCELLED'}
-        self.report({'INFO'}, f"Added crown to {made} runs")
+        self.report({'INFO'}, tr("Added crown to {} runs").format(made))
         return {'FINISHED'}
 
 
 class hb_closets_OT_delete_molding(bpy.types.Operator):
     """Remove all closet molding from the room"""
-    bl_idname = "hb_closets.delete_molding"
+    bl_idname = "caffmob_closets.delete_molding"
     bl_label = "Clear Closet Molding"
     bl_options = {'UNDO'}
 
@@ -2843,7 +2838,7 @@ class hb_closets_OT_delete_molding(bpy.types.Operator):
             if obj.get(molding_closets.TAG_MOLDING):
                 bpy.data.objects.remove(obj, do_unlink=True)
                 removed += 1
-        self.report({'INFO'}, f"Removed {removed} molding runs")
+        self.report({'INFO'}, tr("Removed {} molding runs").format(removed))
         return {'FINISHED'}
 
 
@@ -2880,7 +2875,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -2894,7 +2889,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

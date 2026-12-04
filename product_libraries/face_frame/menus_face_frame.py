@@ -11,6 +11,7 @@ later pass once those operators are implemented.
 """
 import bpy
 
+from ...data.i18n import N_, tr
 from . import bay_presets
 from . import types_face_frame
 from . import types_face_frame_corner
@@ -24,7 +25,7 @@ class HOME_BUILDER_MT_face_frame_cabinet_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_face_frame.cabinet_prompts",
+        layout.operator("caffmob_face_frame.cabinet_prompts",
                         text="Cabinet Properties...", icon='WINDOW')
         # Duplicate: copy-and-place. Seeds the placement modal from
         # this cabinet; the drop deep-copies the whole hierarchy so
@@ -35,17 +36,17 @@ class HOME_BUILDER_MT_face_frame_cabinet_commands(bpy.types.Menu):
         if (_dup_root is not None
                 and getattr(_dup_root.face_frame_cabinet,
                             'corner_type', 'NONE') == 'NONE'):
-            op = layout.operator("hb_face_frame.place_cabinet",
+            op = layout.operator("caffmob_face_frame.place_cabinet",
                                  text="Duplicate", icon='DUPLICATE')
             op.source_cabinet_name = _dup_root.name
-            op = layout.operator("hb_face_frame.place_cabinet",
+            op = layout.operator("caffmob_face_frame.place_cabinet",
                                  text="Duplicate Mirror", icon='MOD_MIRROR')
             op.source_cabinet_name = _dup_root.name
             op.mirror = True
         layout.separator()
-        layout.operator("hb_face_frame.join_cabinets",
+        layout.operator("caffmob_face_frame.join_cabinets",
                         text="Join Cabinets", icon='AUTOMERGE_ON')
-        layout.operator("hb_face_frame.equalize_bays",
+        layout.operator("caffmob_face_frame.equalize_bays",
                         text="Equalize Bays", icon='ALIGN_JUSTIFY')
 
         # Show "Create Cabinet Group" whenever at least one cabinet is in
@@ -62,7 +63,7 @@ class HOME_BUILDER_MT_face_frame_cabinet_commands(bpy.types.Menu):
             if root is not None:
                 selected_roots.add(root.name)
         if len(selected_roots) >= 1:
-            layout.operator("hb_face_frame.create_cabinet_group",
+            layout.operator("caffmob_face_frame.create_cabinet_group",
                             text="Create Cabinet Group", icon='ADD')
 
         # "Select Cabinet Group" - re-collapse the group (hide the member
@@ -75,9 +76,9 @@ class HOME_BUILDER_MT_face_frame_cabinet_commands(bpy.types.Menu):
         while cur is not None and not cur.get('IS_CAGE_GROUP'):
             cur = cur.parent
         if cur is not None:
-            layout.operator("hb_face_frame.select_cabinet_group",
+            layout.operator("caffmob_face_frame.select_cabinet_group",
                             text="Select Cabinet Group", icon='OBJECT_ORIGIN')
-            layout.operator("hb_face_frame.ungroup_cabinet",
+            layout.operator("caffmob_face_frame.ungroup_cabinet",
                             text="Ungroup Cabinet", icon='GROUP')
 
         # Show Applied Panels - only when the right-clicked cabinet has
@@ -91,7 +92,7 @@ class HOME_BUILDER_MT_face_frame_cabinet_commands(bpy.types.Menu):
                 child.get(types_face_frame.TAG_APPLIED_PANEL_SIDE)
                 for child in active_root.children):
             layout.separator()
-            layout.operator("hb_face_frame.show_applied_panels",
+            layout.operator("caffmob_face_frame.show_applied_panels",
                             text="Show Applied Panels", icon='HIDE_OFF')
 
         # Tip-up wedge calculator - refrigerator cabinets only. The root
@@ -100,14 +101,14 @@ class HOME_BUILDER_MT_face_frame_cabinet_commands(bpy.types.Menu):
         root = types_face_frame.find_cabinet_root(context.active_object)
         if root is not None and root.get('CLASS_NAME') == 'RefrigeratorCabinet':
             layout.separator()
-            layout.operator("hb_face_frame.add_refrigerator_wedge",
+            layout.operator("caffmob_face_frame.add_refrigerator_wedge",
                             text="Wedge Calculator...", icon='MOD_BEVEL')
             if root.face_frame_cabinet.wedge_enabled:
-                layout.operator("hb_face_frame.remove_refrigerator_wedge",
+                layout.operator("caffmob_face_frame.remove_refrigerator_wedge",
                                 text="Remove Wedge", icon='X')
 
         layout.separator()
-        layout.operator("hb_face_frame.delete_cabinet",
+        layout.operator("caffmob_face_frame.delete_cabinet",
                         text="Delete Cabinet", icon='X')
 
 
@@ -117,10 +118,10 @@ class HOME_BUILDER_MT_face_frame_cabinet_group_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_face_frame.grab_cabinet_group",
+        layout.operator("caffmob_face_frame.grab_cabinet_group",
                         text="Grab Cabinet Group", icon='OBJECT_ORIGIN')
         layout.separator()
-        layout.operator("hb_face_frame.ungroup_cabinet",
+        layout.operator("caffmob_face_frame.ungroup_cabinet",
                         text="Ungroup Cabinet", icon='GROUP')
 
 
@@ -130,7 +131,7 @@ class HOME_BUILDER_MT_face_frame_bay_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_face_frame.bay_prompts",
+        layout.operator("caffmob_face_frame.bay_prompts",
                         text="Bay Properties...", icon='WINDOW')
 
         # Change Bay submenu (preset swaps) sits right under Properties
@@ -151,7 +152,7 @@ class HOME_BUILDER_MT_face_frame_bay_commands(bpy.types.Menu):
             # Flush toe kick toggle - base / tall only (uppers have no
             # kick to flush).
             if cabinet_type in ('BASE', 'TALL'):
-                layout.operator("hb_face_frame.toggle_flush_toe_kick",
+                layout.operator("caffmob_face_frame.toggle_flush_toe_kick",
                                 text="Toggle Flush Toe Kick",
                                 icon='SNAP_PERPENDICULAR')
 
@@ -163,11 +164,11 @@ class HOME_BUILDER_MT_face_frame_bay_commands(bpy.types.Menu):
                      and bay_obj.get(types_face_frame.TAG_BAY_CAGE)
                      else 0)
         layout.separator()
-        op = layout.operator("hb_face_frame.insert_bay",
+        op = layout.operator("caffmob_face_frame.insert_bay",
                              text="Insert Bay Before", icon='TRIA_LEFT')
         op.bay_index = bay_index
         op.direction = 'BEFORE'
-        op = layout.operator("hb_face_frame.insert_bay",
+        op = layout.operator("caffmob_face_frame.insert_bay",
                              text="Insert Bay After", icon='TRIA_RIGHT')
         op.bay_index = bay_index
         op.direction = 'AFTER'
@@ -177,19 +178,19 @@ class HOME_BUILDER_MT_face_frame_bay_commands(bpy.types.Menu):
                        if c.get(types_face_frame.TAG_BAY_CAGE))
                    if cab_root is not None else 0)
         op = layout.operator(
-            "hb_face_frame.delete_bay",
+            "caffmob_face_frame.delete_bay",
             text=("Delete Cabinet" if _n_bays <= 1 else "Delete Bay"),
             icon='X')
         op.bay_index = bay_index
 
         layout.separator()
-        layout.operator("hb_face_frame.break_cabinet_left",
+        layout.operator("caffmob_face_frame.break_cabinet_left",
                         text="Break Left", icon='TRIA_LEFT_BAR')
-        layout.operator("hb_face_frame.break_cabinet_right",
+        layout.operator("caffmob_face_frame.break_cabinet_right",
                         text="Break Right", icon='TRIA_RIGHT_BAR')
-        layout.operator("hb_face_frame.break_cabinet_both",
+        layout.operator("caffmob_face_frame.break_cabinet_both",
                         text="Break Both", icon='UNLINKED')
-        layout.operator("hb_face_frame.equalize_bays",
+        layout.operator("caffmob_face_frame.equalize_bays",
                         text="Equalize Bays", icon='ALIGN_JUSTIFY')
 
         # Equalize-door-width is bay-scope by selection but cabinet-
@@ -197,7 +198,7 @@ class HOME_BUILDER_MT_face_frame_bay_commands(bpy.types.Menu):
         # recalculated). Lives at the bottom of the bay menu so the
         # structural edits above stay grouped.
         layout.separator()
-        layout.operator("hb_face_frame.set_equal_door_width",
+        layout.operator("caffmob_face_frame.set_equal_door_width",
                         text="Set Equal Door Width",
                         icon='ALIGN_JUSTIFY')
 
@@ -227,16 +228,16 @@ class HOME_BUILDER_MT_face_frame_part_commands(bpy.types.Menu):
         if panel_root is not None and (
                 panel_root.get(types_face_frame.TAG_APPLIED_PANEL_SIDE)
                 or types_face_frame._is_standalone_panel(panel_root)):
-            ptext = ("Panel Back Properties..."
+            ptext = (tr("Panel Back Properties...")
                      if panel_root.get(types_face_frame.TAG_APPLIED_PANEL_SIDE)
-                     else "Panel Properties...")
-            layout.operator("hb_face_frame.cabinet_prompts",
+                     else tr("Panel Properties..."))
+            layout.operator("caffmob_face_frame.cabinet_prompts",
                             text=ptext, icon='WINDOW')
             layout.separator()
 
         # 5-piece door / drawer front: stile / rail / mid rail editor.
         if ops_part_commands.has_door_style_modifier(obj):
-            layout.operator("hb_face_frame.set_door_frame",
+            layout.operator("caffmob_face_frame.set_door_frame",
                             text="Set Door Frame...", icon='MOD_BEVEL')
 
         # Face frame members (stiles / rails / splitters) keep their role-aware
@@ -247,8 +248,8 @@ class HOME_BUILDER_MT_face_frame_part_commands(bpy.types.Menu):
             if current_w is None:
                 width_text = "Set Width"
             else:
-                width_text = f"Set Width: {units.unit_to_string(context.scene.unit_settings, current_w)}"
-            layout.operator("hb_face_frame.set_part_width",
+                width_text = tr("Set Width: {}").format(units.unit_to_string(context.scene.unit_settings, current_w))
+            layout.operator("caffmob_face_frame.set_part_width",
                             text=width_text, icon='ARROW_LEFTRIGHT')
 
         # Scribe only makes sense at the cabinet's outer edges: end
@@ -256,14 +257,14 @@ class HOME_BUILDER_MT_face_frame_part_commands(bpy.types.Menu):
         if role in (types_face_frame.PART_ROLE_LEFT_STILE,
                     types_face_frame.PART_ROLE_RIGHT_STILE,
                     types_face_frame.PART_ROLE_TOP_RAIL):
-            layout.operator("hb_face_frame.set_part_scribe",
+            layout.operator("caffmob_face_frame.set_part_scribe",
                             text="Set Scribe...", icon='SNAP_EDGE')
 
         # Stile-to-floor: end stiles and between-bay mid stiles.
         if role in (types_face_frame.PART_ROLE_LEFT_STILE,
                     types_face_frame.PART_ROLE_RIGHT_STILE,
                     types_face_frame.PART_ROLE_MID_STILE):
-            layout.operator("hb_face_frame.toggle_stile_to_floor",
+            layout.operator("caffmob_face_frame.toggle_stile_to_floor",
                             text="Toggle Stile to Floor",
                             icon='TRIA_DOWN_BAR')
 
@@ -274,7 +275,7 @@ class HOME_BUILDER_MT_face_frame_part_commands(bpy.types.Menu):
                     types_face_frame.PART_ROLE_RIGHT_SIDE,
                     types_face_frame_corner.PART_ROLE_CORNER_LEFT_SIDE,
                     types_face_frame_corner.PART_ROLE_CORNER_RIGHT_SIDE):
-            layout.operator("hb_face_frame.set_finished_end_condition",
+            layout.operator("caffmob_face_frame.set_finished_end_condition",
                             text="Set Finished End Condition...",
                             icon='MOD_SOLIDIFY')
 
@@ -282,7 +283,7 @@ class HOME_BUILDER_MT_face_frame_part_commands(bpy.types.Menu):
         # segment; the operator sets Remove Bottom across that whole span
         # so the rail the user clicked goes away as one piece.
         if role == types_face_frame.PART_ROLE_BOTTOM_RAIL:
-            layout.operator("hb_face_frame.remove_bottom_rail",
+            layout.operator("caffmob_face_frame.remove_bottom_rail",
                             text="Remove Bottom Rail", icon='X')
             layout.menu("HOME_BUILDER_MT_face_frame_bottom_rail_profile",
                         text="Bottom Rail Profile", icon='MOD_BEVEL')
@@ -292,14 +293,14 @@ class HOME_BUILDER_MT_face_frame_part_commands(bpy.types.Menu):
         # the two fronts to a 3/32" reveal. No restore here - rebuild the
         # bay via Change Bay if needed.
         if role == types_face_frame.PART_ROLE_BAY_MID_RAIL:
-            layout.operator("hb_face_frame.remove_mid_rail",
+            layout.operator("caffmob_face_frame.remove_mid_rail",
                             text="Remove Mid Rail", icon='X')
 
         # Mid stiles keep their deeper properties popup (extend up /
         # down) as an additional item.
         if role == types_face_frame.PART_ROLE_MID_STILE:
             layout.separator()
-            layout.operator("hb_face_frame.mid_stile_prompts",
+            layout.operator("caffmob_face_frame.mid_stile_prompts",
                             text="Mid Stile Properties...", icon='WINDOW')
 
         # Machining cutout (hole / route) - available on any parametric cutpart
@@ -307,10 +308,10 @@ class HOME_BUILDER_MT_face_frame_part_commands(bpy.types.Menu):
         # copy, so no detail view is needed. Operator lives in ops_part_commands.
         if ops_part_commands._is_cutpart(obj):
             layout.separator()
-            layout.operator("hb_face_frame.add_part_cutout",
+            layout.operator("caffmob_face_frame.add_part_cutout",
                             text="Add Cutout...", icon='MOD_BOOLEAN')
             if ops_part_commands._user_cutout_mods(obj):
-                layout.operator("hb_face_frame.remove_part_cutout",
+                layout.operator("caffmob_face_frame.remove_part_cutout",
                                 text="Remove Cutout", icon='X')
 
         # Make Editable / Revert to Parametric. Applying a part's GeoNode(s)
@@ -323,21 +324,21 @@ class HOME_BUILDER_MT_face_frame_part_commands(bpy.types.Menu):
             ops_part_commands._can_make_editable(obj)
             or ops_part_commands._can_make_front_editable(obj))
         # Hood parts have no cabinet recalc to re-drive them, so they revert via
-        # their own snapshot path (home_builder.revert_hood_part) which restores
+        # their own snapshot path (caffmob.revert_hood_part) which restores
         # just the clicked part. A hood part made editable before the snapshot
         # feature has no snapshot - rebuild the hood to restore it.
         if is_manual and obj is not None and obj.get('IS_WOOD_HOOD_PART'):
             if obj.get('HOOD_PARAMETRIC_SNAPSHOT'):
                 layout.separator()
-                layout.operator("home_builder.revert_hood_part",
+                layout.operator("caffmob.revert_hood_part",
                                 text="Revert to Parametric", icon='FILE_REFRESH')
         elif is_manual:
             layout.separator()
-            layout.operator("hb_face_frame.revert_part_to_parametric",
+            layout.operator("caffmob_face_frame.revert_part_to_parametric",
                             text="Revert to Parametric", icon='FILE_REFRESH')
         elif can_make_editable:
             layout.separator()
-            layout.operator("hb_face_frame.make_part_editable",
+            layout.operator("caffmob_face_frame.make_part_editable",
                             text="Make Editable", icon='EDITMODE_HLT')
 
 
@@ -352,7 +353,7 @@ class HOME_BUILDER_MT_face_frame_interior_part_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_face_frame.opening_prompts",
+        layout.operator("caffmob_face_frame.opening_prompts",
                         text="Opening Properties...", icon='WINDOW')
 
 
@@ -362,24 +363,24 @@ class HOME_BUILDER_MT_face_frame_opening_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_face_frame.opening_prompts",
+        layout.operator("caffmob_face_frame.opening_prompts",
                         text="Opening Properties...", icon='WINDOW')
         layout.menu("HOME_BUILDER_MT_face_frame_change_opening",
                     text="Change Opening")
-        layout.operator("hb_face_frame.accessory_menu",
+        layout.operator("caffmob_face_frame.accessory_menu",
                         text="Add Accessory...", icon='ADD')
         layout.separator()
-        op = layout.operator("hb_face_frame.split_opening",
+        op = layout.operator("caffmob_face_frame.split_opening",
                              text="Split Horizontal", icon='SNAP_EDGE')
         op.axis = 'H'
-        op = layout.operator("hb_face_frame.split_opening",
+        op = layout.operator("caffmob_face_frame.split_opening",
                              text="Split Vertical", icon='PAUSE')
         op.axis = 'V'
 
 
 class HOME_BUILDER_MT_face_frame_change_opening(bpy.types.Menu):
     """Submenu of opening configuration presets. Each entry calls
-    hb_face_frame.change_opening with the appropriate config; the
+    caffmob_face_frame.change_opening with the appropriate config; the
     operator drives front_type, hinge_side, and the ADJUSTABLE_SHELF
     interior item to match.
     """
@@ -387,23 +388,23 @@ class HOME_BUILDER_MT_face_frame_change_opening(bpy.types.Menu):
 
     # (config_value, display_text); ('SEP',) inserts a separator.
     ENTRIES = [
-        ('OPEN',              "Open"),
-        ('OPEN_WITH_SHELVES', "Open with Shelves"),
+        ('OPEN',              N_("Open")),
+        ('OPEN_WITH_SHELVES', N_("Open with Shelves")),
         ('SEP',),
-        ('LEFT_DOOR',         "Left Door"),
-        ('RIGHT_DOOR',        "Right Door"),
-        ('DOUBLE_DOOR',       "Double Door"),
+        ('LEFT_DOOR',         N_("Left Door")),
+        ('RIGHT_DOOR',        N_("Right Door")),
+        ('DOUBLE_DOOR',       N_("Double Door")),
         ('SEP',),
-        ('FLIP_UP_DOOR',      "Flip Up Door"),
-        ('FLIP_DOWN_DOOR',    "Flip Down Door"),
+        ('FLIP_UP_DOOR',      N_("Flip Up Door")),
+        ('FLIP_DOWN_DOOR',    N_("Flip Down Door")),
         ('SEP',),
-        ('DRAWER',            "Drawer"),
-        ('FALSE_FRONT',       "False Front"),
-        ('TILT_OUT',          "Tilt-Out"),
-        ('PULLOUT',           "Pullout"),
+        ('DRAWER',            N_("Drawer")),
+        ('FALSE_FRONT',       N_("False Front")),
+        ('TILT_OUT',          N_("Tilt-Out")),
+        ('PULLOUT',           N_("Pullout")),
         ('SEP',),
-        ('INSET_PANEL',       "Inset Panel"),
-        ('APPLIANCE',         "Appliance"),
+        ('INSET_PANEL',       N_("Inset Panel")),
+        ('APPLIANCE',         N_("Appliance")),
     ]
 
     def draw(self, context):
@@ -413,14 +414,14 @@ class HOME_BUILDER_MT_face_frame_change_opening(bpy.types.Menu):
                 layout.separator()
                 continue
             config, label = entry
-            op = layout.operator("hb_face_frame.change_opening", text=label)
+            op = layout.operator("caffmob_face_frame.change_opening", text=label)
             op.config = config
 
 
 class HOME_BUILDER_MT_face_frame_change_bay(bpy.types.Menu):
     """Submenu of bay configuration presets. Reads the active bay's
     cabinet type to pick which entry list to render. Each entry calls
-    hb_face_frame.change_bay with the right config string; the
+    caffmob_face_frame.change_bay with the right config string; the
     operator looks the recipe up in bay_presets.PRESETS.
     """
     bl_label = "Change Bay"
@@ -436,7 +437,7 @@ class HOME_BUILDER_MT_face_frame_change_bay(bpy.types.Menu):
         cabinet_type = cab_root.face_frame_cabinet.cabinet_type
         entries = bay_presets.MENU_ENTRIES.get(cabinet_type)
         if not entries:
-            layout.label(text=f"No presets for {cabinet_type}")
+            layout.label(text=tr("No presets for {}").format(cabinet_type))
             return
         for entry in entries:
             if entry[0] == 'SEP':
@@ -444,14 +445,14 @@ class HOME_BUILDER_MT_face_frame_change_bay(bpy.types.Menu):
                 continue
             config, label, *rest = entry
             icon = rest[0] if rest else 'NONE'
-            op = layout.operator("hb_face_frame.change_bay",
+            op = layout.operator("caffmob_face_frame.change_bay",
                                  text=label, icon=icon)
             op.config = config
 
 
 class HOME_BUILDER_MT_face_frame_add_appliance(bpy.types.Menu):
     """Submenu: configure the active base bay for a sink or cooktop. Each
-    entry invokes hb_face_frame.add_appliance_to_bay with the appliance
+    entry invokes caffmob_face_frame.add_appliance_to_bay with the appliance
     kind preset; the operator opens a dialog for width / drop / config /
     interior.
     """
@@ -460,11 +461,11 @@ class HOME_BUILDER_MT_face_frame_add_appliance(bpy.types.Menu):
     def draw(self, context):
         layout = self.layout
         for kind, label, icon in (
-            ('KITCHEN_SINK', "Add Kitchen Sink", 'MOD_FLUIDSIM'),
-            ('VANITY_SINK',  "Add Vanity Sink",  'MOD_FLUIDSIM'),
-            ('COOKTOP',      "Add Cooktop",      'VOLUME_DATA'),
+            ('KITCHEN_SINK', N_("Add Kitchen Sink"), 'MOD_FLUIDSIM'),
+            ('VANITY_SINK',  N_("Add Vanity Sink"),  'MOD_FLUIDSIM'),
+            ('COOKTOP',      N_("Add Cooktop"),      'VOLUME_DATA'),
         ):
-            op = layout.operator("hb_face_frame.add_appliance_to_bay",
+            op = layout.operator("caffmob_face_frame.add_appliance_to_bay",
                                  text=label, icon=icon)
             op.appliance_kind = kind
 
@@ -482,8 +483,8 @@ class HOME_BUILDER_MT_face_frame_add_appliance(bpy.types.Menu):
                     break
         if kind in ('SINK', 'COOKTOP'):
             layout.separator()
-            layout.operator("hb_face_frame.remove_appliance_from_bay",
-                            text=f"Remove {kind.title()}", icon='X')
+            layout.operator("caffmob_face_frame.remove_appliance_from_bay",
+                            text=tr("Remove {}").format(kind.title()), icon='X')
 
 
 class HOME_BUILDER_MT_face_frame_leg_product_commands(bpy.types.Menu):
@@ -492,10 +493,10 @@ class HOME_BUILDER_MT_face_frame_leg_product_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_face_frame.leg_product_prompts",
+        layout.operator("caffmob_face_frame.leg_product_prompts",
                         text="Leg Properties...", icon='WINDOW')
         layout.separator()
-        layout.operator("hb_face_frame.delete_cabinet",
+        layout.operator("caffmob_face_frame.delete_cabinet",
                         text="Delete Leg", icon='X')
 
 
@@ -505,9 +506,9 @@ class HOME_BUILDER_MT_face_frame_floating_shelf_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_face_frame.floating_shelf_prompts",
+        layout.operator("caffmob_face_frame.floating_shelf_prompts",
                         text="Floating Shelf Properties...", icon='WINDOW')
-        layout.operator("hb_face_frame.duplicate_floating_shelf",
+        layout.operator("caffmob_face_frame.duplicate_floating_shelf",
                         text="Set Quantity & Spacing...", icon='LINENUMBERS_ON')
         # Multi-shelf editor - only when 2+ distinct floating shelves are
         # selected (align their floor height, spacing, and thickness).
@@ -517,10 +518,10 @@ class HOME_BUILDER_MT_face_frame_floating_shelf_commands(bpy.types.Menu):
             if r is not None and r.get('IS_FLOATING_SHELF'):
                 roots.add(r.name)
         if len(roots) > 1:
-            layout.operator("hb_face_frame.adjust_floating_shelves",
+            layout.operator("caffmob_face_frame.adjust_floating_shelves",
                             text="Adjust Spacing & Heights...", icon='LINENUMBERS_ON')
         layout.separator()
-        layout.operator("hb_face_frame.delete_cabinet",
+        layout.operator("caffmob_face_frame.delete_cabinet",
                         text="Delete Shelf", icon='X')
 
 
@@ -538,29 +539,29 @@ class HOME_BUILDER_MT_face_frame_door_part_commands(bpy.types.Menu):
         obj = context.active_object
         show_pull = obj.get('DOOR_PART_SHOW_PULL', True) if obj else True
         is_drawer = (obj.get('DOOR_PART_FRONT_KIND', 'DOOR') == 'DRAWER') if obj else False
-        layout.operator("hb_face_frame.set_door_part_dimensions",
+        layout.operator("caffmob_face_frame.set_door_part_dimensions",
                         text="Set Dimensions...", icon='ARROW_LEFTRIGHT')
-        layout.operator("hb_face_frame.assign_active_door_style",
+        layout.operator("caffmob_face_frame.assign_active_door_style",
                         text="Assign Active Style", icon='MOD_BEVEL')
         layout.separator()
         # Front kind: door vs drawer front (only the pull placement /
         # asset differs). Label offers the OTHER kind.
-        layout.operator("hb_face_frame.toggle_door_part_front_kind",
+        layout.operator("caffmob_face_frame.toggle_door_part_front_kind",
                         text="Switch to Door Front" if is_drawer else "Switch to Drawer Front",
                         icon='FILE_REFRESH')
         layout.separator()
         # Pull controls. Toggle label tracks current state; switch-side is
         # only meaningful for a shown DOOR-front pull (drawer pulls are
         # centered, so side does nothing there).
-        layout.operator("hb_face_frame.toggle_door_part_pull",
+        layout.operator("caffmob_face_frame.toggle_door_part_pull",
                         text="Hide Pull" if show_pull else "Show Pull",
                         icon='CHECKBOX_HLT' if show_pull else 'CHECKBOX_DEHLT')
         row = layout.row()
         row.enabled = show_pull and not is_drawer
-        row.operator("hb_face_frame.switch_door_part_pull_side",
+        row.operator("caffmob_face_frame.switch_door_part_pull_side",
                      text="Switch Pull Side", icon='ARROW_LEFTRIGHT')
         layout.separator()
-        layout.operator("hb_general.delete", text="Delete Part", icon='X')
+        layout.operator("caffmob_general.delete", text="Delete Part", icon='X')
 
 
 class HOME_BUILDER_MT_face_frame_valance_commands(bpy.types.Menu):
@@ -569,10 +570,10 @@ class HOME_BUILDER_MT_face_frame_valance_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_face_frame.valance_prompts",
+        layout.operator("caffmob_face_frame.valance_prompts",
                         text="Valance Properties...", icon='WINDOW')
         layout.separator()
-        layout.operator("hb_face_frame.delete_cabinet",
+        layout.operator("caffmob_face_frame.delete_cabinet",
                         text="Delete Valance", icon='X')
 
 
@@ -592,16 +593,16 @@ class HOME_BUILDER_MT_face_frame_misc_part_commands(bpy.types.Menu):
         obj = context.active_object
 
         if ops_part_commands._is_cutpart(obj):
-            layout.operator("hb_face_frame.set_misc_part_dimensions",
+            layout.operator("caffmob_face_frame.set_misc_part_dimensions",
                             text="Set Dimensions...", icon='ARROW_LEFTRIGHT')
             # Machining cutout - same entries as the cabinet-part menu; a
             # Misc Part is itself a parametric cutpart so the operators
             # apply unchanged.
             layout.separator()
-            layout.operator("hb_face_frame.add_part_cutout",
+            layout.operator("caffmob_face_frame.add_part_cutout",
                             text="Add Cutout...", icon='MOD_BOOLEAN')
             if ops_part_commands._user_cutout_mods(obj):
-                layout.operator("hb_face_frame.remove_part_cutout",
+                layout.operator("caffmob_face_frame.remove_part_cutout",
                                 text="Remove Cutout", icon='X')
 
         # Make Editable / Revert. A Misc Part has no cabinet recalc, so
@@ -609,15 +610,15 @@ class HOME_BUILDER_MT_face_frame_misc_part_commands(bpy.types.Menu):
         # (see ops_part_commands._revert_one).
         if obj is not None and obj.get('IS_MANUAL_PART'):
             layout.separator()
-            layout.operator("hb_face_frame.revert_part_to_parametric",
+            layout.operator("caffmob_face_frame.revert_part_to_parametric",
                             text="Revert to Parametric", icon='FILE_REFRESH')
         elif ops_part_commands._can_make_editable(obj):
             layout.separator()
-            layout.operator("hb_face_frame.make_part_editable",
+            layout.operator("caffmob_face_frame.make_part_editable",
                             text="Make Editable", icon='EDITMODE_HLT')
 
         layout.separator()
-        layout.operator("hb_general.delete", text="Delete Part", icon='X')
+        layout.operator("caffmob_general.delete", text="Delete Part", icon='X')
 
 
 class HOME_BUILDER_MT_face_frame_bottom_rail_profile(bpy.types.Menu):
@@ -642,7 +643,7 @@ class HOME_BUILDER_MT_face_frame_bottom_rail_profile(bpy.types.Menu):
                     items.append((stem, stem[:-len(' Cutter')]))
         for pid, label in items:
             icon = 'RADIOBUT_ON' if pid == current else 'RADIOBUT_OFF'
-            op = layout.operator('hb_face_frame.set_bottom_rail_profile',
+            op = layout.operator('caffmob_face_frame.set_bottom_rail_profile',
                                   text=label, icon=icon)
             op.profile_id = pid
 
@@ -668,7 +669,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -682,7 +683,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

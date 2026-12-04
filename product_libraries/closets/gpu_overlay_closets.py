@@ -29,6 +29,7 @@ import gpu
 from mathutils import Vector
 from bpy_extras import view3d_utils
 
+from ...data.i18n import N_, tr
 from ... import units
 from ... import hb_placement
 from ...hb_gpu_draw import get_visible_window_bounds
@@ -50,7 +51,7 @@ TEXT_COLOR      = (0.95, 0.95, 0.95, 1.0)
 TEXT_COLOR_DIM  = (0.95, 0.95, 0.95, 0.45)
 EDIT_TEXT_COLOR = (1.0, 1.0, 1.0, 1.0)
 
-_INPUT_CHARS = set("0123456789./-'\" ")
+_INPUT_CHARS = set("0123456789.,-mcMC ")
 
 _HUD_MARGIN_Y = 12
 _HUD_BTN_H = 24
@@ -64,10 +65,10 @@ _PILL_GAP = 4
 # design review (too busy) - those actions live on the right-click
 # menus. The overlay keeps dims, mount toggles, and the Grab pill.
 _FILTERS = [
-    ("Dims", 'hb_ov_show_dims',
+    (N_("Dims"), 'hb_ov_show_dims',
      ('STARTER_', 'BAY_', 'OPEN_H', 'PART_Z', 'DRAWER_H', 'TOGGLE_LOCK'),
      ('Starters', 'Bays', 'Openings')),
-    ("Bottoms", 'hb_ov_show_mount',
+    (N_("Bottoms"), 'hb_ov_show_mount',
      ('TOGGLE_BOTTOM',), ('Bays',)),
 ]
 
@@ -158,13 +159,9 @@ _addon_keymaps = []
 
 
 class _DistanceParser:
-    """Borrow the placement mixin's typed-distance grammar. All four
-    methods are needed - parse_typed_distance calls the other three
-    through self (face_frame's overlay lends the same set)."""
+    """Reusa a gramática de medidas digitadas do PlacementMixin (vírgula ou ponto decimal, mm/cm/m; sem
+    frações — PL-03). parse_typed_distance não depende de outros métodos (face_frame faz o mesmo)."""
     parse_typed_distance = hb_placement.PlacementMixin.parse_typed_distance
-    _parse_feet_inches = hb_placement.PlacementMixin._parse_feet_inches
-    _extract_number = hb_placement.PlacementMixin._extract_number
-    _number_to_scene_units = hb_placement.PlacementMixin._number_to_scene_units
     typed_value = ""
 
 
@@ -219,12 +216,13 @@ def _filter_pill_rects(context, area, mode):
         pills.append((label, key))
     if mode == 'Parts':
         # Parts mode: only the Open Door action pill.
-        pills.append(("Open Door", '__open_door__'))
+        pills.append((N_("Open Door"), '__open_door__'))
     else:
-        pills.append(("Grab", '__grab__'))
+        pills.append((N_("Grab"), '__grab__'))
         # Static add-part actions (start the hover-to-place modals).
-        pills.append(("Add Shelf", '__add_shelf__'))
-        pills.append(("Add Rod", '__add_rod__'))
+        pills.append((N_("Add Shelf"), '__add_shelf__'))
+        pills.append((N_("Add Rod"), '__add_rod__'))
+    pills = [(tr(label), key) for label, key in pills]       # rótulos desenhados com blf (FLZO)
     widths = [blf.dimensions(0, label)[0] + 24 * s for label, _k in pills]
     h = _HUD_BTN_H * s
     total = sum(widths) + _PILL_GAP * s * max(0, len(pills) - 1)
@@ -742,7 +740,7 @@ def _reset_to_auto(obj, kind):
 class hb_closets_OT_edit_dim_label(bpy.types.Operator):
     """Type a new value for the clicked dimension label. Enter commits,
     0-Enter / X resets a bay width to auto, Esc / click-away cancels."""
-    bl_idname = "hb_closets.edit_dim_label"
+    bl_idname = "caffmob_closets.edit_dim_label"
     bl_label = "Edit Closet Dimension Label"
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -795,7 +793,7 @@ class hb_closets_OT_edit_dim_label(bpy.types.Operator):
                 return {'FINISHED'}
             if obj is None or value is None or value <= 0.0:
                 self.report({'WARNING'},
-                            f"Could not read '{typed}' as a size")
+                            tr("Could not read '{}' as a size").format(typed))
                 self._finish(context)
                 return {'CANCELLED'}
             self._finish(context)
@@ -836,7 +834,7 @@ class hb_closets_OT_edit_dim_label(bpy.types.Operator):
 class hb_closets_OT_dim_label_click(bpy.types.Operator):
     """Routes a viewport left-press to overlay labels; everything else
     passes through untouched."""
-    bl_idname = "hb_closets.dim_label_click"
+    bl_idname = "caffmob_closets.dim_label_click"
     bl_label = "Closet Dimension Label Click"
     bl_options = {'INTERNAL'}
 
@@ -870,19 +868,19 @@ class hb_closets_OT_dim_label_click(bpy.types.Operator):
                     if op_grab_closet.grab_is_active():
                         op_grab_closet.request_grab_exit()
                     else:
-                        bpy.ops.hb_closets.grab_mode('INVOKE_DEFAULT')
+                        bpy.ops.caffmob_closets.grab_mode('INVOKE_DEFAULT')
                 elif key == '__add_shelf__':
-                    bpy.ops.hb_closets.add_part(
+                    bpy.ops.caffmob_closets.add_part(
                         'INVOKE_DEFAULT', part_type='FIXED_SHELF')
                 elif key == '__add_rod__':
-                    bpy.ops.hb_closets.add_part(
+                    bpy.ops.caffmob_closets.add_part(
                         'INVOKE_DEFAULT', part_type='ROD')
                 elif key == '__open_door__':
                     from .operators import op_open_door_closet
                     if op_open_door_closet.open_door_is_active():
                         op_open_door_closet.request_open_door_exit()
                     else:
-                        bpy.ops.hb_closets.open_door_mode('INVOKE_DEFAULT')
+                        bpy.ops.caffmob_closets.open_door_mode('INVOKE_DEFAULT')
                 elif key == _DIMS_KEY:
                     # Dims cycles All (1) -> Selected (2) -> Off (0).
                     try:
@@ -923,7 +921,7 @@ class hb_closets_OT_dim_label_click(bpy.types.Operator):
                 return {'FINISHED'}
             if not editable:
                 return {'PASS_THROUGH'}
-            bpy.ops.hb_closets.edit_dim_label(
+            bpy.ops.caffmob_closets.edit_dim_label(
                 'INVOKE_DEFAULT', target_name=name, kind=kind)
             return {'FINISHED'}
         return {'PASS_THROUGH'}
@@ -931,7 +929,7 @@ class hb_closets_OT_dim_label_click(bpy.types.Operator):
 
 class hb_closets_OT_dim_label_reset(bpy.types.Operator):
     """Right-click on a pinned (•) bay width resets it to auto."""
-    bl_idname = "hb_closets.dim_label_reset"
+    bl_idname = "caffmob_closets.dim_label_reset"
     bl_label = "Reset Closet Dimension Label"
     bl_options = {'INTERNAL', 'UNDO'}
 

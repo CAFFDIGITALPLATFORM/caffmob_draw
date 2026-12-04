@@ -1,4 +1,5 @@
 import bpy
+from ....data.i18n import tr
 from .. import types_frameless
 from .... import hb_utils, hb_types
 from ....units import inch
@@ -59,7 +60,7 @@ def update_shelf_quantities(context, cabinet_obj):
 
 
 class hb_frameless_OT_interior_prompts(bpy.types.Operator):
-    bl_idname = "hb_frameless.interior_prompts"
+    bl_idname = "caffmob_frameless.interior_prompts"
     bl_label = "Interior Prompts"
     bl_description = "Edit interior properties"
     bl_options = {'UNDO'}
@@ -127,7 +128,7 @@ class hb_frameless_OT_interior_prompts(bpy.types.Operator):
 
 
 class hb_frameless_OT_change_interior_type(bpy.types.Operator):
-    bl_idname = "hb_frameless.change_interior_type"
+    bl_idname = "caffmob_frameless.change_interior_type"
     bl_label = "Change Interior Type"
     bl_description = "Change the interior configuration"
     bl_options = {'UNDO'}
@@ -216,7 +217,7 @@ class hb_frameless_OT_change_interior_type(bpy.types.Operator):
 
 
 class hb_frameless_OT_interior_part_prompts(bpy.types.Operator):
-    bl_idname = "hb_frameless.interior_part_prompts"
+    bl_idname = "caffmob_frameless.interior_part_prompts"
     bl_label = "Interior Part Prompts"
     bl_description = "Edit interior part properties"
     bl_options = {'UNDO'}
@@ -238,7 +239,7 @@ class hb_frameless_OT_interior_part_prompts(bpy.types.Operator):
         obj = context.object
 
         box = layout.box()
-        box.label(text=f"Part: {obj.name}")
+        box.label(text=tr("Part: {}").format(obj.name))
 
         # Show relevant properties from the object
         if obj.modifiers:
@@ -252,7 +253,7 @@ class hb_frameless_OT_interior_part_prompts(bpy.types.Operator):
 
 
 class hb_frameless_OT_delete_interior_part(bpy.types.Operator):
-    bl_idname = "hb_frameless.delete_interior_part"
+    bl_idname = "caffmob_frameless.delete_interior_part"
     bl_label = "Delete Interior Part"
     bl_description = "Delete this interior part"
     bl_options = {'UNDO'}
@@ -269,7 +270,7 @@ class hb_frameless_OT_delete_interior_part(bpy.types.Operator):
 
 
 class hb_frameless_OT_custom_interior_vertical(bpy.types.Operator):
-    bl_idname = "hb_frameless.custom_interior_vertical"
+    bl_idname = "caffmob_frameless.custom_interior_vertical"
     bl_label = "Custom Vertical Interior Division"
     bl_description = "Create custom vertical interior divisions with adjustable sizes"
     bl_options = {'UNDO'}
@@ -543,12 +544,12 @@ class hb_frameless_OT_custom_interior_vertical(bpy.types.Operator):
         col = box.column(align=True)
         for i in range(self.section_count):
             row = col.row(align=True)
-            row.label(text=f"Section {i+1}:")
+            row.label(text=tr("Section {}:").format(i+1))
             row.prop(self, type_props[i], text="")
 
 
 class hb_frameless_OT_custom_interior_horizontal(bpy.types.Operator):
-    bl_idname = "hb_frameless.custom_interior_horizontal"
+    bl_idname = "caffmob_frameless.custom_interior_horizontal"
     bl_label = "Custom Horizontal Interior Division"
     bl_description = "Create custom horizontal interior divisions with adjustable sizes"
     bl_options = {'UNDO'}
@@ -820,13 +821,13 @@ class hb_frameless_OT_custom_interior_horizontal(bpy.types.Operator):
         col = box.column(align=True)
         for i in range(self.section_count):
             row = col.row(align=True)
-            row.label(text=f"Section {i+1}:")
+            row.label(text=tr("Section {}:").format(i+1))
             row.prop(self, type_props[i], text="")
 
 
 class hb_frameless_OT_calculate_shelf_quantity(bpy.types.Operator):
     """Calculate default shelf quantity based on opening height"""
-    bl_idname = "hb_frameless.calculate_shelf_quantity"
+    bl_idname = "caffmob_frameless.calculate_shelf_quantity"
     bl_label = "Calculate Shelf Quantity"
     bl_description = "Set shelf quantities based on opening heights"
     bl_options = {'UNDO'}
@@ -860,7 +861,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -874,7 +875,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

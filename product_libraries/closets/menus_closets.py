@@ -14,26 +14,26 @@ class HOME_BUILDER_MT_closet_starter_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_closets.starter_prompts",
+        layout.operator("caffmob_closets.starter_prompts",
                         text="Starter Properties...", icon='WINDOW')
         # Duplicate: copy-and-place. Seeds the placement modal from
         # this starter; the drop deep-copies the hierarchy so all bay
         # configs come along. F in the modal toggles fill-the-gap.
         _dup_root = types_closets.find_starter_root(context.active_object)
         if _dup_root is not None:
-            op = layout.operator("hb_closets.place_starter",
+            op = layout.operator("caffmob_closets.place_starter",
                                  text="Duplicate", icon='DUPLICATE')
             op.source_starter_name = _dup_root.name
-            op = layout.operator("hb_closets.place_starter",
+            op = layout.operator("caffmob_closets.place_starter",
                                  text="Duplicate Mirror", icon='MOD_MIRROR')
             op.source_starter_name = _dup_root.name
             op.mirror = True
         # Re-opens the placement-time clearance dialog; cancels itself
         # with an info report when no corner neighbor qualifies.
-        layout.operator("hb_closets.set_corner_clearance",
+        layout.operator("caffmob_closets.set_corner_clearance",
                         text="Corner Clearance...", icon='SNAP_EDGE')
         layout.separator()
-        layout.operator("hb_closets.delete_starter",
+        layout.operator("caffmob_closets.delete_starter",
                         text="Delete Starter", icon='X')
 
 
@@ -42,7 +42,7 @@ class HOME_BUILDER_MT_closet_hanger_commands(bpy.types.Menu):
     bl_label = "Hanger Commands"
 
     def draw(self, context):
-        self.layout.operator("hb_closets.change_hanger",
+        self.layout.operator("caffmob_closets.change_hanger",
                              text="Change Hanger...", icon='MOD_CLOTH')
 
 
@@ -56,13 +56,13 @@ class HOME_BUILDER_MT_closet_bay_commands(bpy.types.Menu):
         # Shelves / Cubbies intentionally absent here - reachable via
         # Change Bay and the opening menu.
         layout = self.layout
-        layout.operator("hb_closets.bay_prompts",
+        layout.operator("caffmob_closets.bay_prompts",
                         text="Bay Properties...", icon='WINDOW')
         layout.separator()
-        op = layout.operator("hb_closets.add_part",
+        op = layout.operator("caffmob_closets.add_part",
                              text="Add Fixed Shelf", icon='FIXED_SIZE')
         op.part_type = 'FIXED_SHELF'
-        op = layout.operator("hb_closets.add_part",
+        op = layout.operator("caffmob_closets.add_part",
                              text="Add Closet Rod", icon='MOD_CLOTH')
         op.part_type = 'ROD'
         layout.separator()
@@ -71,18 +71,18 @@ class HOME_BUILDER_MT_closet_bay_commands(bpy.types.Menu):
         layout.menu("HOME_BUILDER_MT_closet_doors_drawers",
                     text="Add Doors & Drawers", icon='SNAP_VOLUME')
         layout.separator()
-        layout.operator("hb_closets.copy_bay",
+        layout.operator("caffmob_closets.copy_bay",
                         text="Copy Bay", icon='COPYDOWN')
-        layout.operator("hb_closets.paste_bay",
+        layout.operator("caffmob_closets.paste_bay",
                         text="Paste Bay", icon='PASTEDOWN')
         layout.separator()
-        op = layout.operator("hb_closets.insert_bay",
+        op = layout.operator("caffmob_closets.insert_bay",
                              text="Insert Bay Left", icon='TRIA_LEFT')
         op.direction = 'BEFORE'
-        op = layout.operator("hb_closets.insert_bay",
+        op = layout.operator("caffmob_closets.insert_bay",
                              text="Insert Bay Right", icon='TRIA_RIGHT')
         op.direction = 'AFTER'
-        layout.operator("hb_closets.clear_bay",
+        layout.operator("caffmob_closets.clear_bay",
                         text="Clear Bay", icon='TRASH')
         layout.separator()
         # Honest labeling: on a single-bay starter the operator
@@ -92,25 +92,25 @@ class HOME_BUILDER_MT_closet_bay_commands(bpy.types.Menu):
                        if c.get(types_closets.TAG_BAY_CAGE))
                    if _root is not None else 0)
         layout.operator(
-            "hb_closets.delete_bay",
+            "caffmob_closets.delete_bay",
             text=("Delete Starter" if _n_bays <= 1 else "Delete Bay"),
             icon='X')
 
 
 def _draw_add_part_entries(layout):
     """Shared add-part section for the bay and opening menus."""
-    op = layout.operator("hb_closets.add_part",
+    op = layout.operator("caffmob_closets.add_part",
                          text="Add Fixed Shelf", icon='FIXED_SIZE')
     op.part_type = 'FIXED_SHELF'
-    op = layout.operator("hb_closets.add_part",
+    op = layout.operator("caffmob_closets.add_part",
                          text="Add Closet Rod", icon='MOD_CLOTH')
     op.part_type = 'ROD'
-    layout.operator("hb_closets.add_adj_shelves",
+    layout.operator("caffmob_closets.add_adj_shelves",
                     text="Adjustable Shelves...", icon='ALIGN_JUSTIFY')
     layout.separator()
     layout.menu("HOME_BUILDER_MT_closet_doors_drawers",
                 text="Add Doors & Drawers", icon='SNAP_VOLUME')
-    layout.operator("hb_closets.add_cubbies",
+    layout.operator("caffmob_closets.add_cubbies",
                     text="Cubbies...", icon='MESH_GRID')
 
 
@@ -121,7 +121,7 @@ class HOME_BUILDER_MT_closet_opening_commands(bpy.types.Menu):
     def draw(self, context):
         # Properties, Change Opening, then the add entries, then clear.
         layout = self.layout
-        layout.operator("hb_closets.bay_prompts",
+        layout.operator("caffmob_closets.bay_prompts",
                         text="Bay Properties...", icon='WINDOW')
         layout.separator()
         layout.menu("HOME_BUILDER_MT_closet_change_opening",
@@ -129,12 +129,12 @@ class HOME_BUILDER_MT_closet_opening_commands(bpy.types.Menu):
         layout.separator()
         _draw_add_part_entries(layout)
         layout.separator()
-        layout.operator("hb_closets.copy_opening",
+        layout.operator("caffmob_closets.copy_opening",
                         text="Copy Opening", icon='COPYDOWN')
-        layout.operator("hb_closets.paste_opening",
+        layout.operator("caffmob_closets.paste_opening",
                         text="Paste Opening", icon='PASTEDOWN')
         layout.separator()
-        layout.operator("hb_closets.clear_opening",
+        layout.operator("caffmob_closets.clear_opening",
                         text="Clear Opening", icon='TRASH')
 
 
@@ -150,7 +150,7 @@ class HOME_BUILDER_MT_closet_change_bay(bpy.types.Menu):
             if gi > 0:
                 layout.separator()
             for cid, label in group:
-                op = layout.operator("hb_closets.change_bay", text=label)
+                op = layout.operator("caffmob_closets.change_bay", text=label)
                 op.config = cid
 
 
@@ -166,7 +166,7 @@ class HOME_BUILDER_MT_closet_change_opening(bpy.types.Menu):
             if gi > 0:
                 layout.separator()
             for cid, label in group:
-                op = layout.operator("hb_closets.change_opening", text=label)
+                op = layout.operator("caffmob_closets.change_opening", text=label)
                 op.config = cid
 
 
@@ -178,20 +178,20 @@ class HOME_BUILDER_MT_closet_doors_drawers(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        op = layout.operator("hb_closets.add_doors", text="Left Swing")
+        op = layout.operator("caffmob_closets.add_doors", text="Left Swing")
         op.swing = 'LEFT'
         op.is_hamper = False
-        op = layout.operator("hb_closets.add_doors", text="Right Swing")
+        op = layout.operator("caffmob_closets.add_doors", text="Right Swing")
         op.swing = 'RIGHT'
         op.is_hamper = False
-        op = layout.operator("hb_closets.add_doors", text="Double Door")
+        op = layout.operator("caffmob_closets.add_doors", text="Double Door")
         op.swing = 'DOUBLE'
         op.is_hamper = False
-        op = layout.operator("hb_closets.add_doors", text="Hamper")
+        op = layout.operator("caffmob_closets.add_doors", text="Hamper")
         op.swing = 'LEFT'
         op.is_hamper = True
         layout.separator()
-        layout.operator("hb_closets.add_drawers", text="Drawers...")
+        layout.operator("caffmob_closets.add_drawers", text="Drawers...")
 
 
 class HOME_BUILDER_MT_closet_part_commands(bpy.types.Menu):
@@ -205,14 +205,14 @@ class HOME_BUILDER_MT_closet_part_commands(bpy.types.Menu):
         obj = context.active_object
         if (obj is not None and obj.get('hb_part_role')
                 == types_closets.PART_ROLE_ADJ_SHELF):
-            op = layout.operator("hb_closets.adj_shelf_step",
+            op = layout.operator("caffmob_closets.adj_shelf_step",
                                  text="Add Shelf", icon='ADD')
             op.delta = 1
-            op = layout.operator("hb_closets.adj_shelf_step",
+            op = layout.operator("caffmob_closets.adj_shelf_step",
                                  text="Remove Shelf", icon='REMOVE')
             op.delta = -1
             layout.separator()
-        layout.operator("hb_closets.delete_part",
+        layout.operator("caffmob_closets.delete_part",
                         text="Delete Part", icon='X')
 
 
@@ -229,7 +229,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -243,7 +243,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

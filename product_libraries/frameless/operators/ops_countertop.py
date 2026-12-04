@@ -1,5 +1,6 @@
 import bpy
 import math
+from ....data.i18n import tr
 from .... import hb_types, hb_project
 
 
@@ -612,7 +613,7 @@ def create_island_countertop(context, cab_obj):
 
 
 class hb_frameless_OT_add_countertops(bpy.types.Operator):
-    bl_idname = "hb_frameless.add_countertops"
+    bl_idname = "caffmob_frameless.add_countertops"
     bl_label = "Add Countertops"
     bl_description = "Add countertops to all base cabinets"
     bl_options = {'REGISTER', 'UNDO'}
@@ -668,12 +669,12 @@ class hb_frameless_OT_add_countertops(bpy.types.Operator):
             if ct:
                 ct_count += 1
 
-        self.report({'INFO'}, f"Created {ct_count} countertop(s)")
+        self.report({'INFO'}, tr("Created {} countertop(s)").format(ct_count))
         return {'FINISHED'}
 
 
 class hb_frameless_OT_remove_countertops(bpy.types.Operator):
-    bl_idname = "hb_frameless.remove_countertops"
+    bl_idname = "caffmob_frameless.remove_countertops"
     bl_label = "Remove Countertops"
     bl_description = "Remove all countertops from the scene"
     bl_options = {'REGISTER', 'UNDO'}
@@ -685,12 +686,12 @@ class hb_frameless_OT_remove_countertops(bpy.types.Operator):
                 bpy.data.objects.remove(obj, do_unlink=True)
                 removed += 1
 
-        self.report({'INFO'}, f"Removed {removed} countertop(s)")
+        self.report({'INFO'}, tr("Removed {} countertop(s)").format(removed))
         return {'FINISHED'}
 
 
 class hb_frameless_OT_countertop_boolean_cut(bpy.types.Operator):
-    bl_idname = "hb_frameless.countertop_boolean_cut"
+    bl_idname = "caffmob_frameless.countertop_boolean_cut"
     bl_label = "Cut Countertop"
     bl_description = "Add a boolean cut to the countertop using the selected cutting object (sink, cooktop, etc.)"
     bl_options = {'REGISTER', 'UNDO'}
@@ -731,7 +732,7 @@ class hb_frameless_OT_countertop_boolean_cut(bpy.types.Operator):
         cutter.hide_render = True
         cutter['IS_CUTTING_OBJ'] = True
 
-        self.report({'INFO'}, f"Added boolean cut using {cutter.name}")
+        self.report({'INFO'}, tr("Added boolean cut using {}").format(cutter.name))
         return {'FINISHED'}
 
 

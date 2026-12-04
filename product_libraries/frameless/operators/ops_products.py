@@ -1,4 +1,5 @@
 import bpy
+from ....data.i18n import N_, tr
 from .... import hb_utils, hb_types, units, hb_project
 
 
@@ -14,7 +15,7 @@ def get_product_bp(obj):
 
 
 class hb_frameless_OT_product_prompts(bpy.types.Operator):
-    bl_idname = "hb_frameless.product_prompts"
+    bl_idname = "caffmob_frameless.product_prompts"
     bl_label = "Product Prompts"
     bl_description = "Edit product properties"
     bl_options = {'UNDO'}
@@ -180,9 +181,9 @@ class hb_frameless_OT_product_prompts(bpy.types.Operator):
 
         col.separator()
 
-        for corner in ('Front Left', 'Front Right', 'Back Left', 'Back Right'):
+        for corner in (N_('Front Left'), N_('Front Right'), N_('Back Left'), N_('Back Right')):
             row = col.row(align=True)
-            row.label(text=f"{corner} Leg:")
+            row.label(text=tr("{} Leg:").format(tr(corner)))
             row.prop(obj, f'["{corner} Leg"]', text="")
             row.prop(obj, f'["{corner} Leg Type"]', text="")
 
@@ -279,7 +280,7 @@ class hb_frameless_OT_product_prompts(bpy.types.Operator):
 
 
 class hb_frameless_OT_delete_product(bpy.types.Operator):
-    bl_idname = "hb_frameless.delete_product"
+    bl_idname = "caffmob_frameless.delete_product"
     bl_label = "Delete Product"
     bl_description = "Delete this product"
     bl_options = {'UNDO'}
@@ -302,7 +303,7 @@ class hb_frameless_OT_delete_product(bpy.types.Operator):
 
 
 class hb_frameless_OT_convert_to_door_panel(bpy.types.Operator):
-    bl_idname = "hb_frameless.convert_to_door_panel"
+    bl_idname = "caffmob_frameless.convert_to_door_panel"
     bl_label = "Convert to Door Panel"
     bl_description = "Add a 5-piece door style modifier to this misc part"
     bl_options = {'UNDO'}
@@ -428,7 +429,7 @@ class FloatingShelfRow(bpy.types.PropertyGroup):
 
 
 class hb_frameless_OT_adjust_floating_shelves(bpy.types.Operator):
-    bl_idname = "hb_frameless.adjust_floating_shelves"
+    bl_idname = "caffmob_frameless.adjust_floating_shelves"
     bl_label = "Adjust Floating Shelves"
     bl_description = "Set the floor height, spacing, and size of the selected floating shelves"
     bl_options = {'UNDO'}
@@ -546,7 +547,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -560,7 +561,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

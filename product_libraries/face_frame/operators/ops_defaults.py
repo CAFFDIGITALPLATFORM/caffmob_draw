@@ -1,5 +1,6 @@
 import bpy
 
+from ....data.i18n import tr
 from .. import types_face_frame
 from .... import hb_project
 
@@ -15,7 +16,7 @@ class hb_face_frame_OT_update_cabinet_sizes(bpy.types.Operator):
     Writing cab_props.height triggers the per-cabinet recalc via the
     existing prop update callback, so each cabinet rebuilds itself.
     """
-    bl_idname = "hb_face_frame.update_cabinet_sizes"
+    bl_idname = "caffmob_face_frame.update_cabinet_sizes"
     bl_label = "Update Face Frame Cabinet Sizes"
     bl_description = "Update tall and upper cabinet heights to match the current scene defaults"
     bl_options = {'REGISTER', 'UNDO'}
@@ -43,7 +44,7 @@ class hb_face_frame_OT_update_cabinet_sizes(bpy.types.Operator):
                 continue
             updated += 1
 
-        self.report({'INFO'}, f"Updated {updated} cabinet(s)")
+        self.report({'INFO'}, tr("Updated {} cabinet(s)").format(updated))
         return {'FINISHED'}
 
 
@@ -54,7 +55,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -68,7 +69,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

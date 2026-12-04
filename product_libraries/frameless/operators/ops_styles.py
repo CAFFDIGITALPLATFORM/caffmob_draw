@@ -1,5 +1,6 @@
 import bpy
 from bpy_extras import view3d_utils
+from ....data.i18n import tr
 from .. import props_hb_frameless
 from ..props_hb_frameless import get_or_create_pull_finish_material
 from .... import hb_utils, hb_project, hb_types
@@ -23,7 +24,7 @@ def ensure_default_styles():
 
 class hb_frameless_OT_add_door_style(bpy.types.Operator):
     """Add a new door style"""
-    bl_idname = "hb_frameless.add_door_style"
+    bl_idname = "caffmob_frameless.add_door_style"
     bl_label = "Add Door Style"
     bl_description = "Add a new door style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -46,13 +47,13 @@ class hb_frameless_OT_add_door_style(bpy.types.Operator):
         # Set as active
         props.active_door_style_index = len(props.door_styles) - 1
 
-        self.report({'INFO'}, f"Added door style: {style.name}")
+        self.report({'INFO'}, tr("Added door style: {}").format(style.name))
         return {'FINISHED'}
 
 
 class hb_frameless_OT_remove_door_style(bpy.types.Operator):
     """Remove the selected door style"""
-    bl_idname = "hb_frameless.remove_door_style"
+    bl_idname = "caffmob_frameless.remove_door_style"
     bl_label = "Remove Door Style"
     bl_description = "Remove the selected door style (at least one style must remain)"
     bl_options = {'REGISTER', 'UNDO'}
@@ -91,13 +92,13 @@ class hb_frameless_OT_remove_door_style(bpy.types.Operator):
                     elif front_style_index > index:
                         obj['DOOR_STYLE_INDEX'] = front_style_index - 1
 
-        self.report({'INFO'}, f"Removed door style: {style_name}")
+        self.report({'INFO'}, tr("Removed door style: {}").format(style_name))
         return {'FINISHED'}
 
 
 class hb_frameless_OT_duplicate_door_style(bpy.types.Operator):
     """Duplicate the selected door style"""
-    bl_idname = "hb_frameless.duplicate_door_style"
+    bl_idname = "caffmob_frameless.duplicate_door_style"
     bl_label = "Duplicate Door Style"
     bl_description = "Create a copy of the selected door style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -139,13 +140,13 @@ class hb_frameless_OT_duplicate_door_style(bpy.types.Operator):
         # Set as active
         props.active_door_style_index = len(props.door_styles) - 1
 
-        self.report({'INFO'}, f"Duplicated door style: {new_style.name}")
+        self.report({'INFO'}, tr("Duplicated door style: {}").format(new_style.name))
         return {'FINISHED'}
 
 
 class hb_frameless_OT_assign_door_style_to_selected_fronts(bpy.types.Operator):
     """Paint door style onto fronts - click doors/drawers to assign the active style"""
-    bl_idname = "hb_frameless.assign_door_style_to_selected_fronts"
+    bl_idname = "caffmob_frameless.assign_door_style_to_selected_fronts"
     bl_label = "Paint Door Style"
     bl_description = "Click on door or drawer fronts to assign the active door style. Right-click or ESC to finish"
     bl_options = {'REGISTER', 'UNDO'}
@@ -206,7 +207,7 @@ class hb_frameless_OT_assign_door_style_to_selected_fronts(bpy.types.Operator):
 
     def update_header(self, context):
         """Update header text with current status."""
-        text = f"Door Style: '{self.style_name}' | LMB: Assign style | RMB/ESC: Finish | Assigned: {self.assigned_count}"
+        text = tr("Door Style: '{}' | LMB: Assign style | RMB/ESC: Finish | Assigned: {}").format(self.style_name, self.assigned_count)
         context.area.header_text_set(text)
 
     def assign_style_to_front(self, context, front_obj):
@@ -267,7 +268,7 @@ class hb_frameless_OT_assign_door_style_to_selected_fronts(bpy.types.Operator):
             if event.value == 'PRESS':
                 self.cleanup(context)
                 if self.assigned_count > 0:
-                    self.report({'INFO'}, f"Assigned '{self.style_name}' to {self.assigned_count} front(s)")
+                    self.report({'INFO'}, tr("Assigned '{}' to {} front(s)").format(self.style_name, self.assigned_count))
                 else:
                     self.report({'INFO'}, "Style painting cancelled")
                 return {'FINISHED'}
@@ -302,7 +303,7 @@ class hb_frameless_OT_assign_door_style_to_selected_fronts(bpy.types.Operator):
 
 class hb_frameless_OT_update_fronts_from_style(bpy.types.Operator):
     """Update all fronts that use the active door style"""
-    bl_idname = "hb_frameless.update_fronts_from_style"
+    bl_idname = "caffmob_frameless.update_fronts_from_style"
     bl_label = "Update Fronts from Style"
     bl_description = "Update all door and drawer fronts that use the active door style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -338,15 +339,15 @@ class hb_frameless_OT_update_fronts_from_style(bpy.types.Operator):
                             skip_count += 1
 
         if skip_count > 0:
-            self.report({'WARNING'}, f"Updated {success_count} front(s), skipped {skip_count} (too small for style)")
+            self.report({'WARNING'}, tr("Updated {} front(s), skipped {} (too small for style)").format(success_count, skip_count))
         else:
-            self.report({'INFO'}, f"Updated {success_count} front(s) with style '{style.name}'")
+            self.report({'INFO'}, tr("Updated {} front(s) with style '{}'").format(success_count, style.name))
         return {'FINISHED'}
 
 
 class hb_frameless_OT_add_cabinet_style(bpy.types.Operator):
     """Add a new cabinet style"""
-    bl_idname = "hb_frameless.add_cabinet_style"
+    bl_idname = "caffmob_frameless.add_cabinet_style"
     bl_label = "Add Cabinet Style"
     bl_description = "Add a new cabinet style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -369,13 +370,13 @@ class hb_frameless_OT_add_cabinet_style(bpy.types.Operator):
         # Set as active
         props.active_cabinet_style_index = len(props.cabinet_styles) - 1
 
-        self.report({'INFO'}, f"Added cabinet style: {style.name}")
+        self.report({'INFO'}, tr("Added cabinet style: {}").format(style.name))
         return {'FINISHED'}
 
 
 class hb_frameless_OT_remove_cabinet_style(bpy.types.Operator):
     """Remove the selected cabinet style"""
-    bl_idname = "hb_frameless.remove_cabinet_style"
+    bl_idname = "caffmob_frameless.remove_cabinet_style"
     bl_label = "Remove Cabinet Style"
     bl_description = "Remove the selected cabinet style (at least one style must remain)"
     bl_options = {'REGISTER', 'UNDO'}
@@ -418,13 +419,13 @@ class hb_frameless_OT_remove_cabinet_style(bpy.types.Operator):
                         # Shift index down
                         obj['CABINET_STYLE_INDEX'] = cab_style_index - 1
 
-        self.report({'INFO'}, f"Removed cabinet style: {style_name}")
+        self.report({'INFO'}, tr("Removed cabinet style: {}").format(style_name))
         return {'FINISHED'}
 
 
 class hb_frameless_OT_duplicate_cabinet_style(bpy.types.Operator):
     """Duplicate the selected cabinet style"""
-    bl_idname = "hb_frameless.duplicate_cabinet_style"
+    bl_idname = "caffmob_frameless.duplicate_cabinet_style"
     bl_label = "Duplicate Cabinet Style"
     bl_description = "Create a copy of the selected cabinet style"
     bl_options = {'REGISTER', 'UNDO'}
@@ -458,13 +459,13 @@ class hb_frameless_OT_duplicate_cabinet_style(bpy.types.Operator):
         # Set as active
         props.active_cabinet_style_index = len(props.cabinet_styles) - 1
 
-        self.report({'INFO'}, f"Duplicated cabinet style: {new_style.name}")
+        self.report({'INFO'}, tr("Duplicated cabinet style: {}").format(new_style.name))
         return {'FINISHED'}
 
 
 class hb_frameless_OT_assign_cabinet_style_to_selected_cabinets(bpy.types.Operator):
     """Paint cabinet style onto cabinets - click cabinets to assign the active style"""
-    bl_idname = "hb_frameless.assign_cabinet_style_to_selected_cabinets"
+    bl_idname = "caffmob_frameless.assign_cabinet_style_to_selected_cabinets"
     bl_label = "Paint Cabinet Style"
     bl_description = "Click on cabinets to assign the active cabinet style. Right-click or ESC to finish"
     bl_options = {'REGISTER', 'UNDO'}
@@ -537,7 +538,7 @@ class hb_frameless_OT_assign_cabinet_style_to_selected_cabinets(bpy.types.Operat
 
     def update_header(self, context):
         """Update header text with current status."""
-        text = f"Cabinet Style: '{self.style_name}' | LMB: Assign style | RMB/ESC: Finish | Assigned: {self.assigned_count}"
+        text = tr("Cabinet Style: '{}' | LMB: Assign style | RMB/ESC: Finish | Assigned: {}").format(self.style_name, self.assigned_count)
         context.area.header_text_set(text)
 
     def assign_style_to_cabinet(self, context, cabinet_obj):
@@ -604,7 +605,7 @@ class hb_frameless_OT_assign_cabinet_style_to_selected_cabinets(bpy.types.Operat
             if event.value == 'PRESS':
                 self.cleanup(context)
                 if self.assigned_count > 0:
-                    self.report({'INFO'}, f"Assigned '{self.style_name}' to {self.assigned_count} cabinet(s)")
+                    self.report({'INFO'}, tr("Assigned '{}' to {} cabinet(s)").format(self.style_name, self.assigned_count))
                 else:
                     self.report({'INFO'}, "Style painting cancelled")
                 return {'FINISHED'}
@@ -645,7 +646,7 @@ class hb_frameless_OT_assign_cabinet_style_to_selected_cabinets(bpy.types.Operat
 
 class hb_frameless_OT_assign_cabinet_style(bpy.types.Operator):
     """Assign the active cabinet style to a cabinet"""
-    bl_idname = "hb_frameless.assign_cabinet_style"
+    bl_idname = "caffmob_frameless.assign_cabinet_style"
     bl_label = "Assign Style to Cabinet"
     bl_description = "Assign the active cabinet style to a cabinet"
     bl_options = {'REGISTER', 'UNDO'}
@@ -672,7 +673,7 @@ class hb_frameless_OT_assign_cabinet_style(bpy.types.Operator):
 
 class hb_frameless_OT_update_cabinets_from_style(bpy.types.Operator):
     """Update all cabinets in the scene that use the active cabinet style"""
-    bl_idname = "hb_frameless.update_cabinets_from_style"
+    bl_idname = "caffmob_frameless.update_cabinets_from_style"
     bl_label = "Update Cabinets from Style"
     bl_description = "Update all cabinets in the scene that use the active cabinet style with current style settings"
     bl_options = {'REGISTER', 'UNDO'}
@@ -695,7 +696,7 @@ class hb_frameless_OT_update_cabinets_from_style(bpy.types.Operator):
 
         if event.type == 'ESC':
             self.finish(context)
-            self.report({'WARNING'}, f"Cancelled. Updated {self._current_index} of {self._total_count} cabinets.")
+            self.report({'WARNING'}, tr("Cancelled. Updated {} of {} cabinets.").format(self._current_index, self._total_count))
             return {'CANCELLED'}
 
         if event.type == 'TIMER':
@@ -718,7 +719,7 @@ class hb_frameless_OT_update_cabinets_from_style(bpy.types.Operator):
             else:
                 # Finished
                 self.finish(context)
-                self.report({'INFO'}, f"Updated {self._total_count} cabinet(s) with style '{self._style_name}'")
+                self.report({'INFO'}, tr("Updated {} cabinet(s) with style '{}'").format(self._total_count, self._style_name))
                 return {'FINISHED'}
 
         return {'PASS_THROUGH'}
@@ -771,7 +772,7 @@ class hb_frameless_OT_update_cabinets_from_style(bpy.types.Operator):
         self._current_index = 0
 
         if self._total_count == 0:
-            self.report({'INFO'}, f"No cabinets found using style '{self._style_name}'")
+            self.report({'INFO'}, tr("No cabinets found using style '{}'").format(self._style_name))
             return {'CANCELLED'}
 
         # Set initial progress to 0
@@ -791,7 +792,7 @@ class hb_frameless_OT_update_cabinets_from_style(bpy.types.Operator):
 
 class hb_frameless_OT_update_cabinet_materials(bpy.types.Operator):
     """Quickly update only the materials on all cabinets using the active style (skips overlay and geometry updates)"""
-    bl_idname = "hb_frameless.update_cabinet_materials"
+    bl_idname = "caffmob_frameless.update_cabinet_materials"
     bl_label = "Update Cabinet Materials"
     bl_description = "Quickly update materials on all cabinets using the active cabinet style without recalculating geometry"
     bl_options = {'REGISTER', 'UNDO'}
@@ -835,7 +836,7 @@ class hb_frameless_OT_update_cabinet_materials(bpy.types.Operator):
                         cabinets.append(obj)
 
         if not cabinets:
-            self.report({'INFO'}, f"No cabinets found using style '{style.name}'")
+            self.report({'INFO'}, tr("No cabinets found using style '{}'").format(style.name))
             return {'CANCELLED'}
 
         # Update materials only on all matching cabinets
@@ -879,7 +880,10 @@ class hb_frameless_OT_update_cabinet_materials(bpy.types.Operator):
                         if 'Panel Material' in tree_items:
                             hb_utils.set_gn_input(mod, tree_items['Panel Material'].identifier, finish_mat)
 
-        self.report({'INFO'}, f"Updated materials on {len(cabinets)} cabinet(s) with style '{style.name}'")
+        from ....customize import reapply as _customize
+        for cabinet_obj in cabinets:     # feature 003, D-04: personalização por instância vence o estilo
+            _customize.after_rebuild(context, cabinet_obj)
+        self.report({'INFO'}, tr("Updated materials on {} cabinet(s) with style '{}'").format(len(cabinets), style.name))
         return {'FINISHED'}
 
 
@@ -889,7 +893,7 @@ class hb_frameless_OT_update_cabinet_materials(bpy.types.Operator):
 
 
 class hb_frameless_OT_update_cabinet_pulls(bpy.types.Operator):
-    bl_idname = "hb_frameless.update_cabinet_pulls"
+    bl_idname = "caffmob_frameless.update_cabinet_pulls"
     bl_label = "Update Cabinet Pulls"
     bl_description = "Update pulls on all cabinets to match current selection"
     bl_options = {'UNDO'}
@@ -999,15 +1003,15 @@ class hb_frameless_OT_update_cabinet_pulls(bpy.types.Operator):
         hb_utils.run_calc_fix(context)
 
         if cleared_count:
-            self.report({'INFO'}, f"Cleared {cleared_count} pull(s)")
+            self.report({'INFO'}, tr("Cleared {} pull(s)").format(cleared_count))
         else:
-            self.report({'INFO'}, f"Updated {updated_count} pull(s)")
+            self.report({'INFO'}, tr("Updated {} pull(s)").format(updated_count))
         return {'FINISHED'}
 
 
 
 class hb_frameless_OT_update_pull_locations(bpy.types.Operator):
-    bl_idname = "hb_frameless.update_pull_locations"
+    bl_idname = "caffmob_frameless.update_pull_locations"
     bl_label = "Update Pull Locations"
     bl_description = "Update pull locations on all fronts to match current global settings"
     bl_options = {'UNDO'}
@@ -1073,18 +1077,18 @@ class hb_frameless_OT_update_pull_locations(bpy.types.Operator):
 
         # Report results
         if self.update_type == 'DOOR':
-            self.report({'INFO'}, f"Updated {door_count} door front(s)")
+            self.report({'INFO'}, tr("Updated {} door front(s)").format(door_count))
         elif self.update_type == 'DRAWER':
-            self.report({'INFO'}, f"Updated {drawer_count} drawer front(s)")
+            self.report({'INFO'}, tr("Updated {} drawer front(s)").format(drawer_count))
         else:
-            self.report({'INFO'}, f"Updated {door_count} door(s) and {drawer_count} drawer(s)")
+            self.report({'INFO'}, tr("Updated {} door(s) and {} drawer(s)").format(door_count, drawer_count))
 
         return {'FINISHED'}
 
 
 class hb_frameless_OT_update_pull_finish(bpy.types.Operator):
     """Update finish on all cabinet pulls"""
-    bl_idname = "hb_frameless.update_pull_finish"
+    bl_idname = "caffmob_frameless.update_pull_finish"
     bl_label = "Update Pull Finish"
     bl_description = "Apply the selected finish to all cabinet pulls"
     bl_options = {'REGISTER', 'UNDO'}
@@ -1133,7 +1137,7 @@ class hb_frameless_OT_update_pull_finish(bpy.types.Operator):
         # Force viewport update
         context.view_layer.update()
 
-        self.report({'INFO'}, f"Applied finish to {len(updated_sources)} pull type(s) ({pull_count} total pulls)")
+        self.report({'INFO'}, tr("Applied finish to {} pull type(s) ({} total pulls)").format(len(updated_sources), pull_count))
         return {'FINISHED'}
 
 
@@ -1144,22 +1148,22 @@ class hb_frameless_OT_update_pull_finish(bpy.types.Operator):
 # ============================================
 
 class hb_frameless_OT_update_all_pulls(bpy.types.Operator):
-    bl_idname = "hb_frameless.update_all_pulls"
+    bl_idname = "caffmob_frameless.update_all_pulls"
     bl_label = "Update All Pulls"
     bl_description = "Update pull selection, locations, and finish on all cabinets"
     bl_options = {'UNDO'}
 
     def execute(self, context):
-        bpy.ops.hb_frameless.update_cabinet_pulls(pull_type='ALL')
-        bpy.ops.hb_frameless.update_pull_locations(update_type='ALL')
-        bpy.ops.hb_frameless.update_pull_finish()
+        bpy.ops.caffmob_frameless.update_cabinet_pulls(pull_type='ALL')
+        bpy.ops.caffmob_frameless.update_pull_locations(update_type='ALL')
+        bpy.ops.caffmob_frameless.update_pull_finish()
         self.report({'INFO'}, "Updated all pulls")
         return {'FINISHED'}
 
 
 class hb_frameless_OT_add_custom_finish_color(bpy.types.Operator):
     """Add a new custom finish color"""
-    bl_idname = "hb_frameless.add_custom_finish_color"
+    bl_idname = "caffmob_frameless.add_custom_finish_color"
     bl_label = "Add Custom Finish Color"
     bl_description = "Create a new custom color and save it to your user library"
     bl_options = {'REGISTER', 'UNDO'}
@@ -1251,7 +1255,7 @@ class hb_frameless_OT_add_custom_finish_color(bpy.types.Operator):
                 else:
                     style.stain_color = self.color_name
 
-            self.report({'INFO'}, f"Saved custom {color_type} color: {self.color_name}")
+            self.report({'INFO'}, tr("Saved custom {} color: {}").format(color_type, self.color_name))
             return {'FINISHED'}
         else:
             self.report({'ERROR'}, "Failed to save custom color")
@@ -1260,7 +1264,7 @@ class hb_frameless_OT_add_custom_finish_color(bpy.types.Operator):
 
 class hb_frameless_OT_delete_custom_finish_color(bpy.types.Operator):
     """Delete a custom finish color from the user library"""
-    bl_idname = "hb_frameless.delete_custom_finish_color"
+    bl_idname = "caffmob_frameless.delete_custom_finish_color"
     bl_label = "Delete Custom Color"
     bl_description = "Delete this custom color from your user library"
     bl_options = {'REGISTER', 'UNDO'}
@@ -1275,16 +1279,16 @@ class hb_frameless_OT_delete_custom_finish_color(bpy.types.Operator):
         from .. import finish_colors
 
         if finish_colors.delete_custom_color(self.color_name, self.color_type):
-            self.report({'INFO'}, f"Deleted custom color: {self.color_name}")
+            self.report({'INFO'}, tr("Deleted custom color: {}").format(self.color_name))
             return {'FINISHED'}
         else:
-            self.report({'WARNING'}, f"Cannot delete built-in color: {self.color_name}")
+            self.report({'WARNING'}, tr("Cannot delete built-in color: {}").format(self.color_name))
             return {'CANCELLED'}
 
 
 class hb_frameless_OT_edit_finish_color(bpy.types.Operator):
     """Edit the shader parameters for the current finish color"""
-    bl_idname = "hb_frameless.edit_finish_color"
+    bl_idname = "caffmob_frameless.edit_finish_color"
     bl_label = "Edit Finish Color"
     bl_description = "Edit the color and shader parameters, then save as a new custom color"
     bl_options = {'REGISTER', 'UNDO'}
@@ -1383,7 +1387,7 @@ class hb_frameless_OT_edit_finish_color(bpy.types.Operator):
                 else:
                     style.stain_color = self.color_name
 
-            self.report({'INFO'}, f"Saved color: {self.color_name}")
+            self.report({'INFO'}, tr("Saved color: {}").format(self.color_name))
             return {'FINISHED'}
         else:
             self.report({'ERROR'}, "Failed to save color")
@@ -1414,7 +1418,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -1428,7 +1432,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

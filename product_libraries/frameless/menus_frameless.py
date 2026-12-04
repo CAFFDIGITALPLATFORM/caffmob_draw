@@ -7,27 +7,27 @@ class HOME_BUILDER_MT_applied_ends(bpy.types.Menu):
     def draw(self, context):
         layout = self.layout
         layout.label(text="Slab Panels:")
-        layout.operator("hb_frameless.add_applied_end", text="Add Left Slab").side = 'LEFT'
-        layout.operator("hb_frameless.add_applied_end", text="Add Right Slab").side = 'RIGHT'
-        layout.operator("hb_frameless.add_applied_end", text="Add Back Slab").side = 'BACK'
-        layout.operator("hb_frameless.add_applied_end", text="Add Both Sides Slab").side = 'BOTH'
+        layout.operator("caffmob_frameless.add_applied_end", text="Add Left Slab").side = 'LEFT'
+        layout.operator("caffmob_frameless.add_applied_end", text="Add Right Slab").side = 'RIGHT'
+        layout.operator("caffmob_frameless.add_applied_end", text="Add Back Slab").side = 'BACK'
+        layout.operator("caffmob_frameless.add_applied_end", text="Add Both Sides Slab").side = 'BOTH'
         layout.separator()
         layout.label(text="5-Piece Panels:")
-        op = layout.operator("hb_frameless.update_finished_end", text="Left 5-Piece...")
+        op = layout.operator("caffmob_frameless.update_finished_end", text="Left 5-Piece...")
         op.side = 'LEFT'
         op.finished_end_type = '5PIECE'
-        op = layout.operator("hb_frameless.update_finished_end", text="Right 5-Piece...")
+        op = layout.operator("caffmob_frameless.update_finished_end", text="Right 5-Piece...")
         op.side = 'RIGHT'
         op.finished_end_type = '5PIECE'
-        op = layout.operator("hb_frameless.update_finished_end", text="Back 5-Piece...")
+        op = layout.operator("caffmob_frameless.update_finished_end", text="Back 5-Piece...")
         op.side = 'BACK'
         op.finished_end_type = '5PIECE'
         layout.separator()
         layout.label(text="Remove:")
-        layout.operator("hb_frameless.remove_applied_end", text="Remove Left").side = 'LEFT'
-        layout.operator("hb_frameless.remove_applied_end", text="Remove Right").side = 'RIGHT'
-        layout.operator("hb_frameless.remove_applied_end", text="Remove Back").side = 'BACK'
-        layout.operator("hb_frameless.remove_applied_end", text="Remove Both Sides").side = 'BOTH'
+        layout.operator("caffmob_frameless.remove_applied_end", text="Remove Left").side = 'LEFT'
+        layout.operator("caffmob_frameless.remove_applied_end", text="Remove Right").side = 'RIGHT'
+        layout.operator("caffmob_frameless.remove_applied_end", text="Remove Back").side = 'BACK'
+        layout.operator("caffmob_frameless.remove_applied_end", text="Remove Both Sides").side = 'BOTH'
 
 
 class HOME_BUILDER_MT_applied_end_commands(bpy.types.Menu):
@@ -38,12 +38,12 @@ class HOME_BUILDER_MT_applied_end_commands(bpy.types.Menu):
         obj = context.object
 
         if obj and obj.get('IS_APPLIED_PANEL_5PIECE'):
-            layout.operator("hb_frameless.applied_panel_prompts", text="Panel Prompts")
+            layout.operator("caffmob_frameless.applied_panel_prompts", text="Panel Prompts")
             layout.separator()
 
-        layout.operator("hb_frameless.update_finished_end", text="Change Finished End Type")
+        layout.operator("caffmob_frameless.update_finished_end", text="Change Finished End Type")
         layout.separator()
-        layout.operator("hb_frameless.remove_applied_end", text="Remove Applied End")
+        layout.operator("caffmob_frameless.remove_applied_end", text="Remove Applied End")
 
 
 class HOME_BUILDER_MT_cabinet_commands(bpy.types.Menu):
@@ -51,13 +51,13 @@ class HOME_BUILDER_MT_cabinet_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_frameless.cabinet_prompts", text="Cabinet Prompts")
-        layout.operator("hb_frameless.adjust_multiple_cabinet_widths", text="Adjust Cabinet Sizes")
+        layout.operator("caffmob_frameless.cabinet_prompts", text="Cabinet Prompts")
+        layout.operator("caffmob_frameless.adjust_multiple_cabinet_widths", text="Adjust Cabinet Sizes")
         layout.separator()
-        layout.operator("hb_frameless.drop_cabinet_to_countertop", text="Drop to Countertop")
+        layout.operator("caffmob_frameless.drop_cabinet_to_countertop", text="Drop to Countertop")
         layout.separator()
         layout.menu("HOME_BUILDER_MT_applied_ends", text="Applied Ends")
-        layout.operator("hb_frameless.finish_interior", text="Finish Interior")
+        layout.operator("caffmob_frameless.finish_interior", text="Finish Interior")
 
         # Show "Create Cabinet Group" if multiple cabinets are selected
         selected_cabinets = set()
@@ -68,10 +68,10 @@ class HOME_BUILDER_MT_cabinet_commands(bpy.types.Menu):
 
         if len(selected_cabinets) > 1:
             layout.separator()
-            layout.operator("hb_frameless.create_cabinet_group", text="Create Cabinet Group")
+            layout.operator("caffmob_frameless.create_cabinet_group", text="Create Cabinet Group")
 
         layout.separator()
-        layout.operator("hb_frameless.delete_cabinet", text="Delete Cabinet")
+        layout.operator("caffmob_frameless.delete_cabinet", text="Delete Cabinet")
 
 
 class HOME_BUILDER_MT_bay_commands(bpy.types.Menu):
@@ -79,7 +79,7 @@ class HOME_BUILDER_MT_bay_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_frameless.edit_splitter_openings", text="Edit Opening Sizes")
+        layout.operator("caffmob_frameless.edit_splitter_openings", text="Edit Opening Sizes")
         layout.separator()
         layout.menu("HOME_BUILDER_MT_bay_change_configuration", text="Change Configuration")
 
@@ -112,77 +112,77 @@ class HOME_BUILDER_MT_bay_change_configuration(bpy.types.Menu):
             self.draw_base_options(layout)  # Fallback
 
         layout.separator()
-        layout.operator("hb_frameless.custom_vertical_splitter", text="Custom Vertical...",icon='COLLAPSEMENU')
-        layout.operator("hb_frameless.custom_horizontal_splitter", text="Custom Horizontal...",icon='PAUSE')
+        layout.operator("caffmob_frameless.custom_vertical_splitter", text="Custom Vertical...",icon='COLLAPSEMENU')
+        layout.operator("caffmob_frameless.custom_horizontal_splitter", text="Custom Horizontal...",icon='PAUSE')
 
     def draw_base_options(self, layout):
         """Draw options for base cabinets."""
-        layout.operator("hb_frameless.change_bay_opening", text="Left Swing Door").opening_type = 'LEFT_DOOR'
-        layout.operator("hb_frameless.change_bay_opening", text="Right Swing Door").opening_type = 'RIGHT_DOOR'
-        layout.operator("hb_frameless.change_bay_opening", text="Double Doors").opening_type = 'DOUBLE_DOORS'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Left Swing Door").opening_type = 'LEFT_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Right Swing Door").opening_type = 'RIGHT_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Double Doors").opening_type = 'DOUBLE_DOORS'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="1 Drawer 1 Door").opening_type = 'DOOR_DRAWER'
-        layout.operator("hb_frameless.change_bay_opening", text="1 Drawer 2 Door").opening_type = '1_DRAWER_2_DOOR'
-        layout.operator("hb_frameless.change_bay_opening", text="2 Drawer 2 Door").opening_type = '2_DRAWER_2_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="1 Drawer 1 Door").opening_type = 'DOOR_DRAWER'
+        layout.operator("caffmob_frameless.change_bay_opening", text="1 Drawer 2 Door").opening_type = '1_DRAWER_2_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="2 Drawer 2 Door").opening_type = '2_DRAWER_2_DOOR'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="4 Drawers").opening_type = '4_DRAWER_STACK'
-        layout.operator("hb_frameless.change_bay_opening", text="3 Drawers").opening_type = '3_DRAWER_STACK'
-        layout.operator("hb_frameless.change_bay_opening", text="2 Drawers").opening_type = '2_DRAWER_STACK'
-        layout.operator("hb_frameless.change_bay_opening", text="1 Drawer").opening_type = 'SINGLE_DRAWER'
+        layout.operator("caffmob_frameless.change_bay_opening", text="4 Drawers").opening_type = '4_DRAWER_STACK'
+        layout.operator("caffmob_frameless.change_bay_opening", text="3 Drawers").opening_type = '3_DRAWER_STACK'
+        layout.operator("caffmob_frameless.change_bay_opening", text="2 Drawers").opening_type = '2_DRAWER_STACK'
+        layout.operator("caffmob_frameless.change_bay_opening", text="1 Drawer").opening_type = 'SINGLE_DRAWER'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="False Front").opening_type = 'FALSE_FRONT'
-        layout.operator("hb_frameless.change_bay_opening", text="Pullout").opening_type = 'PULLOUT'
-        layout.operator("hb_frameless.change_bay_opening", text="Pullout with Drawer").opening_type = 'PULLOUT_WITH_DRAWER'
-        layout.operator("hb_frameless.change_bay_opening", text="Microwave with Drawer").opening_type = 'MICROWAVE_DRAWER'
+        layout.operator("caffmob_frameless.change_bay_opening", text="False Front").opening_type = 'FALSE_FRONT'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Pullout").opening_type = 'PULLOUT'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Pullout with Drawer").opening_type = 'PULLOUT_WITH_DRAWER'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Microwave with Drawer").opening_type = 'MICROWAVE_DRAWER'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="Open with Shelves").opening_type = 'OPEN_WITH_SHELVES'
-        layout.operator("hb_frameless.change_bay_opening", text="Open").opening_type = 'OPEN'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Open with Shelves").opening_type = 'OPEN_WITH_SHELVES'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Open").opening_type = 'OPEN'
 
     def draw_upper_options(self, layout):
         """Draw options for upper cabinets."""
-        layout.operator("hb_frameless.change_bay_opening", text="Left Swing Door").opening_type = 'LEFT_DOOR'
-        layout.operator("hb_frameless.change_bay_opening", text="Right Swing Door").opening_type = 'RIGHT_DOOR'
-        layout.operator("hb_frameless.change_bay_opening", text="Double Doors").opening_type = 'DOUBLE_DOORS'
-        layout.operator("hb_frameless.change_bay_opening", text="Lift Up Door").opening_type = 'FLIP_UP_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Left Swing Door").opening_type = 'LEFT_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Right Swing Door").opening_type = 'RIGHT_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Double Doors").opening_type = 'DOUBLE_DOORS'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Lift Up Door").opening_type = 'FLIP_UP_DOOR'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="Left Swing Stacked Door").opening_type = 'LEFT_STACKED_DOOR'
-        layout.operator("hb_frameless.change_bay_opening", text="Right Swing Stacked Door").opening_type = 'RIGHT_STACKED_DOOR'
-        layout.operator("hb_frameless.change_bay_opening", text="Double Stacked Door").opening_type = 'DOUBLE_STACKED_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Left Swing Stacked Door").opening_type = 'LEFT_STACKED_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Right Swing Stacked Door").opening_type = 'RIGHT_STACKED_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Double Stacked Door").opening_type = 'DOUBLE_STACKED_DOOR'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="Doors with 1 Drawer").opening_type = 'DOORS_WITH_1_DRAWER'
-        layout.operator("hb_frameless.change_bay_opening", text="Doors with 2 Drawers").opening_type = 'DOORS_WITH_2_DRAWER'
-        layout.operator("hb_frameless.change_bay_opening", text="Doors with 3 Drawers").opening_type = 'DOORS_WITH_3_DRAWER'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Doors with 1 Drawer").opening_type = 'DOORS_WITH_1_DRAWER'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Doors with 2 Drawers").opening_type = 'DOORS_WITH_2_DRAWER'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Doors with 3 Drawers").opening_type = 'DOORS_WITH_3_DRAWER'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="Doors with Pullout").opening_type = 'DOORS_WITH_PULLOUT'
-        layout.operator("hb_frameless.change_bay_opening", text="Pullout").opening_type = 'PULLOUT'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Doors with Pullout").opening_type = 'DOORS_WITH_PULLOUT'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Pullout").opening_type = 'PULLOUT'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="False Front").opening_type = 'FALSE_FRONT'
+        layout.operator("caffmob_frameless.change_bay_opening", text="False Front").opening_type = 'FALSE_FRONT'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="Open with Shelves").opening_type = 'OPEN_WITH_SHELVES'
-        layout.operator("hb_frameless.change_bay_opening", text="Open").opening_type = 'OPEN'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Open with Shelves").opening_type = 'OPEN_WITH_SHELVES'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Open").opening_type = 'OPEN'
 
     def draw_tall_options(self, layout):
         """Draw options for tall cabinets."""
-        layout.operator("hb_frameless.change_bay_opening", text="Left Swing Door").opening_type = 'LEFT_DOOR'
-        layout.operator("hb_frameless.change_bay_opening", text="Right Swing Door").opening_type = 'RIGHT_DOOR'
-        layout.operator("hb_frameless.change_bay_opening", text="Double Doors").opening_type = 'DOUBLE_DOORS'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Left Swing Door").opening_type = 'LEFT_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Right Swing Door").opening_type = 'RIGHT_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Double Doors").opening_type = 'DOUBLE_DOORS'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="Left Swing Stacked Door").opening_type = 'LEFT_STACKED_DOOR'
-        layout.operator("hb_frameless.change_bay_opening", text="Right Swing Stacked Door").opening_type = 'RIGHT_STACKED_DOOR'
-        layout.operator("hb_frameless.change_bay_opening", text="Double Stacked Door").opening_type = 'DOUBLE_STACKED_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Left Swing Stacked Door").opening_type = 'LEFT_STACKED_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Right Swing Stacked Door").opening_type = 'RIGHT_STACKED_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Double Stacked Door").opening_type = 'DOUBLE_STACKED_DOOR'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="Left Swing 3 Stacked Door").opening_type = 'LEFT_3_STACKED_DOOR'
-        layout.operator("hb_frameless.change_bay_opening", text="Right Swing 3 Stacked Door").opening_type = 'RIGHT_3_STACKED_DOOR'
-        layout.operator("hb_frameless.change_bay_opening", text="Double 3 Stacked Door").opening_type = 'DOUBLE_3_STACKED_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Left Swing 3 Stacked Door").opening_type = 'LEFT_3_STACKED_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Right Swing 3 Stacked Door").opening_type = 'RIGHT_3_STACKED_DOOR'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Double 3 Stacked Door").opening_type = 'DOUBLE_3_STACKED_DOOR'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="Built In Appliance").opening_type = 'APPLIANCE'
-        layout.operator("hb_frameless.change_bay_opening", text="Built In Double Appliance").opening_type = 'DOUBLE_APPLIANCE'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Built In Appliance").opening_type = 'APPLIANCE'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Built In Double Appliance").opening_type = 'DOUBLE_APPLIANCE'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="Doors with Tall Pullout").opening_type = 'DOORS_WITH_TALL_PULLOUT'
-        layout.operator("hb_frameless.change_bay_opening", text="Tall Pullout").opening_type = 'TALL_PULLOUT'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Doors with Tall Pullout").opening_type = 'DOORS_WITH_TALL_PULLOUT'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Tall Pullout").opening_type = 'TALL_PULLOUT'
         layout.separator()
-        layout.operator("hb_frameless.change_bay_opening", text="Open with Shelves").opening_type = 'OPEN_WITH_SHELVES'
-        layout.operator("hb_frameless.change_bay_opening", text="Open").opening_type = 'OPEN'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Open with Shelves").opening_type = 'OPEN_WITH_SHELVES'
+        layout.operator("caffmob_frameless.change_bay_opening", text="Open").opening_type = 'OPEN'
 
 
 class HOME_BUILDER_MT_opening_commands(bpy.types.Menu):
@@ -190,8 +190,8 @@ class HOME_BUILDER_MT_opening_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_frameless.opening_prompts", text="Opening Prompts")
-        layout.operator("hb_frameless.edit_splitter_openings", text="Edit Opening Sizes")
+        layout.operator("caffmob_frameless.opening_prompts", text="Opening Prompts")
+        layout.operator("caffmob_frameless.edit_splitter_openings", text="Edit Opening Sizes")
         layout.separator()
         layout.menu("HOME_BUILDER_MT_opening_change", text="Change Opening")
 
@@ -201,22 +201,22 @@ class HOME_BUILDER_MT_opening_change(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_frameless.change_opening_type", text="Left Door").opening_type = 'LEFT_DOOR'
-        layout.operator("hb_frameless.change_opening_type", text="Right Door").opening_type = 'RIGHT_DOOR'
-        layout.operator("hb_frameless.change_opening_type", text="Double Doors").opening_type = 'DOUBLE_DOORS'
-        layout.operator("hb_frameless.change_opening_type", text="Flip Up Door").opening_type = 'FLIP_UP_DOOR'
+        layout.operator("caffmob_frameless.change_opening_type", text="Left Door").opening_type = 'LEFT_DOOR'
+        layout.operator("caffmob_frameless.change_opening_type", text="Right Door").opening_type = 'RIGHT_DOOR'
+        layout.operator("caffmob_frameless.change_opening_type", text="Double Doors").opening_type = 'DOUBLE_DOORS'
+        layout.operator("caffmob_frameless.change_opening_type", text="Flip Up Door").opening_type = 'FLIP_UP_DOOR'
         layout.separator()
-        layout.operator("hb_frameless.change_opening_type", text="Drawer").opening_type = 'SINGLE_DRAWER'
-        layout.operator("hb_frameless.change_opening_type", text="Pullout").opening_type = 'PULLOUT'
-        layout.operator("hb_frameless.change_opening_type", text="False Front").opening_type = 'FALSE_FRONT'
+        layout.operator("caffmob_frameless.change_opening_type", text="Drawer").opening_type = 'SINGLE_DRAWER'
+        layout.operator("caffmob_frameless.change_opening_type", text="Pullout").opening_type = 'PULLOUT'
+        layout.operator("caffmob_frameless.change_opening_type", text="False Front").opening_type = 'FALSE_FRONT'
         layout.separator()
-        layout.operator("hb_frameless.change_opening_type", text="Open (No Front)").opening_type = 'OPEN'
-        layout.operator("hb_frameless.change_opening_type", text="Open with Shelves").opening_type = 'OPEN_WITH_SHELVES'
+        layout.operator("caffmob_frameless.change_opening_type", text="Open (No Front)").opening_type = 'OPEN'
+        layout.operator("caffmob_frameless.change_opening_type", text="Open with Shelves").opening_type = 'OPEN_WITH_SHELVES'
         layout.separator()
-        layout.operator("hb_frameless.change_opening_type", text="Appliance").opening_type = 'APPLIANCE'
+        layout.operator("caffmob_frameless.change_opening_type", text="Appliance").opening_type = 'APPLIANCE'
         layout.separator()
-        layout.operator("hb_frameless.custom_vertical_splitter", text="Custom Vertical...",icon='COLLAPSEMENU')
-        layout.operator("hb_frameless.custom_horizontal_splitter", text="Custom Horizontal...",icon='PAUSE')
+        layout.operator("caffmob_frameless.custom_vertical_splitter", text="Custom Vertical...",icon='COLLAPSEMENU')
+        layout.operator("caffmob_frameless.custom_horizontal_splitter", text="Custom Horizontal...",icon='PAUSE')
 
 
 class HOME_BUILDER_MT_door_front_commands(bpy.types.Menu):
@@ -224,9 +224,9 @@ class HOME_BUILDER_MT_door_front_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_frameless.door_front_prompts", text="Front Prompts")
+        layout.operator("caffmob_frameless.door_front_prompts", text="Front Prompts")
         layout.separator()
-        layout.operator("hb_frameless.delete_front", text="Delete Front")
+        layout.operator("caffmob_frameless.delete_front", text="Delete Front")
 
 
 class HOME_BUILDER_MT_interior_commands(bpy.types.Menu):
@@ -234,7 +234,7 @@ class HOME_BUILDER_MT_interior_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_frameless.interior_prompts", text="Interior Prompts")
+        layout.operator("caffmob_frameless.interior_prompts", text="Interior Prompts")
         layout.separator()
         layout.menu("HOME_BUILDER_MT_interior_change", text="Change Interior")
 
@@ -244,12 +244,12 @@ class HOME_BUILDER_MT_interior_change(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_frameless.change_interior_type", text="Shelves").interior_type = 'SHELVES'
-        layout.operator("hb_frameless.change_interior_type", text="Empty (No Interior)").interior_type = 'EMPTY'
+        layout.operator("caffmob_frameless.change_interior_type", text="Shelves").interior_type = 'SHELVES'
+        layout.operator("caffmob_frameless.change_interior_type", text="Empty (No Interior)").interior_type = 'EMPTY'
         #TODO: Implement ability to create custom interior divisions
         # layout.separator()
-        # layout.operator("hb_frameless.custom_interior_vertical", text="Custom Vertical Division...")
-        # layout.operator("hb_frameless.custom_interior_horizontal", text="Custom Horizontal Division...")
+        # layout.operator("caffmob_frameless.custom_interior_vertical", text="Custom Vertical Division...")
+        # layout.operator("caffmob_frameless.custom_interior_horizontal", text="Custom Horizontal Division...")
 
 
 class HOME_BUILDER_MT_interior_part_commands(bpy.types.Menu):
@@ -257,11 +257,11 @@ class HOME_BUILDER_MT_interior_part_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_frameless.interior_prompts", text="Interior Options...")
+        layout.operator("caffmob_frameless.interior_prompts", text="Interior Options...")
         layout.separator()
         layout.menu("HOME_BUILDER_MT_interior_change", text="Change Interior")
         layout.separator()
-        layout.operator("hb_frameless.delete_interior_part", text="Delete Part")
+        layout.operator("caffmob_frameless.delete_interior_part", text="Delete Part")
 
 
 class HOME_BUILDER_MT_floating_shelf_commands(bpy.types.Menu):
@@ -280,11 +280,11 @@ class HOME_BUILDER_MT_floating_shelf_commands(bpy.types.Menu):
                     break
                 cur = cur.parent
         if len(shelf_bps) > 1:
-            layout.operator("hb_frameless.adjust_floating_shelves", text="Adjust Spacing & Heights...")
+            layout.operator("caffmob_frameless.adjust_floating_shelves", text="Adjust Spacing & Heights...")
             layout.separator()
-        layout.operator("hb_frameless.product_prompts", text="Floating Shelf Prompts")
+        layout.operator("caffmob_frameless.product_prompts", text="Floating Shelf Prompts")
         layout.separator()
-        layout.operator("hb_frameless.delete_product", text="Delete Floating Shelf")
+        layout.operator("caffmob_frameless.delete_product", text="Delete Floating Shelf")
 
 
 class HOME_BUILDER_MT_valance_commands(bpy.types.Menu):
@@ -292,9 +292,9 @@ class HOME_BUILDER_MT_valance_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_frameless.product_prompts", text="Valance Prompts")
+        layout.operator("caffmob_frameless.product_prompts", text="Valance Prompts")
         layout.separator()
-        layout.operator("hb_frameless.delete_product", text="Delete Valance")
+        layout.operator("caffmob_frameless.delete_product", text="Delete Valance")
 
 
 class HOME_BUILDER_MT_support_frame_commands(bpy.types.Menu):
@@ -302,9 +302,9 @@ class HOME_BUILDER_MT_support_frame_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_frameless.product_prompts", text="Support Frame Prompts")
+        layout.operator("caffmob_frameless.product_prompts", text="Support Frame Prompts")
         layout.separator()
-        layout.operator("hb_frameless.delete_product", text="Delete Support Frame")
+        layout.operator("caffmob_frameless.delete_product", text="Delete Support Frame")
 
 
 class HOME_BUILDER_MT_half_wall_commands(bpy.types.Menu):
@@ -312,9 +312,9 @@ class HOME_BUILDER_MT_half_wall_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_frameless.product_prompts", text="Half Wall Prompts")
+        layout.operator("caffmob_frameless.product_prompts", text="Half Wall Prompts")
         layout.separator()
-        layout.operator("hb_frameless.delete_product", text="Delete Half Wall")
+        layout.operator("caffmob_frameless.delete_product", text="Delete Half Wall")
 
 
 class HOME_BUILDER_MT_leg_commands(bpy.types.Menu):
@@ -322,11 +322,11 @@ class HOME_BUILDER_MT_leg_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_frameless.product_prompts", text="Leg Prompts")
+        layout.operator("caffmob_frameless.product_prompts", text="Leg Prompts")
         layout.separator()
         layout.menu("HOME_BUILDER_MT_applied_ends", text="Applied Ends")
         layout.separator()
-        layout.operator("hb_frameless.delete_product", text="Delete Leg")
+        layout.operator("caffmob_frameless.delete_product", text="Delete Leg")
 
 
 class HOME_BUILDER_MT_part_commands(bpy.types.Menu):
@@ -334,7 +334,7 @@ class HOME_BUILDER_MT_part_commands(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
-        layout.operator("hb_frameless.product_prompts", text="Part Prompts")
+        layout.operator("caffmob_frameless.product_prompts", text="Part Prompts")
         layout.separator()
         # Hide Applied Ends for misc parts (they have no cage with openings)
         obj = context.object
@@ -350,9 +350,9 @@ class HOME_BUILDER_MT_part_commands(bpy.types.Menu):
             layout.menu("HOME_BUILDER_MT_applied_ends", text="Applied Ends")
             layout.separator()
         if is_misc:
-            layout.operator("hb_frameless.convert_to_door_panel", text="Convert to Door Panel")
+            layout.operator("caffmob_frameless.convert_to_door_panel", text="Convert to Door Panel")
             layout.separator()
-        layout.operator("hb_frameless.delete_product", text="Delete Part")
+        layout.operator("caffmob_frameless.delete_product", text="Delete Part")
 
 
 class HOME_BUILDER_MT_appliance_commands(bpy.types.Menu):
@@ -362,18 +362,19 @@ class HOME_BUILDER_MT_appliance_commands(bpy.types.Menu):
         layout = self.layout
         obj = context.active_object
         if obj is not None and obj.get('APPLIANCE_TYPE') == 'HOOD':
-            layout.operator("home_builder.wood_hood_prompts",
+            layout.operator("caffmob.wood_hood_prompts",
                             text="Wood Hood Prompts", icon='MOD_BEVEL')
         else:
-            layout.operator("hb_frameless.appliance_prompts", text="Appliance Prompts")
+            layout.operator("caffmob_frameless.appliance_prompts", text="Appliance Prompts")
         if obj is not None and obj.get('APPLIANCE_TYPE') in {'DISHWASHER', 'REFRIGERATOR'}:
-            layout.operator("hb_face_frame.add_appliance_panels", text="Appliance Panels", icon='MOD_SOLIDIFY')
+            layout.operator("caffmob_face_frame.add_appliance_panels", text="Appliance Panels", icon='MOD_SOLIDIFY')
         layout.separator()
-        layout.operator("hb_frameless.delete_appliance", text="Delete Appliance")
+        layout.operator("caffmob_frameless.delete_appliance", text="Delete Appliance")
 
 
 classes = (
     HOME_BUILDER_MT_applied_ends,
+    HOME_BUILDER_MT_applied_end_commands,
     HOME_BUILDER_MT_cabinet_commands,
     HOME_BUILDER_MT_bay_commands,
     HOME_BUILDER_MT_bay_change_configuration,
@@ -394,7 +395,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -408,7 +409,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

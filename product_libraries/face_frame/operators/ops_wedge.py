@@ -11,6 +11,7 @@ types_face_frame._apply_wedge_cuts.
 import bpy
 from bpy.props import FloatProperty
 
+from ....data.i18n import tr
 from .. import solver_face_frame as solver
 from ....units import inch, meter_to_inch
 
@@ -25,7 +26,7 @@ def _fmt(meters):
 
 
 class HB_FACE_FRAME_OT_add_refrigerator_wedge(bpy.types.Operator):
-    bl_idname = "hb_face_frame.add_refrigerator_wedge"
+    bl_idname = "caffmob_face_frame.add_refrigerator_wedge"
     bl_label = "Wedge Calculator"
     bl_description = (
         "Chamfer the back-bottom corner of the cabinet so it clears the "
@@ -79,8 +80,8 @@ class HB_FACE_FRAME_OT_add_refrigerator_wedge(bpy.types.Operator):
         box = layout.box()
         box.label(text="Cabinet", icon='MESH_CUBE')
         row = box.row()
-        row.label(text="Leg Height:  " + _fmt(leg_height))
-        row.label(text="Leg Depth:  " + _fmt(leg_depth))
+        row.label(text=tr("Leg Height:  {}").format(_fmt(leg_height)))
+        row.label(text=tr("Leg Depth:  {}").format(_fmt(leg_depth)))
 
         box = layout.box()
         box.label(text="Room & Settings", icon='SETTINGS')
@@ -96,8 +97,8 @@ class HB_FACE_FRAME_OT_add_refrigerator_wedge(bpy.types.Operator):
         if needed:
             box.label(text="Computed Wedge", icon='MOD_BEVEL')
             row = box.row()
-            row.label(text="Wedge Length:  " + _fmt(length))
-            row.label(text="Wedge Height:  " + _fmt(height))
+            row.label(text=tr("Wedge Length:  {}").format(_fmt(length)))
+            row.label(text=tr("Wedge Height:  {}").format(_fmt(height)))
             if clamped:
                 row = box.row()
                 row.alert = True
@@ -130,7 +131,7 @@ class HB_FACE_FRAME_OT_add_refrigerator_wedge(bpy.types.Operator):
 
 
 class HB_FACE_FRAME_OT_remove_refrigerator_wedge(bpy.types.Operator):
-    bl_idname = "hb_face_frame.remove_refrigerator_wedge"
+    bl_idname = "caffmob_face_frame.remove_refrigerator_wedge"
     bl_label = "Remove Wedge"
     bl_description = "Remove the tip-up wedge chamfer from this cabinet"
     bl_options = {'REGISTER', 'UNDO'}
@@ -155,7 +156,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -169,7 +170,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

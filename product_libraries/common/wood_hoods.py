@@ -20,6 +20,7 @@ import re
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 
+from ...data.i18n import tr
 from ... import hb_utils
 from ...hb_types import GeoNodeObject, GeoNodeCutpart
 from ...units import inch
@@ -450,10 +451,10 @@ def _hood_door_overlays(hood_obj):
     style = _hood_style(hood_obj)
     try:
         if style is not None:
-            l, r, t, b = style._OVERLAY_TABLE.get(
+            sobreposicao_esquerda, r, t, b = style._OVERLAY_TABLE.get(
                 style.door_overlay_type, style._OVERLAY_TABLE['CLASSIC'])
-            if min(l, r, t, b) > 0.0:
-                return inch(l), inch(r), inch(t), inch(b)
+            if min(sobreposicao_esquerda, r, t, b) > 0.0:
+                return inch(sobreposicao_esquerda), inch(r), inch(t), inch(b)
     except Exception:
         pass
     return inch(0.5), inch(0.5), inch(0.5), inch(0.5)
@@ -1774,7 +1775,7 @@ class HOME_BUILDER_OT_build_wood_hood(bpy.types.Operator):
     """Build the 3D wood-hood parts for the selected range hood. Parts are
     driven so they resize with the hood."""
 
-    bl_idname = "home_builder.build_wood_hood"
+    bl_idname = "caffmob.build_wood_hood"
     bl_label = "Build Wood Hood"
     bl_description = "Build wood-hood parts on the selected range hood (parts resize with the hood)"
     bl_options = {'REGISTER', 'UNDO'}
@@ -1797,7 +1798,7 @@ class HOME_BUILDER_OT_build_wood_hood(bpy.types.Operator):
 
     def execute(self, context):
         build_wood_hood(context.active_object, self.style)
-        self.report({'INFO'}, "Built %s wood hood" % self.style)
+        self.report({'INFO'}, tr("Built {} wood hood").format(self.style))
         return {'FINISHED'}
 
 
@@ -1808,7 +1809,7 @@ class HOME_BUILDER_OT_wood_hood_prompts(bpy.types.Operator):
     are rebuilt live as the size or style changes (static angled / shiplap
     styles read the cage size at build time, so they track too)."""
 
-    bl_idname = "home_builder.wood_hood_prompts"
+    bl_idname = "caffmob.wood_hood_prompts"
     bl_label = "Wood Hood Prompts"
     bl_description = "Edit the size and style of the selected wood hood"
     bl_options = {'UNDO'}
@@ -1919,8 +1920,8 @@ class HOME_BUILDER_OT_wood_hood_prompts(bpy.types.Operator):
     # panel_count are shown / used).
     for _j in range(1, 11):
         __annotations__['bay_front_%d' % _j] = EnumProperty(
-            name="Bay %d" % _j, items=BAY_FRONT_ITEMS, default='PANEL',
-            description="Front for bay %d of the face frame" % _j)
+            name="Bay", items=BAY_FRONT_ITEMS, default='PANEL',
+            description="Front for this bay of the face frame")   # o número vai no rótulo do painel (FLZO)
     del _j
     include_left_end_panel: BoolProperty(
         name="Left Paneled End",
@@ -2062,7 +2063,7 @@ class HOME_BUILDER_OT_wood_hood_prompts(bpy.types.Operator):
 
     def execute(self, context):
         self._apply()
-        self.report({'INFO'}, "Built %s wood hood" % self.style)
+        self.report({'INFO'}, tr("Built {} wood hood").format(self.style))
         return {'FINISHED'}
 
     def draw(self, context):
@@ -2148,7 +2149,7 @@ class HOME_BUILDER_OT_wood_hood_prompts(bpy.types.Operator):
         bays.prop(self, 'panel_count')
         for j in range(self.panel_count):
             row = bays.row(align=True)
-            row.label(text="Bay %d:" % (j + 1))
+            row.label(text=tr("Bay {}:").format(j + 1))
             row.prop(self, 'bay_front_%d' % (j + 1), text="")
 
         col.separator()
@@ -2197,7 +2198,7 @@ class HOME_BUILDER_OT_revert_hood_part(bpy.types.Operator):
     reverted part are lost. Needs the snapshot (parts made editable before the
     snapshot feature have none -- rebuild the hood to restore those)."""
 
-    bl_idname = "home_builder.revert_hood_part"
+    bl_idname = "caffmob.revert_hood_part"
     bl_label = "Revert to Parametric"
     bl_description = ("Discard manual edits on this hood part and let it follow "
                       "the hood again. Hand edits are lost")
@@ -2222,7 +2223,7 @@ class HOME_BUILDER_OT_revert_hood_part(bpy.types.Operator):
         if done == 0:
             self.report({'WARNING'}, "No revertable hood parts (no snapshot)")
             return {'CANCELLED'}
-        self.report({'INFO'}, "%d hood part(s) restored to parametric" % done)
+        self.report({'INFO'}, tr("{} hood part(s) restored to parametric").format(done))
         return {'FINISHED'}
 
 

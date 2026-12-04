@@ -2,6 +2,7 @@ import bpy
 import math
 import os
 from mathutils import Vector
+from ....data.i18n import tr
 from .. import props_hb_frameless
 from .... import hb_project, hb_details, hb_types, units
 
@@ -54,7 +55,7 @@ def get_molding_items(category):
 
 class hb_frameless_OT_create_crown_detail(bpy.types.Operator):
     """Create a new crown molding detail"""
-    bl_idname = "hb_frameless.create_crown_detail"
+    bl_idname = "caffmob_frameless.create_crown_detail"
     bl_label = "Create Crown Detail"
     bl_description = "Create a new crown molding detail with a 2D profile scene"
     bl_options = {'REGISTER', 'UNDO'}
@@ -101,9 +102,9 @@ class hb_frameless_OT_create_crown_detail(bpy.types.Operator):
         self._draw_cabinet_side_detail(context, scene, props)
 
         # Switch to the detail scene
-        bpy.ops.home_builder_layouts.go_to_layout_view(scene_name=scene.name)
+        bpy.ops.caffmob_layouts.go_to_layout_view(scene_name=scene.name)
 
-        self.report({'INFO'}, f"Created crown detail: {self.name}")
+        self.report({'INFO'}, tr("Created crown detail: {}").format(self.name))
         return {'FINISHED'}
 
     def _draw_cabinet_side_detail(self, context, scene, props):
@@ -239,7 +240,7 @@ class hb_frameless_OT_create_crown_detail(bpy.types.Operator):
 
 class hb_frameless_OT_delete_crown_detail(bpy.types.Operator):
     """Delete the selected crown detail"""
-    bl_idname = "hb_frameless.delete_crown_detail"
+    bl_idname = "caffmob_frameless.delete_crown_detail"
     bl_label = "Delete Crown Detail"
     bl_description = "Delete the selected crown molding detail and its profile scene"
     bl_options = {'REGISTER', 'UNDO'}
@@ -282,13 +283,13 @@ class hb_frameless_OT_delete_crown_detail(bpy.types.Operator):
         if props.active_crown_detail_index >= len(props.crown_details):
             props.active_crown_detail_index = max(0, len(props.crown_details) - 1)
 
-        self.report({'INFO'}, f"Deleted crown detail: {crown_name}")
+        self.report({'INFO'}, tr("Deleted crown detail: {}").format(crown_name))
         return {'FINISHED'}
 
 
 class hb_frameless_OT_edit_crown_detail(bpy.types.Operator):
     """Edit the selected crown detail profile"""
-    bl_idname = "hb_frameless.edit_crown_detail"
+    bl_idname = "caffmob_frameless.edit_crown_detail"
     bl_label = "Edit Crown Detail"
     bl_description = "Open the crown detail profile scene for editing"
     bl_options = {'REGISTER', 'UNDO'}
@@ -314,15 +315,15 @@ class hb_frameless_OT_edit_crown_detail(bpy.types.Operator):
             return {'CANCELLED'}
 
         # Switch to the detail scene
-        bpy.ops.home_builder_layouts.go_to_layout_view(scene_name=detail_scene.name)
+        bpy.ops.caffmob_layouts.go_to_layout_view(scene_name=detail_scene.name)
 
-        self.report({'INFO'}, f"Editing crown detail: {crown.name}")
+        self.report({'INFO'}, tr("Editing crown detail: {}").format(crown.name))
         return {'FINISHED'}
 
 
 class hb_frameless_OT_assign_crown_to_cabinets(bpy.types.Operator):
     """Assign the selected crown detail to selected cabinets"""
-    bl_idname = "hb_frameless.assign_crown_to_cabinets"
+    bl_idname = "caffmob_frameless.assign_crown_to_cabinets"
     bl_label = "Assign Crown to Cabinets"
     bl_description = "Create crown molding extrusions on selected cabinets using the active crown detail"
     bl_options = {'REGISTER', 'UNDO'}
@@ -430,7 +431,7 @@ class hb_frameless_OT_assign_crown_to_cabinets(bpy.types.Operator):
         total_cabs = (sum(len(g['cabinets']) for g in cabinet_groups)
                       + sum(len(c) for c in corner_chains))
         group_count = len(cabinet_groups) + len(corner_chains)
-        self.report({'INFO'}, f"Created crown molding on {total_cabs} cabinet(s) in {group_count} group(s)")
+        self.report({'INFO'}, tr("Created crown molding on {} cabinet(s) in {} group(s)").format(total_cabs, group_count))
         return {'FINISHED'}
 
     def _remove_existing_crown(self, cabinet):
@@ -1293,7 +1294,7 @@ class hb_frameless_OT_assign_crown_to_room(hb_frameless_OT_assign_crown_to_cabin
     in the room. Subclasses the selection operator for its grouping /
     path-building machinery; only the cabinet collection differs.
     """
-    bl_idname = "hb_frameless.assign_crown_to_room"
+    bl_idname = "caffmob_frameless.assign_crown_to_room"
     bl_label = "Assign Crown to Room"
     bl_description = (
         "Create crown molding on every upper and tall cabinet in this "
@@ -1322,7 +1323,7 @@ class hb_frameless_OT_assign_crown_to_room(hb_frameless_OT_assign_crown_to_cabin
 
 class hb_frameless_OT_add_molding_profile(bpy.types.Operator):
     """Add a molding profile from the library to the current detail scene"""
-    bl_idname = "hb_frameless.add_molding_profile"
+    bl_idname = "caffmob_frameless.add_molding_profile"
     bl_label = "Add Molding Profile"
     bl_description = "Add a molding profile from the library to the current crown detail"
     bl_options = {'REGISTER', 'UNDO'}
@@ -1345,7 +1346,7 @@ class hb_frameless_OT_add_molding_profile(bpy.types.Operator):
     def execute(self, context):
 
         if not self.filepath or not os.path.exists(self.filepath):
-            self.report({'ERROR'}, f"Molding file not found: {self.filepath}")
+            self.report({'ERROR'}, tr("Molding file not found: {}").format(self.filepath))
             return {'CANCELLED'}
 
         # Load the molding profile from the blend file
@@ -1383,13 +1384,13 @@ class hb_frameless_OT_add_molding_profile(bpy.types.Operator):
             for obj in imported_objects:
                 obj.location = (0, 0, 0)
 
-        self.report({'INFO'}, f"Added molding profile: {self.molding_name}")
+        self.report({'INFO'}, tr("Added molding profile: {}").format(self.molding_name))
         return {'FINISHED'}
 
 
 class hb_frameless_OT_add_solid_lumber(bpy.types.Operator):
     """Add a custom solid lumber profile to the detail"""
-    bl_idname = "hb_frameless.add_solid_lumber"
+    bl_idname = "caffmob_frameless.add_solid_lumber"
     bl_label = "Add Solid Lumber"
     bl_description = "Add a custom solid lumber rectangle profile to the current detail"
     bl_options = {'REGISTER', 'UNDO'}
@@ -1475,14 +1476,14 @@ class hb_frameless_OT_add_solid_lumber(bpy.types.Operator):
         # Report dimensions in inches for user feedback
         thickness_in = self.thickness * 39.3701
         width_in = self.width * 39.3701
-        self.report({'INFO'}, f"Added {thickness_in:.2f}\" x {width_in:.2f}\" solid lumber ({self.orientation.lower()})")
+        self.report({'INFO'}, tr("Added {:.2f}\" x {:.2f}\" solid lumber ({})").format(thickness_in, width_in, self.orientation.lower()))
 
         return {'FINISHED'}
 
 
 class hb_frameless_OT_browse_molding_library(bpy.types.Operator):
     """Browse and add molding profiles from the library"""
-    bl_idname = "hb_frameless.browse_molding_library"
+    bl_idname = "caffmob_frameless.browse_molding_library"
     bl_label = "Molding Library"
     bl_description = "Browse molding profiles and add them to the current detail"
     bl_options = {'REGISTER'}
@@ -1531,7 +1532,7 @@ class hb_frameless_OT_browse_molding_library(bpy.types.Operator):
                     item_box.template_icon(icon_value=icon_id, scale=4.0)
 
             # Add button
-            op = item_box.operator("hb_frameless.add_molding_profile", text="Add", icon='ADD')
+            op = item_box.operator("caffmob_frameless.add_molding_profile", text="Add", icon='ADD')
             op.filepath = item['filepath']
             op.molding_name = item['name']
 
@@ -1560,7 +1561,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -1574,7 +1575,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

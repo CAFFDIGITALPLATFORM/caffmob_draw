@@ -4,6 +4,7 @@ import os
 import platform
 import subprocess
 from mathutils import Vector
+from ....data.i18n import tr
 from .. import types_frameless
 from .. import props_hb_frameless
 from .... import hb_utils, hb_placement, hb_snap
@@ -98,7 +99,7 @@ def get_user_library_items(category=None):
 
 class hb_frameless_OT_save_cabinet_group_to_user_library(bpy.types.Operator):
     """Save Cabinet Group to User Library"""
-    bl_idname = "hb_frameless.save_cabinet_group_to_user_library"
+    bl_idname = "caffmob_frameless.save_cabinet_group_to_user_library"
     bl_label = 'Save Cabinet Group to User Library'
     bl_description = "This will save the cabinet group to the user library"
     bl_options = {'UNDO'}
@@ -177,7 +178,7 @@ class hb_frameless_OT_save_cabinet_group_to_user_library(bpy.types.Operator):
 
         # Check if file already exists
         if os.path.exists(blend_filepath):
-            self.report({'WARNING'}, f"File already exists: {blend_filename}. Overwriting.")
+            self.report({'WARNING'}, tr("File already exists: {}. Overwriting.").format(blend_filename))
 
         # Collect all objects to save (cabinet group and all descendants)
         objects_to_save = self._collect_objects_recursive(cabinet_group)
@@ -197,7 +198,7 @@ class hb_frameless_OT_save_cabinet_group_to_user_library(bpy.types.Operator):
         if self.create_thumbnail:
             self._create_thumbnail(context, cabinet_group, actual_save_path, safe_name)
 
-        self.report({'INFO'}, f"Saved cabinet group to: {blend_filepath}")
+        self.report({'INFO'}, tr("Saved cabinet group to: {}").format(blend_filepath))
         return {'FINISHED'}
 
     def _collect_objects_recursive(self, obj):
@@ -309,7 +310,7 @@ class hb_frameless_OT_save_cabinet_group_to_user_library(bpy.types.Operator):
 
 class hb_frameless_OT_load_cabinet_group_from_library(bpy.types.Operator, hb_placement.PlacementMixin):
     """Load Cabinet Group from User Library"""
-    bl_idname = "hb_frameless.load_cabinet_group_from_library"
+    bl_idname = "caffmob_frameless.load_cabinet_group_from_library"
     bl_label = 'Load Cabinet Group from Library'
     bl_description = "Load a cabinet group from the user library. Click to place, Right-click or ESC to cancel"
     bl_options = {'UNDO'}
@@ -402,12 +403,12 @@ class hb_frameless_OT_load_cabinet_group_from_library(bpy.types.Operator, hb_pla
 
     def update_header(self, context):
         """Update header text with instructions."""
-        text = "Click to place cabinet group | R: rotate 90° | Right-click/Esc: cancel"
+        text = tr("Click to place cabinet group | R: rotate 90° | Right-click/Esc: cancel")
         hb_placement.draw_header_text(context, text)
 
     def execute(self, context):
         if not self.filepath or not os.path.exists(self.filepath):
-            self.report({'ERROR'}, f"File not found: {self.filepath}")
+            self.report({'ERROR'}, tr("File not found: {}").format(self.filepath))
             return {'CANCELLED'}
 
         self.init_placement(context)
@@ -452,7 +453,7 @@ class hb_frameless_OT_load_cabinet_group_from_library(bpy.types.Operator, hb_pla
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
             hb_placement.clear_header_text(context)
             context.window.cursor_set('DEFAULT')
-            self.report({'INFO'}, f"Placed cabinet group from: {os.path.basename(self.filepath)}")
+            self.report({'INFO'}, tr("Placed cabinet group from: {}").format(os.path.basename(self.filepath)))
             return {'FINISHED'}
 
         # R key - rotate 90 degrees
@@ -476,7 +477,7 @@ class hb_frameless_OT_load_cabinet_group_from_library(bpy.types.Operator, hb_pla
 
 class hb_frameless_OT_refresh_user_library(bpy.types.Operator):
     """Refresh User Library"""
-    bl_idname = "hb_frameless.refresh_user_library"
+    bl_idname = "caffmob_frameless.refresh_user_library"
     bl_label = 'Refresh User Library'
     bl_description = "Refresh the list of items in the user library"
 
@@ -494,7 +495,7 @@ class hb_frameless_OT_refresh_user_library(bpy.types.Operator):
 
 class hb_frameless_OT_open_user_library_folder(bpy.types.Operator):
     """Open User Library Folder"""
-    bl_idname = "hb_frameless.open_user_library_folder"
+    bl_idname = "caffmob_frameless.open_user_library_folder"
     bl_label = 'Open User Library Folder'
     bl_description = "Open the user library folder in file explorer"
 
@@ -518,7 +519,7 @@ class hb_frameless_OT_open_user_library_folder(bpy.types.Operator):
 
 class hb_frameless_OT_delete_library_item(bpy.types.Operator):
     """Delete Item from User Library"""
-    bl_idname = "hb_frameless.delete_library_item"
+    bl_idname = "caffmob_frameless.delete_library_item"
     bl_label = 'Delete Library Item'
     bl_description = "Delete a cabinet group from the user library"
 
@@ -537,7 +538,7 @@ class hb_frameless_OT_delete_library_item(bpy.types.Operator):
     def execute(self, context):
 
         if not self.filepath or not os.path.exists(self.filepath):
-            self.report({'ERROR'}, f"File not found: {self.filepath}")
+            self.report({'ERROR'}, tr("File not found: {}").format(self.filepath))
             return {'CANCELLED'}
 
         # Delete the blend file
@@ -551,7 +552,7 @@ class hb_frameless_OT_delete_library_item(bpy.types.Operator):
         # Clear preview cache so it doesn't show deleted item
         props_hb_frameless.clear_library_previews()
 
-        self.report({'INFO'}, f"Deleted: {self.item_name}")
+        self.report({'INFO'}, tr("Deleted: {}").format(self.item_name))
 
         # Force UI redraw
         for area in context.screen.areas:
@@ -570,7 +571,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -584,7 +585,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

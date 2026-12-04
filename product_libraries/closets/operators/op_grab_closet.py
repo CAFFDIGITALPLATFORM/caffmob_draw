@@ -26,6 +26,7 @@ from mathutils import Vector
 from gpu_extras.batch import batch_for_shader
 from bpy_extras import view3d_utils
 
+from ....data.i18n import tr
 from .... import units
 from ....units import inch
 from ....hb_types import GeoNodeCage, GeoNodeCutpart
@@ -325,7 +326,7 @@ def _draw():
 class hb_closets_OT_grab_mode(bpy.types.Operator):
     """Toggle the grab layer. Non-blocking: handles draw while a closet
     selection mode is active; only an actual drag consumes input."""
-    bl_idname = "hb_closets.grab_mode"
+    bl_idname = "caffmob_closets.grab_mode"
     bl_label = "Grab Closet"
 
     def execute(self, context):
@@ -338,7 +339,7 @@ class hb_closets_OT_grab_mode(bpy.types.Operator):
 class hb_closets_OT_grab_hover(bpy.types.Operator):
     """MOUSEMOVE listener: refresh the hovered handle and always pass
     the event through."""
-    bl_idname = "hb_closets.grab_hover"
+    bl_idname = "caffmob_closets.grab_hover"
     bl_label = "Grab Hover"
     bl_options = {'INTERNAL'}
 
@@ -366,7 +367,7 @@ class hb_closets_OT_grab_drag(bpy.types.Operator):
     """LMB listener: a press on a grab handle runs the drag (snap /
     typed override / Esc-cancel); presses anywhere else pass through so
     every other tool keeps working."""
-    bl_idname = "hb_closets.grab_drag"
+    bl_idname = "caffmob_closets.grab_drag"
     bl_label = "Grab Drag"
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -841,7 +842,7 @@ class hb_closets_OT_grab_drag(bpy.types.Operator):
         if event.type == 'TAB' and event.value == 'PRESS':
             self._snap_mode = {'OFF': 'COARSE', 'COARSE': 'FINE',
                                'FINE': 'OFF'}[self._snap_mode]
-            self.report({'INFO'}, f"Snap: {self._snap_mode}")
+            self.report({'INFO'}, tr("Snap: {}").format(self._snap_mode))
             return {'RUNNING_MODAL'}
 
         if event.value == 'PRESS':

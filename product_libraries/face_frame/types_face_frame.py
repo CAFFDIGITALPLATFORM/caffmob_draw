@@ -2003,7 +2003,7 @@ class FaceFrameCabinet(GeoNodeCage):
                 continue
 
             # Manual / frozen parts opt out of the parametric rewrite.
-            # IS_MANUAL_PART is set by hb_face_frame.make_part_editable
+            # IS_MANUAL_PART is set by caffmob_face_frame.make_part_editable
             # once the cutpart GN has been applied to real mesh: the user
             # has hand-edited this board, so its location / dims / rotation
             # / visibility are left exactly as they are. Skipped BEFORE the
@@ -3711,8 +3711,10 @@ class FaceFrameCabinet(GeoNodeCage):
         between the two extended legs - shared by the shelf and towel bar.
         left/right inner = side outer x +/- its thickness; front = leg front
         edge (y = -depth); leg_bottom = the dropped side bottom z."""
-        lp = solver.left_side_position(layout); ld = solver.left_side_dims(layout)
-        rp = solver.right_side_position(layout); rd = solver.right_side_dims(layout)
+        lp = solver.left_side_position(layout)
+        ld = solver.left_side_dims(layout)
+        rp = solver.right_side_position(layout)
+        rd = solver.right_side_dims(layout)
         left_inner = lp[0] + ld[2]
         right_inner = rp[0] - rd[2]
         front_y = lp[1] - ld[1]
@@ -4696,8 +4698,10 @@ class FaceFrameCabinet(GeoNodeCage):
         FLUSH and to_floor semantics; the math here is shared by bays and
         openings.
         """
-        left_x = region['left_x']; right_x = region['right_x']
-        bottom_z = region['bottom_z']; top_z = region['top_z']
+        left_x = region['left_x']
+        right_x = region['right_x']
+        bottom_z = region['bottom_z']
+        top_z = region['top_z']
         cage_dim_x = right_x - left_x
         cage_dim_y = region['cage_dim_y']
         rev = region['reveals']
@@ -5663,7 +5667,7 @@ class FaceFrameCabinet(GeoNodeCage):
         """Wipe-and-recreate the square + word annotation on every
         appliance bay (same lifecycle as accessory labels, so it tracks
         bay size/drop). Triggers: an APPLIANCE_BAY stamp on the bay cage
-        (set by hb_face_frame.add_appliance_to_bay), or -- for the
+        (set by caffmob_face_frame.add_appliance_to_bay), or -- for the
         dedicated SinkFaceFrameCabinet -- the bay holding the false
         front (the basin bay), no stamp required."""
         for child in list(self.obj.children_recursive):
@@ -5942,7 +5946,7 @@ class FaceFrameCabinet(GeoNodeCage):
         opening (pre-pivot) by deleting them.
         """
         # Manual fronts: the user applied + hand-edited the front(s) under
-        # this opening via hb_face_frame.make_part_editable. The flag lives on
+        # this opening via caffmob_face_frame.make_part_editable. The flag lives on
         # the OPENING cage (not the front) because front objects are torn down
         # and rebuilt here on every recalc - the opening survives. Skip the
         # wipe + rebuild so the applied front persists; Revert clears the flag
@@ -8764,6 +8768,10 @@ def recalculate_face_frame_cabinet(obj):
         cabinet = _wrap_cabinet(root)
         cabinet.recalculate()
         _reapply_cabinet_style(root)
+        # Personalização por instância (feature 003, D-04): puxador, estilo e material gravados no vão voltam
+        # depois de o recálculo recriar as frentes.
+        from ...customize import reapply as _customize
+        _customize.after_rebuild(bpy.context, root)
         _reapply_selection_mode_highlights(root)
     finally:
         _RECALCULATING.discard(id(root))

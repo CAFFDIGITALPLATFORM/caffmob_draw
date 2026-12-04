@@ -8,15 +8,16 @@ The sidebar is a parent panel with collapsible sub-panels:
     - All Bays                  (collapsed by default)
 
 Three popup operators provide focused editors that share these helpers:
-    - hb_face_frame.cabinet_prompts    -> cabinet-wide only
-    - hb_face_frame.bay_prompts        -> single bay
-    - hb_face_frame.mid_stile_prompts  -> single mid stile
+    - caffmob_face_frame.cabinet_prompts    -> cabinet-wide only
+    - caffmob_face_frame.bay_prompts        -> single bay
+    - caffmob_face_frame.mid_stile_prompts  -> single mid stile
 
 Adding a property to a section adds it everywhere because both the
 sidebar sub-panels and the popups call the same draw_* helper.
 """
 import bpy
 
+from ...data.i18n import tr
 from . import types_face_frame
 from ... import units
 
@@ -395,12 +396,12 @@ def draw_wedge(layout, root):
         col.prop(cab, 'wedge_fudge', text="Fudge")
         col.prop(cab, 'wedge_max_height', text="Max Height")
         row = box.row(align=True)
-        row.operator("hb_face_frame.add_refrigerator_wedge",
+        row.operator("caffmob_face_frame.add_refrigerator_wedge",
                      text="Calculator", icon='MOD_BEVEL')
-        row.operator("hb_face_frame.remove_refrigerator_wedge",
+        row.operator("caffmob_face_frame.remove_refrigerator_wedge",
                      text="Remove", icon='X')
     else:
-        box.operator("hb_face_frame.add_refrigerator_wedge", icon='MOD_BEVEL')
+        box.operator("caffmob_face_frame.add_refrigerator_wedge", icon='MOD_BEVEL')
 
 
 def _is_floating_shelf(obj):
@@ -433,7 +434,7 @@ def draw_floating_shelf(layout, root):
     layout.prop(shelf, 'material_thickness', text="Material Thickness")
 
     layout.separator()
-    layout.operator("hb_face_frame.duplicate_floating_shelf",
+    layout.operator("caffmob_face_frame.duplicate_floating_shelf",
                     text="Set Quantity & Spacing...", icon='LINENUMBERS_ON')
 
     # Light groove - Heavy Duty shelves only.
@@ -648,23 +649,23 @@ def draw_bay_properties(layout, bay_obj):
     sidebar Selection sub-panel and the bay_prompts popup. Includes a
     structural-edits row up top (insert before / after, delete)."""
     bp = bay_obj.face_frame_bay
-    layout.label(text=f"Bay {bp.bay_index + 1}", icon='MESH_CUBE')
+    layout.label(text=tr("Bay {}").format(bp.bay_index + 1), icon='MESH_CUBE')
 
     # Structural edit strip: insert next to / delete this bay. Operators
     # take the bay index explicitly so they don't depend on selection.
     edits = layout.row(align=True)
     op = edits.operator(
-        'hb_face_frame.insert_bay', text="Insert Before", icon='TRIA_LEFT',
+        'caffmob_face_frame.insert_bay', text="Insert Before", icon='TRIA_LEFT',
     )
     op.bay_index = bp.bay_index
     op.direction = 'BEFORE'
     op = edits.operator(
-        'hb_face_frame.insert_bay', text="Insert After", icon='TRIA_RIGHT',
+        'caffmob_face_frame.insert_bay', text="Insert After", icon='TRIA_RIGHT',
     )
     op.bay_index = bp.bay_index
     op.direction = 'AFTER'
     op = edits.operator(
-        'hb_face_frame.delete_bay', text="Delete", icon='X',
+        'caffmob_face_frame.delete_bay', text="Delete", icon='X',
     )
     op.bay_index = bp.bay_index
     layout.separator()
@@ -766,7 +767,7 @@ def draw_opening_properties(layout, opening_obj):
     own value) and an overlay field that's only enabled when unlocked.
     """
     op = opening_obj.face_frame_opening
-    layout.label(text=f"Opening {op.opening_index + 1}", icon='MESH_PLANE')
+    layout.label(text=tr("Opening {}").format(op.opening_index + 1), icon='MESH_PLANE')
 
     # Size + unlock - meaningful only when the opening is a child of a
     # split node (the redistributor uses it). A bay's ROOT opening fills
@@ -777,8 +778,8 @@ def draw_opening_properties(layout, opening_obj):
         size_row = layout.row(align=True)
         size_row.enabled = False
         size_row.label(
-            text="Size:  " + units.unit_to_string(
-                bpy.context.scene.unit_settings, root_size))
+            text=tr("Size:  {}").format(units.unit_to_string(
+                bpy.context.scene.unit_settings, root_size)))
     else:
         size_row = layout.row(align=True)
         field = size_row.row(align=True)
@@ -817,7 +818,7 @@ def draw_opening_properties(layout, opening_obj):
                     hrow = heights_box.row(align=True)
                     field = hrow.row(align=True)
                     field.enabled = item.unlock_size
-                    field.prop(item, 'size', text="Opening " + str(idx + 1))
+                    field.prop(item, 'size', text=tr("Opening {}").format(idx + 1))
                     hrow.prop(item, 'unlock_size', text="",
                               icon='UNLOCKED' if item.unlock_size else 'LOCKED')
 
@@ -929,7 +930,7 @@ def _draw_interior_items_section(layout, target_props, target_name=""):
     # and item kinds) so the panel stays compact regardless of how
     # many leaves are visible at once.
     add_op = layout.operator(
-        "hb_face_frame.show_interior_add_menu",
+        "caffmob_face_frame.show_interior_add_menu",
         text="Add...", icon='ADD',
     )
     add_op.target_name = target_name
@@ -947,7 +948,7 @@ def _draw_interior_items_section(layout, target_props, target_name=""):
         header = sub.row(align=True)
         header.prop(item, 'kind', text="")
         rm = header.operator(
-            "hb_face_frame.remove_interior_item",
+            "caffmob_face_frame.remove_interior_item",
             text="", icon='X',
         )
         rm.index = i
@@ -979,18 +980,18 @@ def _draw_interior_items_section(layout, target_props, target_name=""):
             # Custom to type one). The box count is the number of rows.
             for j, box in enumerate(item.rollout_boxes):
                 brow = sub.row(align=True)
-                brow.label(text=f"Box {j + 1}")
+                brow.label(text=tr("Box {}").format(j + 1))
                 brow.prop(box, 'height_preset', text="")
                 if box.height_preset == 'CUSTOM':
                     brow.prop(box, 'height', text="")
                 rm_box = brow.operator(
-                    "hb_face_frame.remove_rollout_box", text="", icon='X',
+                    "caffmob_face_frame.remove_rollout_box", text="", icon='X',
                 )
                 rm_box.item_index = i
                 rm_box.box_index = j
                 rm_box.target_name = target_name
             add_box = sub.operator(
-                "hb_face_frame.add_rollout_box", text="Add Box", icon='ADD',
+                "caffmob_face_frame.add_rollout_box", text="Add Box", icon='ADD',
             )
             add_box.item_index = i
             add_box.target_name = target_name
@@ -1124,10 +1125,10 @@ def _draw_interior_tree_inline(layout, opening_obj):
         # it reads naturally for the user (either child of the same
         # split removes the same divider, so the wording matches the
         # divider type rather than the side).
-        remove_label = ("Remove Fixed Shelf" if sp.axis == 'H'
-                        else "Remove Division")
+        remove_label = (tr("Remove Fixed Shelf") if sp.axis == 'H'
+                        else tr("Remove Division"))
         remove_op = col.operator(
-            "hb_face_frame.remove_interior_split",
+            "caffmob_face_frame.remove_interior_split",
             text=remove_label, icon='X',
         )
         remove_op.target_name = leaf.name
@@ -1168,7 +1169,7 @@ def draw_interior_region_properties(layout, leaf_obj, opening_obj):
     # is currently advisory until sibling redistribution is wired).
     col = layout.column(align=True)
     axis_label = "Fixed Shelf" if sp.axis == 'H' else "Division"
-    col.label(text=f"Parent Split: {axis_label}")
+    col.label(text=tr("Parent Split: {}").format(axis_label))
     col.prop(sp, 'divider_thickness', text="Divider Thickness")
     _draw_split_face_frame_props(col, sp)
 
@@ -1179,10 +1180,10 @@ def draw_interior_region_properties(layout, leaf_obj, opening_obj):
     lock_icon = 'UNLOCKED' if rp.unlock_size else 'LOCKED'
     size_row.prop(rp, 'unlock_size', text="", icon=lock_icon)
 
-    remove_label = ("Remove Fixed Shelf" if sp.axis == 'H'
-                    else "Remove Division")
+    remove_label = (tr("Remove Fixed Shelf") if sp.axis == 'H'
+                    else tr("Remove Division"))
     remove_op = col.operator(
-        "hb_face_frame.remove_interior_split",
+        "caffmob_face_frame.remove_interior_split",
         text=remove_label, icon='X',
     )
     # target_name keeps the operator pointed at this region even if
@@ -1203,7 +1204,7 @@ def draw_mid_stile_properties(layout, root, msi):
         layout.label(text="Mid stile not found", icon='ERROR')
         return
     ms = cab_props.mid_stile_widths[msi]
-    layout.label(text=f"Mid Stile {msi + 1}", icon='SNAP_EDGE')
+    layout.label(text=tr("Mid Stile {}").format(msi + 1), icon='SNAP_EDGE')
     col = layout.column(align=True)
     col.prop(ms, 'width', text="Width")
     col.prop(ms, 'extend_up_amount', text="Extend Up")
@@ -1219,7 +1220,7 @@ def draw_end_stile_properties(layout, root, role):
     is_left = role == types_face_frame.PART_ROLE_LEFT_STILE
     side = "Left" if is_left else "Right"
     attr = 'left_stile_width' if is_left else 'right_stile_width'
-    layout.label(text=f"{side} End Stile", icon='SNAP_EDGE')
+    layout.label(text=tr("{} End Stile").format(side), icon='SNAP_EDGE')
     layout.prop(cab_props, attr, text="Width")
 
 
@@ -1238,14 +1239,14 @@ def draw_rail_properties(layout, root, rail_obj, role):
     is_top = role == types_face_frame.PART_ROLE_TOP_RAIL
     label = "Top Rail" if is_top else "Bottom Rail"
     attr = 'top_rail_width' if is_top else 'bottom_rail_width'
-    layout.label(text=f"{label} (Bay {seg_start + 1})", icon='SNAP_EDGE')
+    layout.label(text=tr("{} (Bay {})").format(label, seg_start + 1), icon='SNAP_EDGE')
     unlock_attr = 'unlock_top_rail' if is_top else 'unlock_bottom_rail'
     _draw_locked_rail_row(layout, bp, attr, unlock_attr, "Width")
     # Bottom rail can be removed outright (drops Remove Bottom across the
     # rail's bay span). Restore via Remove Bottom in the bay properties.
     if not is_top:
         layout.separator()
-        layout.operator("hb_face_frame.remove_bottom_rail",
+        layout.operator("caffmob_face_frame.remove_bottom_rail",
                         text="Remove Bottom Rail", icon='X')
 
 
@@ -1341,8 +1342,8 @@ def draw_all_bays_summary(layout, root):
         w = bp.width * M_TO_IN
         h = bp.height * M_TO_IN
         d = bp.depth * M_TO_IN
-        row.label(text=f"Bay {bp.bay_index + 1}")
-        row.label(text=f"{w:.0f} x {h:.0f} x {d:.0f} in")
+        row.label(text=tr("Bay {}").format(bp.bay_index + 1))
+        row.label(text=tr("{:.0f} x {:.0f} x {:.0f} in").format(w, h, d))
 
 
 def _bay_size_summary(bp):
@@ -1372,10 +1373,10 @@ def draw_bay_in_prompts(layout, bay_obj):
         bp, 'prompts_expanded',
         text="", icon=expand_icon, emboss=False,
     )
-    header.label(text=f"Bay {bp.bay_index + 1}", icon='MESH_PLANE')
+    header.label(text=tr("Bay {}").format(bp.bay_index + 1), icon='MESH_PLANE')
     header.label(text=_bay_size_summary(bp))
     rm = header.operator(
-        'hb_face_frame.delete_bay', text="", icon='X', emboss=False,
+        'caffmob_face_frame.delete_bay', text="", icon='X', emboss=False,
     )
     rm.bay_index = bp.bay_index
 
@@ -1451,7 +1452,7 @@ def draw_bays_in_prompts(layout, root):
     if len(bays) == 1:
         bp = bays[0].face_frame_bay
         row = box.row()
-        row.label(text=f"Bay {bp.bay_index + 1}")
+        row.label(text=tr("Bay {}").format(bp.bay_index + 1))
         row.label(text=_bay_size_summary(bp))
     else:
         for bay_obj in bays:
@@ -1460,7 +1461,7 @@ def draw_bays_in_prompts(layout, root):
     # Footer: add a new bay at the end of the run.
     last_index = bays[-1].face_frame_bay.bay_index
     add = box.operator(
-        'hb_face_frame.insert_bay', text="Add Bay", icon='ADD',
+        'caffmob_face_frame.insert_bay', text="Add Bay", icon='ADD',
     )
     add.bay_index = last_index
     add.direction = 'AFTER'
@@ -1500,7 +1501,7 @@ class HB_FACE_FRAME_PT_active_cabinet(bpy.types.Panel):
     bl_idname = "HB_FACE_FRAME_PT_active_cabinet"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "Home Builder"
+    bl_category = "CAFFMob Draw"
     bl_order = 11
 
     @classmethod
@@ -1523,7 +1524,7 @@ class HB_FACE_FRAME_PT_dimensions(bpy.types.Panel):
     bl_idname = "HB_FACE_FRAME_PT_dimensions"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "Home Builder"
+    bl_category = "CAFFMob Draw"
     bl_parent_id = "HB_FACE_FRAME_PT_active_cabinet"
 
     @classmethod
@@ -1544,7 +1545,7 @@ class HB_FACE_FRAME_PT_construction(bpy.types.Panel):
     bl_idname = "HB_FACE_FRAME_PT_construction"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "Home Builder"
+    bl_category = "CAFFMob Draw"
     bl_parent_id = "HB_FACE_FRAME_PT_active_cabinet"
     bl_options = {'DEFAULT_CLOSED'}
 
@@ -1568,7 +1569,7 @@ class HB_FACE_FRAME_PT_face_frame_defaults(bpy.types.Panel):
     bl_idname = "HB_FACE_FRAME_PT_face_frame_defaults"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "Home Builder"
+    bl_category = "CAFFMob Draw"
     bl_parent_id = "HB_FACE_FRAME_PT_active_cabinet"
     bl_options = {'DEFAULT_CLOSED'}
 
@@ -1592,7 +1593,7 @@ class HB_FACE_FRAME_PT_selection(bpy.types.Panel):
     bl_idname = "HB_FACE_FRAME_PT_selection"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "Home Builder"
+    bl_category = "CAFFMob Draw"
     bl_parent_id = "HB_FACE_FRAME_PT_active_cabinet"
 
     @classmethod
@@ -1623,7 +1624,7 @@ class HB_FACE_FRAME_PT_all_bays(bpy.types.Panel):
     bl_idname = "HB_FACE_FRAME_PT_all_bays"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "Home Builder"
+    bl_category = "CAFFMob Draw"
     bl_parent_id = "HB_FACE_FRAME_PT_active_cabinet"
     bl_options = {'DEFAULT_CLOSED'}
 
@@ -1647,7 +1648,7 @@ class HB_FACE_FRAME_PT_floating_shelf(bpy.types.Panel):
     bl_idname = "HB_FACE_FRAME_PT_floating_shelf"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "Home Builder"
+    bl_category = "CAFFMob Draw"
     bl_parent_id = "HB_FACE_FRAME_PT_active_cabinet"
 
     @classmethod
@@ -1669,7 +1670,7 @@ class HB_FACE_FRAME_PT_leg_product(bpy.types.Panel):
     bl_idname = "HB_FACE_FRAME_PT_leg_product"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
-    bl_category = "Home Builder"
+    bl_category = "CAFFMob Draw"
     bl_parent_id = "HB_FACE_FRAME_PT_active_cabinet"
 
     @classmethod
@@ -1683,7 +1684,8 @@ class HB_FACE_FRAME_PT_leg_product(bpy.types.Panel):
         draw_leg_product(self.layout, root)
 
 
-classes = (
+# Desenhados em Selecionado › Opções do face frame (feature 005, `ui/sidebar_selected.py`); não registrados na aba.
+PANELS = (
     HB_FACE_FRAME_PT_active_cabinet,
     HB_FACE_FRAME_PT_leg_product,
     HB_FACE_FRAME_PT_floating_shelf,
@@ -1693,11 +1695,12 @@ classes = (
     HB_FACE_FRAME_PT_selection,
     HB_FACE_FRAME_PT_all_bays,
 )
+classes = ()
 
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -1711,7 +1714,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

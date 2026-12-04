@@ -2,12 +2,13 @@ import bpy
 import math
 import os
 from mathutils import Vector
+from ....data.i18n import tr
 from .... import hb_project, hb_details, units
 
 
 class hb_frameless_OT_create_upper_bottom_detail(bpy.types.Operator):
     """Create a new upper bottom detail"""
-    bl_idname = "hb_frameless.create_upper_bottom_detail"
+    bl_idname = "caffmob_frameless.create_upper_bottom_detail"
     bl_label = "Create Upper Bottom Detail"
     bl_description = "Create a new upper cabinet bottom detail with a 2D profile scene"
     bl_options = {'REGISTER', 'UNDO'}
@@ -52,9 +53,9 @@ class hb_frameless_OT_create_upper_bottom_detail(bpy.types.Operator):
         self._draw_cabinet_side_detail(context, scene, props)
 
         # Switch to the detail scene
-        bpy.ops.home_builder_layouts.go_to_layout_view(scene_name=scene.name)
+        bpy.ops.caffmob_layouts.go_to_layout_view(scene_name=scene.name)
 
-        self.report({'INFO'}, f"Created upper bottom detail: {self.name}")
+        self.report({'INFO'}, tr("Created upper bottom detail: {}").format(self.name))
         return {'FINISHED'}
 
     def _draw_cabinet_side_detail(self, context, scene, props):
@@ -149,7 +150,7 @@ class hb_frameless_OT_create_upper_bottom_detail(bpy.types.Operator):
 
 class hb_frameless_OT_delete_upper_bottom_detail(bpy.types.Operator):
     """Delete the selected upper bottom detail"""
-    bl_idname = "hb_frameless.delete_upper_bottom_detail"
+    bl_idname = "caffmob_frameless.delete_upper_bottom_detail"
     bl_label = "Delete Upper Bottom Detail"
     bl_description = "Delete the selected upper bottom detail and its profile scene"
     bl_options = {'REGISTER', 'UNDO'}
@@ -189,13 +190,13 @@ class hb_frameless_OT_delete_upper_bottom_detail(bpy.types.Operator):
         if props.active_upper_bottom_detail_index >= len(props.upper_bottom_details):
             props.active_upper_bottom_detail_index = max(0, len(props.upper_bottom_details) - 1)
 
-        self.report({'INFO'}, f"Deleted upper bottom detail: {upper_bottom_name}")
+        self.report({'INFO'}, tr("Deleted upper bottom detail: {}").format(upper_bottom_name))
         return {'FINISHED'}
 
 
 class hb_frameless_OT_edit_upper_bottom_detail(bpy.types.Operator):
     """Edit the selected upper bottom detail profile"""
-    bl_idname = "hb_frameless.edit_upper_bottom_detail"
+    bl_idname = "caffmob_frameless.edit_upper_bottom_detail"
     bl_label = "Edit Upper Bottom Detail"
     bl_description = "Open the upper bottom detail profile scene for editing"
     bl_options = {'REGISTER', 'UNDO'}
@@ -220,9 +221,9 @@ class hb_frameless_OT_edit_upper_bottom_detail(bpy.types.Operator):
             self.report({'ERROR'}, "Upper bottom detail scene not found")
             return {'CANCELLED'}
 
-        bpy.ops.home_builder_layouts.go_to_layout_view(scene_name=detail_scene.name)
+        bpy.ops.caffmob_layouts.go_to_layout_view(scene_name=detail_scene.name)
 
-        self.report({'INFO'}, f"Editing upper bottom detail: {upper_bottom.name}")
+        self.report({'INFO'}, tr("Editing upper bottom detail: {}").format(upper_bottom.name))
         return {'FINISHED'}
 
 
@@ -230,7 +231,7 @@ class hb_frameless_OT_edit_upper_bottom_detail(bpy.types.Operator):
 
 class hb_frameless_OT_assign_upper_bottom_to_cabinets(bpy.types.Operator):
     """Assign the selected upper bottom detail to selected upper cabinets"""
-    bl_idname = "hb_frameless.assign_upper_bottom_to_cabinets"
+    bl_idname = "caffmob_frameless.assign_upper_bottom_to_cabinets"
     bl_label = "Assign Upper Bottom to Cabinets"
     bl_description = "Create upper bottom molding extrusions on selected upper cabinets using the active upper bottom detail"
     bl_options = {'REGISTER', 'UNDO'}
@@ -306,7 +307,7 @@ class hb_frameless_OT_assign_upper_bottom_to_cabinets(bpy.types.Operator):
                 self._create_upper_bottom_for_group(context, group, profile, all_walls, all_cabinets, current_scene)
 
         total_cabs = sum(len(g['cabinets']) for g in cabinet_groups)
-        self.report({'INFO'}, f"Created upper bottom molding on {total_cabs} cabinet(s) in {len(cabinet_groups)} group(s)")
+        self.report({'INFO'}, tr("Created upper bottom molding on {} cabinet(s) in {} group(s)").format(total_cabs, len(cabinet_groups)))
         return {'FINISHED'}
 
     def _remove_existing_upper_bottom(self, cabinet):
@@ -652,7 +653,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -666,7 +667,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

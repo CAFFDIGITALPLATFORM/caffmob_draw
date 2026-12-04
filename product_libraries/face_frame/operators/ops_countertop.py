@@ -6,9 +6,9 @@ corner depths from the face_frame_cabinet PropertyGroup rather than
 custom object properties.
 
 Three entry points:
-  hb_face_frame.add_countertops(selected_only=True/False)
-  hb_face_frame.remove_countertops
-  hb_face_frame.countertop_boolean_cut
+  caffmob_face_frame.add_countertops(selected_only=True/False)
+  caffmob_face_frame.remove_countertops
+  caffmob_face_frame.countertop_boolean_cut
 
 Created countertops carry IS_COUNTERTOP=True so they can be removed
 or modified by either library's tooling.
@@ -16,6 +16,7 @@ or modified by either library's tooling.
 
 import bpy
 import math
+from ....data.i18n import tr
 from .... import hb_types, hb_project
 from .. import types_face_frame
 
@@ -496,7 +497,7 @@ def create_island_countertop(context, cab_obj):
 # ---------------------------------------------------------------------------
 
 class hb_face_frame_OT_add_countertops(bpy.types.Operator):
-    bl_idname = "hb_face_frame.add_countertops"
+    bl_idname = "caffmob_face_frame.add_countertops"
     bl_label = "Add Countertops"
     bl_description = "Add countertops to face frame base cabinets"
     bl_options = {'REGISTER', 'UNDO'}
@@ -544,12 +545,12 @@ class hb_face_frame_OT_add_countertops(bpy.types.Operator):
             if ct:
                 ct_count += 1
 
-        self.report({'INFO'}, f"Created {ct_count} countertop(s)")
+        self.report({'INFO'}, tr("Created {} countertop(s)").format(ct_count))
         return {'FINISHED'}
 
 
 class hb_face_frame_OT_remove_countertops(bpy.types.Operator):
-    bl_idname = "hb_face_frame.remove_countertops"
+    bl_idname = "caffmob_face_frame.remove_countertops"
     bl_label = "Remove Countertops"
     bl_description = "Remove all countertops from the scene"
     bl_options = {'REGISTER', 'UNDO'}
@@ -560,12 +561,12 @@ class hb_face_frame_OT_remove_countertops(bpy.types.Operator):
             if obj.get('IS_COUNTERTOP'):
                 bpy.data.objects.remove(obj, do_unlink=True)
                 removed += 1
-        self.report({'INFO'}, f"Removed {removed} countertop(s)")
+        self.report({'INFO'}, tr("Removed {} countertop(s)").format(removed))
         return {'FINISHED'}
 
 
 class hb_face_frame_OT_countertop_boolean_cut(bpy.types.Operator):
-    bl_idname = "hb_face_frame.countertop_boolean_cut"
+    bl_idname = "caffmob_face_frame.countertop_boolean_cut"
     bl_label = "Cut Countertop"
     bl_description = (
         "Cut a hole in the active countertop using another selected mesh "
@@ -604,7 +605,7 @@ class hb_face_frame_OT_countertop_boolean_cut(bpy.types.Operator):
         try:
             bpy.ops.object.modifier_apply(modifier=mod.name)
         except RuntimeError as e:
-            self.report({'WARNING'}, f"Boolean apply failed: {e}")
+            self.report({'WARNING'}, tr("Boolean apply failed: {}").format(e))
             countertop.modifiers.remove(mod)
             return {'CANCELLED'}
         finally:

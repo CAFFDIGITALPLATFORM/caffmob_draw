@@ -1,5 +1,6 @@
 import bpy
 import math
+from ....data.i18n import tr
 from .. import types_frameless
 from .... import hb_utils, hb_types, hb_project
 from ....units import inch
@@ -56,7 +57,7 @@ def get_cabinet_style_materials(cabinet_obj):
 
 
 class hb_frameless_OT_update_finished_end(bpy.types.Operator):
-    bl_idname = "hb_frameless.update_finished_end"
+    bl_idname = "caffmob_frameless.update_finished_end"
     bl_label = "Update Finished End"
     bl_description = "Update the finished end condition for the selected cabinet"
     bl_options = {'UNDO'}
@@ -362,7 +363,7 @@ class hb_frameless_OT_update_finished_end(bpy.types.Operator):
         layout = self.layout
 
         box = layout.box()
-        box.label(text=f"Update {self.side.title()} Finished End", icon='MOD_SOLIDIFY')
+        box.label(text=tr("Update {} Finished End").format(tr(self.side.title())), icon='MOD_SOLIDIFY')
 
         col = box.column(align=True)
         col.prop(self, "finished_end_type", text="Type")
@@ -394,7 +395,7 @@ class hb_frameless_OT_update_finished_end(bpy.types.Operator):
 
 
 class hb_frameless_OT_applied_panel_prompts(bpy.types.Operator):
-    bl_idname = "hb_frameless.applied_panel_prompts"
+    bl_idname = "caffmob_frameless.applied_panel_prompts"
     bl_label = "Applied Panel Prompts"
     bl_description = "Edit applied panel properties"
     bl_options = {'UNDO'}

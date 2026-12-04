@@ -47,6 +47,7 @@ import gpu
 from mathutils import Vector
 from bpy_extras import view3d_utils
 
+from ...data.i18n import tr
 from ... import units
 from ... import hb_placement
 from ...hb_gpu_draw import get_visible_window_bounds
@@ -68,9 +69,9 @@ TEXT_COLOR      = (0.95, 0.95, 0.95, 1.0)
 TEXT_COLOR_DIM  = (0.95, 0.95, 0.95, 0.45)
 EDIT_TEXT_COLOR = (1.0, 1.0, 1.0, 1.0)
 
-# Characters accepted by the typed-distance grammar (parse_typed_distance):
-# digits, decimal point, fractions, feet/inch marks, embedded spaces.
-_INPUT_CHARS = set("0123456789./-'\" ")
+# Caracteres aceitos pela gramática de medidas (parse_typed_distance): dígitos, vírgula/ponto decimal,
+# sinal e sufixos mm/cm/m (sem frações nem pés/polegadas — PL-03).
+_INPUT_CHARS = set("0123456789.,-mcMC ")
 
 # ---- Module state -------------------------------------------------------
 
@@ -90,9 +91,6 @@ _addon_keymaps = []
 
 class _DistanceParser:
     parse_typed_distance = hb_placement.PlacementMixin.parse_typed_distance
-    _parse_feet_inches = hb_placement.PlacementMixin._parse_feet_inches
-    _extract_number = hb_placement.PlacementMixin._extract_number
-    _number_to_scene_units = hb_placement.PlacementMixin._number_to_scene_units
     typed_value = ""
 
 
@@ -661,7 +659,7 @@ class hb_face_frame_OT_edit_dim_label(bpy.types.Operator):
     """Type a new value for the clicked bay-width / opening-height /
     part-width label. Enter commits, Esc / right-click / click-away
     cancels."""
-    bl_idname = "hb_face_frame.edit_dim_label"
+    bl_idname = "caffmob_face_frame.edit_dim_label"
     bl_label = "Edit Dimension Label"
     bl_options = {'INTERNAL', 'UNDO'}
 
@@ -730,7 +728,7 @@ class hb_face_frame_OT_edit_dim_label(bpy.types.Operator):
                 return {'FINISHED'}
             if obj is None or value is None or value <= 0.0:
                 self.report({'WARNING'},
-                            f"Could not read '{typed}' as a size")
+                            tr("Could not read '{}' as a size").format(typed))
                 self._finish(context)
                 return {'CANCELLED'}
             self._finish(context)
@@ -778,7 +776,7 @@ class hb_face_frame_OT_dim_label_click(bpy.types.Operator):
     """Routes a viewport left-press to overlay labels. A press on an
     editable label starts the edit modal and is consumed; anything else
     passes through untouched."""
-    bl_idname = "hb_face_frame.dim_label_click"
+    bl_idname = "caffmob_face_frame.dim_label_click"
     bl_label = "Dimension Label Click"
     bl_options = {'INTERNAL'}
 
@@ -822,7 +820,7 @@ class hb_face_frame_OT_dim_label_click(bpy.types.Operator):
                 continue
             if not editable:
                 return {'PASS_THROUGH'}
-            bpy.ops.hb_face_frame.edit_dim_label(
+            bpy.ops.caffmob_face_frame.edit_dim_label(
                 'INVOKE_DEFAULT', target_name=name, kind=kind)
             return {'FINISHED'}
         return {'PASS_THROUGH'}
@@ -833,7 +831,7 @@ class hb_face_frame_OT_dim_label_reset(bpy.types.Operator):
     height to auto-calculated. Presses anywhere else -- including on
     unpinned labels, which have nothing to reset -- pass through to the
     normal context menu / selection."""
-    bl_idname = "hb_face_frame.dim_label_reset"
+    bl_idname = "caffmob_face_frame.dim_label_reset"
     bl_label = "Reset Dimension Label"
     bl_options = {'INTERNAL', 'UNDO'}
 

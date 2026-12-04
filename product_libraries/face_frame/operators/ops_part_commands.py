@@ -20,6 +20,7 @@ doesn't reset the user's value.
 import bpy
 from bpy.props import BoolProperty, FloatProperty, StringProperty
 
+from ....data.i18n import N_, tr
 from .. import types_face_frame
 from .. import types_face_frame_corner
 from ....hb_types import GeoNodeCutpart, CabinetPartModifier
@@ -420,7 +421,7 @@ class hb_face_frame_OT_set_part_width(bpy.types.Operator):
     All per-bay writes coalesce into one recalc per drag tick via
     suspend_recalc.
     """
-    bl_idname = "hb_face_frame.set_part_width"
+    bl_idname = "caffmob_face_frame.set_part_width"
     bl_label = "Set Width"
     bl_description = "Set this face frame part's width"
     bl_options = {'UNDO'}
@@ -506,7 +507,7 @@ class hb_face_frame_OT_set_part_scribe(bpy.types.Operator):
     end stile or top rail. Live-bound to cab.left_scribe / right_scribe /
     top_scribe so edits apply as the user drags or types.
     """
-    bl_idname = "hb_face_frame.set_part_scribe"
+    bl_idname = "caffmob_face_frame.set_part_scribe"
     bl_label = "Set Scribe"
     bl_description = "Set scribe for this cabinet edge"
     bl_options = {'UNDO'}
@@ -533,9 +534,9 @@ class hb_face_frame_OT_set_part_scribe(bpy.types.Operator):
             return
         cab = root.face_frame_cabinet
         attr_by_role = {
-            types_face_frame.PART_ROLE_LEFT_STILE: ('left_scribe', "Left Scribe"),
-            types_face_frame.PART_ROLE_RIGHT_STILE: ('right_scribe', "Right Scribe"),
-            types_face_frame.PART_ROLE_TOP_RAIL: ('top_scribe', "Top Scribe"),
+            types_face_frame.PART_ROLE_LEFT_STILE: ('left_scribe', N_("Left Scribe")),
+            types_face_frame.PART_ROLE_RIGHT_STILE: ('right_scribe', N_("Right Scribe")),
+            types_face_frame.PART_ROLE_TOP_RAIL: ('top_scribe', N_("Top Scribe")),
         }
         entry = attr_by_role.get(role)
         if entry is None:
@@ -555,7 +556,7 @@ class hb_face_frame_OT_toggle_stile_to_floor(bpy.types.Operator):
     down to the floor. Writes the cabinet-level extend_left_stile_to_floor
     or extend_right_stile_to_floor bool.
     """
-    bl_idname = "hb_face_frame.toggle_stile_to_floor"
+    bl_idname = "caffmob_face_frame.toggle_stile_to_floor"
     bl_label = "Toggle Stile to Floor"
     bl_description = (
         "Toggle whether this end stile extends past the toe kick to the floor"
@@ -607,7 +608,7 @@ class hb_face_frame_OT_remove_bottom_rail(bpy.types.Operator):
     user is looking at rather than fragmenting it at a single bay edge.
     Restore it later via Remove Bottom in the bay properties.
     """
-    bl_idname = "hb_face_frame.remove_bottom_rail"
+    bl_idname = "caffmob_face_frame.remove_bottom_rail"
     bl_label = "Remove Bottom Rail"
     bl_description = "Remove this bottom rail (sets Remove Bottom on its bay span)"
     bl_options = {'UNDO'}
@@ -696,7 +697,7 @@ class hb_face_frame_OT_set_misc_part_dimensions(bpy.types.Operator):
     (Width / Depth / Thickness); the GeoNode input each maps to is noted
     on its update callback.
     """
-    bl_idname = "hb_face_frame.set_misc_part_dimensions"
+    bl_idname = "caffmob_face_frame.set_misc_part_dimensions"
     bl_label = "Set Dimensions"
     bl_description = "Set this part's width, depth, and thickness"
     bl_options = {'UNDO'}
@@ -787,7 +788,7 @@ class hb_face_frame_OT_set_door_part_dimensions(bpy.types.Operator):
     fields are Width / Height / Thickness. Each edit also re-tracks the pull
     so it stays on the door as it resizes.
     """
-    bl_idname = "hb_face_frame.set_door_part_dimensions"
+    bl_idname = "caffmob_face_frame.set_door_part_dimensions"
     bl_label = "Set Dimensions"
     bl_description = "Set this door part's width, height, and thickness"
     bl_options = {'UNDO'}
@@ -832,7 +833,7 @@ class hb_face_frame_OT_assign_active_door_style(bpy.types.Operator):
     """Re-apply the project's ACTIVE cabinet style's door style to the
     selected Door Part (re-runs assign_style_to_front: slab / 5-piece +
     DOOR_STYLE_NAME). Use after switching the active style."""
-    bl_idname = "hb_face_frame.assign_active_door_style"
+    bl_idname = "caffmob_face_frame.assign_active_door_style"
     bl_label = "Assign Active Style"
     bl_description = "Apply the active cabinet style's door style to this door part"
     bl_options = {'UNDO'}
@@ -851,7 +852,7 @@ class hb_face_frame_OT_toggle_door_part_pull(bpy.types.Operator):
     """Show / hide the pull on a Door Part. Stored as DOOR_PART_SHOW_PULL on
     the object; position_door_part_pull adds or removes the pull child to
     match."""
-    bl_idname = "hb_face_frame.toggle_door_part_pull"
+    bl_idname = "caffmob_face_frame.toggle_door_part_pull"
     bl_label = "Toggle Pull"
     bl_description = "Show or hide this door part's pull"
     bl_options = {'UNDO'}
@@ -871,7 +872,7 @@ class hb_face_frame_OT_toggle_door_part_pull(bpy.types.Operator):
 class hb_face_frame_OT_switch_door_part_pull_side(bpy.types.Operator):
     """Switch the pull to the other vertical edge of a Door Part (LEFT-
     hinged <-> RIGHT-hinged). Stored as DOOR_PART_PULL_SIDE on the object."""
-    bl_idname = "hb_face_frame.switch_door_part_pull_side"
+    bl_idname = "caffmob_face_frame.switch_door_part_pull_side"
     bl_label = "Switch Pull Side"
     bl_description = "Move the pull to the opposite edge of this door part"
     bl_options = {'UNDO'}
@@ -896,7 +897,7 @@ class hb_face_frame_OT_toggle_door_part_front_kind(bpy.types.Operator):
     DRAWER: horizontal bar centered (drawer-pull asset + the in-cabinet
     drawer placement). The front geometry / door style is left as-is.
     Stored as DOOR_PART_FRONT_KIND on the object."""
-    bl_idname = "hb_face_frame.toggle_door_part_front_kind"
+    bl_idname = "caffmob_face_frame.toggle_door_part_front_kind"
     bl_label = "Toggle Front Kind"
     bl_description = "Switch between a door front and a drawer front (moves the pull)"
     bl_options = {'UNDO'}
@@ -1170,7 +1171,7 @@ class hb_face_frame_OT_set_door_frame(bpy.types.Operator):
     Set-* dialogs. Mid Rail mode: CENTERED, THIRD (1/3 - 2/3 -> rail near
     the top), or CUSTOM (uses Location).
     """
-    bl_idname = "hb_face_frame.set_door_frame"
+    bl_idname = "caffmob_face_frame.set_door_frame"
     bl_label = "Set Door Frame"
     bl_description = "Override this front's stile, rail, and mid rail"
     bl_options = {'UNDO'}
@@ -1254,8 +1255,8 @@ class hb_face_frame_OT_set_door_frame(bpy.types.Operator):
         row.enabled = self.mid_rail_mode in _MID_RAIL_VALUE_MODES
         # The same field carries a from-bottom location (CUSTOM) or an interior
         # panel height (TOP_PANEL / BOTTOM_PANEL); relabel to match the mode.
-        loc_label = {'TOP_PANEL': "Top Panel Height",
-                     'BOTTOM_PANEL': "Bottom Panel Height"}.get(self.mid_rail_mode, "Location")
+        loc_label = {'TOP_PANEL': tr("Top Panel Height"),
+                     'BOTTOM_PANEL': tr("Bottom Panel Height")}.get(self.mid_rail_mode, tr("Location"))
         row.prop(self, 'mid_rail_location', text=loc_label)
 
         # Read-only readout of the resulting interior-panel heights. Lives in
@@ -1268,10 +1269,10 @@ class hb_face_frame_OT_set_door_frame(bpy.types.Operator):
             box = col.box()
             box.label(text="Panel Heights")
             if top_opening is None:
-                box.label(text="Panel:  " + units.unit_to_string(us, bottom_opening))
+                box.label(text=tr("Panel:  {}").format(units.unit_to_string(us, bottom_opening)))
             else:
-                box.label(text="Top Panel:  " + units.unit_to_string(us, top_opening))
-                box.label(text="Bottom Panel:  " + units.unit_to_string(us, bottom_opening))
+                box.label(text=tr("Top Panel:  {}").format(units.unit_to_string(us, top_opening)))
+                box.label(text=tr("Bottom Panel:  {}").format(units.unit_to_string(us, bottom_opening)))
 
     def execute(self, context):
         # Live-bound via the prop update callbacks; nothing to do on OK.
@@ -1322,7 +1323,7 @@ class hb_face_frame_OT_set_cabinet_part_size(bpy.types.Operator):
     """Set any cabinet part's size by editing its cutpart GeoNode inputs
     directly. Live-bound (same pattern as the Misc Part dialog). Note: for
     parts the solver drives, this is transient - the next recalc resets it."""
-    bl_idname = "hb_face_frame.set_cabinet_part_size"
+    bl_idname = "caffmob_face_frame.set_cabinet_part_size"
     bl_label = "Set Size"
     bl_description = "Set this part's width, depth, and thickness"
     bl_options = {'UNDO'}
@@ -1488,7 +1489,7 @@ class hb_face_frame_OT_make_part_editable(bpy.types.Operator):
       manual opening, so the applied front persists.
 
     Use Revert to Parametric to restore either."""
-    bl_idname = "hb_face_frame.make_part_editable"
+    bl_idname = "caffmob_face_frame.make_part_editable"
     bl_label = "Make Editable"
     bl_description = ("Apply this part's geometry so it can be edited in Edit "
                       "Mode. The part will stop following cabinet changes")
@@ -1564,7 +1565,7 @@ class hb_face_frame_OT_make_part_editable(bpy.types.Operator):
             self._apply_front_one(context, obj)
         n = len(structural) + len(fronts)
         self.report({'INFO'},
-                    f"{n} part(s) editable - parametric updates off")
+                    tr("{} part(s) editable - parametric updates off").format(n))
         return {'FINISHED'}
 
 
@@ -1575,7 +1576,7 @@ class hb_face_frame_OT_revert_part_to_parametric(bpy.types.Operator):
     stashed mirror flags). A DOOR / DRAWER FRONT is rebuilt from scratch by
     the recalc once its opening's IS_MANUAL_FRONT flag is cleared. Hand-edited
     geometry is lost."""
-    bl_idname = "hb_face_frame.revert_part_to_parametric"
+    bl_idname = "caffmob_face_frame.revert_part_to_parametric"
     bl_label = "Revert to Parametric"
     bl_description = ("Discard manual edits and let this part follow cabinet "
                       "changes again. Hand edits are lost")
@@ -1644,7 +1645,7 @@ class hb_face_frame_OT_revert_part_to_parametric(bpy.types.Operator):
         for root in roots.values():
             types_face_frame.recalculate_face_frame_cabinet(root)
         self.report({'INFO'},
-                    f"{len(targets)} part(s) restored to parametric")
+                    tr("{} part(s) restored to parametric").format(len(targets)))
         return {'FINISHED'}
 
 
@@ -1659,7 +1660,7 @@ class hb_face_frame_OT_remove_mid_rail(bpy.types.Operator):
     object is gone afterward and can't be right-clicked - rebuild the bay via
     Change Bay if it's needed back.
     """
-    bl_idname = "hb_face_frame.remove_mid_rail"
+    bl_idname = "caffmob_face_frame.remove_mid_rail"
     bl_label = "Remove Mid Rail"
     bl_description = (
         "Remove this mid rail. Keeps the split; drops the member + its backing "
@@ -1711,7 +1712,7 @@ class hb_face_frame_OT_set_finished_end_condition(bpy.types.Operator):
     side's finish-end auto flag off so exposure detection won't clobber the
     user's choice.
     """
-    bl_idname = "hb_face_frame.set_finished_end_condition"
+    bl_idname = "caffmob_face_frame.set_finished_end_condition"
     bl_label = "Set Finished End Condition"
     bl_description = "Set the finished-end condition for this side"
     bl_options = {'UNDO'}
@@ -1752,7 +1753,7 @@ class hb_face_frame_OT_set_finished_end_condition(bpy.types.Operator):
         key = self.side.lower()
         fin_type = getattr(cab, f'{key}_finished_end_condition')
         layout.prop(cab, f'{key}_finished_end_condition',
-                    text=f"{self.side.title()} Finished End")
+                    text=tr("{} Finished End").format(self.side.title()))
         # FLUSH_X needs its strip width to be meaningful.
         if fin_type == 'FLUSH_X':
             layout.prop(cab, f'{key}_flush_x_amount', text="Flush Amount")
@@ -1891,7 +1892,7 @@ class hb_face_frame_OT_add_part_cutout(bpy.types.Operator):
     (a rotated copy of the part reveals it), so no detail view is needed. The
     cutout is built immediately and updates LIVE as the dialog fields change;
     Cancel leaves it in place (drop it with Remove Cutout)."""
-    bl_idname = "hb_face_frame.add_part_cutout"
+    bl_idname = "caffmob_face_frame.add_part_cutout"
     bl_label = "Add Cutout"
     bl_description = ("Cut a rectangular hole or route into this part "
                       "(fan/liner opening, light route, outlet)")
@@ -1981,7 +1982,7 @@ class hb_face_frame_OT_add_part_cutout(bpy.types.Operator):
 
 class hb_face_frame_OT_remove_part_cutout(bpy.types.Operator):
     """Remove the most recently added machining cutout from this part."""
-    bl_idname = "hb_face_frame.remove_part_cutout"
+    bl_idname = "caffmob_face_frame.remove_part_cutout"
     bl_label = "Remove Cutout"
     bl_description = "Remove the last machining cutout added to this part"
     bl_options = {'REGISTER', 'UNDO'}
@@ -2005,7 +2006,7 @@ class hb_face_frame_OT_set_bottom_rail_profile(bpy.types.Operator):
     """Set the cabinet's decorative bottom-rail profile from the right-click
     menu on a bottom rail. Sets the cabinet-level enum (one profile per
     cabinet); the update callback re-runs the recalc."""
-    bl_idname = "hb_face_frame.set_bottom_rail_profile"
+    bl_idname = "caffmob_face_frame.set_bottom_rail_profile"
     bl_label = "Set Bottom Rail Profile"
     bl_description = "Cut this decorative profile into the cabinet's bottom rail"
     bl_options = {'UNDO'}
@@ -2024,7 +2025,7 @@ class hb_face_frame_OT_set_bottom_rail_profile(bpy.types.Operator):
         try:
             root.face_frame_cabinet.bottom_rail_profile = self.profile_id
         except TypeError:
-            self.report({'WARNING'}, f"Unknown profile: {self.profile_id}")
+            self.report({'WARNING'}, tr("Unknown profile: {}").format(self.profile_id))
             return {'CANCELLED'}
         return {'FINISHED'}
 
@@ -2054,7 +2055,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -2068,7 +2069,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

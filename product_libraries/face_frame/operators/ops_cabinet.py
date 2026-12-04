@@ -1,6 +1,7 @@
 import bpy
 from mathutils import Vector
 
+from ....data.i18n import tr
 from .. import types_face_frame
 from .. import types_face_frame_corner
 from .. import bay_presets
@@ -17,7 +18,7 @@ from ...frameless.operators.ops_placement import toggle_cabinet_color
 # ---------------------------------------------------------------------------
 class hb_face_frame_OT_draw_cabinet(bpy.types.Operator):
     """Drop a face frame cabinet at the 3D cursor."""
-    bl_idname = "hb_face_frame.draw_cabinet"
+    bl_idname = "caffmob_face_frame.draw_cabinet"
     bl_label = "Draw Face Frame Cabinet"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -35,9 +36,9 @@ class hb_face_frame_OT_draw_cabinet(bpy.types.Operator):
 
     def execute(self, context):
         # Thin wrapper over the modal placement operator. Lets the
-        # catalog browser keep calling hb_face_frame.draw_cabinet while
+        # catalog browser keep calling caffmob_face_frame.draw_cabinet while
         # the actual placement (cursor follow, wall snap, click-to-
-        # commit) lives in hb_face_frame.place_cabinet. Same pattern
+        # commit) lives in caffmob_face_frame.place_cabinet. Same pattern
         # frameless uses (see ops_placement.py in that library).
         if not self.cabinet_name:
             self.report({'WARNING'}, "No cabinet name supplied")
@@ -45,7 +46,7 @@ class hb_face_frame_OT_draw_cabinet(bpy.types.Operator):
         # Appliance products: invoke the appliance placement modal
         # (cursor follow + wall snap, fixed width, single instance).
         if self.cabinet_name in types_face_frame.APPLIANCE_NAME_DISPATCH:
-            bpy.ops.hb_face_frame.place_appliance(
+            bpy.ops.caffmob_face_frame.place_appliance(
                 'INVOKE_DEFAULT',
                 appliance_name=self.cabinet_name,
             )
@@ -58,12 +59,12 @@ class hb_face_frame_OT_draw_cabinet(bpy.types.Operator):
         cls = types_face_frame.get_cabinet_class(self.cabinet_name)
         if cls is not None and issubclass(
                 cls, types_face_frame_corner.CornerFaceFrameCabinet):
-            bpy.ops.hb_face_frame.place_corner_cabinet(
+            bpy.ops.caffmob_face_frame.place_corner_cabinet(
                 'INVOKE_DEFAULT',
                 cabinet_name=self.cabinet_name,
             )
             return {'FINISHED'}
-        bpy.ops.hb_face_frame.place_cabinet(
+        bpy.ops.caffmob_face_frame.place_cabinet(
             'INVOKE_DEFAULT',
             cabinet_name=self.cabinet_name,
             bay_qty=self.bay_qty,
@@ -76,7 +77,7 @@ class hb_face_frame_OT_draw_cabinet(bpy.types.Operator):
 # ---------------------------------------------------------------------------
 class hb_face_frame_OT_delete_cabinet(bpy.types.Operator):
     """Delete every face frame cabinet currently selected."""
-    bl_idname = "hb_face_frame.delete_cabinet"
+    bl_idname = "caffmob_face_frame.delete_cabinet"
     bl_label = "Delete Face Frame Cabinet"
     bl_description = "Delete the selected cabinet(s) and all their parts"
     bl_options = {'UNDO'}
@@ -106,7 +107,7 @@ class hb_face_frame_OT_delete_cabinet(bpy.types.Operator):
         for root in roots:
             hb_utils.delete_obj_and_children(root)
 
-        self.report({'INFO'}, f"Deleted {len(roots)} cabinet(s)")
+        self.report({'INFO'}, tr("Deleted {} cabinet(s)").format(len(roots)))
         return {'FINISHED'}
 
 
@@ -119,7 +120,7 @@ class hb_face_frame_OT_join_cabinets(bpy.types.Operator):
     (and per-opening configuration) carry over; the active cabinet
     is the survivor.
     """
-    bl_idname = "hb_face_frame.join_cabinets"
+    bl_idname = "caffmob_face_frame.join_cabinets"
     bl_label = "Join Cabinets"
     bl_description = (
         "Merge selected face frame cabinets into the active cabinet, "
@@ -212,7 +213,7 @@ class hb_face_frame_OT_join_cabinets(bpy.types.Operator):
         active_root.select_set(True)
         context.view_layer.objects.active = active_root
 
-        self.report({'INFO'}, f"Joined {len(roots)} cabinets")
+        self.report({'INFO'}, tr("Joined {} cabinets").format(len(roots)))
         return {'FINISHED'}
 
 
@@ -249,7 +250,7 @@ class hb_face_frame_OT_break_cabinet_left(bpy.types.Operator):
     The active bay becomes the leftmost bay of the new right-side
     cabinet; its width is locked so it holds through the recalc.
     """
-    bl_idname = "hb_face_frame.break_cabinet_left"
+    bl_idname = "caffmob_face_frame.break_cabinet_left"
     bl_label = "Break Left"
     bl_description = "Split the cabinet at the gap left of the active bay"
     bl_options = {'REGISTER', 'UNDO'}
@@ -284,7 +285,7 @@ class hb_face_frame_OT_break_cabinet_right(bpy.types.Operator):
     original cabinet; its width is locked so it holds through the
     recalc.
     """
-    bl_idname = "hb_face_frame.break_cabinet_right"
+    bl_idname = "caffmob_face_frame.break_cabinet_right"
     bl_label = "Break Right"
     bl_description = "Split the cabinet at the gap right of the active bay"
     bl_options = {'REGISTER', 'UNDO'}
@@ -319,7 +320,7 @@ class hb_face_frame_OT_break_cabinet_both(bpy.types.Operator):
     last bay, only the applicable side breaks. The active bay's
     width is locked so it holds through the recalcs.
     """
-    bl_idname = "hb_face_frame.break_cabinet_both"
+    bl_idname = "caffmob_face_frame.break_cabinet_both"
     bl_label = "Break Both"
     bl_description = (
         "Split the cabinet on both sides of the active bay so it "
@@ -379,7 +380,7 @@ class hb_face_frame_OT_equalize_bays(bpy.types.Operator):
     Intended cleanup after breaking a run apart: any bay widths the
     break sequence locked or skewed come back out equal.
     """
-    bl_idname = "hb_face_frame.equalize_bays"
+    bl_idname = "caffmob_face_frame.equalize_bays"
     bl_label = "Equalize Bays"
     bl_description = (
         "Resize the selected cabinets so every bay across them is the "
@@ -432,7 +433,7 @@ class hb_face_frame_OT_equalize_bays(bpy.types.Operator):
             p = r.face_frame_cabinet
             n = _bay_count(r)
             if n == 0:
-                self.report({'ERROR'}, f"{r.name} has no bays")
+                self.report({'ERROR'}, tr("{} has no bays").format(r.name))
                 return {'CANCELLED'}
             frames.append(p.left_stile_width + p.right_stile_width
                           + sum(e.width for e in p.mid_stile_widths))
@@ -459,8 +460,7 @@ class hb_face_frame_OT_equalize_bays(bpy.types.Operator):
 
         self.report(
             {'INFO'},
-            f"Equalized {total_bays} bay(s) at "
-            f"{meter_to_inch(bay_width):.2f}\" across {len(roots)} cabinet(s)")
+            tr("Equalized {} bay(s) at {:.2f}\" across {} cabinet(s)").format(total_bays, meter_to_inch(bay_width), len(roots)))
         return {'FINISHED'}
 
 
@@ -521,7 +521,7 @@ class hb_face_frame_OT_toggle_mode(bpy.types.Operator):
     for each object decides whether it matches the active mode. Matching
     objects become solid + selectable; non-matching objects get hidden/dimmed.
     """
-    bl_idname = "hb_face_frame.toggle_mode"
+    bl_idname = "caffmob_face_frame.toggle_mode"
     bl_label = "Toggle Face Frame Selection Mode"
     bl_description = "Highlight objects matching the current face frame selection mode"
 
@@ -596,7 +596,7 @@ def _selection_mode_toggle_one(obj, mode):
     # this it would fall through the cabinet-root guard below
     # (find_cabinet_root is None, not an appliance, not a product
     # cage) and stay visible on top of the member cages. "Select
-    # Cabinet Group" re-shows it (hb_face_frame.select_cabinet_group).
+    # Cabinet Group" re-shows it (caffmob_face_frame.select_cabinet_group).
     if obj.get('IS_CAGE_GROUP'):
         toggle_cabinet_color(obj, False)
         return
@@ -635,10 +635,10 @@ class hb_face_frame_OT_cabinet_prompts(bpy.types.Operator):
     Tabbed: General (dimensions), Construction (material / toe kick /
     stretchers), Face Frame (stile / rail / overlay defaults). Only
     cabinet-wide settings here - per-bay editing goes through
-    hb_face_frame.bay_prompts; per-mid-stile editing through
-    hb_face_frame.mid_stile_prompts.
+    caffmob_face_frame.bay_prompts; per-mid-stile editing through
+    caffmob_face_frame.mid_stile_prompts.
     """
-    bl_idname = "hb_face_frame.cabinet_prompts"
+    bl_idname = "caffmob_face_frame.cabinet_prompts"
     bl_label = "Cabinet Properties"
     bl_description = "Edit cabinet-wide properties (dimensions, construction, face frame defaults)"
     bl_options = {'UNDO'}
@@ -730,7 +730,7 @@ class hb_face_frame_OT_split_opening(bpy.types.Operator):
     also configurable; it overrides the cabinet-level default for
     this split only.
     """
-    bl_idname = "hb_face_frame.split_opening"
+    bl_idname = "caffmob_face_frame.split_opening"
     bl_label = "Split Opening"
     bl_description = (
         "Divide the selected opening into stacked or side-by-side "
@@ -993,14 +993,14 @@ class hb_face_frame_OT_split_opening(bpy.types.Operator):
         # cabinet via search_obj_name to avoid touching unrelated scene
         # geometry.
         try:
-            bpy.ops.hb_face_frame.toggle_mode(search_obj_name=root.name)
+            bpy.ops.caffmob_face_frame.toggle_mode(search_obj_name=root.name)
         except RuntimeError:
             # toggle_mode poll might fail in unusual contexts; not
             # fatal, the new cages are still functionally valid.
             pass
 
         self.report({'INFO'},
-                    f"Split {original.name} into {self.count} along {self.axis}-axis")
+                    tr("Split {} into {} along {}-axis").format(original.name, self.count, self.axis))
         return {'FINISHED'}
 
 
@@ -1035,7 +1035,7 @@ class hb_face_frame_OT_opening_prompts(bpy.types.Operator):
     the popup loses its active object mid-edit and renders empty.
     The opening cage itself is stable across these rebuilds.
     """
-    bl_idname = "hb_face_frame.opening_prompts"
+    bl_idname = "caffmob_face_frame.opening_prompts"
     bl_label = "Opening Properties"
     bl_description = "Edit a single opening's properties"
     bl_options = {'UNDO'}
@@ -1089,7 +1089,7 @@ class hb_face_frame_OT_bay_prompts(bpy.types.Operator):
     selection so the viewport tracks the dialog as the user pages
     through bays.
     """
-    bl_idname = "hb_face_frame.bay_prompts"
+    bl_idname = "caffmob_face_frame.bay_prompts"
     bl_label = "Bay Properties"
     bl_description = "Edit a single bay's properties"
     bl_options = {'UNDO'}
@@ -1172,14 +1172,14 @@ class hb_face_frame_OT_bay_prompts(bpy.types.Operator):
         prev_btn = nav.row(align=True)
         prev_btn.enabled = pos > 0
         op = prev_btn.operator(
-            'hb_face_frame.bay_prompts', text="Previous", icon='TRIA_LEFT',
+            'caffmob_face_frame.bay_prompts', text="Previous", icon='TRIA_LEFT',
         )
         op.bay_name = siblings[pos - 1].name if pos > 0 else ""
-        nav.label(text=f"Bay {pos + 1} of {len(siblings)}")
+        nav.label(text=tr("Bay {} of {}").format(pos + 1, len(siblings)))
         next_btn = nav.row(align=True)
         next_btn.enabled = pos < len(siblings) - 1
         op = next_btn.operator(
-            'hb_face_frame.bay_prompts', text="Next", icon='TRIA_RIGHT',
+            'caffmob_face_frame.bay_prompts', text="Next", icon='TRIA_RIGHT',
         )
         op.bay_name = (siblings[pos + 1].name
                        if pos < len(siblings) - 1 else "")
@@ -1195,7 +1195,7 @@ class hb_face_frame_OT_mid_stile_prompts(bpy.types.Operator):
     part (hb_part_role == PART_ROLE_MID_STILE). Shows just that mid
     stile's width, extend up, and extend down.
     """
-    bl_idname = "hb_face_frame.mid_stile_prompts"
+    bl_idname = "caffmob_face_frame.mid_stile_prompts"
     bl_label = "Mid Stile Properties"
     bl_description = "Edit a single mid stile's properties"
     bl_options = {'UNDO'}
@@ -1278,7 +1278,7 @@ class hb_face_frame_OT_add_interior_item(bpy.types.Operator):
     kind to ADJUSTABLE_SHELF and bumps shelf_setback to 6" (a half-
     depth shelf is just a deeper-setback adjustable shelf).
     """
-    bl_idname = "hb_face_frame.add_interior_item"
+    bl_idname = "caffmob_face_frame.add_interior_item"
     bl_label = "Add Interior Item"
     bl_description = (
         "Add an interior item (shelf, drawer, rollout, etc.) to the "
@@ -1361,7 +1361,7 @@ class hb_face_frame_OT_remove_interior_item(bpy.types.Operator):
     item at `index` when set explicitly (per-row remove buttons), or
     falls back to interior_items_index when called without args.
     """
-    bl_idname = "hb_face_frame.remove_interior_item"
+    bl_idname = "caffmob_face_frame.remove_interior_item"
     bl_label = "Remove Interior Item"
     bl_description = "Remove the selected interior item from this opening"
     bl_options = {'UNDO'}
@@ -1411,7 +1411,7 @@ class hb_face_frame_OT_add_rollout_box(bpy.types.Operator):
     """Append a drawer box to a rollout stack. Targets the interior item
     at item_index on the resolved opening / region. New boxes default to
     the smallest standard height (4 5/8")."""
-    bl_idname = "hb_face_frame.add_rollout_box"
+    bl_idname = "caffmob_face_frame.add_rollout_box"
     bl_label = "Add Rollout Box"
     bl_description = "Add another drawer box to this rollout stack"
     bl_options = {'UNDO'}
@@ -1439,7 +1439,7 @@ class hb_face_frame_OT_add_rollout_box(bpy.types.Operator):
 class hb_face_frame_OT_remove_rollout_box(bpy.types.Operator):
     """Remove the drawer box at box_index from the rollout stack on the
     interior item at item_index."""
-    bl_idname = "hb_face_frame.remove_rollout_box"
+    bl_idname = "caffmob_face_frame.remove_rollout_box"
     bl_label = "Remove Rollout Box"
     bl_description = "Remove this drawer box from the rollout stack"
     bl_options = {'UNDO'}
@@ -1623,7 +1623,7 @@ class hb_face_frame_OT_add_interior_division(bpy.types.Operator):
     """Add a vertical division to the active opening or interior leaf,
     splitting it into a left and a right region.
     """
-    bl_idname = "hb_face_frame.add_interior_division"
+    bl_idname = "caffmob_face_frame.add_interior_division"
     bl_label = "Add Interior Division"
     bl_description = (
         "Split the selected opening or region into a left and right "
@@ -1674,7 +1674,7 @@ class hb_face_frame_OT_add_interior_fixed_shelf(bpy.types.Operator):
     """Add a horizontal fixed shelf to the active opening or interior
     leaf, splitting it into a bottom and a top region.
     """
-    bl_idname = "hb_face_frame.add_interior_fixed_shelf"
+    bl_idname = "caffmob_face_frame.add_interior_fixed_shelf"
     bl_label = "Add Interior Fixed Shelf"
     bl_description = (
         "Split the selected opening or region into a bottom and top "
@@ -1757,7 +1757,7 @@ class hb_face_frame_OT_remove_interior_split(bpy.types.Operator):
     the split via either child gives the same result, so any leaf
     in the affected pair is a valid target.
     """
-    bl_idname = "hb_face_frame.remove_interior_split"
+    bl_idname = "caffmob_face_frame.remove_interior_split"
     bl_label = "Remove Interior Split"
     bl_description = (
         "Remove the division or fixed shelf next to this region and "
@@ -1862,7 +1862,7 @@ class hb_face_frame_OT_show_interior_add_menu(bpy.types.Operator):
     button serve every leaf in the inline tree view without each
     leaf needing its own row of buttons.
     """
-    bl_idname = "hb_face_frame.show_interior_add_menu"
+    bl_idname = "caffmob_face_frame.show_interior_add_menu"
     bl_label = "Add Interior..."
     bl_description = (
         "Show a menu of items that can be added to this opening or "
@@ -1882,12 +1882,12 @@ class hb_face_frame_OT_show_interior_add_menu(bpy.types.Operator):
 
             # Subdivisions
             op = layout.operator(
-                "hb_face_frame.add_interior_division",
+                "caffmob_face_frame.add_interior_division",
                 text="Division", icon='MOD_ARRAY',
             )
             op.target_name = target_name
             op = layout.operator(
-                "hb_face_frame.add_interior_fixed_shelf",
+                "caffmob_face_frame.add_interior_fixed_shelf",
                 text="Fixed Shelf", icon='SNAP_FACE',
             )
             op.target_name = target_name
@@ -1896,21 +1896,21 @@ class hb_face_frame_OT_show_interior_add_menu(bpy.types.Operator):
 
             # Shelves
             op = layout.operator(
-                "hb_face_frame.add_interior_item", text="Adjustable Shelf",
+                "caffmob_face_frame.add_interior_item", text="Adjustable Shelf",
             )
             op.kind = 'ADJUSTABLE_SHELF'
             op.half_depth = False
             op.target_name = target_name
 
             op = layout.operator(
-                "hb_face_frame.add_interior_item", text="Glass Shelf",
+                "caffmob_face_frame.add_interior_item", text="Glass Shelf",
             )
             op.kind = 'GLASS_SHELF'
             op.half_depth = False
             op.target_name = target_name
 
             op = layout.operator(
-                "hb_face_frame.add_interior_item", text="Half-Depth Shelf",
+                "caffmob_face_frame.add_interior_item", text="Half-Depth Shelf",
             )
             op.kind = 'ADJUSTABLE_SHELF'
             op.half_depth = True
@@ -1920,21 +1920,21 @@ class hb_face_frame_OT_show_interior_add_menu(bpy.types.Operator):
 
             # Pullouts / rollouts / tray dividers
             op = layout.operator(
-                "hb_face_frame.add_interior_item", text="Pullout",
+                "caffmob_face_frame.add_interior_item", text="Pullout",
             )
             op.kind = 'PULLOUT_SHELF'
             op.half_depth = False
             op.target_name = target_name
 
             op = layout.operator(
-                "hb_face_frame.add_interior_item", text="Rollout",
+                "caffmob_face_frame.add_interior_item", text="Rollout",
             )
             op.kind = 'ROLLOUT'
             op.half_depth = False
             op.target_name = target_name
 
             op = layout.operator(
-                "hb_face_frame.add_interior_item", text="Tray Dividers",
+                "caffmob_face_frame.add_interior_item", text="Tray Dividers",
             )
             op.kind = 'TRAY_DIVIDERS'
             op.half_depth = False
@@ -1944,14 +1944,14 @@ class hb_face_frame_OT_show_interior_add_menu(bpy.types.Operator):
 
             # Vanity / accessory
             op = layout.operator(
-                "hb_face_frame.add_interior_item", text="Vanity Shelves",
+                "caffmob_face_frame.add_interior_item", text="Vanity Shelves",
             )
             op.kind = 'VANITY_SHELVES'
             op.half_depth = False
             op.target_name = target_name
 
             op = layout.operator(
-                "hb_face_frame.add_interior_item", text="Accessory",
+                "caffmob_face_frame.add_interior_item", text="Accessory",
             )
             op.kind = 'ACCESSORY'
             op.half_depth = False
@@ -1965,7 +1965,7 @@ class hb_face_frame_OT_show_interior_add_menu(bpy.types.Operator):
             # pickers were consolidated here). The dialog groups by the
             # catalog's own category and routes by host on apply.
             op = layout.operator(
-                "hb_face_frame.accessory_menu",
+                "caffmob_face_frame.accessory_menu",
                 text="Add Accessory...",
             )
             op.target_name = target_name
@@ -2140,7 +2140,7 @@ _OPENING_PRESETS = {
 
 
 def apply_opening_preset(opening_obj, config, **overrides):
-    """Programmatic version of hb_face_frame.change_opening - applies the
+    """Programmatic version of caffmob_face_frame.change_opening - applies the
     named preset's prop changes to a specific opening object without
     going through bpy.ops. The caller is responsible for triggering a
     recalc when it's done batching changes.
@@ -2225,7 +2225,7 @@ class hb_face_frame_OT_change_opening(bpy.types.Operator):
     Lets the user reach the common configurations without opening the
     full opening properties dialog.
     """
-    bl_idname = "hb_face_frame.change_opening"
+    bl_idname = "caffmob_face_frame.change_opening"
     bl_label = "Change Opening"
     bl_description = (
         "Change the selected opening to a preset front type (door, "
@@ -2280,12 +2280,12 @@ class hb_face_frame_OT_change_opening(bpy.types.Operator):
                 apply_opening_preset(opening_obj, self.config)
                 types_face_frame.recalculate_face_frame_cabinet(opening_obj)
 
-        self.report({'INFO'}, f"Changed {len(openings)} opening(s)")
+        self.report({'INFO'}, tr("Changed {} opening(s)").format(len(openings)))
 
         # A PULLOUT opening prompts for its accessory model + min-width check.
         if self.config == 'PULLOUT' and active is not None \
                 and active.get(types_face_frame.TAG_OPENING_CAGE):
-            return bpy.ops.hb_face_frame.add_pullout_accessory(
+            return bpy.ops.caffmob_face_frame.add_pullout_accessory(
                 'INVOKE_DEFAULT', opening_name=active.name)
         return {'FINISHED'}
 
@@ -2365,7 +2365,7 @@ def _find_bay(opening_obj):
 class hb_face_frame_OT_add_pullout_accessory(bpy.types.Operator):
     """Choose a pullout accessory model for the selected pullout
     opening(s) and show the model's minimum opening width."""
-    bl_idname = "hb_face_frame.add_pullout_accessory"
+    bl_idname = "caffmob_face_frame.add_pullout_accessory"
     bl_label = "Pullout Model"
     bl_description = (
         "Choose a pullout accessory model for the opening and show its "
@@ -2421,16 +2421,16 @@ class hb_face_frame_OT_add_pullout_accessory(bpy.types.Operator):
         if item is None:
             box.label(text="No model selected")
             return
-        box.label(text="Model: %s" % item.get('name', self.product))
+        box.label(text=tr("Model: {}").format(item.get('name', self.product)))
         mw = item.get('min_opening_w')
         if mw is None:
             box.label(text="Minimum opening width: not specified")
         else:
-            box.label(text="Minimum opening width: %g\"" % mw)
+            box.label(text=tr("Minimum opening width: {:g}\"").format(mw))
             ow = meter_to_inch(self.opening_width)
             if ow + 1e-6 < mw:
                 box.label(
-                    text="Opening width %g\" is below the %g\" minimum" % (ow, mw),
+                    text=tr("Opening width {:g}\" is below the {:g}\" minimum").format(ow, mw),
                     icon='ERROR')
 
     def execute(self, context):
@@ -2463,9 +2463,9 @@ class hb_face_frame_OT_add_pullout_accessory(bpy.types.Operator):
                 types_face_frame.recalculate_face_frame_cabinet(opening_obj)
 
         if code:
-            self.report({'INFO'}, "Set pullout model on %d opening(s)" % len(openings))
+            self.report({'INFO'}, tr("Set pullout model on {} opening(s)").format(len(openings)))
         else:
-            self.report({'INFO'}, "Cleared pullout model on %d opening(s)" % len(openings))
+            self.report({'INFO'}, tr("Cleared pullout model on {} opening(s)").format(len(openings)))
         return {'FINISHED'}
 
 
@@ -2492,7 +2492,7 @@ class hb_face_frame_OT_add_interior_accessory(bpy.types.Operator):
     """Add a catalog interior accessory (used behind a standard swing
     door) to the selected opening or region as an ACCESSORY interior
     item. Data only -- drives the 2D legend + pricing, no 3D effect."""
-    bl_idname = "hb_face_frame.add_interior_accessory"
+    bl_idname = "caffmob_face_frame.add_interior_accessory"
     bl_label = "Add Accessory"
     bl_description = (
         "Add an accessory from the catalog to the selected opening and "
@@ -2523,16 +2523,16 @@ class hb_face_frame_OT_add_interior_accessory(bpy.types.Operator):
         if item is None:
             box.label(text="No accessory selected")
             return
-        box.label(text="Accessory: %s" % item.get('name', self.product))
+        box.label(text=tr("Accessory: {}").format(item.get('name', self.product)))
         mw = item.get('min_opening_w')
         if mw is None:
             box.label(text="Minimum opening width: not specified")
         else:
-            box.label(text="Minimum opening width: %g\"" % mw)
+            box.label(text=tr("Minimum opening width: {:g}\"").format(mw))
             target = _resolve_interior_target(self, context)
             ow = _opening_width_in(target) if target is not None else None
             if ow is not None and ow + 1e-6 < mw:
-                box.label(text="Opening is %g\" wide - below the minimum" % ow,
+                box.label(text=tr("Opening is {:g}\" wide - below the minimum").format(ow),
                           icon='ERROR')
 
     def execute(self, context):
@@ -2557,7 +2557,7 @@ class hb_face_frame_OT_add_interior_accessory(bpy.types.Operator):
         root = types_face_frame.find_cabinet_root(target)
         if root is not None:
             types_face_frame.recalculate_face_frame_cabinet(root)
-        self.report({'INFO'}, "Added %s" % name)
+        self.report({'INFO'}, tr("Added {}").format(name))
         return {'FINISHED'}
 
 
@@ -2695,7 +2695,7 @@ class hb_face_frame_OT_add_accessory(bpy.types.Operator):
     models convert the opening front to a pullout and set the opening width;
     every other accessory is stored as a data-only ACCESSORY interior item
     (drives the 2D legend + pricing, no 3D effect)."""
-    bl_idname = "hb_face_frame.add_accessory"
+    bl_idname = "caffmob_face_frame.add_accessory"
     bl_label = "Add Accessory"
     bl_description = (
         "Pick a model within the accessory group and add it to the opening, "
@@ -2759,14 +2759,14 @@ class hb_face_frame_OT_add_accessory(bpy.types.Operator):
         if item is None:
             box.label(text="No accessory selected")
             return
-        box.label(text="Accessory: %s" % item.get('name', self.product))
+        box.label(text=tr("Accessory: {}").format(item.get('name', self.product)))
         if is_pullout:
             box.label(text="Adds a pullout front to the opening", icon='INFO')
         mw = item.get('min_opening_w')
         if mw is None:
             box.label(text="Minimum opening width: not specified")
         else:
-            box.label(text="Minimum opening width: %g\"" % mw)
+            box.label(text=tr("Minimum opening width: {:g}\"").format(mw))
             if is_pullout:
                 ow = meter_to_inch(self.opening_width)
             else:
@@ -2774,7 +2774,7 @@ class hb_face_frame_OT_add_accessory(bpy.types.Operator):
                 ow = _opening_width_in(tgt) if tgt is not None else None
             if ow is not None and ow + 1e-6 < mw:
                 box.label(
-                    text="Opening width %g\" is below the %g\" minimum" % (ow, mw),
+                    text=tr("Opening width {:g}\" is below the {:g}\" minimum").format(ow, mw),
                     icon='ERROR')
 
     def execute(self, context):
@@ -2790,7 +2790,7 @@ class hb_face_frame_OT_add_accessory(bpy.types.Operator):
 
         if host == _ACCESSORY_PULLOUT_HOST:
             # Pull-out / trash: convert the opening front and record the model,
-            # mirroring hb_face_frame.add_pullout_accessory.
+            # mirroring caffmob_face_frame.add_pullout_accessory.
             if not target.get(types_face_frame.TAG_OPENING_CAGE):
                 self.report({'WARNING'},
                             "Pull-outs attach to an opening - select the opening cage")
@@ -2805,7 +2805,7 @@ class hb_face_frame_OT_add_accessory(bpy.types.Operator):
                         and getattr(bay, 'face_frame_bay', None) is not None:
                     bay.face_frame_bay.width = self.opening_width
                 types_face_frame.recalculate_face_frame_cabinet(target)
-            self.report({'INFO'}, "Set pullout model: %s" % name)
+            self.report({'INFO'}, tr("Set pullout model: {}").format(name))
             return {'FINISHED'}
 
         # Every other host: a data-only ACCESSORY interior item.
@@ -2821,7 +2821,7 @@ class hb_face_frame_OT_add_accessory(bpy.types.Operator):
         root = types_face_frame.find_cabinet_root(target)
         if root is not None:
             types_face_frame.recalculate_face_frame_cabinet(root)
-        self.report({'INFO'}, "Added %s" % name)
+        self.report({'INFO'}, tr("Added {}").format(name))
         return {'FINISHED'}
 
 
@@ -2835,7 +2835,7 @@ class hb_face_frame_OT_add_accessory(bpy.types.Operator):
 class hb_face_frame_OT_accessory_menu(bpy.types.Operator):
     """Browse and add a catalog accessory to the opening, organized by the
     catalog's sections and groups, filtered to what fits this opening."""
-    bl_idname = "hb_face_frame.accessory_menu"
+    bl_idname = "caffmob_face_frame.accessory_menu"
     bl_label = "Add Accessory"
     bl_description = "Browse and add a catalog accessory to the opening"
 
@@ -2862,7 +2862,7 @@ class hb_face_frame_OT_accessory_menu(bpy.types.Operator):
         layout = menu.layout
         layout.operator_context = 'INVOKE_DEFAULT'
         valid = _valid_accessory_hosts(_accessory_target(self, context))
-        op = layout.operator("hb_face_frame.search_accessory",
+        op = layout.operator("caffmob_face_frame.search_accessory",
                              text="Search...", icon='VIEWZOOM')
         op.target_name = self.target_name
         layout.separator()
@@ -2871,14 +2871,14 @@ class hb_face_frame_OT_accessory_menu(bpy.types.Operator):
             for sec in accessory_registry.sections():
                 if not _section_has_valid(sec, valid):
                     continue
-                op = layout.operator("hb_face_frame.accessory_menu", text=sec)
+                op = layout.operator("caffmob_face_frame.accessory_menu", text=sec)
                 op.target_name = self.target_name
                 op.path = sec
                 shown += 1
             if shown == 0:
                 layout.label(text="No accessories for this opening")
             return
-        op = layout.operator("hb_face_frame.accessory_menu",
+        op = layout.operator("caffmob_face_frame.accessory_menu",
                              text="Back", icon='BACK')
         op.target_name = self.target_name
         op.path = ""
@@ -2887,7 +2887,7 @@ class hb_face_frame_OT_accessory_menu(bpy.types.Operator):
         for grp in accessory_registry.groups(self.path):
             if not _group_has_valid(self.path, grp, valid):
                 continue
-            op = layout.operator("hb_face_frame.add_accessory", text=grp)
+            op = layout.operator("caffmob_face_frame.add_accessory", text=grp)
             op.target_name = self.target_name
             op.section = self.path
             op.group = grp
@@ -2924,7 +2924,7 @@ class hb_face_frame_OT_search_accessory(bpy.types.Operator):
     """Search the accessory catalog (filtered to the opening) in a wide
     dialog: type to narrow the list, pick a row, then the model dialog opens
     for the chosen accessory."""
-    bl_idname = "hb_face_frame.search_accessory"
+    bl_idname = "caffmob_face_frame.search_accessory"
     bl_label = "Search Accessory"
 
     target_name: bpy.props.StringProperty(default="", options={'HIDDEN'})  # type: ignore
@@ -2972,7 +2972,7 @@ class hb_face_frame_OT_search_accessory(bpy.types.Operator):
         it = accessory_registry.find(row.code)
         if it is None:
             return {'CANCELLED'}
-        bpy.ops.hb_face_frame.add_accessory(
+        bpy.ops.caffmob_face_frame.add_accessory(
             'INVOKE_DEFAULT', target_name=self.target_name,
             section=it.get('section', ''), group=it.get('group', ''),
             code=row.code)
@@ -3080,7 +3080,7 @@ def _apply_flanking_stile_floor(root, bay_obj, config, reset):
 
 def apply_bay_preset(bay_obj, config, reset_bay_props=False):
     """Wipe `bay_obj`'s contents and rebuild from a bay preset.
-    Programmatic equivalent of hb_face_frame.change_bay's execute body,
+    Programmatic equivalent of caffmob_face_frame.change_bay's execute body,
     minus the user-feedback bits (active object, report, selection
     mode toggle). The caller is responsible for triggering selection
     refresh if needed; the recalc itself runs here.
@@ -3147,7 +3147,7 @@ class hb_face_frame_OT_toggle_flush_toe_kick(bpy.types.Operator):
     height, bottom rail returns to the cabinet default, flank stiles
     lift unless the neighboring bay still needs them).
     """
-    bl_idname = "hb_face_frame.toggle_flush_toe_kick"
+    bl_idname = "caffmob_face_frame.toggle_flush_toe_kick"
     bl_label = "Toggle Flush Toe Kick"
     bl_description = ("Set the selected bays to flush toe kick "
                       "construction (no kick recess, wide bottom rail, "
@@ -3187,8 +3187,7 @@ class hb_face_frame_OT_toggle_flush_toe_kick(bpy.types.Operator):
             for root, group in by_root.values():
                 self._apply(root, group, enable)
                 types_face_frame.recalculate_face_frame_cabinet(root)
-        self.report({'INFO'}, "Flush toe kick %s" %
-                    ("set" if enable else "removed"))
+        self.report({'INFO'}, tr("Flush toe kick {}").format("set" if enable else "removed"))
         return {'FINISHED'}
 
     def _apply(self, root, group, enable):
@@ -3270,7 +3269,7 @@ class hb_face_frame_OT_change_bay(bpy.types.Operator):
     is interactive and per-opening, the CUSTOM configs act only on
     the active bay, never the wider selection.
     """
-    bl_idname = "hb_face_frame.change_bay"
+    bl_idname = "caffmob_face_frame.change_bay"
     bl_label = "Change Bay"
     bl_description = (
         "Replace the doors, drawers, and openings in the selected bay(s) "
@@ -3319,7 +3318,7 @@ class hb_face_frame_OT_change_bay(bpy.types.Operator):
             new_opening.select_set(True)
             context.view_layer.objects.active = new_opening
             axis = 'V' if self.config == 'CUSTOM_VERTICAL' else 'H'
-            return bpy.ops.hb_face_frame.split_opening('INVOKE_DEFAULT', axis=axis)
+            return bpy.ops.caffmob_face_frame.split_opening('INVOKE_DEFAULT', axis=axis)
 
         # Regular presets apply to every selected bay. Bays whose cabinet
         # type doesn't define this config are skipped (apply_bay_preset
@@ -3346,28 +3345,28 @@ class hb_face_frame_OT_change_bay(bpy.types.Operator):
 
         if changed == 0:
             self.report({'WARNING'},
-                        f"No selected bay accepts config {self.config!r}")
+                        tr("No selected bay accepts config {!r}").format(self.config))
             return {'CANCELLED'}
 
         # Re-apply selection mode so the rebuilt cages render correctly
         # instead of staying in their default colors.
         for root_name in changed_roots:
             try:
-                bpy.ops.hb_face_frame.toggle_mode(search_obj_name=root_name)
+                bpy.ops.caffmob_face_frame.toggle_mode(search_obj_name=root_name)
             except RuntimeError:
                 pass
 
         if skipped:
             self.report({'INFO'},
-                        f"Changed {changed} bay(s), skipped {skipped}")
+                        tr("Changed {} bay(s), skipped {}").format(changed, skipped))
         else:
-            self.report({'INFO'}, f"Changed {changed} bay(s)")
+            self.report({'INFO'}, tr("Changed {} bay(s)").format(changed))
 
         # If the active bay's new layout has exactly one pullout opening,
         # prompt for its accessory model (with the min-width check).
         pullouts = _find_pullout_openings(active)
         if len(pullouts) == 1:
-            return bpy.ops.hb_face_frame.add_pullout_accessory(
+            return bpy.ops.caffmob_face_frame.add_pullout_accessory(
                 'INVOKE_DEFAULT', opening_name=pullouts[0].name)
         return {'FINISHED'}
 
@@ -3377,7 +3376,7 @@ class hb_face_frame_OT_insert_bay(bpy.types.Operator):
     bay starts width=0 + unlock_width=False so the recalc redistributor
     immediately gives it an equal share of unlocked space; height and
     depth follow the cabinet's defaults."""
-    bl_idname = "hb_face_frame.insert_bay"
+    bl_idname = "caffmob_face_frame.insert_bay"
     bl_label = "Insert Bay"
     bl_description = "Insert a new bay before or after the chosen bay"
     bl_options = {'REGISTER', 'UNDO'}
@@ -3421,7 +3420,7 @@ class hb_face_frame_OT_insert_bay(bpy.types.Operator):
         # instead of staying on default colors. Scoped via
         # search_obj_name. Same pattern split_opening uses.
         try:
-            bpy.ops.hb_face_frame.toggle_mode(search_obj_name=root.name)
+            bpy.ops.caffmob_face_frame.toggle_mode(search_obj_name=root.name)
         except RuntimeError:
             pass
         return {'FINISHED'}
@@ -3433,7 +3432,7 @@ class hb_face_frame_OT_delete_bay(bpy.types.Operator):
     mid-div pair. Deleting a cabinet's ONLY bay deletes the whole
     cabinet - an empty shell has no use, so the command degrades to
     Delete Cabinet (the bay menu relabels itself to say so)."""
-    bl_idname = "hb_face_frame.delete_bay"
+    bl_idname = "caffmob_face_frame.delete_bay"
     bl_label = "Delete Bay"
     bl_description = ("Delete a bay and its mid stile / mid division. "
                       "Deleting the only bay deletes the cabinet")
@@ -3470,7 +3469,7 @@ class hb_face_frame_OT_delete_bay(bpy.types.Operator):
                 return {'CANCELLED'}
             name = root.name
             hb_utils.delete_obj_and_children(root)
-            self.report({'INFO'}, f"Deleted cabinet {name}")
+            self.report({'INFO'}, tr("Deleted cabinet {}").format(name))
             return {'FINISHED'}
         ok = cab.delete_bay(self.bay_index)
         if not ok:
@@ -3498,7 +3497,7 @@ class hb_face_frame_OT_set_equal_door_width(bpy.types.Operator):
     Otherwise the bay is treated as 1 door of width = bay width
     regardless of front_type. V-split nodes shrink children's
     widths so they short-circuit the descent."""
-    bl_idname = "hb_face_frame.set_equal_door_width"
+    bl_idname = "caffmob_face_frame.set_equal_door_width"
     bl_label = "Set Equal Door Width"
     bl_description = (
         "Make all door widths equal across the cabinets containing the "
@@ -3669,7 +3668,7 @@ class hb_face_frame_OT_create_cabinet_group(bpy.types.Operator):
     marker frameless uses, so save/load is shared via a common library
     folder.
     """
-    bl_idname = "hb_face_frame.create_cabinet_group"
+    bl_idname = "caffmob_face_frame.create_cabinet_group"
     bl_label = "Create Cabinet Group"
     bl_description = "Group the selected face frame cabinets into a single cabinet group"
     bl_options = {'REGISTER', 'UNDO'}
@@ -3706,9 +3705,12 @@ class hb_face_frame_OT_create_cabinet_group(bpy.types.Operator):
         if not roots:
             return (Vector((0, 0, 0)), (0, 0, 0), 0, 0, 0)
 
-        min_x = float('inf'); max_x = float('-inf')
-        min_y = float('inf'); max_y = float('-inf')
-        min_z = float('inf'); max_z = float('-inf')
+        min_x = float('inf')
+        max_x = float('-inf')
+        min_y = float('inf')
+        max_y = float('-inf')
+        min_z = float('inf')
+        max_z = float('-inf')
 
         for root in roots:
             if root.get(types_face_frame.TAG_CABINET_CAGE):
@@ -3743,9 +3745,12 @@ class hb_face_frame_OT_create_cabinet_group(bpy.types.Operator):
             mw = root.matrix_world
             for lc in local_corners:
                 wc = mw @ lc
-                min_x = min(min_x, wc.x); max_x = max(max_x, wc.x)
-                min_y = min(min_y, wc.y); max_y = max(max_y, wc.y)
-                min_z = min(min_z, wc.z); max_z = max(max_z, wc.z)
+                min_x = min(min_x, wc.x)
+                max_x = max(max_x, wc.x)
+                min_y = min(min_y, wc.y)
+                max_y = max(max_y, wc.y)
+                min_z = min(min_z, wc.z)
+                max_z = max(max_z, wc.z)
 
         overall_w = max_x - min_x
         overall_d = max_y - min_y
@@ -3760,7 +3765,7 @@ class hb_face_frame_OT_create_cabinet_group(bpy.types.Operator):
 
 
 def create_cabinet_group_from_roots(roots, name="New Cabinet Group"):
-    """Programmatic core of hb_face_frame.create_cabinet_group: wrap the
+    """Programmatic core of caffmob_face_frame.create_cabinet_group: wrap the
     given cabinet / appliance roots in a new IS_CAGE_GROUP cage,
     preserving each root's world transform. Returns the group cage
     object (None for an empty roots list).
@@ -3851,7 +3856,7 @@ class hb_face_frame_OT_select_cabinet_group(bpy.types.Operator):
     Right-clicking a cabinet that belongs to a group offers this so the group
     cage can be recovered after a selection mode hid it.
     """
-    bl_idname = "hb_face_frame.select_cabinet_group"
+    bl_idname = "caffmob_face_frame.select_cabinet_group"
     bl_label = "Select Cabinet Group"
     bl_description = ("Hide the group's member cabinet cages and show the "
                       "cabinet group cage")
@@ -3903,7 +3908,7 @@ class hb_face_frame_OT_ungroup_cabinet(bpy.types.Operator):
     parent), un-hidden, and the current selection mode is re-applied so they
     render in their correct per-mode state.
     """
-    bl_idname = "hb_face_frame.ungroup_cabinet"
+    bl_idname = "caffmob_face_frame.ungroup_cabinet"
     bl_label = "Ungroup Cabinet"
     bl_description = "Delete the group cage and free its member cabinets"
     bl_options = {'REGISTER', 'UNDO'}
@@ -3942,20 +3947,20 @@ class hb_face_frame_OT_ungroup_cabinet(bpy.types.Operator):
         # the current mode (e.g. Cabinets shows their cages). toggle_mode
         # clears the selection at the end, so re-select the freed members
         # afterward.
-        bpy.ops.hb_face_frame.toggle_mode(search_obj_name="")
+        bpy.ops.caffmob_face_frame.toggle_mode(search_obj_name="")
         bpy.ops.object.select_all(action='DESELECT')
         for m in members:
             m.select_set(True)
         if members:
             context.view_layer.objects.active = members[0]
 
-        self.report({'INFO'}, f"Ungrouped {len(members)} item(s)")
+        self.report({'INFO'}, tr("Ungrouped {} item(s)").format(len(members)))
         return {'FINISHED'}
 
 
 class hb_face_frame_OT_leg_product_prompts(bpy.types.Operator):
     """Popup properties dialog for a leg product (right-click entry)."""
-    bl_idname = "hb_face_frame.leg_product_prompts"
+    bl_idname = "caffmob_face_frame.leg_product_prompts"
     bl_label = "Leg Properties"
     bl_description = "Edit the leg product's dimensions and options"
     bl_options = {'UNDO'}
@@ -3984,7 +3989,7 @@ class hb_face_frame_OT_leg_product_prompts(bpy.types.Operator):
 
 class hb_face_frame_OT_floating_shelf_prompts(bpy.types.Operator):
     """Popup properties dialog for a floating shelf (right-click entry)."""
-    bl_idname = "hb_face_frame.floating_shelf_prompts"
+    bl_idname = "caffmob_face_frame.floating_shelf_prompts"
     bl_label = "Floating Shelf Properties"
     bl_description = "Edit the floating shelf's dimensions and finished ends"
     bl_options = {'UNDO'}
@@ -4013,7 +4018,7 @@ class hb_face_frame_OT_floating_shelf_prompts(bpy.types.Operator):
 
 class hb_face_frame_OT_valance_prompts(bpy.types.Operator):
     """Popup properties dialog for a valance (right-click entry)."""
-    bl_idname = "hb_face_frame.valance_prompts"
+    bl_idname = "caffmob_face_frame.valance_prompts"
     bl_label = "Valance Properties"
     bl_description = "Edit the valance's dimensions, finished ends, and cover"
     bl_options = {'UNDO'}
@@ -4044,7 +4049,7 @@ class hb_face_frame_OT_duplicate_floating_shelf(bpy.types.Operator):
     """Duplicate the selected floating shelf vertically by a quantity +
     spacing. Each copy is an independent, separately-editable shelf that
     inherits the source's dimensions, type, finish, and groove."""
-    bl_idname = "hb_face_frame.duplicate_floating_shelf"
+    bl_idname = "caffmob_face_frame.duplicate_floating_shelf"
     bl_label = "Duplicate Floating Shelf"
     bl_description = "Add stacked copies of this floating shelf at a set spacing"
     bl_options = {'UNDO'}
@@ -4120,7 +4125,7 @@ class hb_face_frame_OT_duplicate_floating_shelf(bpy.types.Operator):
         if new_objs:
             new_objs[-1].select_set(True)
             context.view_layer.objects.active = new_objs[-1]
-        self.report({'INFO'}, f"Added {self.quantity} floating shelf(s)")
+        self.report({'INFO'}, tr("Added {} floating shelf(s)").format(self.quantity))
         return {'FINISHED'}
 
 
@@ -4167,7 +4172,7 @@ class hb_face_frame_OT_add_appliance_to_bay(bpy.types.Operator):
     preset rebuild is guarded by last_preset so a width / drop / filler
     tweak only re-runs the cheap prop writes + recalc.
     """
-    bl_idname = "hb_face_frame.add_appliance_to_bay"
+    bl_idname = "caffmob_face_frame.add_appliance_to_bay"
     bl_label = "Add Appliance to Bay"
     bl_description = (
         "Turn the selected base bay into a sink or cooktop bay. Sets "
@@ -4324,9 +4329,11 @@ class hb_face_frame_OT_add_appliance_to_bay(bpy.types.Operator):
     def draw(self, context):
         layout = self.layout
         box = layout.box()
-        row = box.row(); row.label(text="Width:")
+        row = box.row()
+        row.label(text="Width:")
         row.prop(self, 'width', text="")
-        row = box.row(); row.label(text="Drop Bay Amount:")
+        row = box.row()
+        row.label(text="Drop Bay Amount:")
         row.prop(self, 'drop_bay_amount', text="")
         if self.drop_bay_amount > 0.0:
             # Drop-band fillers, mirroring the appliance opening's dialog.
@@ -4335,12 +4342,15 @@ class hb_face_frame_OT_add_appliance_to_bay(bpy.types.Operator):
             if self.include_fillers:
                 fbox.prop(self, 'set_appliance_width')
                 if self.set_appliance_width:
-                    row = fbox.row(); row.label(text="Appliance Width:")
+                    row = fbox.row()
+                    row.label(text="Appliance Width:")
                     row.prop(self, 'appliance_width', text="")
                 else:
-                    row = fbox.row(); row.label(text="Left Filler:")
+                    row = fbox.row()
+                    row.label(text="Left Filler:")
                     row.prop(self, 'left_filler_amount', text="")
-                    row = fbox.row(); row.label(text="Right Filler:")
+                    row = fbox.row()
+                    row.label(text="Right Filler:")
                     row.prop(self, 'right_filler_amount', text="")
         box.label(text="Configuration:")
         box.prop(self, 'config', expand=True)
@@ -4388,7 +4398,7 @@ class hb_face_frame_OT_add_appliance_to_bay(bpy.types.Operator):
             if (preset is not None and preset != self.last_preset
                     and not apply_bay_preset(bay, preset)):
                 self.report({'WARNING'},
-                            f"Bay does not accept preset {preset!r}")
+                            tr("Bay does not accept preset {!r}").format(preset))
                 return {'CANCELLED'}
             if preset is not None:
                 self.last_preset = preset
@@ -4431,7 +4441,7 @@ class hb_face_frame_OT_add_appliance_to_bay(bpy.types.Operator):
             types_face_frame.recalculate_face_frame_cabinet(root)
 
         # Re-apply selection mode so the rebuilt cages render correctly.
-        # DIRECT call, not bpy.ops.hb_face_frame.toggle_mode: calling a
+        # DIRECT call, not bpy.ops.caffmob_face_frame.toggle_mode: calling a
         # registered operator from inside execute steals the "last redo"
         # slot, which kills this dialog's invoke_props_popup live updates
         # (edits stop re-executing and the property UI reverts to
@@ -4442,7 +4452,7 @@ class hb_face_frame_OT_add_appliance_to_bay(bpy.types.Operator):
             pass
 
         self.report({'INFO'},
-                    f"Configured {self.appliance_kind.replace('_', ' ').title()} bay")
+                    tr("Configured {} bay").format(self.appliance_kind.replace('_', ' ').title()))
         return {'FINISHED'}
 
 
@@ -4454,7 +4464,7 @@ class hb_face_frame_OT_remove_appliance_from_bay(bpy.types.Operator):
     annotation pass then wipes the square + word. The bay's front layout
     is left as-is (use Change Bay to reconfigure it).
     """
-    bl_idname = "hb_face_frame.remove_appliance_from_bay"
+    bl_idname = "caffmob_face_frame.remove_appliance_from_bay"
     bl_label = "Remove Appliance from Bay"
     bl_description = (
         "Remove the sink or cooktop label from the selected bay. The "
@@ -4510,7 +4520,7 @@ class hb_face_frame_OT_refresh_top_drawer_openings(bpy.types.Operator):
     changing the value afterward does not re-flow existing cabinets, so
     this pushes the current value back out to them.
     """
-    bl_idname = "hb_face_frame.refresh_top_drawer_openings"
+    bl_idname = "caffmob_face_frame.refresh_top_drawer_openings"
     bl_label = "Refresh Top Drawer Openings"
     bl_description = ("Re-apply the Top Drawer Opening Height to existing "
                       "drawer-preset cabinets in this scene")
@@ -4528,7 +4538,7 @@ class hb_face_frame_OT_refresh_top_drawer_openings(bpy.types.Operator):
             op.unlock_size = True
             op.size = val
             count += 1
-        self.report({'INFO'}, f"Refreshed {count} top drawer opening(s)")
+        self.report({'INFO'}, tr("Refreshed {} top drawer opening(s)").format(count))
         return {'FINISHED'}
 
 
@@ -4558,7 +4568,7 @@ class hb_face_frame_OT_adjust_floating_shelves(bpy.types.Operator):
     floating shelves at once. Bottom Height + Spacing distribute the stack
     evenly (Spacing is the clear gap between shelves); each shelf's elevation
     and thickness can also be edited individually."""
-    bl_idname = "hb_face_frame.adjust_floating_shelves"
+    bl_idname = "caffmob_face_frame.adjust_floating_shelves"
     bl_label = "Adjust Floating Shelves"
     bl_description = "Set the floor height, spacing, and thickness of the selected floating shelves"
     bl_options = {'UNDO'}
@@ -4718,7 +4728,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -4732,7 +4742,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

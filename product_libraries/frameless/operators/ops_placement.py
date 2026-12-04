@@ -2,9 +2,13 @@ import bpy
 import math
 from mathutils import Vector, Matrix
 from bpy_extras import view3d_utils
+from ....data.i18n import tr
 from .. import types_frameless
 from .. import types_products
 from mathutils.geometry import intersect_line_plane, intersect_point_line
+
+from ...common import types_appliances
+from .... import hb_utils, hb_project, hb_snap, hb_placement, hb_types, units
 
 # Part name to class mapping (module-level, not operator attribute)
 PART_CLASS_MAP = {
@@ -18,8 +22,6 @@ PART_CLASS_MAP = {
     'Upper Leg': types_products.UpperLeg,
     'Panel': types_products.Panel,
 }
-from ...common import types_appliances
-from .... import hb_utils, hb_project, hb_snap, hb_placement, hb_types, units
 
 def has_child_item_type(obj,item_type):
     for child in obj.children_recursive:
@@ -262,12 +264,12 @@ class WallObjectPlacementMixin(hb_placement.PlacementMixin):
 
         if self.offset_from_right:
             offset_from_right = self.wall_length - self.placement_x - obj_width
-            return f"Offset (→): {units.unit_to_string(unit_settings, offset_from_right)}"
+            return tr("Offset (→): {}").format(units.unit_to_string(unit_settings, offset_from_right))
         else:
-            return f"Offset (←): {units.unit_to_string(unit_settings, self.placement_x)}"
+            return tr("Offset (←): {}").format(units.unit_to_string(unit_settings, self.placement_x))
 
 class hb_frameless_OT_place_cabinet(bpy.types.Operator, WallObjectPlacementMixin):
-    bl_idname = "hb_frameless.place_cabinet"
+    bl_idname = "caffmob_frameless.place_cabinet"
     bl_label = "Place Cabinet"
     bl_description = "Place a cabinet on a wall. Arrow keys for offset, W for width, F to fill gap, Escape to cancel"
     bl_options = {'UNDO'}
@@ -1616,15 +1618,15 @@ class hb_frameless_OT_place_cabinet(bpy.types.Operator, WallObjectPlacementMixin
 
         if self.placement_state == hb_placement.PlacementState.TYPING:
             target_name = {
-                hb_placement.TypingTarget.OFFSET_X: "Gap Offset (←)",
-                hb_placement.TypingTarget.OFFSET_RIGHT: "Gap Offset (→)",
-                hb_placement.TypingTarget.WIDTH: "Width",
-                hb_placement.TypingTarget.HEIGHT: "Height",
-            }.get(self.typing_target, "Value")
-            text = f"{target_name}: {self.typed_value}_ | ↑/↓ qty | ←/→ offset | Enter place | Esc cancel"
+                hb_placement.TypingTarget.OFFSET_X: tr("Gap Offset (←)"),
+                hb_placement.TypingTarget.OFFSET_RIGHT: tr("Gap Offset (→)"),
+                hb_placement.TypingTarget.WIDTH: tr("Width"),
+                hb_placement.TypingTarget.HEIGHT: tr("Height"),
+            }.get(self.typing_target, tr("Value"))
+            text = tr("{}: {}_ | ↑/↓ qty | ←/→ offset | Enter place | Esc cancel").format(target_name, self.typed_value)
         elif self.selected_wall:
             # Show which side of wall
-            side_str = "Front" if self.place_on_front else "Back"
+            side_str = tr("Front") if self.place_on_front else tr("Back")
 
             # Show both offsets if set
             offset_parts = []
@@ -1643,7 +1645,7 @@ class hb_frameless_OT_place_cabinet(bpy.types.Operator, WallObjectPlacementMixin
             total_str = units.unit_to_string(unit_settings, total_width)
             individual_str = units.unit_to_string(unit_settings, self.individual_cabinet_width)
             qty_str = f"{self.cabinet_quantity}"
-            gap_str = f"Gap: {units.unit_to_string(unit_settings, self.gap_right_boundary - self.gap_left_boundary)}"
+            gap_str = tr("Gap: {}").format(units.unit_to_string(unit_settings, self.gap_right_boundary - self.gap_left_boundary))
 
             # Add center snap indicator
             center_str = ""
@@ -1652,7 +1654,7 @@ class hb_frameless_OT_place_cabinet(bpy.types.Operator, WallObjectPlacementMixin
             elif self.center_snap_state == 'cage':
                 center_str = " | ↔ CENTERED"
 
-            text = f"{side_str} | {gap_str} | {offset_str} | {qty_str} × {individual_str} = {total_str}{center_str} | ↑/↓ qty | ←/→ offset | Enter place | Esc cancel"
+            text = tr("{} | {} | {} | {} × {} = {}{} | ↑/↓ qty | ←/→ offset | Enter place | Esc cancel").format(side_str, gap_str, offset_str, qty_str, individual_str, total_str, center_str)
         else:
             # Floor placement
             unit_settings = context.scene.unit_settings
@@ -1661,10 +1663,10 @@ class hb_frameless_OT_place_cabinet(bpy.types.Operator, WallObjectPlacementMixin
             individual_str = units.unit_to_string(unit_settings, self.individual_cabinet_width)
             qty_str = f"{self.cabinet_quantity}"
             if self.snap_cabinet:
-                snap_str = f"Snap {self.snap_side}"
-                text = f"Floor | {snap_str} | {qty_str} × {individual_str} = {total_str} | ↑/↓ qty | Click place | Esc cancel"
+                snap_str = tr("Snap {}").format(self.snap_side)
+                text = tr("Floor | {} | {} × {} = {} | ↑/↓ qty | Click place | Esc cancel").format(snap_str, qty_str, individual_str, total_str)
             else:
-                text = f"Floor | {qty_str} × {individual_str} = {total_str} | ↑/↓ qty | Click place | Esc cancel"
+                text = tr("Floor | {} × {} = {} | ↑/↓ qty | Click place | Esc cancel").format(qty_str, individual_str, total_str)
 
         hb_placement.draw_header_text(context, text)
 
@@ -1832,16 +1834,16 @@ class hb_frameless_OT_place_cabinet(bpy.types.Operator, WallObjectPlacementMixin
                 if not self.is_appliance:
                     # Cabinet-specific operations (skip for appliances)
                     # Assign the active cabinet style to the cabinet
-                    bpy.ops.hb_frameless.assign_cabinet_style(cabinet_name=cabinet.obj.name)
+                    bpy.ops.caffmob_frameless.assign_cabinet_style(cabinet_name=cabinet.obj.name)
                     # Force driver update for grandchild objects (workaround for Blender bug #133392)
                     hb_utils.run_calc_fix(context, cabinet.obj)
                     hb_utils.run_calc_fix(context, cabinet.obj)
                     # Assign door styles to all fronts (after drivers have calculated sizes)
                     self.assign_door_styles_to_cabinet(cabinet.obj)
                     # Calculate default shelf quantities based on opening heights
-                    bpy.ops.hb_frameless.calculate_shelf_quantity(cabinet_name=cabinet.obj.name)
+                    bpy.ops.caffmob_frameless.calculate_shelf_quantity(cabinet_name=cabinet.obj.name)
                 # Apply toggle mode for display
-                bpy.ops.hb_frameless.toggle_mode(search_obj_name=cabinet.obj.name)
+                bpy.ops.caffmob_frameless.toggle_mode(search_obj_name=cabinet.obj.name)
             # Remove preview cage and dimensions
             self.cleanup_placement_objects()
 
@@ -1864,7 +1866,7 @@ class hb_frameless_OT_place_cabinet(bpy.types.Operator, WallObjectPlacementMixin
 
 class hb_frameless_OT_toggle_mode(bpy.types.Operator):
     """Toggle Cabinet Openings"""
-    bl_idname = "hb_frameless.toggle_mode"
+    bl_idname = "caffmob_frameless.toggle_mode"
     bl_label = 'Toggle Mode'
     bl_description = "This will toggle the cabinet mode"
 
@@ -1925,7 +1927,7 @@ class hb_frameless_OT_toggle_mode(bpy.types.Operator):
 
 class hb_frameless_OT_draw_cabinet(bpy.types.Operator):
     """Legacy operator - redirects to place_cabinet"""
-    bl_idname = "hb_frameless.draw_cabinet"
+    bl_idname = "caffmob_frameless.draw_cabinet"
     bl_label = "Draw Cabinet"
 
     cabinet_name: bpy.props.StringProperty(name="Cabinet Name")  # type: ignore
@@ -1949,7 +1951,7 @@ class hb_frameless_OT_draw_cabinet(bpy.types.Operator):
                 break
 
         if is_appliance:
-            bpy.ops.hb_frameless.place_cabinet(
+            bpy.ops.caffmob_frameless.place_cabinet(
                 'INVOKE_DEFAULT',
                 cabinet_type='BASE',
                 cabinet_name=self.cabinet_name,
@@ -1968,7 +1970,7 @@ class hb_frameless_OT_draw_cabinet(bpy.types.Operator):
                 cabinet_type = 'BASE'
             print(f"cabinet_type: {cabinet_type}")
             print(f"cabinet_name: {self.cabinet_name}")
-            bpy.ops.hb_frameless.place_cabinet(
+            bpy.ops.caffmob_frameless.place_cabinet(
                 'INVOKE_DEFAULT',
                 cabinet_type=cabinet_type,
                 cabinet_name=self.cabinet_name
@@ -1984,7 +1986,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -1998,7 +2000,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

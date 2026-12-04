@@ -1,4 +1,5 @@
 import bpy
+from ....data.i18n import tr
 from .. import types_frameless
 from .... import hb_utils, hb_types, units
 from . import ops_interior
@@ -90,7 +91,7 @@ def assign_pull_locations_to_cabinet(cabinet_bp):
 
 
 class hb_frameless_OT_change_bay_opening(bpy.types.Operator):
-    bl_idname = "hb_frameless.change_bay_opening"
+    bl_idname = "caffmob_frameless.change_bay_opening"
     bl_label = "Change Bay Opening"
     bl_description = "Change the type of opening in this bay"
     bl_options = {'UNDO'}
@@ -696,13 +697,13 @@ class hb_frameless_OT_change_bay_opening(bpy.types.Operator):
 
         # Reassign cabinet styles to apply materials to new parts
         for cabinet_name in cabinets_to_update:
-            bpy.ops.hb_frameless.assign_cabinet_style(cabinet_name=cabinet_name)
+            bpy.ops.caffmob_frameless.assign_cabinet_style(cabinet_name=cabinet_name)
 
         return {'FINISHED'}
 
 
 class hb_frameless_OT_opening_prompts(bpy.types.Operator):
-    bl_idname = "hb_frameless.opening_prompts"
+    bl_idname = "caffmob_frameless.opening_prompts"
     bl_label = "Opening Prompts"
     bl_description = "Edit opening properties"
     bl_options = {'UNDO'}
@@ -805,7 +806,7 @@ class hb_frameless_OT_opening_prompts(bpy.types.Operator):
 
 
 class hb_frameless_OT_change_opening_type(bpy.types.Operator):
-    bl_idname = "hb_frameless.change_opening_type"
+    bl_idname = "caffmob_frameless.change_opening_type"
     bl_label = "Change Opening Type"
     bl_description = "Change this opening to a different type"
     bl_options = {'UNDO'}
@@ -1089,13 +1090,16 @@ class hb_frameless_OT_change_opening_type(bpy.types.Operator):
             hb_utils.run_calc_fix(context, cabinet_bp)
             # Assign pull locations based on world position
             assign_pull_locations_to_cabinet(cabinet_bp)
+            # Personalização por instância (feature 003, D-04): reaplica estilo, puxador e materiais do módulo.
+            from ....customize import reapply as _customize
+            _customize.after_rebuild(context, cabinet_bp)
 
         return {'FINISHED'}
 
 
 
 class hb_frameless_OT_custom_vertical_splitter(bpy.types.Operator):
-    bl_idname = "hb_frameless.custom_vertical_splitter"
+    bl_idname = "caffmob_frameless.custom_vertical_splitter"
     bl_label = "Custom Vertical Openings"
     bl_description = "Create custom vertical openings with adjustable sizes"
     bl_options = {'UNDO'}
@@ -1389,7 +1393,7 @@ class hb_frameless_OT_custom_vertical_splitter(bpy.types.Operator):
             # Assign pull locations based on world position
             assign_pull_locations_to_cabinet(cabinet_bp)
             # Reassign cabinet style to apply materials to new parts
-            bpy.ops.hb_frameless.assign_cabinet_style(cabinet_name=cabinet_bp.name)
+            bpy.ops.caffmob_frameless.assign_cabinet_style(cabinet_name=cabinet_bp.name)
 
         return {'FINISHED'}
 
@@ -1428,12 +1432,12 @@ class hb_frameless_OT_custom_vertical_splitter(bpy.types.Operator):
         col = box.column(align=True)
         for i in range(self.opening_count):
             row = col.row(align=True)
-            row.label(text=f"Opening {i+1}:")
+            row.label(text=tr("Opening {}:").format(i+1))
             row.prop(self, insert_props[i], text="")
 
 
 class hb_frameless_OT_custom_horizontal_splitter(bpy.types.Operator):
-    bl_idname = "hb_frameless.custom_horizontal_splitter"
+    bl_idname = "caffmob_frameless.custom_horizontal_splitter"
     bl_label = "Custom Horizontal Openings"
     bl_description = "Create custom horizontal openings with adjustable sizes"
     bl_options = {'UNDO'}
@@ -1670,7 +1674,7 @@ class hb_frameless_OT_custom_horizontal_splitter(bpy.types.Operator):
             # Assign pull locations based on world position
             assign_pull_locations_to_cabinet(cabinet_bp)
             # Reassign cabinet style to apply materials to new parts
-            bpy.ops.hb_frameless.assign_cabinet_style(cabinet_name=cabinet_bp.name)
+            bpy.ops.caffmob_frameless.assign_cabinet_style(cabinet_name=cabinet_bp.name)
 
         return {'FINISHED'}
 
@@ -1709,14 +1713,14 @@ class hb_frameless_OT_custom_horizontal_splitter(bpy.types.Operator):
         col = box.column(align=True)
         for i in range(self.opening_count):
             row = col.row(align=True)
-            row.label(text=f"Opening {i+1}:")
+            row.label(text=tr("Opening {}:").format(i+1))
             row.prop(self, insert_props[i], text="")
 
 
 
 
 class hb_frameless_OT_edit_splitter_openings(bpy.types.Operator):
-    bl_idname = "hb_frameless.edit_splitter_openings"
+    bl_idname = "caffmob_frameless.edit_splitter_openings"
     bl_label = "Edit Opening Sizes"
     bl_description = "Edit the sizes of openings in a vertical or horizontal splitter"
     bl_options = {'UNDO'}
@@ -1841,7 +1845,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -1855,7 +1859,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

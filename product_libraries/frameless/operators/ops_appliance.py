@@ -2,7 +2,7 @@ import bpy
 from .... import hb_utils, hb_types
 
 class hb_frameless_OT_appliance_prompts(bpy.types.Operator):
-    bl_idname = "hb_frameless.appliance_prompts"
+    bl_idname = "caffmob_frameless.appliance_prompts"
     bl_label = "Appliance Prompts"
     bl_description = "Edit appliance properties"
     bl_options = {'UNDO'}
@@ -58,7 +58,7 @@ class hb_frameless_OT_appliance_prompts(bpy.types.Operator):
 
 
 class hb_frameless_OT_delete_appliance(bpy.types.Operator):
-    bl_idname = "hb_frameless.delete_appliance"
+    bl_idname = "caffmob_frameless.delete_appliance"
     bl_label = "Delete Appliance"
     bl_description = "Delete the selected appliance"
     bl_options = {'UNDO'}
@@ -84,7 +84,7 @@ classes = (
 
 def register():
     for cls in classes:
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)
@@ -98,7 +98,7 @@ def register():
 
 def unregister():
     for cls in reversed(classes):
-        reg_cls = getattr(bpy.types, cls.__name__, None)
+        reg_cls = (cls if cls.is_registered else getattr(bpy.types, cls.__name__, None))
         if reg_cls:
             try:
                 bpy.utils.unregister_class(reg_cls)

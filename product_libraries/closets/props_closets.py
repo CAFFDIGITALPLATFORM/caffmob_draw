@@ -23,6 +23,7 @@ from bpy.props import (
 
 import os
 
+from ...data.i18n import N_
 from . import const_closets as const
 from . import starter_presets
 from . import materials_closets
@@ -72,6 +73,39 @@ def _update_starter_prop(self, context):
     types_closets.recalculate_closet_starter(self.id_data)
 
 
+# Propriedade do starter → padrão da cena que a sincronização do Padrão de Dimensões aplica.
+_STARTER_SCENE_DEFAULTS = {
+    'depth': 'default_panel_depth',
+    'toe_kick_height': 'toe_kick_height',
+    'toe_kick_setback': 'toe_kick_setback',
+}
+
+
+def _scene_default(starter, name, scene):
+    props = getattr(scene, 'hb_closets', None)
+    if props is None:
+        return None
+    if name == 'height':
+        attr = {'BASE': 'base_panel_height', 'TALL': 'tall_panel_height'}.get(starter.closet_type)
+    else:
+        attr = _STARTER_SCENE_DEFAULTS.get(name)
+    return getattr(props, attr) if attr else None
+
+
+def _starter_prop_updater(name):
+    """Callback de update que, numa edição do usuário, marca `name` como medida manual (btm_overrides)."""
+    def update(self, context):
+        from . import types_closets
+        from ...standards import sync
+        root = self.id_data
+        if not sync.is_syncing() and id(root) not in types_closets._RECALCULATING:
+            default = _scene_default(self, name, context.scene)
+            if default is not None and abs(getattr(self, name) - default) > 1e-9:
+                sync.add_override(root, name)
+        types_closets.recalculate_closet_starter(root)
+    return update
+
+
 def _update_bay_prop(self, context):
     """Bay-level prop changed (height/depth/floor/remove flags)."""
     from . import types_closets
@@ -97,7 +131,7 @@ def _update_bay_width(self, context):
 def _update_closet_selection_mode(self, context):
     """Apply visibility highlighting for the active closet selection
     mode (mirrors face_frame's update_face_frame_selection_mode)."""
-    bpy.ops.hb_closets.toggle_mode(search_obj_name="")
+    bpy.ops.caffmob_closets.toggle_mode(search_obj_name="")
 
 
 # ---------------------------------------------------------------------------
@@ -112,11 +146,11 @@ class Closet_Starter_Props(PropertyGroup):
     height: FloatProperty(
         name="Height", description="Panel height (Z)",
         default=const.BASE_PANEL_HEIGHT, unit='LENGTH', precision=4,
-        update=_update_starter_prop)  # type: ignore
+        update=_starter_prop_updater('height'))  # type: ignore
     depth: FloatProperty(
         name="Depth", description="Panel depth (Y)",
         default=const.DEFAULT_DEPTH, unit='LENGTH', precision=4,
-        update=_update_starter_prop)  # type: ignore
+        update=_starter_prop_updater('depth'))  # type: ignore
 
     closet_type: EnumProperty(
         name="Closet Type",
@@ -131,11 +165,11 @@ class Closet_Starter_Props(PropertyGroup):
     toe_kick_height: FloatProperty(
         name="Toe Kick Height",
         default=const.DEFAULT_TOE_KICK_HEIGHT, unit='LENGTH', precision=4,
-        update=_update_starter_prop)  # type: ignore
+        update=_starter_prop_updater('toe_kick_height'))  # type: ignore
     toe_kick_setback: FloatProperty(
         name="Toe Kick Setback",
         default=const.DEFAULT_TOE_KICK_SETBACK, unit='LENGTH', precision=4,
-        update=_update_starter_prop)  # type: ignore
+        update=_starter_prop_updater('toe_kick_setback'))  # type: ignore
 
     include_countertop: BoolProperty(
         name="Include Countertop", default=False,
@@ -371,7 +405,7 @@ class Closets_Scene_Props(PropertyGroup):
     show_material_options: BoolProperty(name="More Material Options", default=False)  # type: ignore
     show_pull_options: BoolProperty(name="More Pull Options", default=False)  # type: ignore
 
-    def draw_library_ui(self, layout, context):
+    def draw_library_ui(self, layout, context, include_user=True):  # closets não tem biblioteca do usuário
         col = layout.column(align=True)
 
         box = col.box()
@@ -408,7 +442,7 @@ class Closets_Scene_Props(PropertyGroup):
                     icon_id = load_starter_thumbnail(name)
                     if icon_id:
                         cell.template_icon(icon_value=icon_id, scale=4.0)
-                    op = cell.operator('hb_closets.place_starter',
+                    op = cell.operator('caffmob_closets.place_starter',
                                       text=label)
                     op.starter_name = name
 
@@ -444,58 +478,58 @@ class Closets_Scene_Props(PropertyGroup):
             # option rows read as separate items rather than a block.
             opts = box.column(align=False)
 
-            option_row(opts, "Materials").prop(
+            option_row(opts, N_("Materials")).prop(
                 self, 'closet_material', text="")
             if sub_toggle(opts, 'show_material_options',
-                          "More Material Options"):
+                          N_("More Material Options")):
                 sub = opts.box().column(align=True)
-                option_row(sub, "Fronts").prop(
+                option_row(sub, N_("Fronts")).prop(
                     self, 'closet_front_material', text="")
-                option_row(sub, "Closet Edge").prop(
+                option_row(sub, N_("Closet Edge")).prop(
                     self, 'closet_edge_material', text="")
-                option_row(sub, "Front Edge").prop(
+                option_row(sub, N_("Front Edge")).prop(
                     self, 'closet_front_edge_material', text="")
-                option_row(sub, "Door Grain").prop(
+                option_row(sub, N_("Door Grain")).prop(
                     self, 'closet_door_grain', text="")
-                option_row(sub, "Drawer Grain").prop(
+                option_row(sub, N_("Drawer Grain")).prop(
                     self, 'closet_drawer_grain', text="")
 
-            option_row(opts, "Pulls").prop(self, 'closet_pull', text="")
-            if sub_toggle(opts, 'show_pull_options', "More Pull Options"):
+            option_row(opts, N_("Pulls")).prop(self, 'closet_pull', text="")
+            if sub_toggle(opts, 'show_pull_options', N_("More Pull Options")):
                 sub = opts.box().column(align=True)
-                option_row(sub, "Finish").prop(
+                option_row(sub, N_("Finish")).prop(
                     self, 'closet_pull_finish', text="")
                 sub.label(text="Vertical Location:")
                 vrow = sub.row(align=True)
                 vrow.prop(self, 'pull_vertical_location_base')
                 vrow.prop(self, 'pull_vertical_location_upper')
                 vrow.prop(self, 'pull_vertical_location_tall')
-                option_row(sub, "From Edge").prop(
+                option_row(sub, N_("From Edge")).prop(
                     self, 'pull_horizontal_offset', text="")
                 sub.prop(self, 'center_pulls_on_drawer_front')
 
-            rrow = option_row(opts, "Rods")
+            rrow = option_row(opts, N_("Rods"))
             rrow.prop(self, 'closet_rod_type', text="")
             rrow.prop(self, 'closet_rod_finish', text="")
 
-            hrow = option_row(opts, "Hangers")
+            hrow = option_row(opts, N_("Hangers"))
             hrow.prop(self, 'closet_hanger_model', text="")
-            hrow.operator('hb_closets.randomize_hangers', text="",
+            hrow.operator('caffmob_closets.randomize_hangers', text="",
                           icon='FILE_REFRESH')
-            hrow.operator('hb_closets.install_model_pack', text="",
+            hrow.operator('caffmob_closets.install_model_pack', text="",
                           icon='IMPORT')
 
-            option_row(opts, "Front Style").prop(
+            option_row(opts, N_("Front Style")).prop(
                 self, 'closet_front_style', text="")
-            option_row(opts, "Door Panel").prop(
+            option_row(opts, N_("Door Panel")).prop(
                 self, 'closet_panel_type', text="")
-            option_row(opts, "Drawer Box").prop(
+            option_row(opts, N_("Drawer Box")).prop(
                 self, 'closet_drawer_box', text="")
 
-            mrow = option_row(opts, "Molding")
+            mrow = option_row(opts, N_("Molding"))
             mrow.prop(self, 'closet_crown_profile', text="")
-            mrow.operator('hb_closets.add_molding', text="", icon='ADD')
-            mrow.operator('hb_closets.delete_molding', text="", icon='X')
+            mrow.operator('caffmob_closets.add_molding', text="", icon='ADD')
+            mrow.operator('caffmob_closets.delete_molding', text="", icon='X')
 
 
 classes = (
