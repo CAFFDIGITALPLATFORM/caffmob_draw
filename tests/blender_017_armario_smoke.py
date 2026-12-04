@@ -22,6 +22,7 @@ O `tests/_blender_env.py` registra o add-on inteiro, então tudo aqui passa pelo
 10. `unregister()` sem operador, propriedade, menu, HUD, timer ou contrato pendurado.
 """
 
+import json
 import os
 import sys
 import traceback
@@ -478,6 +479,11 @@ def run_ponte(ctx, root):
     base.create("Balcao")
     base.obj.location.x = 4.0
     base.obj.rotation_euler.z = 0.3                    # BUG-20261129-2DWD: giro do módulo não pode se perder
+    # BUG-20261204-CTRL: vazio auxiliar da construção antiga (o `<módulo>_Controller` das bibliotecas) precisa
+    # ficar oculto com o módulo — antes só as malhas eram ocultadas e o vazio continuava clicável na viewport.
+    auxiliar = bpy.data.objects.new("Balcao_Controller", None)
+    ctx.collection.objects.link(auxiliar)
+    auxiliar.parent = base.obj
     env.settle()
     # Acabamento no Geometry Nodes das chapas (onde as bibliotecas guardam o material), para provar a preservação.
     from caffmob_draw import compat
@@ -502,6 +508,10 @@ def run_ponte(ctx, root):
           and novo.btm_armario.gerado and novo.btm_armario.origem == base.obj.name, str(resultado))
     check("módulo antigo oculto e marcado",
           base.obj.hide_viewport and base.obj.btm_cut_exclude)
+    marcados = json.loads(novo.get('btm_armario_marcados') or '[]') if novo is not None else []
+    check("vazio auxiliar do módulo fica oculto e entra na lista do Recriar",
+          auxiliar.hide_viewport and not auxiliar.visible_get() and auxiliar.name in marcados,
+          f"hide={auxiliar.hide_viewport} lista={len(marcados)}")
     check("conversão preserva o giro do módulo", abs(novo.rotation_euler.z - 0.3) < 1e-4,
           str(tuple(novo.rotation_euler)))
     chapas = [p for p in pecas(novo) if p.btm_armario_parte.papel in {'LATERAL', 'BASE_INF', 'BASE_SUP'}]
@@ -521,6 +531,9 @@ def run_ponte(ctx, root):
     check("Recriar do módulo devolve o módulo e apaga o armário",
           resultado == {'FINISHED'} and not base.obj.hide_viewport and bpy.data.objects.get(nome_novo) is None,
           str(resultado))
+    check("Recriar devolve o vazio auxiliar à viewport",
+          not auxiliar.hide_viewport and auxiliar.visible_get(),
+          f"hide={auxiliar.hide_viewport} visível={auxiliar.visible_get()}")
     return base.obj
 
 
