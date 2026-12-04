@@ -147,13 +147,19 @@ def classify(obj):
             return Classified(GEOMETRY, node, node, 'BTM')
         if node.get('IS_OBSTACLE') or node.get('IS_SOFFIT_BP'):
             return Classified(OBSTACLE, node, node, 'HB')
-        if node.get('IS_WALL_BP'):
-            return Classified(WALL, node, node, 'HB')
-        if kind == 'WALL':
-            return Classified(WALL, node, node, 'BTM')
-        if node.get('IS_FLOOR_BP') or kind == 'FLOOR':
-            return Classified(FLOOR, node, node, 'HB' if node.get('IS_FLOOR_BP') else 'BTM')
-        if node.get('IS_CEILING_BP'):
+        if node.get('IS_WALL_BP') or kind == 'WALL' or node.get('IS_FLOOR_BP') or kind == 'FLOOR' \
+                or node.get('IS_CEILING_BP'):
+            # BUG-20261204-PISO: no Blender o móvel apoiado no piso fica **filho** dele, e o laço de ancestrais
+            # classificava a cama como piso — ela saía da colisão, do Mover Sobre, do redimensionar e do espelhar.
+            # Piso, parede e teto só valem para **eles mesmos**: o que está apoiado neles é objeto solto (OTHER).
+            if node is not obj:
+                break
+            if node.get('IS_WALL_BP'):
+                return Classified(WALL, node, node, 'HB')
+            if kind == 'WALL':
+                return Classified(WALL, node, node, 'BTM')
+            if node.get('IS_FLOOR_BP') or kind == 'FLOOR':
+                return Classified(FLOOR, node, node, 'HB' if node.get('IS_FLOOR_BP') else 'BTM')
             return Classified(CEILING, node, node, 'HB')
     return Classified(OTHER, obj, obj, '')
 
