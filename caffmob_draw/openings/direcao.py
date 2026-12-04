@@ -1,0 +1,237 @@
+"""Direção de abertura da porta: os quatro lados, no símbolo de giro (`GeoNodeDoorSwing`).
+
+O símbolo guarda três entradas — `Is Left` (dobradiça), `Swing Inside` (sentido) e `Is Double` (porta dupla) — que
+juntas dão **quatro direções** para a folha simples:
+
+    Dentro e esquerda · Dentro e direita · Fora e esquerda · Fora e direita
+
+É o que o "Modo de abrir" da porta promete; aqui a direção é lida e escrita direto nessas entradas, e a porta é
+remontada (`openings.sync`) para a folha e o arco acompanharem. A janela `caffmob.door_direcao` mostra os quatro
+lados para o usuário clicar — o mesmo espírito do editor de armário, com poucas opções.
+"""
+
+import bpy  # type: ignore
+
+from ..data.i18n import tr
+
+# chave: (rótulo, ícone, Is Left, Swing Inside)
+DIRECOES = (
+    ('DENTRO_ESQ', "↖ Dentro esq.", 'TRIA_UP_LEFT', True, True),
+    ('DENTRO_DIR', "↗ Dentro dir.", 'TRIA_UP_RIGHT', True, False),
+    ('FORA_ESQ', "↙ Fora esq.", 'TRIA_DOWN_LEFT', False, True),
+    ('FORA_DIR', "↘ Fora dir.", 'TRIA_DOWN_RIGHT', False, False),
+)
+PADRAO = 'DENTRO_ESQ'
+
+
+def _por_chave(chave):
+    for dados in DIRECOES:
+        if dados[0] == chave:
+            return dados
+    return DIRECOES[0]
+
+
+def simbolo(cage):
+    """Objeto do símbolo de giro da porta (o único 2D com `Swing Inside`), ou None."""
+    from .. import hb_types
+    for filho in getattr(cage, 'children', ()) or ():
+        if not filho.get('IS_2D_ANNOTATION'):
+            continue
+        geo = hb_types.GeoNodeObject(filho)
+        if geo.has_modifier() and geo.has_input('Swing Inside'):
+            return filho
+    return None
+
+
+def porta(obj):
+    """Caixa da porta (com o símbolo de giro) que contém `obj`, subindo da folha ou da peça."""
+    while obj is not None:
+        if obj.get('IS_ENTRY_DOOR_BP') and simbolo(obj) is not None:
+            return obj
+        obj = obj.parent
+    return None
+
+
+def ler(cage):
+    """Chave da direção atual (uma de `DIRECOES`), ou `None` sem símbolo."""
+    from .. import hb_types
+    alvo = simbolo(cage) if cage is not None else None
+    if alvo is None:
+        return None
+    geo = hb_types.GeoNodeObject(alvo)
+    dentro = bool(geo.get_input('Swing Inside'))
+    esquerda = bool(geo.get_input('Is Left'))
+    for chave, _rotulo, _icone, swing_inside, is_left in DIRECOES:
+        if bool(swing_inside) is dentro and bool(is_left) is esquerda:
+            return chave
+    return None
+
+
+def _criar_simbolo(cage):
+    """Cria o símbolo de giro na porta que não tem (porta feita por script ou arquivo antigo).
+
+    Mesmo caminho do `create_placed_object` do modal: símbolo 2D filho da caixa, com os drivers das medidas.
+    """
+    from .. import hb_types
+    if cage is None:
+        return None
+    novo = hb_types.GeoNodeDoorSwing()
+    novo.create('Door Swing Annotation')
+    novo.obj.parent = cage
+    try:
+        geo = hb_types.GeoNodeCage(cage)
+        dim_x, dim_y = geo.var_input('Dim X', 'dim_x'), geo.var_input('Dim Y', 'dim_y')
+        novo.driver_input('Dim X', 'dim_x', [dim_x])
+        novo.driver_input('Dim Y', 'dim_y', [dim_y])
+    except Exception:
+        pass
+    return novo.obj
+
+
+def definir(cage, chave):
+    """Escreve a direção no símbolo e remonta a porta; devolve os avisos."""
+    from .. import hb_types
+    from . import sync
+    alvo = simbolo(cage) if cage is not None else None
+    if alvo is None:
+        alvo = _criar_simbolo(cage)          # porta sem símbolo: cria um para poder escolher a direção
+    if alvo is None:
+        return [tr("A porta não tem símbolo de giro: use o modo de abertura ao colocar, ou Duplicar")]
+    _chave, _rotulo, _icone, swing_inside, is_left = _por_chave(chave)
+    geo = hb_types.GeoNodeObject(alvo)
+    geo.set_input('Swing Inside', bool(swing_inside))
+    geo.set_input('Is Left', bool(is_left))
+    try:
+        sync.sync(bpy.context, cage, force=True)
+    except Exception as exc:              # a caixa e a folha continuam valendo mesmo se a remontagem falhar
+        return [tr("Não foi possível remontar a porta ({})").format(exc)]
+    return []
+
+
+def inverter(cage):
+    """Troca a dobradiça de lado (esquerda ↔ direita), mantendo o sentido de abertura."""
+    atual = ler(cage)
+    if atual is None:
+        return [tr("A porta não tem símbolo de giro para inverter")]
+    oposto = {'DENTRO_ESQ': 'DENTRO_DIR', 'DENTRO_DIR': 'DENTRO_ESQ',
+              'FORA_ESQ': 'FORA_DIR', 'FORA_DIR': 'FORA_ESQ'}[atual]
+    return definir(cage, oposto)
+
+
+
+class BTM_OT_DoorDirecaoAplicar(bpy.types.Operator):
+    """Aplica a direção escolhida na porta (chamado pelos quatro botões da janela)"""
+
+    bl_idname = "caffmob.door_direcao_aplicar"
+    bl_label = "Aplicar direção da porta"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    direcao: bpy.props.EnumProperty(
+        name="Direção", items=[(chave, rotulo, "") for chave, rotulo, _icone, _i, _l in DIRECOES],
+        default=PADRAO)  # type: ignore
+
+    @classmethod
+    def poll(cls, context):
+        return porta(getattr(context, 'active_object', None)) is not None
+
+    def execute(self, context):
+        alvo = porta(context.active_object)
+        if alvo is None:
+            self.report({'WARNING'}, tr("Selecione uma porta"))
+            return {'CANCELLED'}
+        for aviso in definir(alvo, self.direcao):
+            self.report({'WARNING'}, aviso)
+        return {'FINISHED'}
+
+
+class BTM_OT_DoorDirecao(bpy.types.Operator):
+    """Escolhe para que lado a porta abre: os quatro lados, como no editor de armário"""
+
+    bl_idname = "caffmob.door_direcao"
+    bl_label = "Escolher direção da porta"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    direcao: bpy.props.EnumProperty(
+        name="Direção", items=[(chave, rotulo, "") for chave, rotulo, _icone, _i, _l in DIRECOES],
+        default=PADRAO)  # type: ignore
+
+    @classmethod
+    def poll(cls, context):
+        return porta(getattr(context, 'active_object', None)) is not None
+
+    def invoke(self, context, event):
+        alvo = porta(context.active_object)
+        atual = ler(alvo) if alvo is not None else None
+        if atual:
+            self.direcao = atual
+        return context.window_manager.invoke_props_dialog(self, width=300)
+
+    def draw(self, context):
+        alvo = porta(context.active_object)
+        atual = ler(alvo) if alvo is not None else None
+        coluna = self.layout.column(align=True)
+        coluna.label(text=tr("Para que lado a folha abre"), icon='ANIM')
+        grade = coluna.grid_flow(columns=2, even_columns=True, align=True)
+        for chave, rotulo, icone, _dentro, _esq in DIRECOES:
+            botao = grade.operator("caffmob.door_direcao_aplicar", text=rotulo, icon=icone,
+                                   depress=(chave == atual))
+            botao.direcao = chave
+        coluna.separator()
+        coluna.label(text=tr("A dobradiça vai para o lado escolhido e o arco acompanha"), icon='INFO')
+        coluna.operator("caffmob.door_inverter_lado", text=tr("Inverter a folha"), icon='ARROW_LEFTRIGHT')
+
+    def execute(self, context):          # OK do diálogo aplica a direção do campo
+        return bpy.ops.caffmob.door_direcao_aplicar(direcao=self.direcao)
+
+
+class BTM_OT_DoorInverterLado(bpy.types.Operator):
+    """Troca a dobradiça de lado: o giro inverte (horário ↔ anti-horário) e o sentido se mantém"""
+
+    bl_idname = "caffmob.door_inverter_lado"
+    bl_label = "Inverter a folha"
+
+    @classmethod
+    def poll(cls, context):
+        return porta(getattr(context, 'active_object', None)) is not None
+
+    def execute(self, context):
+        alvo = porta(context.active_object)
+        if alvo is None:
+            self.report({'WARNING'}, tr("Selecione uma porta"))
+            return {'CANCELLED'}
+        antes = ler(alvo)
+        avisos = inverter(alvo)
+        if avisos:
+            for aviso in avisos:
+                self.report({'WARNING'}, aviso)
+            return {'CANCELLED'}
+        self.report({'INFO'}, tr("{} → {}").format(antes, ler(alvo)))
+        return {'FINISHED'}
+
+
+classes = (BTM_OT_DoorDirecaoAplicar, BTM_OT_DoorDirecao, BTM_OT_DoorInverterLado)
+_addon_keymaps = []
+
+
+def register():
+    for cls in classes:
+        bpy.utils.register_class(cls)
+    # Atalho: Ctrl+Shift+I. O Ctrl+I do Blender é "Inverter seleção" (3D View), então não pode ser usado.
+    gerenciador = bpy.context.window_manager
+    config = gerenciador.keyconfigs.addon if gerenciador else None
+    if config is not None:
+        mapa = config.keymaps.new(name='Object Mode', space_type='EMPTY')
+        item = mapa.keymap_items.new(BTM_OT_DoorInverterLado.bl_idname, 'I', 'PRESS', ctrl=True, shift=True)
+        _addon_keymaps.append((mapa, item))
+
+
+def unregister():
+    for mapa, item in _addon_keymaps:
+        try:
+            mapa.keymap_items.remove(item)
+        except (ReferenceError, RuntimeError):
+            pass
+    _addon_keymaps.clear()
+    for cls in reversed(classes):
+        if cls.is_registered:
+            bpy.utils.unregister_class(cls)

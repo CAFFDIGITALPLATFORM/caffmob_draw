@@ -10,9 +10,9 @@
 
 def _modules():
     from ..ui import view_mode
-    from . import finish, ops, ops_transfer, props, region, region_props
+    from . import direcao, finish, ops, ops_transfer, props, region, region_props
     from .. import identity_migration
-    return (props, finish, ops, view_mode, region_props, region, ops_transfer, identity_migration)
+    return (props, direcao, finish, ops, view_mode, region_props, region, ops_transfer, identity_migration)
 
 
 def register():
