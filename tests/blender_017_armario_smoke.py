@@ -565,6 +565,51 @@ def run_construcao_antiga(ctx):
     check("nenhum armário v2 foi criado para ele", len(depois) == len(armarios), f"{len(armarios)} → {len(depois)}")
 
 
+def run_ajuste(ctx):
+    """BUG-20261204-AJST: o arraste chega em mm e o ajuste é distância (m); o Gerar reaplicava 1000x."""
+    env.clean_scene()
+    selecionar(None)
+    bpy.ops.caffmob.cabinet_editor()
+    root = raiz_v2()
+    if root is None:
+        check("armário para o teste do ajuste", False)
+        return
+    selecionar(root)
+    bpy.ops.caffmob.armario_v2_montar_caixa()
+    bpy.ops.caffmob.armario_v2_inserir_prateleira()
+    prateleira = next((item for item in pecas(root) if papel(item) == 'PRATELEIRA'), None)
+    if prateleira is None:
+        check("prateleira para o teste do ajuste", False)
+        return
+    antes = prateleira.location.copy()
+    from caffmob_draw.armario_v2 import window as win_mod
+    win_mod.registrar_movimento(root, prateleira, 21.4, 234.56)      # 21,4 mm e 234,56 mm de arraste
+    ajuste = root.btm_armario.ajustes[0] if len(root.btm_armario.ajustes) else None
+    check("arraste grava o ajuste em metros",
+          ajuste is not None and abs(ajuste.dx - 0.0214) < 1e-6 and abs(ajuste.dz - 0.23456) < 1e-6,
+          f"dx={getattr(ajuste, 'dx', '?')} dz={getattr(ajuste, 'dz', '?')}")
+
+    selecionar(root)
+    bpy.ops.caffmob.armario_v2_gerar()
+    nova = next((item for item in pecas(root) if papel(item) == 'PRATELEIRA'), None)
+    check("Gerar reaplica o arraste em metros",
+          nova is not None and abs((nova.location.x - antes.x) - 0.0214) < 1e-4
+          and abs((nova.location.z - antes.z) - 0.23456) < 1e-4,
+          f"dx={nova.location.x - antes.x:.4f} dz={nova.location.z - antes.z:.4f}" if nova else "sem peça")
+
+    for item in root.btm_armario.ajustes:            # arquivo antigo: milímetro gravado no campo de distância
+        item.dx, item.dz = 21.4, 234.56
+    selecionar(root)
+    bpy.ops.caffmob.armario_v2_gerar()
+    antiga = next((item for item in pecas(root) if papel(item) == 'PRATELEIRA'), None)
+    check("ajuste antigo em milímetros não joga a peça para 157 m",
+          antiga is not None and abs((antiga.location.z - antes.z) - 0.23456) < 1e-4
+          and abs(antiga.location.z) < 5.0,
+          f"z={antiga.location.z:.3f}" if antiga else "sem peça")
+    check("caixa do componente volta ao tamanho do armário",
+          antiga is not None and all(0.0 <= abs(v) <= 3.0 for v in antiga.location), "peça dentro do armário")
+
+
 def run_unregister(ctx):
     timers = list(anim._handles.values())
     addon_ok = True
@@ -603,6 +648,7 @@ def script():
     run_cancelar(ctx, root)
     run_ponte(ctx, root)
     run_ponte_btm(ctx)
+    run_ajuste(ctx)
     run_construcao_antiga(ctx)
     run_unregister(ctx)
 
