@@ -136,6 +136,10 @@ def normalize(context, scene):
             # selecionado junto com o resto (o `partes` abaixo marca a subárvore inteira).
             if not component.is_opening_root(root):
                 obj.select_set(False, view_layer=view_layer)
+            elif obj.get('IS_WALL_CUTTER'):
+                # O cortador é o que o clique atinge primeiro, mas ele não entra na seleção do vão
+                # (`component.partes` o exclui): sem desmarcar aqui, ele ficava selecionado junto com a porta.
+                obj.select_set(False, view_layer=view_layer)
         # Extremidade inteira (011): o vazio pai E as pecas filhas, para mover e medir o conjunto todo.
         # children_recursive visita cada descendente uma vez, entao nao ha laco pai/filho.
         if getattr(root, 'type', '') == 'EMPTY':

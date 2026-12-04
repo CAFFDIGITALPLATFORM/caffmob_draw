@@ -101,11 +101,46 @@ def _mobi_door(node):
         return False
 
 
+def opening_of_cutter(obj, objects=None):
+    """Abertura dona do cortador de parede (`Corte_<uid>`), ou None.
+
+    O cortador é um objeto de mundo (sem pai, para não fechar o ciclo parede → boolean → cortador → abertura →
+    parede) e guarda de quem ele é em `btm_opening` (`operators/doors_windows._caixa_de_corte`). `objects` é o
+    mapa nome → objeto (por padrão `bpy.data.objects`); sem a abertura (apagada ou nome órfão), None.
+    """
+    if obj is None or not obj.get('IS_WALL_CUTTER'):
+        return None
+    nome = obj.get('btm_opening')
+    if not nome or nome == getattr(obj, 'name', None):
+        return None
+    if objects is None:
+        try:
+            import bpy  # type: ignore
+            objects = bpy.data.objects
+        except (ImportError, AttributeError):
+            return None
+    try:
+        abertura = objects.get(nome)
+    except (AttributeError, ReferenceError, TypeError):
+        return None
+    if abertura is None:
+        return None
+    from . import component
+    return abertura if component.is_opening_root(abertura) else None
+
+
 def classify(obj):
     if obj is None:
         return None
     if obj.get('IS_2D_ANNOTATION'):
-        return Classified(ANNOTATION, obj, obj, 'HB')
+        # O símbolo de giro e os textos da porta são peças do vão (a seleção por componente marca o vão inteiro):
+        # a anotação filha da abertura resolve para a abertura; a cota solta continua sendo anotação.
+        from . import component
+        for node in _ancestors(obj):
+            if node is not obj and component.is_opening_root(node):
+                break
+        else:
+            return Classified(ANNOTATION, obj, obj, 'HB')
 
     # Feature 021 (T018; RF-11, RN-10): proxy de parede rebaixada (<parede>_Rebaixada) resolve para a parede original.
     from . import lowered_wall_core
@@ -129,6 +164,12 @@ def classify(obj):
         return Classified(PART, obj, root, library)
 
     for node in _ancestors(obj):
+        # O cortador de parede (`Corte_<uid>`) é o que o clique na porta atinge primeiro: a caixa de mundo envolve
+        # o vão e passa da face da parede. Ele guarda a abertura em `btm_opening`, então resolve para ela — sem
+        # isso o clique selecionava só o cortador e o painel mostrava um objeto solto.
+        abertura = opening_of_cutter(node)
+        if abertura is not None:
+            return classify(abertura)
         # 067 onda 8 (RN-17, D-41): parede e abertura vindas do documento do CAFF MOBI. A peça (`abertura_peca`)
         # sobe até a raiz da abertura por este laço.
         mobi = node.get('caffmob_tipo')
