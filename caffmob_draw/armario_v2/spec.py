@@ -175,9 +175,16 @@ class Spec:
     nicho_vazado: bool = False
 
     # Puxadores (032, Pacote E): orientação do sistema (a gola e a cava nascem horizontais; a vertical é o
-    # perfil na lateral) e borda de alumínio perimetral na volta da frente (item de BOM, não puxador).
+    # perfil na lateral; VERTICAL_2L é o perfil nos DOIS lados verticais, simétrico) e borda de alumínio
+    # nos 4 LADOS da porta (perfil de proteção/acabamento, filete visível 2–8 mm, canto meia-esquadria
+    # 45°; item de BOM, não puxador). `frente_estilo` é o estilo da folha (Imagem 9): Reta e Lisa são
+    # diferentes (plana com fita 0,45–2 mm vs. minimalista laqueada, sem relevos); os estilos perfilados
+    # (Almofada/Fresada/Colonial/Chanfrada/Country/Bicolor) ficam registrados no spec, mas a folha nasce
+    # plana — o relevo geométrico é P3 (`frentes.geometria_pendente`).
     puxador_orientacao: str = 'HORIZONTAL'
     borda_aluminio: bool = False
+    borda_aluminio_filete_mm: float = 4.0
+    frente_estilo: str = 'RETA'
 
     # Espessura do rodapé avulso/componente (032, Pacote E): 15 mm é o padrão do módulo; a spec do catálogo
     # pede 18 mm para a peça avulsa 18×100×2100 — a espessura é parametrizada, não hardcodada.
@@ -307,9 +314,18 @@ def validate(spec):
                                                 or spec.porta_ativa or spec.deslizante_ativa
                                                 or spec.fundo_ativo):
         problemas.append(tr("Nicho vazado é nicho passante: sem portas e sem fundo"))
-    if str(getattr(spec, 'puxador_orientacao', 'HORIZONTAL')).upper() not in ('HORIZONTAL', 'VERTICAL'):
+    if str(getattr(spec, 'puxador_orientacao', 'HORIZONTAL')).upper() not in ('HORIZONTAL', 'VERTICAL',
+                                                                              'VERTICAL_2L'):
         problemas.append(tr("Orientação do puxador desconhecida: {}").format(
             getattr(spec, 'puxador_orientacao', '')))
+    from . import frentes as frentes_mod
+    if str(getattr(spec, 'frente_estilo', 'RETA')).upper() not in frentes_mod.VALIDOS:
+        problemas.append(tr("Estilo de frente desconhecido: {}").format(getattr(spec, 'frente_estilo', '')))
+    if getattr(spec, 'borda_aluminio', False):
+        filete = float(getattr(spec, 'borda_aluminio_filete_mm', 4.0) or 0.0)
+        if not 2.0 <= filete <= 8.0:
+            problemas.append(tr("Filete visível da borda de alumínio fora da faixa: {} mm (use 2–8 mm)").format(
+                f"{filete:g}"))
     if float(getattr(spec, 'rodape_espessura', 15.0) or 0.0) not in THICKNESSES:
         problemas.append(tr("Espessura do rodapé fora das aceitas: {} mm (use 6, 15, 18 ou 25 mm)").format(
             f"{float(getattr(spec, 'rodape_espessura', 15.0) or 0.0):g}"))

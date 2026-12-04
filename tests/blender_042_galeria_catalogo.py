@@ -2,7 +2,7 @@
 
     blender --background --factory-startup --python tests/blender_042_galeria_catalogo.py
 
-O catálogo com 85 armários e as 9 abas (113 itens, 81 implementados); o preset traduz o modelo
+O catálogo com 85 armários e as 9 abas (113 itens, 92 implementados); o preset traduz o modelo
 (altura por modelo, deslizante, canto, misto, bifold, basculante, dupla-face, nicho vazado); cada
 entrada nova monta um módulo válido no construtor v2, com a geometria certa (vão cego, perna em L,
 porta diagonal, folhas deslizantes/bifold/basculante, portas traseiras, LED do vazado); os tampos e
@@ -73,8 +73,8 @@ def script():
     grupos = galeria_v2.catalogo(ctx)
     total_coz = sum(len(itens) for itens in grupos.values())
     check("linha COZ tem 78 modelos (15 antigos + 63 novos)", total_coz == 78, f"{total_coz} modelos")
-    check("índice das 9 abas: 113 itens, 81 implementados",
-          catalogo_galeria.total_itens() == 113 and catalogo_galeria.total_implementados() == 81,
+    check("índice das 9 abas: 113 itens, 92 implementados",
+          catalogo_galeria.total_itens() == 113 and catalogo_galeria.total_implementados() == 92,
           f"{catalogo_galeria.total_itens()}/{catalogo_galeria.total_implementados()}")
     rotulos = {modelo.id: modelo.label for modelo in todos}
     check("rótulos sem abreviações (CR/Ct/Sup por extenso)",
@@ -260,6 +260,35 @@ def script():
           gerou2 and itens and 'vertical' in itens[0]['name']
           and any(linha['code'] == 'BORDA_ALUMINIO' for linha in linhas),
           f"{itens} / {[linha['code'] for linha in linhas]}")
+    borda = next((linha for linha in linhas if linha['code'] == 'BORDA_ALUMINIO'), None)
+    check("borda de alumínio é perfil nos 4 lados, filete 4 mm, meia-esquadria 45°",
+          borda is not None and '4 lados' in borda['name'] and 'filete 4 mm' in borda['name']
+          and 'meia-esquadria 45' in borda['name'], borda['name'] if borda else '?')
+    # Gola Vertical 2L (Imagem 9): perfil nos DOIS lados verticais — o dobro do perfil no BOM.
+    balcao.btm_armario.puxador_orientacao = 'VERTICAL_2L'
+    gerou2, _avisos2 = ops.gerar_armario(balcao, ctx)
+    spec = ops.spec_do_armario(balcao)
+    itens = puxadores_mod.itens(spec, [800.0, 800.0])
+    check("gola vertical 2L vai para o BOM com o dobro do perfil (2 lados)",
+          gerou2 and itens and 'vertical nos 2 lados' in itens[0]['name']
+          and abs(itens[0]['quantity'] - 3.2) < 0.01, f"{itens}")
+    # Estilo da frente passa pelas props até o spec: Lisa é diferente da Reta.
+    balcao.btm_armario.frente_estilo = 'LISA'
+    gerou2, _avisos2 = ops.gerar_armario(balcao, ctx)
+    spec = ops.spec_do_armario(balcao)
+    check("estilo da frente passa pelas props até o spec (Lisa, diferente da Reta)",
+          gerou2 and spec.frente_estilo == 'LISA', spec.frente_estilo)
+    balcao.btm_armario.frente_estilo = 'COLONIAL_02'
+    gerou2, _avisos2 = ops.gerar_armario(balcao, ctx)
+    spec = ops.spec_do_armario(balcao)
+    check("estilo perfilado (Colonial 02) é válido no spec — o relevo geométrico é P3",
+          gerou2 and spec.frente_estilo == 'COLONIAL_02', spec.frente_estilo)
+    # Pistão do basculante é Blum Aventos HK/HL (Leonardo, 2026-12-04).
+    spec_basc = ops.spec_do_armario(basc)
+    linhas_basc = bom_mod.acessorios(spec_basc)
+    pistao = next((linha for linha in linhas_basc if linha['code'] == 'PISTAO_BASCULANTE'), None)
+    check("pistão do basculante é Blum Aventos HK/HL",
+          pistao is not None and 'Aventos HK/HL' in pistao['name'], pistao['name'] if pistao else '?')
 
     # Peças avulsas: tampo linear, componente e tampo em L (2 peças), fora de armário.
     antes = len(armarios(ctx))
@@ -282,6 +311,52 @@ def script():
     novos = [obj for obj in ctx.scene.objects if obj.name not in nomes]
     check("tampo em L avulso nasce em 2 peças",
           resultado == {'FINISHED'} and len(novos) == 2, f"{resultado} {len(novos)} peças")
+    # Tampos "Rec" / Duplo / Diag 2 / Curvo (tabelas transcritas — Imagem 7).
+    nomes = {obj.name for obj in ctx.scene.objects}
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='tampos_linear_duplo')
+    novos = [obj for obj in ctx.scene.objects if obj.name not in nomes]
+    dims = sorted(tuple(round(v, 3) for v in obj.dimensions) for obj in novos)
+    check("tampo linear duplo nasce em 2 chapas (preparo 1200×600 + refeição 1200×300)",
+          resultado == {'FINISHED'} and len(novos) == 2
+          and dims == [(1.2, 0.3, 0.018), (1.2, 0.6, 0.018)], f"{resultado} {dims}")
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='tampos_l_rec')
+    tampo_rec = ctx.view_layer.objects.active
+    check("tampo em L com recorte nasce em 1 prisma 1200×900×18 (chanfro no vértice interno)",
+          resultado == {'FINISHED'} and tampo_rec is not None
+          and abs(tampo_rec.dimensions.x - 1.2) < 0.005 and abs(tampo_rec.dimensions.y - 0.9) < 0.005
+          and abs(tampo_rec.dimensions.z - 0.018) < 0.002,
+          f"{resultado} {tuple(round(v, 3) for v in tampo_rec.dimensions) if tampo_rec else '?'}")
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='tampos_curvo_cant_esq')
+    curvo = ctx.view_layer.objects.active
+    check("tampo curvo canto esquerdo nasce com 1200×600×18 mm",
+          resultado == {'FINISHED'} and curvo is not None
+          and abs(curvo.dimensions.x - 1.2) < 0.005 and abs(curvo.dimensions.y - 0.6) < 0.005
+          and abs(curvo.dimensions.z - 0.018) < 0.002,
+          f"{resultado} {tuple(round(v, 3) for v in curvo.dimensions) if curvo else '?'}")
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='tampos_diag_dir_2')
+    diag2 = ctx.view_layer.objects.active
+    check("tampo diagonal 2 nasce com 1200×600×18 mm",
+          resultado == {'FINISHED'} and diag2 is not None
+          and abs(diag2.dimensions.x - 1.2) < 0.005 and abs(diag2.dimensions.y - 0.6) < 0.005
+          and abs(diag2.dimensions.z - 0.018) < 0.002,
+          f"{resultado} {tuple(round(v, 3) for v in diag2.dimensions) if diag2 else '?'}")
+    # Componentes curvos (Imagem 8): Canto Curvo e Cant Curva são peças diferentes.
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='componentes_canto_curvo')
+    canto_curvo = ctx.view_layer.objects.active
+    check("componente canto curvo nasce com 600×600×100 mm",
+          resultado == {'FINISHED'} and canto_curvo is not None
+          and abs(canto_curvo.dimensions.x - 0.6) < 0.005
+          and abs(canto_curvo.dimensions.y - 0.6) < 0.005
+          and abs(canto_curvo.dimensions.z - 0.1) < 0.005,
+          f"{resultado} {tuple(round(v, 3) for v in canto_curvo.dimensions) if canto_curvo else '?'}")
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='componentes_cant_curva')
+    cant_curva = ctx.view_layer.objects.active
+    check("componente cant curva nasce com 150×150×100 mm (peça diferente do canto curvo)",
+          resultado == {'FINISHED'} and cant_curva is not None
+          and abs(cant_curva.dimensions.x - 0.15) < 0.005
+          and abs(cant_curva.dimensions.y - 0.15) < 0.005
+          and abs(cant_curva.dimensions.z - 0.1) < 0.005,
+          f"{resultado} {tuple(round(v, 3) for v in cant_curva.dimensions) if cant_curva else '?'}")
     antes = len(armarios(ctx))
     recusa = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='nao_existe')
     check("peça avulsa desconhecida recusa sem criar nada",

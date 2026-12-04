@@ -109,6 +109,25 @@ def pontos_obliquo(largura, profundidade, corte=CHANFRO_MM, lado='ESQ'):
     return _ccw(pontos)
 
 
+def pontos_arco(cx, cy, raio, angulo0, angulo1, segmentos=8):
+    """Pontos (x, y) ao longo do arco de círculo, de `angulo0` a `angulo1` (graus, anti-horário).
+
+    O arco é aproximado por `segmentos` retos (o prisma do tampo/componente curvo não tem curva
+    verdadeira); inclui os dois extremos. `segmentos` menor que 1 vira 1.
+    """
+    n = max(1, int(segmentos))
+    a0 = math.radians(float(angulo0))
+    a1 = math.radians(float(angulo1))
+    pontos = []
+    for i in range(n + 1):
+        angulo = a0 + (a1 - a0) * i / n
+        # cos(90°) sai 6e-17 em vez de 0: o resíduo vira 3e-14 na caixa envolvente; zera.
+        x = float(cx) + float(raio) * math.cos(angulo)
+        y = float(cy) + float(raio) * math.sin(angulo)
+        pontos.append((0.0 if abs(x) < 1e-9 else x, 0.0 if abs(y) < 1e-9 else y))
+    return pontos
+
+
 def corte_do_obliquo(_spec):
     """Chanfro do oblíquo por face, em milímetros (300 mm fixos nesta versão)."""
     return CHANFRO_MM

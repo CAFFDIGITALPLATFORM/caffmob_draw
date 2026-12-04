@@ -154,9 +154,9 @@ class CatalogoTest(unittest.TestCase):
 
 
 class IndiceNoveAbasTest(unittest.TestCase):
-    def test_indice_fecha_113_itens_81_implementados(self):
+    def test_indice_fecha_113_itens_92_implementados(self):
         self.assertEqual(catalogo_galeria.total_itens(), 113)
-        self.assertEqual(catalogo_galeria.total_implementados(), 81)
+        self.assertEqual(catalogo_galeria.total_implementados(), 92)
         resumo = dict((aba, (feitos, total)) for aba, _rot, feitos, total in
                       catalogo_galeria.resumo_por_aba())
         self.assertEqual(resumo['inferiores'], (14, 15))
@@ -165,10 +165,10 @@ class IndiceNoveAbasTest(unittest.TestCase):
         self.assertEqual(resumo['sup_baixos'], (10, 11))
         self.assertEqual(resumo['sup_medios'], (10, 11))
         self.assertEqual(resumo['sup_altos'], (10, 11))
-        self.assertEqual(resumo['tampos'], (7, 17))
-        self.assertEqual(resumo['componentes'], (2, 10))
-        self.assertEqual(resumo['frentes'], (7, 17))
-        self.assertEqual(len(catalogo_galeria.pendentes()), 32)
+        self.assertEqual(resumo['tampos'], (15, 17))
+        self.assertEqual(resumo['componentes'], (4, 10))
+        self.assertEqual(resumo['frentes'], (8, 17))
+        self.assertEqual(len(catalogo_galeria.pendentes()), 21)
 
 
 class SpecCantoTest(unittest.TestCase):
@@ -240,9 +240,68 @@ class BomFrentesTest(unittest.TestCase):
         linhas = bom_mod.acessorios(spec)
         por_codigo = {linha['code']: linha for linha in linhas}
         self.assertEqual(por_codigo['PISTAO_BASCULANTE']['quantity'], 2)
+        self.assertIn('Aventos HK/HL', por_codigo['PISTAO_BASCULANTE']['name'])
         self.assertEqual(por_codigo['DOBRADICA_BIFOLD']['quantity'], 1)
         # Perímetro: 2 folhas de (920/2 + 690) mm × 2 = 4,60 m.
         self.assertAlmostEqual(por_codigo['BORDA_ALUMINIO']['quantity'], 4.6)
+
+    def test_borda_aluminio_nos_4_lados_com_filete_no_nome(self):
+        spec = _spec(porta_folhas=2, borda_aluminio=True)
+        linhas = bom_mod.acessorios(spec)
+        por_codigo = {linha['code']: linha for linha in linhas}
+        self.assertIn('4 lados', por_codigo['BORDA_ALUMINIO']['name'])
+        self.assertIn('filete 4 mm', por_codigo['BORDA_ALUMINIO']['name'])
+        self.assertIn('meia-esquadria 45', por_codigo['BORDA_ALUMINIO']['name'])
+        spec8 = _spec(porta_folhas=2, borda_aluminio=True, borda_aluminio_filete_mm=8.0)
+        linhas8 = bom_mod.acessorios(spec8)
+        por_codigo8 = {linha['code']: linha for linha in linhas8}
+        self.assertIn('filete 8 mm', por_codigo8['BORDA_ALUMINIO']['name'])
+
+
+class FrentesTest(unittest.TestCase):
+    def test_reta_e_lisa_sao_diferentes_com_parametros_distintos(self):
+        from caffmob_draw.armario_v2 import frentes as frentes_mod
+        reta = frentes_mod.estilo_por_id('RETA')
+        lisa = frentes_mod.estilo_por_id('LISA')
+        self.assertIsNotNone(reta)
+        self.assertIsNotNone(lisa)
+        self.assertNotEqual(reta[2], lisa[2])
+        self.assertEqual(frentes_mod.PARAMETROS['RETA']['fita_borda_min_mm'], 0.45)
+        self.assertEqual(frentes_mod.PARAMETROS['RETA']['fita_borda_max_mm'], 2.0)
+        self.assertEqual(frentes_mod.PARAMETROS['LISA']['acabamento'], 'laca fosca/brilho')
+        self.assertFalse(frentes_mod.geometria_pendente('RETA'))
+        self.assertFalse(frentes_mod.geometria_pendente('LISA'))
+
+    def test_bicolor_tem_dois_materiais_e_quadro_45_80(self):
+        from caffmob_draw.armario_v2 import frentes as frentes_mod
+        self.assertEqual(frentes_mod.PARAMETROS['BICOLOR']['materiais'], 2)
+        self.assertEqual(frentes_mod.PARAMETROS['BICOLOR']['quadro_min_mm'], 45.0)
+        self.assertEqual(frentes_mod.PARAMETROS['BICOLOR']['quadro_max_mm'], 80.0)
+        self.assertTrue(frentes_mod.geometria_pendente('BICOLOR'))
+
+    def test_perfilados_tem_geometria_pendente_e_registro_no_spec(self):
+        from caffmob_draw.armario_v2 import frentes as frentes_mod
+        for estilo in ('ALMOFADA', 'FRESADA', 'FRESADA_02', 'COLONIAL', 'COLONIAL_02', 'COLONIAL_03',
+                       'CHANFRADA', 'COUNTRY'):
+            self.assertTrue(frentes_mod.geometria_pendente(estilo), estilo)
+            self.assertEqual(spec_mod.validate(_spec(frente_estilo=estilo)), [])
+        self.assertEqual(len(frentes_mod.VALIDOS), 17)
+
+    def test_gola_vertical_2l_dobra_o_perfil_no_bom(self):
+        spec = _spec(puxador='GOLA', puxador_orientacao='VERTICAL_2L')
+        self.assertEqual(puxadores_mod.orientacao(spec), 'VERTICAL_2L')
+        itens = puxadores_mod.itens(spec, [800.0])
+        self.assertEqual(itens[0]['code'], 'PERFIL_GOLA')
+        self.assertIn('vertical nos 2 lados', itens[0]['name'])
+        self.assertEqual(itens[0]['quantity'], 1.6)  # 2 × 0,80 m (um perfil por lateral)
+        self.assertEqual(spec_mod.validate(spec), [])
+
+    def test_estilo_invalido_e_filete_fora_da_faixa_recusam(self):
+        self.assertTrue(spec_mod.validate(_spec(frente_estilo='INVENTADO')))
+        self.assertTrue(spec_mod.validate(_spec(borda_aluminio=True, borda_aluminio_filete_mm=1.0)))
+        self.assertTrue(spec_mod.validate(_spec(borda_aluminio=True, borda_aluminio_filete_mm=9.0)))
+        self.assertEqual(spec_mod.validate(_spec(borda_aluminio=True, borda_aluminio_filete_mm=8.0)),
+                         [])
 
 
 class CantosTest(unittest.TestCase):
@@ -264,7 +323,17 @@ class CantosTest(unittest.TestCase):
         self.assertIn((-450.0 + 300.0, -560.0), pontos)
         self.assertIn((-450.0, -560.0 + 300.0), pontos)
 
-    def test_faixa_cr_tira_o_vao_cego_e_devolve_o_painel(self):
+    def test_pontos_arco_vai_de_0_a_90_graus_e_volta(self):
+        pontos = cantos_mod.pontos_arco(0.0, 0.0, 100.0, 0.0, 90.0, 4)
+        self.assertEqual(len(pontos), 5)
+        self.assertAlmostEqual(pontos[0][0], 100.0)
+        self.assertAlmostEqual(pontos[0][1], 0.0)
+        self.assertAlmostEqual(pontos[-1][0], 0.0)
+        self.assertAlmostEqual(pontos[-1][1], 100.0)
+        self.assertAlmostEqual(pontos[2][0], 70.71, places=2)
+        volta = cantos_mod.pontos_arco(0.0, 0.0, 100.0, 90.0, 0.0, 4)
+        self.assertAlmostEqual(volta[0][1], 100.0)
+        self.assertAlmostEqual(volta[-1][0], 100.0)
         spec = _spec(corner_kind='CR', corner_side='ESQ', right_width_mm=350.0)
         inicio, fim, painel = cantos_mod.faixa_frente(spec, _quadro(spec))
         self.assertAlmostEqual(inicio, -110.0)
@@ -341,7 +410,74 @@ class PecasAvulsasTest(unittest.TestCase):
 
     def test_peca_desconhecida_devolve_vazio(self):
         self.assertEqual(pecas_mod.geometria('nao_existe'), [])
-        self.assertEqual(len(pecas_mod.PECAS), 9)
+        self.assertEqual(len(pecas_mod.PECAS), 19)
+
+    def test_tampo_linear_coluna_tem_recorte_em_degrau_no_canto(self):
+        pecas = pecas_mod.geometria('tampos_linear_coluna')
+        self.assertEqual(len(pecas), 1)
+        self.assertEqual(len(pecas[0]['vertices']), 12)
+        self.assertEqual(pecas[0]['box'], ((-600.0, -600.0, 0.0), (600.0, 0.0, 18.0)))
+        self.assertIn((-450.0, 0.0, 0.0), pecas[0]['vertices'])
+        self.assertIn((-450.0, -150.0, 0.0), pecas[0]['vertices'])
+        dir_pecas = pecas_mod.geometria('tampos_linear_coluna', lado='DIR')
+        self.assertIn((450.0, 0.0, 0.0), dir_pecas[0]['vertices'])
+
+    def test_tampo_linear_coluna_central_tem_recorte_em_u(self):
+        pecas = pecas_mod.geometria('tampos_linear_coluna_central')
+        self.assertEqual(len(pecas), 1)
+        self.assertEqual(len(pecas[0]['vertices']), 16)
+        self.assertIn((-75.0, -150.0, 0.0), pecas[0]['vertices'])
+        self.assertIn((75.0, -150.0, 0.0), pecas[0]['vertices'])
+
+    def test_tampo_l_rec_e_um_prisma_com_chanfro_no_vertice_interno(self):
+        pecas = pecas_mod.geometria('tampos_l_rec')
+        self.assertEqual(len(pecas), 1)
+        self.assertEqual(len(pecas[0]['vertices']), 14)
+        self.assertEqual(pecas[0]['box'], ((-600.0, -600.0, 0.0), (600.0, 300.0, 18.0)))
+        self.assertIn((100.0, 0.0, 0.0), pecas[0]['vertices'])
+        self.assertIn((0.0, 100.0, 0.0), pecas[0]['vertices'])
+
+    def test_tampo_obliquo_rec_tem_recortes_nas_duas_extremidades(self):
+        pecas = pecas_mod.geometria('tampos_obliquo_rec')
+        self.assertEqual(len(pecas), 1)
+        self.assertEqual(len(pecas[0]['vertices']), 20)
+        self.assertEqual(pecas[0]['box'], ((-600.0, -600.0, 0.0), (600.0, 0.0, 18.0)))
+        self.assertIn((550.0, -550.0, 0.0), pecas[0]['vertices'])
+        self.assertIn((-250.0, -550.0, 0.0), pecas[0]['vertices'])
+
+    def test_tampo_linear_duplo_sao_duas_chapas_preparo_e_refeicao(self):
+        pecas = pecas_mod.geometria('tampos_linear_duplo')
+        self.assertEqual(len(pecas), 2)
+        self.assertEqual(pecas[0]['box'], ((-600.0, -900.0, 0.0), (600.0, -300.0, 18.0)))
+        self.assertEqual(pecas[1]['box'], ((-600.0, -300.0, 0.0), (600.0, 0.0, 18.0)))
+
+    def test_tampo_diag_2_tem_diagonal_em_dois_segmentos(self):
+        dir_pecas = pecas_mod.geometria('tampos_diag_dir_2')
+        self.assertEqual(len(dir_pecas), 1)
+        self.assertEqual(len(dir_pecas[0]['vertices']), 10)
+        self.assertIn((270.0, -390.0, 0.0), dir_pecas[0]['vertices'])
+        esq_pecas = pecas_mod.geometria('tampos_diag_esq_2')
+        self.assertIn((-270.0, -390.0, 0.0), esq_pecas[0]['vertices'])
+
+    def test_tampo_curvo_cant_esq_tem_quina_arredondada_raio_150(self):
+        pecas = pecas_mod.geometria('tampos_curvo_cant_esq')
+        self.assertEqual(len(pecas), 1)
+        self.assertEqual(len(pecas[0]['vertices']), 26)
+        self.assertEqual(pecas[0]['box'], ((-600.0, -600.0, 0.0), (600.0, 0.0, 18.0)))
+        self.assertIn((-600.0, -450.0, 0.0), pecas[0]['vertices'])
+        self.assertIn((-450.0, -600.0, 0.0), pecas[0]['vertices'])
+
+    def test_canto_curvo_e_cant_curva_sao_pecas_diferentes(self):
+        curvo = pecas_mod.geometria('componentes_canto_curvo')
+        curva = pecas_mod.geometria('componentes_cant_curva')
+        self.assertEqual(len(curvo), 1)
+        self.assertEqual(len(curva), 1)
+        self.assertEqual(curvo[0]['box'], ((0.0, 0.0, 0.0), (600.0, 600.0, 100.0)))
+        self.assertEqual(curva[0]['box'], ((0.0, 0.0, 0.0), (150.0, 150.0, 100.0)))
+        self.assertNotEqual(curvo[0]['box'], curva[0]['box'])
+        self.assertIn((600.0, 0.0, 0.0), curvo[0]['vertices'])
+        self.assertIn((0.0, 600.0, 0.0), curvo[0]['vertices'])
+        self.assertIn((150.0, 0.0, 0.0), curva[0]['vertices'])
 
 
 if __name__ == '__main__':

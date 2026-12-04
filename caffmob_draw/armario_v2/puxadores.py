@@ -12,8 +12,8 @@ Quem converte medida é o build: aqui tudo é milímetro.
 """
 
 NENHUM, CAVA, PERFIL, GOLA, TIP_ON, ALCA = 'NENHUM', 'CAVA', 'PERFIL', 'GOLA', 'TIP_ON', 'ALCA'
-HORIZONTAL, VERTICAL = 'HORIZONTAL', 'VERTICAL'
-ORIENTACOES = (HORIZONTAL, VERTICAL)
+HORIZONTAL, VERTICAL, VERTICAL_2L = 'HORIZONTAL', 'VERTICAL', 'VERTICAL_2L'
+ORIENTACOES = (HORIZONTAL, VERTICAL, VERTICAL_2L)
 
 ITEM_PUXADOR = [(NENHUM, "Sem puxador", ""), (CAVA, "Cava usinada no MDF", ""),
                 (PERFIL, "Perfil de alumínio", ""), (GOLA, "Perfil gola na caixaria", ""),
@@ -30,8 +30,10 @@ def codigo(spec):
 
 
 def orientacao(spec):
-    """Orientação do puxador (032, Pacote E): 'VERTICAL' é o perfil na lateral; o resto é horizontal."""
-    return VERTICAL if str(getattr(spec, 'puxador_orientacao', '') or HORIZONTAL).upper() == VERTICAL else HORIZONTAL
+    """Orientação do puxador (032, Pacote E): 'VERTICAL' é o perfil na lateral; 'VERTICAL_2L' é o perfil
+    nos DOIS lados verticais (Gola Vertical 2L, simétrica); o resto é horizontal."""
+    valor = str(getattr(spec, 'puxador_orientacao', '') or HORIZONTAL).upper()
+    return valor if valor in (VERTICAL, VERTICAL_2L) else HORIZONTAL
 
 
 def desconto(spec):
@@ -59,10 +61,13 @@ def itens(spec, larguras_frentes):
     if tipo == NENHUM or not larguras:
         return []
     nome = str(getattr(spec, 'puxador_modelo', '') or '').strip()
-    vertical = orientacao(spec) == VERTICAL
-    sufixo = " vertical" if vertical else ""
+    orientacao_valor = orientacao(spec)
+    dois_lados = orientacao_valor == VERTICAL_2L
+    sufixo = " vertical nos 2 lados" if dois_lados else (" vertical" if orientacao_valor == VERTICAL else "")
     if tipo in (PERFIL, GOLA):
         total = sum(larguras) / 1000.0
+        if dois_lados:
+            total *= 2.0  # perfil nas duas laterais da frente
         etiqueta = "Perfil gola" if tipo == GOLA else "Perfil puxador"
         return [{'code': 'PERFIL_GOLA' if tipo == GOLA else 'PERFIL_PUXADOR',
                  'name': (etiqueta + sufixo + (' ' + nome if nome else '')), 'quantity': round(total, 2),

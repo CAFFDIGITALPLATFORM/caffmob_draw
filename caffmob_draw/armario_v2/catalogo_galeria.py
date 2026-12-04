@@ -10,6 +10,14 @@ Python puro. Cada aba lista (id do item, tipo, estado, nota):
 Estado 'ok' = implementado neste pacote (geometria real + teste); 'pendente' = listado aqui com o
 motivo e a pergunta para o Leonardo, sem inflar o status. A contagem fecha com a auditoria
 (`_reversa_forward/032-galeria/auditoria-galeria.md` §4): 113 itens.
+
+Definições da especificação transcrita
+(`_reversa_forward/032-galeria/especificacao-tabelas-transcritas.md`, 9 tabelas das imagens):
+- Ilha = módulo central ou de península, com acabamento estrutural nas 4 faces (fundo visível ou
+  tamponado) — não é só um balcão;
+- "Rec" = recorte reto de concordância/encaixe;
+- CR = canto reto; Ct = canto (gaveteiro de canto); Mistos = lado a lado (portas de um lado, gavetas
+  do outro); sem abreviações nos rótulos — usa-se a tradução direta do que representam.
 """
 
 # (id, rótulo, [(item_id, tipo, estado, nota), ...])
@@ -44,14 +52,14 @@ ABAS = (
         ('aereo_misto_2p_1g_2gav_600', 'armario', 'ok', ""),
         ('aereo_bifold_2p_800', 'armario', 'ok', "2P = 1 par articulado (hipótese; confirmar)"),
         ('aereo_bifold_3p_1000', 'armario', 'ok', "3P = par + folha (hipótese; confirmar)"),
-        ('aereo_basculante_3gav_1b_800', 'armario', 'ok', "Pistão genérico; modelo Blum Aventos a definir"),
+        ('aereo_basculante_3gav_1b_800', 'armario', 'ok', "Pistão Blum Aventos HK/HL (Leonardo, 2026-12-04)"),
         ('aereo_correr_2p_1200', 'armario', 'ok', ""),
     ]),
     ('ilhas', "Ilhas", [
         ('ilha_cr_esq_950', 'armario', 'ok', "Canto reto (confirmado por Leonardo)"),
         ('ilha_cr_dir_950', 'armario', 'ok', ""),
         ('ilha_vazado_led', 'armario', 'ok', "Nicho passante com LED (reutiliza o Pacote D)"),
-        ('ilha_1p_400', 'armario', 'ok', "Ilha = balcão (hipótese; sem semântica própria)"),
+        ('ilha_1p_400', 'armario', 'ok', "Ilha = módulo central ou de península, acabamento estrutural nas 4 faces"),
         ('ilha_2p_400', 'armario', 'ok', ""),
         ('ilha_2p_800', 'armario', 'ok', ""),
         ('ilha_4p_dupla_face_800', 'armario', 'ok', "Dupla-face 2+2, sem fundo"),
@@ -97,53 +105,53 @@ ABAS = (
     ]),
     ('tampos', "Tampos / Prateleiras", [
         ('tampo_linear', 'peca', 'ok', ""),
-        ('tampos_linear_coluna', 'peca', 'pendente', "Recorte para coluna (o que é 'coluna'?)"),
-        ('tampos_linear_coluna_central', 'peca', 'pendente', "Recorte central para coluna"),
+        ('tampos_linear_coluna', 'peca', 'ok', "Recorte em degrau 150×150 mm para a coluna no canto traseiro"),
+        ('tampos_linear_coluna_central', 'peca', 'ok', "Recorte em U 150×150 mm no meio da borda traseira"),
         ('tampo_l', 'peca', 'ok', "Perna 1200×600 + 600×300 (hipótese)"),
-        ('tampos_l_rec', 'peca', 'pendente', "O que é 'Rec'? (recortado?)"),
+        ('tampos_l_rec', 'peca', 'ok', "Chanfro reto de 100 mm no vértice interno (faixa 20–150 mm)"),
         ('tampo_obliquo', 'peca', 'ok', ""),
-        ('tampos_obliquo_rec', 'peca', 'pendente', "O que é 'Rec'?"),
-        ('tampos_concavo', 'peca', 'pendente', "Borda em arco côncavo (P3)"),
-        ('tampos_concavo_rec', 'peca', 'pendente', "Arco + recorte (P3)"),
-        ('tampos_linear_duplo', 'peca', 'pendente', "O que é 'Duplo'? (profundidade dupla? dois níveis?)"),
-        ('tampo_chanf_esq', 'peca', 'ok', "Chanfro de 150 mm (hipótese)"),
-        ('tampo_chanf_dir', 'peca', 'ok', ""),
-        ('tampo_diag_dir', 'peca', 'ok', "Ponta em diagonal de 45° (hipótese)"),
-        ('tampos_diag_esq_2', 'peca', 'pendente', "O que é o '2'? (segunda variante?)"),
-        ('tampos_diag_dir_2', 'peca', 'pendente', "O que é o '2'?"),
-        ('tampos_curvo_cant_esq', 'peca', 'pendente', "Borda curva (P3)"),
-        ('tampo_diag_esq', 'peca', 'ok', ""),
+        ('tampos_obliquo_rec', 'peca', 'ok', "Recortes de encaixe de 50 mm nas extremidades frontais"),
+        ('tampos_concavo', 'peca', 'pendente', "Arco côncavo no L — geometria nova (P3)"),
+        ('tampos_concavo_rec', 'peca', 'pendente', "Arco côncavo + recortes retos nas extremidades (P3)"),
+        ('tampos_linear_duplo', 'peca', 'ok', "Duas chapas: preparo 600 + refeição 300 mm (bancada de ilha)"),
+        ('tampo_chanf_esq', 'peca', 'ok', "Só a quina frontal chanfrada, catetos 50–400 mm (padrão 150 mm)"),
+        ('tampo_chanf_dir', 'peca', 'ok', "Só a quina frontal chanfrada, catetos 50–400 mm (padrão 150 mm)"),
+        ('tampo_diag_dir', 'peca', 'ok', "Trapézio: afunila da esquerda (maior profundidade) para a direita"),
+        ('tampos_diag_esq_2', 'peca', 'ok', "Diagonal em dois segmentos, quebra a 35% da profundidade"),
+        ('tampos_diag_dir_2', 'peca', 'ok', "Diagonal em dois segmentos, quebra a 35% da profundidade"),
+        ('tampos_curvo_cant_esq', 'peca', 'ok', "Quina frontal esquerda arredondada, raio 150 mm (faixa 30–300 mm)"),
+        ('tampo_diag_esq', 'peca', 'ok', "Trapézio: afunila da direita (maior profundidade) para a esquerda"),
     ]),
     ('componentes', "Componentes", [
         ('componente_linear', 'peca', 'ok', "18×100×2100 mm exatos da spec"),
         ('componente_lateral', 'peca', 'ok', ""),
         ('componentes_linear_pedra_metal', 'peca', 'pendente', "Material pedra/metal (P3)"),
         ('componentes_lateral_pedra_metal', 'peca', 'pendente', "Material pedra/metal (P3)"),
-        ('componentes_canto_curvo', 'peca', 'pendente', "Peça curva (P3)"),
-        ('componentes_cant_curva', 'peca', 'pendente', "Duplicado com 'Canto Curvo'? (confirmar)"),
+        ('componentes_canto_curvo', 'peca', 'ok', "Rodapé curvo convexo de raio amplo (600 mm), 90°"),
+        ('componentes_cant_curva', 'peca', 'ok', "Peça de canto curvo compacto, raio fechado (150 mm), 90° — diferente do Canto Curvo"),
         ('componentes_curvo', 'peca', 'pendente', "Peça curva (P3)"),
         ('componentes_concavo', 'peca', 'pendente', "Peça côncava (P3)"),
         ('componentes_gav_curvo', 'peca', 'pendente', "Frente de gaveta curva (P3)"),
         ('componentes_gav_concavo', 'peca', 'pendente', "Frente de gaveta côncava (P3)"),
     ]),
     ('frentes', "Portas / Frentes", [
-        ('frente_reta', 'frente', 'ok', "Frente plana padrão"),
-        ('frente_lisa', 'frente', 'ok', "Mesma geometria da Reta (duplicata? confirmar)"),
-        ('frente_almofada', 'frente', 'pendente', "Painel em relevo (P3)"),
-        ('frente_fresada', 'frente', 'pendente', "Fresa decorativa (P3)"),
-        ('frente_fresada_02', 'frente', 'pendente', "Variante 02 sem definição"),
-        ('frente_colonial', 'frente', 'pendente', "Perfil colonial (P3)"),
-        ('frente_colonial_02', 'frente', 'pendente', "Variante sem definição"),
-        ('frente_colonial_03', 'frente', 'pendente', "Variante sem definição"),
-        ('frente_bicolor', 'frente', 'pendente', "2 cores na folha? moldura + miolo? (confirmar)"),
+        ('frente_reta', 'frente', 'ok', "MDF plano, bordas retas, fitamento perimetral 0,45–2 mm"),
+        ('frente_lisa', 'frente', 'ok', "Minimalista, sem relevos, bordas levemente boleadas/laqueadas — diferente da Reta"),
+        ('frente_almofada', 'frente', 'pendente', "Estilo registrado no spec; relevo geométrico pendente (P3)"),
+        ('frente_fresada', 'frente', 'pendente', "Estilo registrado no spec; relevo geométrico pendente (P3)"),
+        ('frente_fresada_02', 'frente', 'pendente', "Friso duplo / moldura escalonada; relevo geométrico pendente (P3)"),
+        ('frente_colonial', 'frente', 'pendente', "Estilo registrado no spec; relevo geométrico pendente (P3)"),
+        ('frente_colonial_02', 'frente', 'pendente', "Arco abatido; relevo geométrico pendente (P3)"),
+        ('frente_colonial_03', 'frente', 'pendente', 'Arco "chapéu de gendarme"; relevo geométrico pendente (P3)'),
+        ('frente_bicolor', 'frente', 'pendente', "Quadro externo em um material/cor + miolo em outro (2 materiais, quadro 45–80 mm); folha em quadro+miolo pendente (P3)"),
         ('frente_gola_horizontal', 'frente', 'ok', "Puxador GOLA (horizontal por construção)"),
         ('frente_gola_vertical', 'frente', 'ok', "Puxador GOLA com orientação vertical"),
-        ('frente_gola_vertical_2l', 'frente', 'pendente', '"2L" = 2 lados? (confirmar)'),
-        ('frente_borda_aluminio', 'frente', 'ok', "Moldura de alumínio perimetral na frente (não é puxador; item de BOM)"),
+        ('frente_gola_vertical_2l', 'frente', 'ok', "Perfil metálico em AMBOS os lados verticais (2 Lados), estética simétrica"),
+        ('frente_borda_aluminio', 'frente', 'ok', "Perfil de alumínio nos 4 lados da porta, filete visível 2–8 mm, canto meia-esquadria 45° (não é puxador; item de BOM)"),
         ('frente_cava_horizontal', 'frente', 'ok', "Puxador CAVA (horizontal por construção)"),
         ('frente_cava_vertical', 'frente', 'ok', "Puxador CAVA com orientação vertical"),
-        ('frente_chanfrada', 'frente', 'pendente', "Borda chanfrada (P3)"),
-        ('frente_country', 'frente', 'pendente', "Estilo sem definição geométrica (P3)"),
+        ('frente_chanfrada', 'frente', 'pendente', "Moldura com chanfro interno de 45°; relevo geométrico pendente (P3)"),
+        ('frente_country', 'frente', 'pendente', "Travessas em Z ou X; relevo geométrico pendente (P3)"),
     ]),
 )
 

@@ -18,6 +18,11 @@ import bpy  # type: ignore
 
 from .exibicao import EXIBICAO_ITEMS
 from .exibicao import VISTA_ITEMS
+from .frentes import ESTILOS as FRENTE_ESTILOS
+
+# Estilos de porta/frente (032, Pacote E — Imagem 9): Reta e Lisa são diferentes; os perfilados ficam
+# registrados no spec e a folha nasce plana até o relevo geométrico existir (P3).
+FRENTE_ESTILO_ITEMS = [(estilo[0], estilo[1], estilo[2]) for estilo in FRENTE_ESTILOS]
 
 # Itens do enum de corrediça (spec §4.1); os dados de cada modelo ficam em corredica.MODELOS, lidos pelo build.
 # Layouts de frente e montagem (spec 3.1 e 3.2).
@@ -30,7 +35,8 @@ PUXADOR_ITEMS = [('NENHUM', "Sem puxador", ""), ('CAVA', "Cava usinada no MDF", 
                  ('PERFIL', "Perfil de alumínio", ""), ('GOLA', "Perfil gola na caixaria", ""),
                  ('TIP_ON', "Tip-On (toque)", ""), ('ALCA', "Alça / ponto", "")]
 # Orientação do puxador e cantos da galeria (032, Pacote E).
-PUXADOR_ORIENTACAO_ITEMS = [('HORIZONTAL', "Horizontal", ""), ('VERTICAL', "Vertical", "")]
+PUXADOR_ORIENTACAO_ITEMS = [('HORIZONTAL', "Horizontal", ""), ('VERTICAL', "Vertical", ""),
+                            ('VERTICAL_2L', "Vertical nos 2 lados", "")]
 CORNER_KIND_ITEMS = [('NONE', "Reto", ""), ('L', "Em L", ""), ('OBLIQUE', "Oblíquo", ""),
                      ('CR', "Canto reto", "")]
 CORNER_SIDE_ITEMS = [('ESQ', "Esquerda", ""), ('DIR', "Direita", "")]
@@ -284,6 +290,10 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                            default="IGUAIS")
     frente_montagem: bpy.props.EnumProperty(name="Montagem da frente", items=FRENTE_MONTAGEM_ITEMS,  # type: ignore
                                             default="SOBREPOSTA")
+    # Estilo da folha (032, Pacote E — Imagem 9): Reta e Lisa são diferentes; os perfilados ficam
+    # registrados e a folha nasce plana até o relevo geométrico existir (P3).
+    frente_estilo: bpy.props.EnumProperty(name="Estilo da frente", items=FRENTE_ESTILO_ITEMS,  # type: ignore
+                                          default="RETA")
     folga_superior: bpy.props.FloatProperty(name="Folga superior (mm)", default=2.0, min=0.0, max=20.0)  # type: ignore
     folga_inferior: bpy.props.FloatProperty(name="Folga inferior (mm)", default=2.0, min=0.0, max=20.0)  # type: ignore
     folga_frentes: bpy.props.FloatProperty(name="Folga entre frentes (mm)", default=3.0, min=0.0, max=40.0)  # type: ignore
@@ -297,10 +307,13 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                                     min=0.0, max=60.0)
     puxador_furacao: bpy.props.FloatProperty(name="Furação da alça (mm)", default=160.0,  # type: ignore
                                               min=0.0, max=640.0)
-    # Orientação do puxador e borda de alumínio (032, Pacote E): a gola e a cava nascem horizontais.
+    # Orientação do puxador e borda de alumínio (032, Pacote E): a gola e a cava nascem horizontais;
+    # a borda é perfil de alumínio nos 4 LADOS da porta, filete visível 2–8 mm, canto meia-esquadria 45°.
     puxador_orientacao: bpy.props.EnumProperty(name="Orientação do puxador", items=PUXADOR_ORIENTACAO_ITEMS,
                                                default="HORIZONTAL")  # type: ignore
     borda_aluminio: bpy.props.BoolProperty(name="Borda de alumínio na frente", default=False)  # type: ignore
+    borda_aluminio_filete_mm: bpy.props.FloatProperty(name="Filete visível da borda (mm)", default=4.0,  # type: ignore
+                                                      min=2.0, max=8.0)
 
     # Cantos da galeria (032, Pacote E): tipo, lado, segunda perna/vão cego e testa de ajuste.
     corner_kind: bpy.props.EnumProperty(name="Canto", items=CORNER_KIND_ITEMS, default="NONE")  # type: ignore
