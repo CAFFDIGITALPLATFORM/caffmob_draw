@@ -1,5 +1,26 @@
 # Changelog do CAFFMob Draw
 
+## 1.43.0 — 2026-12-04
+
+### Abertura de porta no dia a dia: direção nos quatro lados, arraste e seleção do conjunto
+
+- **Direção da folha nos quatro lados** (`openings/direcao.py`, novo): *Dentro/Fora × esquerda/direita* numa janela com os quatro botões, o atual marcado. A direção mora no símbolo de giro (`Is Left` + `Swing Inside`) e a porta é remontada ao aplicar, então folha e arco acompanham; porta sem símbolo ganha um na hora. `caffmob.door_inverter_lado` troca só a dobradiça, no atalho **Ctrl+Shift+I** (o `Ctrl+I` do Blender é *Inverter seleção*), e não no `Ctrl+I`. Menu do botão direito da porta e seção **Aberturas** com as duas ações.
+- **Arrastar a porta pela parede** (`caffmob.door_arrastar`, novo): modal com raio do mouse na parede, x preso ao comprimento e em múltiplos de 5 mm, medida no cabeçalho e **Esc** devolvendo a posição. O cortador continuou de mundo (foi o que fez o boolean voltar a cortar) e agora **acompanha** a abertura por um handler em `depsgraph_update_post` com trava de reentrada — o furo não fica mais para trás.
+- **Seleção de componente do vão** (`selection/component.py`, `component_select.py`): tocar na porta — ou em qualquer peça dela — seleciona o vão, a folha, as ferragens, o marco, os eixos, a montagem, o símbolo e os textos, com o vão como ativo. O cortador de parede fica de fora (é ajudante de mundo); clicar na parede continua selecionando só a parede.
+- **Testes**: `blender_038_direcao.py` (12 conferências), `blender_039_arraste.py` (8) e `blender_040_selecao_vao.py` (11), com 017/036/037 verdes.
+
+## 1.42.0 — 2026-12-04
+
+### Aberturas brancas, galeria de cores e o furo certo na parede
+
+- **Branca por padrão**: porta e janela nascem brancas (`Porta branca laqueada`), não mais madeiradas; o `padrao_de_material()` resolve o acabamento em qualquer caminho, inclusive quando o material escolhido não existe no arquivo.
+- **Galeria de cores na seção Aberturas**: branca, madeira, alumínio e blindex; aplica na próxima abertura e nas que estão selecionadas (remontando as aberturas da raiz da biblioteca).
+- **Janela a 900 mm do chão** (era 36 polegadas, 914,4 mm); a porta continua a 0 mm.
+- **Vão e portal separados**: `Abertura` é só o vão e `Portal` é só o batente; o diálogo de largura/altura/altura do chão vem antes do OK, o primeiro clique trava a prévia e o segundo aplica (ou Enter/Inserir). A prévia desenha o retângulo do furo e duas cotas clicáveis (esquerda e direita).
+- **Furo na parede consertado**: o corte passou a usar uma malha cortadora de mundo (`Corte_<uid>`, sem pai — o pai fechava o ciclo parede → boolean → cortador → abertura → parede e o boolean não cortava), com Y de −espessura a +espessura e Z começando em −0,01, para atravessar a parede inteira. A folha e as ferragens recuaram meia espessura para dentro, deixando de ficar 20 mm fora da parede.
+- **Limpar furos sem porta** (`caffmob.openings_cleanup`): tira sempre os booleans pendurados e, se pedido, os cortadores sem porta.
+- **Medidas do componente** editáveis, **mitra de canto** de parede, e o **piso** deixou de classificar o móvel apoiado nele como piso (BUG-20261204-PISO), o que devolveu colisão, Mover Sobre, redimensionar e espelhar.
+
 ## 1.41.0 — 2026-12-03
 
 ### Editor de armário v2, janelas próprias e aplicação de textura
