@@ -773,7 +773,8 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             parte.origem = dados.get('origem_uid') or ''
             parte.movel = dados['movel']
             parte.curso_mm = dados['curso']
-            parte.usinagens = json.dumps(dados.get("usinagens") or [], ensure_ascii=False)
+            if hasattr(parte, 'usinagens'):      # sessao antiga, sem o campo registrado, nao pode quebrar o Gerar
+                parte.usinagens = json.dumps(dados.get('usinagens') or [], ensure_ascii=False)
             parte.eixo = dados['eixo']
             # As edições em lote (mover/espelhar/apagar) sobrevivem ao Gerar: o ajuste gravado no armário é
             # reaplicado em cada peça recriada, casando uid + papel + nome para não cair na peça errada (T020).
