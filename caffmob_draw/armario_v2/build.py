@@ -62,9 +62,18 @@ COMPONENTES = {
     'FOLHA': 'POR',
     'CONTRA_FRENTE': 'TRA',
     'PECA_TRAS': 'TRA',
+    # Caixa da gaveta (spec §4.2): as peças internas da gaveta entram no plano de corte com o componente do papel.
+    'GAV_LATERAL': 'LAT',
+    'GAV_CFRE': 'TRA',
+    'GAV_TRAS': 'TRA',
+    'GAV_FUNDO': 'FUN_INF',
 }
 FITA_FRENTE = (True, False, False, False)
 SEM_FITA = (False, False, False, False)
+
+# Caixa da gaveta (spec §4.2): a caixa é 40 mm mais baixa que a frente e o fundo fica 10 mm acima da base (canal).
+CAIXA_DESCONTO = 40.0
+FUNDO_GAVETA_SUBIDA = 10.0
 
 ACABAMENTOS = {
     'MADEIRADO': (0.72, 0.53, 0.34, 1.0),
@@ -263,26 +272,47 @@ def _caixa_da_gaveta(gaveta, spec, x0, z0, largura, profundidade):
     # era ancorada em −profundidade − t_frente e a caixa inteira saía 485 mm para fora do armário (bug de 2026-12-04).
     y0 = -profundidade_caixa              # frente da caixa, encostada atrás da frente do armário
     y1 = 0.0                             # fundo da caixa, no fundo do armário
-    z0, z1 = z0, z0 + gaveta.altura
+    # A caixa é mais baixa que a frente (spec §4.2): sobram folga em cima e espaço para a corrediça embaixo.
+    h_caixa = max(60.0, gaveta.altura - CAIXA_DESCONTO)
+    z0, z1 = z0, z0 + h_caixa
     curso = profundidade * 0.72
+    idx = gaveta.indice + 1
+    t_fundo = spec.espessura_fundo
+    saida = []
+    # Caixa da gaveta (spec §4.2): duas laterais, contra-frente, traseira e fundo. Antes a gaveta saía só com a frente,
+    # os afastadores e a corrediça — sem estas peças não existe plano de corte da gaveta (bug de 2026-12-04).
+    for nome_lado, xa, xb in (("Lateral esquerda", x0, x0 + espessura), ("Lateral direita", x1 - espessura, x1)):
+        saida.append(_peca('GAV_LATERAL', f"{nome_lado} da gaveta {idx}",
+                           _caixa(xa, xb, y0, y1, z0, z1), espessura, veio='HORIZONTAL', fitas=FITA_FRENTE,
+                           movel=True, curso=curso, eixo='Y'))
+    saida.append(_peca('GAV_CFRE', f"Contra-frente da gaveta {idx}",
+                       _caixa(x0 + espessura, x1 - espessura, y0, y0 + espessura, z0, z1), espessura,
+                       veio='HORIZONTAL', fitas=FITA_FRENTE, movel=True, curso=curso, eixo='Y'))
+    saida.append(_peca('GAV_TRAS', f"Traseira da gaveta {idx}",
+                       _caixa(x0 + espessura, x1 - espessura, y1 - espessura, y1, z0, z1), espessura,
+                       veio='HORIZONTAL', fitas=FITA_FRENTE, movel=True, curso=curso, eixo='Y'))
+    saida.append(_peca('GAV_FUNDO', f"Fundo da gaveta {idx}",
+                       _caixa(x0 + espessura, x1 - espessura, y0 + espessura, y1 - espessura,
+                              z0 + FUNDO_GAVETA_SUBIDA, z0 + FUNDO_GAVETA_SUBIDA + t_fundo), t_fundo,
+                       movel=True, curso=curso, eixo='Y'))
     pecas_caixa = gavetas_mod.chapas(gaveta, largura_caixa, profundidade_caixa, espessura)
     verticais = [p for p in pecas_caixa if p['papel'] == 'SEPARADOR' and p['nome'].startswith('Separador vertical')]
     horizontais = [p for p in pecas_caixa if p['papel'] == 'SEPARADOR' and p['nome'].startswith('Separador horizontal')]
     colunas = max(1, int(gaveta.separador_colunas))
     linhas = max(1, int(gaveta.separador_linhas))
-    saida = []
     for indice, separador in enumerate(verticais):
         px = x0 + (indice + 1) * largura_caixa / colunas
         esp = separador['espessura']
-        saida.append(_peca('SEPARADOR', f"{separador['nome']} da gaveta {gaveta.indice + 1}",
-                           _caixa(px - esp / 2.0, px + esp / 2.0, y0, y1,
-                                  z0 + gavetas_mod.FOLGA, z0 + gavetas_mod.FOLGA + separador['comprimento']),
+        saida.append(_peca('SEPARADOR', f"{separador['nome']} da gaveta {idx}",
+                           _caixa(px - esp / 2.0, px + esp / 2.0, y0 + espessura, y1 - espessura,
+                                  z0 + espessura, z1),
                            esp, movel=True, curso=curso, eixo='Y'))
     for indice, separador in enumerate(horizontais):
-        pz = z0 + (indice + 1) * gaveta.altura / linhas
+        pz = z0 + (indice + 1) * h_caixa / linhas
         esp = separador['espessura']
-        saida.append(_peca('SEPARADOR', f"{separador['nome']} da gaveta {gaveta.indice + 1}",
-                           _caixa(x0, x1, y0, y1, pz - esp / 2.0, pz + esp / 2.0),
+        saida.append(_peca('SEPARADOR', f"{separador['nome']} da gaveta {idx}",
+                           _caixa(x0 + espessura, x1 - espessura, y0 + espessura, y1 - espessura,
+                                  pz - esp / 2.0, pz + esp / 2.0),
                            esp, movel=True, curso=curso, eixo='Y'))
     for afastador in pecas_caixa:
         if afastador['papel'] != 'AFASTADOR':
@@ -297,7 +327,7 @@ def _caixa_da_gaveta(gaveta, spec, x0, z0, largura, profundidade):
             caixa = _caixa(x0, x0 + esp, y0, y0 + comprimento, z1 - largura_ta, z1)
         else:
             caixa = _caixa(x1 - esp, x1, y0, y0 + comprimento, z1 - largura_ta, z1)
-        saida.append(_peca('AFASTADOR', f"{afastador['nome']} da gaveta {gaveta.indice + 1}", caixa, esp,
+        saida.append(_peca('AFASTADOR', f"{afastador['nome']} da gaveta {idx}", caixa, esp,
                            movel=True, curso=curso, eixo='Y'))
     if gaveta.corredica_3d:
         saida.extend(corredica_mod.pecas(_caixa(x0, x1, y0, y1, z0, z1), curso=curso,
