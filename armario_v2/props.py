@@ -1,0 +1,446 @@
+"""PropertyGroups do construtor de armário v2 (feature 017, T003; data-delta §2 a §4).
+
+Três grupos persistidos no `.blend`, cada um no seu dono:
+
+- `Object.btm_armario` (`BTM_PG_ArmarioV2`): o spec completo do armário, as quatro flags de presença das chapas da
+  caixa (D-18: presença por peça, sem enum de montagem rápida), o estado de abertura, a aba ativa e o snapshot.
+- `Object.btm_armario_parte` (`BTM_PG_ArmarioParte`): uma instância por chapa gerada, fonte do corte (RN-24) e do
+  alvo de animação (RN-10).
+- `Scene.btm_armario_contrato` (`BTM_PG_ContratoChapas`): chapa máxima, as oito espessuras por papel, a montagem e as
+  orientações padrão (RN-02).
+
+Medidas em milímetros, como no motor de referência: o spec não converte unidade, quem converte é a geração (T020).
+Os rótulos são desenhados pelo painel, que lê o texto do catálogo `data/translations/armario_v2.json`; aqui ficam só o
+dado e os itens dos enums, lidos por atributo (`obj.btm_armario.largura`), nunca por `obj["..."]`.
+"""
+
+import bpy  # type: ignore
+
+from .exibicao import EXIBICAO_ITEMS
+from .exibicao import VISTA_ITEMS
+
+# Itens do enum de corrediça (spec §4.1); os dados de cada modelo ficam em corredica.MODELOS, lidos pelo build.
+# Layouts de frente e montagem (spec 3.1 e 3.2).
+# Base do modulo (spec 1.1).
+BASE_ITEMS = [('NENHUMA', "Sem base", ""), ('RODAPE', "Rodape em MDF", ""),
+              ('PES', "Pes niveladores", ""), ('RODIZIO', "Rodizios", ""),
+              ('SUSPENSO', "Suspenso (sarrafo na parede)", "")]
+# Sistemas de puxador (spec 5).
+PUXADOR_ITEMS = [('NENHUM', "Sem puxador", ""), ('CAVA', "Cava usinada no MDF", ""),
+                 ('PERFIL', "Perfil de alumínio", ""), ('GOLA', "Perfil gola na caixaria", ""),
+                 ('TIP_ON', "Tip-On (toque)", ""), ('ALCA', "Alça / ponto", "")]
+LAYOUT_FRENTES_ITEMS = [('IGUAIS', "Gavetas iguais", ""), ('GAVETAO_2', "2 gavetões", ""),
+                        ('GAVETA_2_GAVETOES', "1 gaveta + 2 gavetões", ""),
+                        ('2_GAVETAS_1_GAVETAO', "2 gavetas + 1 gavetão", ""),
+                        ('GAVETAS_4', "4 gavetas iguais", ""),
+                        ('GAVETAS_5', "5 gavetas iguais", "")]
+FRENTE_MONTAGEM_ITEMS = [('SOBREPOSTA', "Sobreposta (externa)", ""),
+                         ('EMBUTIDA', "Embutida (interna)", "")]
+CORREDICA_ITEMS = [("TELESCOPICA", "Telescópica 45 mm", ""),
+                   ("OCULTA", "Oculta (sob a gaveta)", ""),
+                   ("SLIM", "Lateral metálica slim", "")]
+
+# Itens dos enums --------------------------------------------------------------------------------------------------
+
+THICKNESS_ITEMS = [
+    ('6', "6 mm", ""),
+    ('15', "15 mm", ""),
+    ('18', "18 mm", ""),
+    ('25', "25 mm", ""),
+]
+MOUNT_ITEMS = [
+    ('LATERAL_PASSANTE', "Lateral passante", "Laterais do piso ao topo"),
+    ('BASE_PASSANTE', "Base passante", "Bases cobrem as laterais"),
+]
+ORIENTATION_ITEMS = [
+    ('EM_PE', "Em pé", "Chapa em pé"),
+    ('DEITADA', "Deitada", "Chapa deitada"),
+]
+TAB_ITEMS = [
+    ('ESTRUTURA', "Estrutura", ""),
+    ('DIVISOES', "Divisões", ""),
+    ('GAVETAS', "Gavetas", ""),
+    ('INTERNOS', "Internos", ""),
+    ('PORTAS', "Portas", ""),
+    ('DESLIZANTES', "Deslizantes", ""),
+    ('FUNDOS', "Fundos", ""),
+]
+SUBTAB_DIVISION_ITEMS = [
+    ('VERTICAL', "Vertical", ""),
+    ('HORIZONTAL', "Horizontal", ""),
+    ('MULTIPLA', "Múltipla", ""),
+]
+SUBTAB_DRAWER_ITEMS = [
+    ('INTERNAS', "Internas", ""),
+    ('SAPATEIRAS', "Sapateiras", ""),
+    ('PRAT_CORREDICA', "Prat. c/ Corrediça", ""),
+    ('EXTERNAS', "Externas", ""),
+]
+DIVISION_AXIS_ITEMS = [
+    ('VERTICAL', "Vertical", ""),
+    ('HORIZONTAL', "Horizontal", ""),
+]
+DIVISION_TYPE_ITEMS = [
+    ('FIXA', "Fixa", ""),
+    ('MOVEL', "Móvel", ""),
+    ('ESPACADOR', "Distanciador", ""),
+]
+DOOR_HINGE_ITEMS = [
+    ('ESQUERDA', "Esquerda", ""),
+    ('DIREITA', "Direita", ""),
+    ('ALTERNADA', "Alternada", ""),
+]
+SLIDING_MATERIAL_ITEMS = [
+    ('MDF', "MDF", ""),
+    ('VIDRO', "Vidro", ""),
+    ('ALUMINIO', "Alumínio", ""),
+]
+SLIDING_BASE_ITEMS = [
+    ('DENTRO', "Dentro", ""),
+    ('FRENTE', "Frente", ""),
+]
+BACK_FIX_ITEMS = [
+    ('CANAL', "Em canal", ""),
+    ('SOBREPOSTO', "Sobreposto", ""),
+]
+FINISH_ITEMS = [
+    ('MADEIRADO', "Madeirado", ""),
+    ('BRANCO', "Branco", ""),
+    ('CINZA', "Cinza", ""),
+    ('PRETO', "Preto", ""),
+]
+DIVISION_VARIANT_ITEMS = [
+    ('movel_s_recuo', "Móvel sem recuo", ""),
+    ('movel_c_recuo', "Móvel com recuo", "Recua 15 mm na traseira"),
+    ('montante', "Montante", ""),
+    ('distanciador', "Distanciador", "Duplo de 30 mm"),
+]
+SHELF_VARIANT_ITEMS = [
+    ('prat_s_recuo', "Prateleira sem recuo", ""),
+    ('prat_c_recuo', "Prateleira com recuo", "Recua 15 mm na traseira"),
+    ('prat_fixa', "Prateleira fixa", "Recua 20 mm na frente"),
+    ('prat_corredica', "Prateleira c/ corrediça", ""),
+]
+INTERIOR_TYPE_ITEMS = [
+    ('CABIDEIRO', "Cabideiro", ""),
+    ('CALCEIRO', "Calceiro", ""),
+    ('SAPATEIRA', "Sapateira", ""),
+    ('MALEIRO', "Maleiro", ""),
+]
+DRAWER_MODEL_ITEMS = [
+    ('s_cf_reta', "s/ CF Reta", "Gaveta sem contra-frente, puxador reto"),
+    ('s_cf_normal', "s/ CF Normal", "Gaveta sem contra-frente, normal"),
+    ('s_cf_vidro', "s/ CF Vidro", "Gaveta sem contra-frente, frente vidro"),
+    ('s_cf_gola', "s/ CF Gola", "Gaveta sem contra-frente, perfil gola"),
+    ('s_cf_cava', "s/ CF Cava", "Gaveta sem contra-frente, puxador cava"),
+    ('c_cf_reta', "c/ CF Reta", "Gaveta com contra-frente, puxador reto"),
+    ('c_cf_normal', "c/ CF Normal", "Gaveta com contra-frente, normal"),
+    ('c_cf_vidro', "c/ CF Vidro", "Gaveta com contra-frente, frente vidro"),
+    ('c_cf_gola', "c/ CF Gola", "Gaveta com contra-frente, perfil gola"),
+    ('c_cf_cava', "c/ CF Cava", "Gaveta com contra-frente, puxador cava"),
+]
+GRAIN_ITEMS = [
+    ('NONE', "Sem veio", ""),
+    ('HORIZONTAL', "Horizontal", ""),
+    ('VERTICAL', "Vertical", ""),
+]
+
+
+def _angle_changed(self, context):
+    """(018, T020) Mudar o ângulo gira o veio da chapa; o corte fica com o múltiplo de 90 mais próximo (RN-10)."""
+    from ..texture_library import grain
+    grain.on_grain_changed(self, context)
+AXIS_ITEMS = [
+    ('Y', "Y", ""),
+    ('X', "X", ""),
+    ('GIRO', "Giro", ""),
+]
+# Papel de ferragem da corrediça (D-19) e da dobradiça (026): a peça tem `papel` vazio e este campo preenchido,
+# fora do plano de chapa.
+FERRAGEM_ITEMS = [
+    ('NENHUMA', "Nenhuma", ""),
+    ('TRILHO_EXT', "Trilho externo", ""),
+    ('TRILHO_INT', "Trilho interno", ""),
+    ('GAIOLA', "Gaiola", ""),
+    ('DOBRADICA', "Dobradiça", ""),
+]
+
+# Coleções do armário ---------------------------------------------------------------------------------------------
+
+
+class BTM_PG_ArmarioDivisao(bpy.types.PropertyGroup):
+    uid: bpy.props.StringProperty()  # type: ignore
+    eixo: bpy.props.EnumProperty(items=DIVISION_AXIS_ITEMS, default='VERTICAL')  # type: ignore
+    vao: bpy.props.StringProperty()  # type: ignore
+    posicao: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
+    tipo: bpy.props.EnumProperty(items=DIVISION_TYPE_ITEMS, default='FIXA')  # type: ignore
+    espessura: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+
+
+class BTM_PG_ArmarioGaveta(bpy.types.PropertyGroup):
+    uid: bpy.props.StringProperty()  # type: ignore
+    vao: bpy.props.StringProperty()  # type: ignore
+    indice: bpy.props.IntProperty(min=0, default=0)  # type: ignore
+    altura: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
+    modelo: bpy.props.EnumProperty(items=DRAWER_MODEL_ITEMS, default='s_cf_reta')  # type: ignore
+    separador_colunas: bpy.props.IntProperty(min=1, max=6, default=1)  # type: ignore
+    separador_linhas: bpy.props.IntProperty(min=1, max=5, default=1)  # type: ignore
+    afastador_frente: bpy.props.BoolProperty(default=True)  # type: ignore
+    afastador_tras: bpy.props.BoolProperty(default=True)  # type: ignore
+    afastador_esq: bpy.props.BoolProperty(default=True)  # type: ignore
+    afastador_dir: bpy.props.BoolProperty(default=True)  # type: ignore
+    corredica_3d: bpy.props.BoolProperty(default=True)  # type: ignore
+    interna: bpy.props.BoolProperty(name="Gaveta interna (oculta)", default=False)  # type: ignore
+
+
+class BTM_PG_ArmarioInterno(bpy.types.PropertyGroup):
+    uid: bpy.props.StringProperty()  # type: ignore
+    vao: bpy.props.StringProperty()  # type: ignore
+    tipo: bpy.props.EnumProperty(items=INTERIOR_TYPE_ITEMS, default='CABIDEIRO')  # type: ignore
+    altura: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
+
+
+class BTM_PG_ArmarioAjuste(bpy.types.PropertyGroup):
+    """Ajuste manual de uma peça gerada (mover/espelhar/apagar em lote), reaplicado no Gerar (023, T020).
+
+    A chave é `uid` + `papel` + `nome`: se uma inserção mudar a ordem das peças, o ajuste deixa de casar e não é
+    aplicado na peça errada — fica guardado para quando a mesma peça voltar.
+    """
+    uid: bpy.props.StringProperty()  # type: ignore
+    nome: bpy.props.StringProperty()  # type: ignore
+    papel: bpy.props.StringProperty()  # type: ignore
+    dx: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
+    dy: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
+    dz: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
+    espelho_x: bpy.props.BoolProperty(default=False)  # type: ignore
+    removida: bpy.props.BoolProperty(default=False)  # type: ignore
+    duplicada: bpy.props.BoolProperty(default=False)  # type: ignore
+
+
+# Spec do armário -------------------------------------------------------------------------------------------------
+
+
+class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
+    # Medidas em milímetros: sem subtype/unit, senão o Blender lê o número como metros e mostra 1000 mm como
+    # 1.000.000 mm no campo (achado da sonda da janela 023).
+    largura: bpy.props.FloatProperty(default=1000.0, min=100.0, max=6000.0)  # type: ignore
+    altura: bpy.props.FloatProperty(default=2400.0, min=100.0, max=3000.0)  # type: ignore
+    profundidade: bpy.props.FloatProperty(default=510.0, min=100.0, max=1200.0)  # type: ignore
+    tipo_montagem: bpy.props.EnumProperty(items=MOUNT_ITEMS, default='LATERAL_PASSANTE')  # type: ignore
+    orientacao_frente: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
+    orientacao_tras: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
+    # Altura da travessa (contra-frente e peça de trás) em mm: 90 padrão, 70 em balcões (antes era fixa em 90).
+    travessa_altura: bpy.props.FloatProperty(default=90.0, min=30.0, max=300.0)  # type: ignore
+
+    # Corrediça das gavetas (spec §4.1): o modelo muda a folga lateral e a profundidade da caixa da gaveta; o
+    # comprimento 0 escolhe automaticamente o maior nominal que cabe na profundidade.
+    corredica: bpy.props.EnumProperty(name="Corrediça", items=CORREDICA_ITEMS,  # type: ignore
+                                      default='TELESCOPICA')
+    corredica_comprimento: bpy.props.FloatProperty(name="Comprimento da corrediça (mm)", default=0.0,  # type: ignore
+                                                   min=0.0, max=600.0)
+
+    # Frentes (spec 3.1 e 3.2): layout do bloco, montagem e folgas configuraveis.
+    layout_frentes: bpy.props.EnumProperty(name="Layout das frentes", items=LAYOUT_FRENTES_ITEMS,  # type: ignore
+                                           default="IGUAIS")
+    frente_montagem: bpy.props.EnumProperty(name="Montagem da frente", items=FRENTE_MONTAGEM_ITEMS,  # type: ignore
+                                            default="SOBREPOSTA")
+    folga_superior: bpy.props.FloatProperty(name="Folga superior (mm)", default=2.0, min=0.0, max=20.0)  # type: ignore
+    folga_inferior: bpy.props.FloatProperty(name="Folga inferior (mm)", default=2.0, min=0.0, max=20.0)  # type: ignore
+    folga_frentes: bpy.props.FloatProperty(name="Folga entre frentes (mm)", default=3.0, min=0.0, max=40.0)  # type: ignore
+    recuo_lateral_frente: bpy.props.FloatProperty(name="Recuo lateral da frente (mm)", default=1.5,  # type: ignore
+                                                  min=0.0, max=20.0)
+
+    # Puxadores (spec 5): sistema, modelo livre, altura do perfil e furacao da alca.
+    puxador: bpy.props.EnumProperty(name="Puxador", items=PUXADOR_ITEMS, default="NENHUM")  # type: ignore
+    puxador_modelo: bpy.props.StringProperty(name="Modelo do puxador", default="")  # type: ignore
+    puxador_altura_perfil: bpy.props.FloatProperty(name="Altura do perfil (mm)", default=20.0,  # type: ignore
+                                                    min=0.0, max=60.0)
+    puxador_furacao: bpy.props.FloatProperty(name="Furação da alça (mm)", default=160.0,  # type: ignore
+                                              min=0.0, max=640.0)
+
+    # Base do modulo (spec 1.1).
+    base_tipo: bpy.props.EnumProperty(name="Base", items=BASE_ITEMS, default="NENHUMA")  # type: ignore
+    base_altura: bpy.props.FloatProperty(name="Altura da base (mm)", default=0.0, min=0.0, max=300.0)  # type: ignore
+    rodape_recuo: bpy.props.FloatProperty(name="Recuo do rodapé (mm)", default=0.0, min=0.0, max=200.0)  # type: ignore
+    pes_quantidade: bpy.props.IntProperty(name="Pés", default=4, min=4, max=6)  # type: ignore
+    rodizio_trava: bpy.props.BoolProperty(name="Rodízio com trava", default=False)  # type: ignore
+
+    # Tamponamento por face (spec 1.2).
+    tamponamento_lat_esq: bpy.props.BoolProperty(name="Tamponar lateral esquerda", default=False)  # type: ignore
+    tamponamento_lat_dir: bpy.props.BoolProperty(name="Tamponar lateral direita", default=False)  # type: ignore
+    tamponamento_topo: bpy.props.BoolProperty(name="Tamponar tampo", default=False)  # type: ignore
+    tamponamento_base: bpy.props.BoolProperty(name="Tamponar base", default=False)  # type: ignore
+    tamponamento_espessura: bpy.props.FloatProperty(name="Espessura do tamponamento (mm)", default=18.0,  # type: ignore
+                                                     min=6.0, max=36.0)
+    tamponamento_avanco: bpy.props.FloatProperty(name="Avanço do tamponamento (mm)", default=0.0,  # type: ignore
+                                                  min=0.0, max=40.0)
+
+    # Acessorios internos opcionais (spec 7).
+    acessorio_tapete: bpy.props.BoolProperty(name="Tapete antiderrapante", default=False)  # type: ignore
+    acessorio_divisor: bpy.props.BoolProperty(name="Divisor de talheres", default=False)  # type: ignore
+    acessorio_led: bpy.props.BoolProperty(name="Iluminação LED", default=False)  # type: ignore
+    acessorio_lixeira: bpy.props.BoolProperty(name="Lixeira embutida", default=False)  # type: ignore
+    # Modulo misto (spec 3.1): portas abaixo do bloco de gavetas.
+    porta_abaixo_das_gavetas: bpy.props.BoolProperty(name="Portas abaixo das gavetas", default=False)  # type: ignore
+
+    # Presença das travessas (RF-05, D-22): desligadas como as chapas da caixa (RN-01).
+    contra_frente_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
+    peca_tras_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
+
+    espessura_lateral: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_base_inferior: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_base_superior: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_divisoria: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_prateleira: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_fundo: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='6')  # type: ignore
+    espessura_gaveta: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_porta: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_folha: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    bloquear_chapa: bpy.props.BoolProperty(default=True)  # type: ignore
+
+    # Presença das chapas da caixa (RN-01, D-18). Montar Caixa liga as quatro; o usuário alterna peça por peça.
+    lateral_esq_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
+    lateral_dir_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
+    base_inf_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
+    base_sup_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
+
+    divisoes: bpy.props.CollectionProperty(type=BTM_PG_ArmarioDivisao)  # type: ignore
+    gavetas: bpy.props.CollectionProperty(type=BTM_PG_ArmarioGaveta)  # type: ignore
+    internos: bpy.props.CollectionProperty(type=BTM_PG_ArmarioInterno)  # type: ignore
+    ajustes: bpy.props.CollectionProperty(type=BTM_PG_ArmarioAjuste)  # type: ignore
+
+    porta_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
+    porta_folhas: bpy.props.IntProperty(min=1, max=4, default=1)  # type: ignore
+    porta_dobradica: bpy.props.EnumProperty(items=DOOR_HINGE_ITEMS, default='ESQUERDA')  # type: ignore
+
+    deslizante_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
+    deslizante_folhas: bpy.props.IntProperty(min=2, max=4, default=2)  # type: ignore
+    deslizante_sobreposicao: bpy.props.FloatProperty(default=30.0, min=10.0, max=60.0)  # type: ignore
+    deslizante_material: bpy.props.EnumProperty(items=SLIDING_MATERIAL_ITEMS, default='MDF')  # type: ignore
+    deslizante_base: bpy.props.EnumProperty(items=SLIDING_BASE_ITEMS, default='DENTRO')  # type: ignore
+    trilho_profundidade: bpy.props.FloatProperty(default=70.0, min=30.0, max=120.0)  # type: ignore
+
+    fundo_ativo: bpy.props.BoolProperty(default=False)  # type: ignore
+    fundo_fixacao: bpy.props.EnumProperty(items=BACK_FIX_ITEMS, default='CANAL')  # type: ignore
+    fundo_recuo: bpy.props.FloatProperty(default=10.0, min=0.0, max=40.0)  # type: ignore
+
+    acabamento: bpy.props.EnumProperty(items=FINISH_ITEMS, default='MADEIRADO')  # type: ignore
+
+    aba: bpy.props.EnumProperty(items=TAB_ITEMS, default='ESTRUTURA')  # type: ignore
+    subaba_divisoes: bpy.props.EnumProperty(items=SUBTAB_DIVISION_ITEMS, default='VERTICAL')  # type: ignore
+    subaba_gavetas: bpy.props.EnumProperty(items=SUBTAB_DRAWER_ITEMS, default='INTERNAS')  # type: ignore
+
+    # Campos da inserção (D-21): o painel desenha e os operadores leem daqui, como fazem com `subaba_*`.
+    variante_divisoria: bpy.props.EnumProperty(items=DIVISION_VARIANT_ITEMS, default='movel_s_recuo')  # type: ignore
+    variante_prateleira: bpy.props.EnumProperty(items=SHELF_VARIANT_ITEMS,
+                                                default='prat_s_recuo')  # type: ignore
+    interno_tipo: bpy.props.EnumProperty(items=INTERIOR_TYPE_ITEMS, default='CABIDEIRO')  # type: ignore
+    matriz_linhas: bpy.props.IntProperty(min=1, max=5, default=2)  # type: ignore
+    matriz_colunas: bpy.props.IntProperty(min=1, max=5, default=1)  # type: ignore
+    matriz_prioridade: bpy.props.EnumProperty(items=DIVISION_AXIS_ITEMS, default='VERTICAL')  # type: ignore
+    bloco_quantidade: bpy.props.IntProperty(min=1, max=10, default=4)  # type: ignore
+    # 0 = ocupar o vão inteiro (padrão). Um valor fixo menor deixava uma faixa sem frente no topo do bloco.
+    bloco_altura: bpy.props.FloatProperty(default=0.0, min=0.0, max=3000.0)  # type: ignore
+    bloco_modelo: bpy.props.EnumProperty(items=DRAWER_MODEL_ITEMS, default='s_cf_reta')  # type: ignore
+
+    aberto: bpy.props.BoolProperty(default=False)  # type: ignore
+    gerado: bpy.props.BoolProperty(default=False)  # type: ignore
+    origem: bpy.props.StringProperty()  # type: ignore
+    snapshot: bpy.props.StringProperty()  # type: ignore
+
+    # Feature 024 (RN-01, RN-04, D-08): marca da migração de exibição e a variante gravada no armário. O default é
+    # fixo porque `bpy.props` não herda default de preferência; quem aplica `exibicao_armario` é a geração/migração.
+    exibicao_versao: bpy.props.IntProperty(default=0)  # type: ignore
+    exibicao: bpy.props.EnumProperty(items=EXIBICAO_ITEMS, default='TEXTURA_SO')  # type: ignore
+    # Vista de conferencia (spec 8.2): montado ou raio-X.
+    vista: bpy.props.EnumProperty(items=VISTA_ITEMS, default='MONTADA')  # type: ignore
+
+
+# Chapa gerada e contrato de chapas -------------------------------------------------------------------------------
+
+
+class BTM_PG_ArmarioParte(bpy.types.PropertyGroup):
+    papel: bpy.props.StringProperty()  # type: ignore
+    componente: bpy.props.StringProperty()  # type: ignore
+    comprimento_mm: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
+    largura_mm: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
+    espessura_mm: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
+    material: bpy.props.StringProperty()  # type: ignore
+    veio: bpy.props.EnumProperty(items=GRAIN_ITEMS, default='NONE')  # type: ignore
+    # (018, T020) Giro livre do veio em graus, somado ao enum no `grain.sync`; o enum não é reescrito, e o corte
+    # deriva do total (D-05, D-06).
+    grain_angle: bpy.props.FloatProperty(name="Ângulo do veio (graus)", description="Giro do veio na face da chapa; "
+                                         "o corte usa o múltiplo de 90 mais próximo", min=-180.0, max=180.0,
+                                         default=0.0, update=_angle_changed)  # type: ignore
+    fita_l1: bpy.props.BoolProperty(default=False)  # type: ignore
+    fita_l2: bpy.props.BoolProperty(default=False)  # type: ignore
+    fita_w1: bpy.props.BoolProperty(default=False)  # type: ignore
+    fita_w2: bpy.props.BoolProperty(default=False)  # type: ignore
+    uid: bpy.props.StringProperty()  # type: ignore
+    # (029) `uid` da divisão/prateleira do armário que gerou esta peça; o `uid` acima é estrutural
+    # (raiz/PAPEL/índice) e não identifica a linha de onde a chapa veio.
+    origem: bpy.props.StringProperty()  # type: ignore
+    movel: bpy.props.BoolProperty(default=False)  # type: ignore
+    curso_mm: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
+    eixo: bpy.props.EnumProperty(items=AXIS_ITEMS, default='Y')  # type: ignore
+    ferragem: bpy.props.EnumProperty(items=FERRAGEM_ITEMS, default='NENHUMA')  # type: ignore
+    # Usinagens CNC da peca em JSON (spec 6): canal do fundo, furos 32, rebaixo, duplagem.
+    usinagens: bpy.props.StringProperty()  # type: ignore
+
+
+class BTM_PG_ContratoChapas(bpy.types.PropertyGroup):
+    comprimento_max: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=2750.0,
+                                             min=0.0)  # type: ignore
+    largura_max: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=1830.0, min=0.0)  # type: ignore
+    espessura_lateral: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_base_inferior: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_base_superior: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_divisoria: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_prateleira: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_fundo: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='6')  # type: ignore
+    espessura_gaveta: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_porta: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    montagem_padrao: bpy.props.EnumProperty(items=MOUNT_ITEMS, default='LATERAL_PASSANTE')  # type: ignore
+    orientacao_frente_padrao: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
+    orientacao_tras_padrao: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
+    configurado: bpy.props.BoolProperty(default=False)  # type: ignore
+
+
+class BTM_PG_ArmarioSessao(bpy.types.PropertyGroup):
+    """Estado de sessão que precisa sobreviver ao fechamento da janela (029, T038)."""
+
+    vistas_ativas: bpy.props.StringProperty(default='FRONTAL')  # type: ignore
+
+
+classes = (BTM_PG_ArmarioDivisao, BTM_PG_ArmarioGaveta, BTM_PG_ArmarioInterno, BTM_PG_ArmarioAjuste,
+           BTM_PG_ArmarioV2, BTM_PG_ArmarioParte, BTM_PG_ContratoChapas, BTM_PG_ArmarioSessao)
+
+# Linha de ambiente da galeria nativa (`galeria_v2.LINHAS`): os modelos do catálogo da biblioteca dizem em que linha
+# cada um serve, e é pela linha que a altura/pé saem do Padrão de Dimensões. Os códigos são os do esquema de medidas.
+GALERIA_LINHAS = [('COZ', "Cozinha", ""), ('DOR', "Dormitório", ""), ('BAN', "Banheiro", ""),
+                  ('SAL', "Sala", ""), ('ESC', "Escritório", "")]
+
+
+def register():
+    for cls in classes:
+        bpy.utils.register_class(cls)
+    bpy.types.Object.btm_armario = bpy.props.PointerProperty(type=BTM_PG_ArmarioV2)
+    bpy.types.Object.btm_armario_parte = bpy.props.PointerProperty(type=BTM_PG_ArmarioParte)
+    bpy.types.Scene.btm_armario_contrato = bpy.props.PointerProperty(type=BTM_PG_ContratoChapas)
+    if not hasattr(bpy.types.WindowManager, 'btm_armario_sessao'):
+        bpy.types.WindowManager.btm_armario_sessao = bpy.props.PointerProperty(type=BTM_PG_ArmarioSessao)
+    if not hasattr(bpy.types.Scene, 'btm_galeria_linha'):
+        bpy.types.Scene.btm_galeria_linha = bpy.props.EnumProperty(
+            name="Linha", description="Linha de ambiente da galeria: filtra os modelos e define altura e pé",
+            items=GALERIA_LINHAS, default='COZ')
+
+
+def unregister():
+    for owner, name in ((bpy.types.WindowManager, 'btm_armario_sessao'), (bpy.types.Scene, 'btm_armario_contrato'),
+                        (bpy.types.Scene, 'btm_galeria_linha'),
+                        (bpy.types.Object, 'btm_armario_parte'), (bpy.types.Object, 'btm_armario')):
+        if hasattr(owner, name):
+            delattr(owner, name)
+    for cls in reversed(classes):
+        if cls.is_registered:
+            bpy.utils.unregister_class(cls)

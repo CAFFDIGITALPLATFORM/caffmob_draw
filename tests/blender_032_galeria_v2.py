@@ -58,6 +58,26 @@ def script():
     check("catálogo traz os modelos do arquivo da biblioteca",
           total >= 10 and len(todos) >= total, f"{total} modelos na linha COZ de {len(todos)} no catálogo")
 
+    # Linha de ambiente: filtra os modelos e é dela que saem altura e pé.
+    check("cena tem a linha da galeria, em Cozinha",
+          hasattr(ctx.scene, 'btm_galeria_linha') and ctx.scene.btm_galeria_linha == 'COZ'
+          and galeria_v2.linha_da_cena(ctx) == 'COZ', str(getattr(ctx.scene, 'btm_galeria_linha', '?')))
+    prop_linha = bpy.types.Scene.bl_rna.properties['btm_galeria_linha']
+    itens_linha = [item.identifier for item in prop_linha.enum_items]
+    check("linhas da cena batem com as da galeria", tuple(itens_linha) == galeria_v2.LINHAS, str(itens_linha))
+    ctx.scene.btm_galeria_linha = 'DOR'
+    dormitorio = galeria_v2.catalogo(ctx)
+    ids_dor = {dados['id'] for itens in dormitorio.values() for dados in itens}
+    check("linha Dormitório mostra os modelos de dormitório e esconde os de cozinha",
+          {'roupeiro_2p', 'comoda_4g'} <= ids_dor and 'balcao_2p' not in ids_dor, str(sorted(ids_dor)))
+    roupeiro, gerou, _avisos = galeria_v2.inserir(ctx, 'roupeiro_2p', 'DOR')
+    check("roupeiro do dormitório entra gerado",
+          roupeiro is not None and gerou and roupeiro.btm_armario.gerado,
+          f"{roupeiro.btm_armario.largura if roupeiro else '?'} mm")
+    ctx.scene.btm_galeria_linha = 'COZ'
+    check("voltar para Cozinha volta a lista da cozinha",
+          'balcao_2p' in {dados['id'] for itens in galeria_v2.catalogo(ctx).values() for dados in itens})
+
     gaveteiro = galeria_v2.preset(ctx, galeria_v2.modelo_por_id('gaveteiro_3g'))
     check("gaveteiro do catálogo vira 3 gavetas e nenhuma porta",
           gaveteiro['gavetas'] == 3 and gaveteiro['folhas'] == 0,
@@ -80,6 +100,19 @@ def script():
           str(len(gavetas.btm_armario.gavetas) if gavetas is not None else '?'))
     check("gaveteiro gera frente de gaveta", gavetas is not None and 'FRENTE_GAVETA' in papeis(gavetas),
           str(papeis(gavetas)))
+
+    # Layout de frente do bloco (spec 3.1): o catálogo não traz o campo, então o modelo manda.
+    painel = galeria_v2.preset(ctx, galeria_v2.modelo_por_id('gaveteiro_pan'))
+    quatro = galeria_v2.preset(ctx, galeria_v2.modelo_por_id('gaveteiro_4g'))
+    check("layout do bloco sai do modelo (1 gaveta + 2 gavetões, 4 gavetas iguais)",
+          painel['layout'] == 'GAVETA_2_GAVETOES' and quatro['layout'] == 'GAVETAS_4',
+          f"{painel['layout']} / {quatro['layout']}")
+    misto, gerou, _avisos = galeria_v2.inserir(ctx, 'gaveteiro_pan')
+    alturas = [gaveta.altura for gaveta in misto.btm_armario.gavetas] if misto is not None else []
+    check("gaveteiro misto gera a gaveta baixa em cima dos dois gavetões",
+          misto is not None and gerou and misto.btm_armario.layout_frentes == 'GAVETA_2_GAVETOES'
+          and len(alturas) == 3 and alturas[0] < alturas[1] and abs(alturas[1] - alturas[2]) < 0.5,
+          f"layout={misto.btm_armario.layout_frentes if misto else '?'} alturas={[round(a, 1) for a in alturas]}")
 
     suspenso, gerou, _avisos = galeria_v2.inserir(ctx, 'aereo_1p')
     check("aéreo nasce suspenso e na altura do padrão",

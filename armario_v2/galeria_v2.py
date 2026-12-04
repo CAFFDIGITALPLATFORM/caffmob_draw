@@ -38,6 +38,34 @@ LARGURA_PADRAO = 800.0
 BASES = {'BASE': 'RODAPE', 'WALL': 'SUSPENSO', 'TALL': 'RODAPE'}
 VARIANTE_PRATELEIRA = 'prat_s_recuo'
 
+# Layout de frente das gavetas por modelo do catálogo (spec 3.1), enquanto o catálogo não traz o campo
+# `drawer_layout`: o gaveteiro "2 gavetões + 1 gaveta" é o mesmo conjunto do layout 1 gaveta + 2 gavetões.
+LAYOUTS_POR_MODELO = {'gaveteiro_pan': 'GAVETA_2_GAVETOES'}
+LAYOUT_GAVETAS = {4: 'GAVETAS_4', 5: 'GAVETAS_5'}
+LAYOUT_PADRAO_GAVETAS = 'IGUAIS'
+
+
+def _layouts_do_catalogo():
+    """{id: layout} do campo opcional `drawer_layout` do catálogo — respeitado quando a biblioteca passar a trazê-lo."""
+    import json
+    try:
+        from ..library_panel import models_core
+        dados = json.loads(models_core.CATALOG.read_text(encoding='utf-8'))
+    except (ImportError, OSError, ValueError, AttributeError):
+        return {}
+    itens = list(dados.get('models') or []) + list(dados.get('presets') or [])
+    return {str(item.get('id')): str(item['drawer_layout']).upper() for item in itens
+            if isinstance(item, dict) and item.get('drawer_layout')}
+
+
+def layout_das_gavetas(modelo, quantidade):
+    """Layout de frente do bloco: o do catálogo, o da tabela por modelo ou o de 4/5 gavetas iguais."""
+    if quantidade <= 0:
+        return LAYOUT_PADRAO_GAVETAS
+    do_catalogo = _layouts_do_catalogo().get(str(getattr(modelo, 'id', '')))
+    tabela = LAYOUTS_POR_MODELO.get(str(getattr(modelo, 'id', '')))
+    return do_catalogo or tabela or LAYOUT_GAVETAS.get(quantidade, LAYOUT_PADRAO_GAVETAS)
+
 
 def _padrao(context, linha, tipo):
     """(largura, altura, z) em mm do Padrão de Dimensões para a linha e o tipo, com reserva por tipo."""
@@ -93,12 +121,23 @@ def preset(context, modelo, linha=LINHA_PADRAO):
         'dobradica': 'DIREITA' if abertura == 'RIGHT' else 'ESQUERDA',
         'prateleiras': int(getattr(modelo, 'shelves', 0) or 0),
         'gavetas': gavetas,
+        'layout': layout_das_gavetas(modelo, gavetas),
         'base': BASES.get(tipo, 'RODAPE'),
     }
 
 
-def catalogo(context, linha=LINHA_PADRAO):
-    """{tipo: [presets]} dos modelos do catálogo, na ordem dos grupos (só os tipos que têm modelo)."""
+def linha_da_cena(context):
+    """Linha de ambiente escolhida na galeria (`Scene.btm_galeria_linha`), com reserva na linha padrão."""
+    cena = getattr(context, 'scene', None)
+    return str(getattr(cena, 'btm_galeria_linha', LINHA_PADRAO) or LINHA_PADRAO)
+
+
+def catalogo(context, linha=None):
+    """{tipo: [presets]} dos modelos do catálogo, na ordem dos grupos (só os tipos que têm modelo).
+
+    Sem `linha`, usa a linha escolhida na cena; a linha filtra os modelos e define altura e pé de cada um.
+    """
+    linha = linha or linha_da_cena(context)
     grupos = {chave: [] for chave, _rotulo, _icone in GRUPOS}
     for modelo in modelos(linha):
         dados = preset(context, modelo, linha)
@@ -126,14 +165,15 @@ def _prateleiras(raiz, quantidade):
     ops.gravar_divisoes(armario, divisoes)
 
 
-def _bloco_gavetas(raiz, quantidade):
+def _bloco_gavetas(raiz, quantidade, layout=LAYOUT_PADRAO_GAVETAS):
     """Cria o bloco de gavetas ocupando a altura interna do armário (o gaveteiro do catálogo)."""
     if quantidade <= 0:
         return
     armario = raiz.btm_armario
     spec = ops.spec_do_armario(raiz)
     try:
-        lista = gavetas_mod.bloco(spec_mod.altura_interna(spec), quantidade, vao=vaos_mod.RAIZ)
+        lista = gavetas_mod.bloco(spec_mod.altura_interna(spec), quantidade, vao=vaos_mod.RAIZ,
+                                  layout=layout)
     except ValueError:
         return
     ops.gravar_gavetas(armario, lista)
@@ -155,8 +195,9 @@ def montar(raiz, dados):
     armario.porta_ativa = dados['folhas'] > 0
     armario.porta_folhas = max(1, dados['folhas'])
     armario.porta_dobradica = dados['dobradica']
+    armario.layout_frentes = dados['layout']
     _prateleiras(raiz, dados['prateleiras'])
-    _bloco_gavetas(raiz, dados['gavetas'])
+    _bloco_gavetas(raiz, dados['gavetas'], dados['layout'])
 
 
 def inserir(context, modelo_id, linha=LINHA_PADRAO):

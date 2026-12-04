@@ -34,7 +34,10 @@ def draw_gallery_v2_nativa(layout, context):
 
     caixa = layout.box()
     caixa.label(text="Galeria v2 (nativa)", icon='ASSET_MANAGER')
-    grupos = galeria_v2.catalogo(context)
+    linha = galeria_v2.linha_da_cena(context)
+    if hasattr(context.scene, 'btm_galeria_linha'):
+        caixa.prop(context.scene, "btm_galeria_linha", text="Linha")
+    grupos = galeria_v2.catalogo(context, linha)
     if not grupos:
         caixa.label(text="Catálogo de modelos indisponível", icon='ERROR')
         return
@@ -48,7 +51,7 @@ def draw_gallery_v2_nativa(layout, context):
             op = grade.operator("caffmob.armario_v2_galeria_inserir",
                                 text=f"{dados['label']} · {dados['largura']:.0f}")
             op.modelo = dados['id']
-            op.linha = galeria_v2.LINHA_PADRAO
+            op.linha = linha
     caixa.label(text="Entra no cursor 3D, com a caixa e as frentes do modelo", icon='INFO')
 
 
