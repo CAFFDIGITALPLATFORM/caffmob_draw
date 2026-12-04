@@ -21,6 +21,7 @@ HEADER_H = 36.0                          # cabeçalho: título, abas, busca e bo
 SIDEBAR_W = 180.0                        # coluna de fabricantes e coleções
 EDGE = 6.0                               # faixa da borda que redimensiona
 MARGIN = 12.0
+STRIP = 56.0                             # faixa do painel que fica agarravel quando ele sai da viewport
 INITIAL_W, INITIAL_H = 0.55, 0.7         # fração da região visível na primeira abertura
 
 MIN, OPEN, MAX = 'MIN', 'OPEN', 'MAX'
@@ -161,8 +162,25 @@ def initial_rect(bounds, scale):
     return _fit((bx + MARGIN * s, by + bh - MARGIN * s - h, w, h), bounds)
 
 
-def move(rect, dx, dy, bounds, forbidden, scale):
+def soltar(rect, bounds, scale):
+    """Retângulo que pode sair de `bounds`, mantendo uma faixa agarraveis dentro da vista.
+
+    O arraste do painel MAX pode levar o painel para fora da viewport (outra tela, fora dos painéis do Blender); só
+    uma faixa do cabeçalho precisa ficar visível para o usuário conseguir agarrá-lo de volta.
+    """
+    bx, by, bw, bh = bounds
     x, y, w, h = rect
+    faixa = STRIP * float(scale)
+    x = min(max(x, bx - w + faixa), bx + bw - faixa)
+    y = min(max(y, by - h + faixa), by + bh - faixa)
+    return (x, y, w, h)
+
+
+def move(rect, dx, dy, bounds, forbidden, scale, livre=False):
+    """Move o retângulo; `livre=True` deixa sair de `bounds` (só a faixa do cabeçalho fica presa à vista)."""
+    x, y, w, h = rect
+    if livre:
+        return soltar((x + dx, y + dy, w, h), bounds, scale)
     return clamp_rect((x + dx, y + dy, w, h), bounds, forbidden, scale)
 
 

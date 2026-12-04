@@ -65,33 +65,19 @@ def window_alive(context, state=None):
 
 
 def open_max(context):
-    """Abre (ou reaproveita) a janela própria do MAX. Devolve True quando o painel vive numa janela própria.
+    """O MAX vive na **viewport atual** — sem janela nova (revisão 2026-12-04).
 
-    A janela é a mesma dos editores 2D (`canvas2d.window.open_new_window`): Image Editor sem imagem. Sem janela nova,
-    a área atual **não** é convertida e o MAX continua na viewport (fallback).
+    O painel é o mesmo overlay `POST_PIXEL` que sustenta MIN/OPEN, então o arraste de blocos/texturas para a cena
+    (`library_drag` exige `VIEW_3D` + `region_data`) volta a funcionar e a vista 3D do usuário não é duplicada nem
+    trocada. O retângulo é zerado a cada abertura, para o painel voltar sempre à posição inicial calculada por
+    `draw.max_rect` (o `rect` gravado só vale enquanto a janela do MAX está aberta).
     """
     state = _state(context)
     if state is None:
         return False
-    if window_alive(context, state):
-        return True
-    sessao = _sessao(state)
-    aberta = canvas_window.open_new_window(
-        context, sessao, "A Biblioteca CAFFMob precisa de uma janela do Blender aberta.")
-    if aberta is None:
-        state.window_ptr = state.area_ptr = ""
-        state.restore_area_type = ""
-        return False
-    state.window_ptr, state.area_ptr = str(sessao.window_ptr), str(sessao.area_ptr)
-    state.restore_area_type = sessao.restore_area_type or ""
-    janela, area, _regiao = aberta
-    try:
-        state.window_x, state.window_y = int(janela.x), int(janela.y)
-        state.window_width, state.window_height = int(janela.width), int(janela.height)
-    except (AttributeError, TypeError):
-        pass
-    area.tag_redraw()
-    return True
+    state.window_ptr = state.area_ptr = state.restore_area_type = ""
+    state.rect = (0.0, 0.0, 0.0, 0.0)
+    return False
 
 
 def close_max(context):

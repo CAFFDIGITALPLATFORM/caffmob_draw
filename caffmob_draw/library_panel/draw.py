@@ -168,7 +168,8 @@ def max_rect(context, area, state=None):
     if rect[2] <= 0 or rect[3] <= 0:
         livre = grid_core.free_rect(bounds, hud, scale)
         rect = grid_core.initial_rect(livre, scale) if livre else grid_core.initial_rect(bounds, scale)
-    return grid_core.clamp_rect(rect, bounds, hud, scale)
+    # O painel pode ter sido arrastado para fora da viewport: só a faixa do cabeçalho fica presa à vista.
+    return grid_core.soltar(rect, bounds, scale)
 
 
 def _account():

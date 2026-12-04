@@ -74,9 +74,17 @@ class CAFFMOB_OT_gaveta_inserir(bpy.types.Operator):
         try:
             alvo = json.loads(self.alvo or b.alvo)
         except ValueError:
-            self.report({'ERROR'}, tr("Escolha um espaço primeiro."))
-            return {'CANCELLED'}
+            alvo = None
+        if not isinstance(alvo, dict) or espaco.raiz_do_alvo(alvo) is None:
+            return self._escolher(context)                   # sem alvo válido: seletor, não recusa
         return _relatar(self, inserir.inserir(context, alvo, b.quantidade, b.gaveta()))
+
+    def _escolher(self, context):
+        """Abre o seletor que acompanha o mouse (e o dedo): o vão escolhido recebe as gavetas."""
+        if context.area is not None and context.area.type == 'VIEW_3D':
+            return bpy.ops.caffmob.gaveta_espaco('INVOKE_DEFAULT', modo='GAVETAS')
+        self.report({'ERROR'}, tr("Escolha um espaço primeiro."))
+        return {'CANCELLED'}
 
 
 class CAFFMOB_OT_gaveteiro_criar(bpy.types.Operator):
@@ -84,6 +92,13 @@ class CAFFMOB_OT_gaveteiro_criar(bpy.types.Operator):
     bl_idname = 'caffmob.gaveteiro_criar'
     bl_label = "Criar gaveteiro"
     bl_options = {'REGISTER', 'UNDO'}
+
+    def invoke(self, context, event):
+        # Na vista 3D o gaveteiro não nasce num lugar qualquer: o seletor acompanha o mouse/dedo com snap no vão
+        # livre mais próximo e o gaveteiro novo nasce no canto do vão escolhido (072, revisão 2026-12-04).
+        if context.area is not None and context.area.type == 'VIEW_3D':
+            return bpy.ops.caffmob.gaveta_espaco('INVOKE_DEFAULT', modo='GAVETEIRO')
+        return self.execute(context)
 
     def execute(self, context):
         b = context.window_manager.btm_drawer_builder
@@ -184,20 +199,38 @@ def alvo_no_mouse(context, x, y):
     return espaco.no_ponto(context, obj, ponto, direcao)
 
 
+def _cursor_no_espaco(context, alvo):
+    """Põe o Cursor 3D no canto inferior do vão escolhido: o gaveteiro novo nasce ali (o construtor usa o cursor)."""
+    raiz = espaco.raiz_do_alvo(alvo)
+    if raiz is None:
+        return
+    lo = alvo['lo']
+    context.scene.cursor.location = raiz.matrix_world @ Vector((lo[0], lo[1], lo[2]))
+
+
 class CAFFMOB_OT_gaveta_espaco(bpy.types.Operator):
     """Passe o mouse sobre um vão: o espaço livre fica destacado com as medidas; clique para inserir as gavetas"""
     bl_idname = 'caffmob.gaveta_espaco'
     bl_label = "Escolher espaço na vista 3D"
     bl_options = {'REGISTER', 'UNDO'}
 
+    modo: bpy.props.EnumProperty(items=[('GAVETAS', "Inserir gavetas", ""), ('GAVETEIRO', "Criar gaveteiro", "")],
+                                 default='GAVETAS', options={'HIDDEN', 'SKIP_SAVE'})  # type: ignore
+
     def invoke(self, context, event):
         if context.area is None or context.area.type != 'VIEW_3D':
             self.report({'WARNING'}, tr("Use na vista 3D."))
             return {'CANCELLED'}
         _ligar()
+        _destaque['alvo'] = self._alvo(context, event.mouse_region_x, event.mouse_region_y)
         context.area.header_text_set(tr("Passe o mouse sobre um vão | clique insere | Esc cancela"))
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
+
+    @staticmethod
+    def _alvo(context, x, y):
+        """Vão sob o mouse ou, quando o raio não acerta face nenhuma, o vão livre mais próximo (mouse e toque)."""
+        return alvo_no_mouse(context, x, y) or espaco.mais_perto(context, x, y)
 
     def _sair(self, context):
         _desligar()
@@ -206,16 +239,21 @@ class CAFFMOB_OT_gaveta_espaco(bpy.types.Operator):
 
     def modal(self, context, event):
         if event.type == 'MOUSEMOVE':
-            _destaque['alvo'] = alvo_no_mouse(context, event.mouse_region_x, event.mouse_region_y)
+            _destaque['alvo'] = self._alvo(context, event.mouse_region_x, event.mouse_region_y)
             context.area.tag_redraw()
             return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
             alvo = _destaque['alvo']
             self._sair(context)
             if alvo is None:
+                self.report({'WARNING'}, tr("Nenhum vão livre por perto."))
                 return {'CANCELLED'}
             b = context.window_manager.btm_drawer_builder
             b.alvo = json.dumps(alvo)
+            if self.modo == 'GAVETEIRO':
+                _cursor_no_espaco(context, alvo)
+                bpy.ops.caffmob.gaveteiro_criar('EXEC_DEFAULT')
+                return {'FINISHED'}
             return _relatar(self, inserir.inserir(context, alvo, b.quantidade, b.gaveta()))
         if event.type in {'RIGHTMOUSE', 'ESC'}:
             self._sair(context)

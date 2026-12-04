@@ -282,7 +282,7 @@ class BTM_OT_LibraryClick(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         bounds, hud = _bounds(context), draw.hud_rects(context, context.area)
         if self.action == 'MOVE':
-            rect = grid_core.move(self.rect, dx, dy, bounds, hud, s)
+            rect = grid_core.move(self.rect, dx, dy, bounds, hud, s, livre=True)
         else:
             rect = grid_core.resize(self.rect, self.action, dx, dy, bounds, hud, s)
         context.window_manager.btm_library.rect = rect

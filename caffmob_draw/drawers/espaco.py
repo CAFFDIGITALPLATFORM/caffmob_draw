@@ -68,3 +68,41 @@ def espaco_livre_do_autoral(raiz, ponto_local):
 
 def raiz_do_alvo(alvo):
     return bpy.data.objects.get(alvo['raiz'])
+
+
+def _raizes_btm(context):
+    """Raízes de módulo rápido (BTM) da cena, sem repetir."""
+    from ..selection import classify
+    raizes = []
+    for obj in getattr(context.scene, 'objects', ()):
+        raiz, library = classify.module_root(obj)
+        if raiz is not None and library == 'BTM' and raiz not in raizes:
+            raizes.append(raiz)
+    return raizes
+
+
+def mais_perto(context, x, y):
+    """Vão livre mais próximo do ponto (x, y) da região, em distância de tela — serve ao mouse e ao toque.
+
+    Quem toca na tela não precisa acertar a face do móvel: o vão cujo centro projetado está mais perto do dedo é o
+    escolhido. Vãos com frentes ficam de fora. Devolve None quando não há vão livre (o chamador mostra o aviso).
+    """
+    from bpy_extras import view3d_utils
+    regiao, r3d = context.region, context.region_data
+    if regiao is None or r3d is None:
+        return None
+    melhor, menor = None, None
+    for raiz in _raizes_btm(context):
+        for alvo in vaos_do_modulo(context, raiz):
+            if alvo.get('ocupado'):
+                continue
+            lo, hi = alvo['lo'], alvo['hi']
+            centro = raiz.matrix_world @ Vector(((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0,
+                                                 (lo[2] + hi[2]) / 2.0))
+            ponto = view3d_utils.location_3d_to_region_2d(regiao, r3d, centro)
+            if ponto is None:
+                continue
+            distancia = (ponto.x - x) ** 2 + (ponto.y - y) ** 2
+            if menor is None or distancia < menor:
+                melhor, menor = alvo, distancia
+    return melhor
