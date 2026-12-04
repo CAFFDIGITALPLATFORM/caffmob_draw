@@ -59,9 +59,17 @@ def caixa(obj):
     return lo, hi
 
 
-def medidas_mm(lo, hi):
-    """(comprimento, profundidade, altura) em milímetros, arredondados."""
-    return (round((hi.x - lo.x) * 1000.0), round((hi.y - lo.y) * 1000.0), round((hi.z - lo.z) * 1000.0))
+def medidas_mm(lo, hi, escala=None):
+    """(comprimento, profundidade, altura) em milímetros, arredondados.
+
+    BUG-20261204-TEXTO: `caixa` devolve a caixa no referencial do objeto **sem** a escala dele — é o que o desenho
+    precisa, porque depois multiplica pela matriz de mundo. O texto, porém, usava essa medida crua e mostrava o
+    tamanho de antes de redimensionar, enquanto a barra lateral já mostrava o novo. `escala` (o `obj.scale`) entra
+    no cálculo para o número ser o do mundo.
+    """
+    fator = (1.0, 1.0, 1.0) if escala is None else tuple(abs(float(valor)) for valor in escala)
+    return (round((hi.x - lo.x) * fator[0] * 1000.0), round((hi.y - lo.y) * fator[1] * 1000.0),
+            round((hi.z - lo.z) * fator[2] * 1000.0))
 
 
 def medidas_do_armario(obj):
@@ -128,7 +136,8 @@ def _desenhar_texto():
         if do_spec is not None:
             comprimento, altura, profundidade = do_spec
         else:
-            comprimento, profundidade, altura = medidas_mm(lo, hi)
+            # A escala do objeto entra na conta: sem ela o texto ficava no tamanho de antes do redimensionar.
+            comprimento, profundidade, altura = medidas_mm(lo, hi, obj.scale)
         texto = tr("{} x {} x {} mm").format(comprimento, altura, profundidade)
         blf.size(0, 13)
         blf.color(0, *TEXTO)
