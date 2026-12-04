@@ -848,6 +848,111 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
         self.door_swing_index = (self.door_swing_index + direction) % len(self.SWING_LIST)
         self.apply_door_swing_type()
 
+    # ===== Overlay do preview: furo, cotas clicáveis e botão Inserir =====
+
+    def _iniciar_overlay(self):
+        """Liga o desenho do furo, das cotas e do botão Inserir (2D, por cima da viewport)."""
+        import bpy  # type: ignore
+        self._zonas = {}
+        self._overlay = bpy.types.SpaceView3D.draw_handler_add(self._desenhar_overlay, (), 'WINDOW',
+                                                              'POST_PIXEL')
+
+    def _parar_overlay(self):
+        import bpy  # type: ignore
+        if getattr(self, '_overlay', None) is not None:
+            try:
+                bpy.types.SpaceView3D.draw_handler_remove(self._overlay, 'WINDOW')
+            except (ValueError, RuntimeError):
+                pass
+        self._overlay = None
+        self._zonas = {}
+
+    def _pontos_do_vao(self, context):
+        """(início da parede, fim da parede, aresta esquerda e direita do vão) em 2D da região."""
+        from bpy_extras import view3d_utils  # type: ignore
+        from mathutils import Vector  # type: ignore
+        parede, obj = getattr(self, 'selected_wall', None), self.get_placed_object() if self.placed_obj else None
+        if parede is None or obj is None:
+            return None
+        regiao = context.region
+        if regiao is None or context.region_data is None:
+            return None
+        comprimento = float(self.wall_length or 0.0)
+        largura = float(self.get_placed_object_width() or 0.0)
+        altura = float(self.get_placed_object_height() or 0.0)
+        meio_z = float(obj.location.z) + altura / 2.0
+        esquerda_x = float(obj.location.x) - largura / 2.0
+        direita_x = float(obj.location.x) + largura / 2.0
+
+        def projetar(x, z=meio_z):
+            ponto = parede.matrix_world @ Vector((x, 0.0, z))
+            return view3d_utils.location_3d_to_region_2d(regiao, context.region_data, ponto)
+
+        inicio, fim = projetar(0.0), projetar(comprimento)
+        esquerda, direita = projetar(esquerda_x), projetar(direita_x)
+        if None in (inicio, fim, esquerda, direita):
+            return None
+        return {'inicio': inicio, 'fim': fim, 'esquerda': esquerda, 'direita': direita,
+                'vao_esq': esquerda_x, 'vao_dir': direita_x, 'parede': comprimento, 'largura': largura,
+                'z0': float(obj.location.z), 'z1': float(obj.location.z) + altura}
+
+    def _desenhar_overlay(self):
+        """Desenha o furo (retângulo), as duas cotas até as extremidades e o botão Inserir; guarda as zonas de clique."""
+        try:
+            import blf  # type: ignore
+            import bpy  # type: ignore
+            import gpu  # type: ignore
+            from gpu_extras.batch import batch_for_shader  # type: ignore
+            contexto = bpy.context
+            dados = self._pontos_do_vao(contexto)
+            if dados is None:
+                return
+            shader = gpu.shader.from_builtin('UNIFORM_COLOR')
+            shader.bind()
+            # Furo: retângulo entre as arestas esquerda e direita, no meio da parede
+            altura_tela = max(24.0, min(90.0, abs(dados['direita'].y - dados['esquerda'].y) or 40.0))
+            esq, dir_ = dados['esquerda'], dados['direita']
+            cantos = [(esq.x, esq.y - 46.0), (dir_.x, dir_.y - 46.0), (dir_.x, dir_.y - 46.0 - altura_tela),
+                      (esq.x, esq.y - 46.0 - altura_tela)]
+            gpu.state.blend_set('ALPHA')
+            gpu.state.line_width_set(1.6)
+            shader.uniform_float('color', (1.0, 0.55, 0.1, 0.95))
+            batch_for_shader(shader, 'LINE_LOOP', {'pos': [canto for canto in cantos]}).draw(shader)
+            gpu.state.line_width_set(1.0)
+            blf.size(0, 12)
+            # Cotas: da extremidade da parede até a aresta do vão
+            zonas = {}
+            for nome, referencia, valor in (('COTA_ESQ', dados['inicio'], dados['vao_esq']),
+                                            ('COTA_DIR', dados['fim'], dados['parede'] - dados['vao_dir'])):
+                meio = ((referencia.x + (esq.x if nome == 'COTA_ESQ' else dir_.x)) / 2.0,
+                        referencia.y - 30.0)
+                texto = f"{valor * 1000.0:.0f}"
+                blf.color(0, 0.95, 0.75, 0.25, 1.0)
+                blf.position(0, meio[0] - 8.0, meio[1], 0.0)
+                blf.draw(0, texto)
+                zonas[nome] = (meio[0] - 14.0, meio[1] - 6.0, meio[0] + 44.0, meio[1] + 16.0)
+            # Botão Inserir, abaixo do furo
+            base_y = min(ponto[1] for ponto in cantos) - 26.0
+            botao = (esq.x, base_y - 18.0, esq.x + 74.0, base_y + 4.0)
+            shader.uniform_float('color', (0.20, 0.62, 0.86, 0.85))
+            batch_for_shader(shader, 'TRI_FAN', {'pos': [(botao[0], botao[1]), (botao[2], botao[1]),
+                                                         (botao[2], botao[3]), (botao[0], botao[3])]}).draw(shader)
+            blf.color(0, 1.0, 1.0, 1.0, 1.0)
+            blf.position(0, botao[0] + 10.0, botao[1] + 6.0, 0.0)
+            blf.draw(0, "Inserir")
+            zonas['INSERIR'] = botao
+            gpu.state.blend_set('NONE')
+            self._zonas = zonas
+        except Exception:
+            return
+
+    def _zona_no_ponto(self, x, y):
+        """'COTA_ESQ', 'COTA_DIR', 'INSERIR' ou None para o ponto de tela."""
+        for nome, (x0, y0, x1, y1) in (getattr(self, '_zonas', None) or {}).items():
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                return nome
+        return None
+
     # ===== Object creation =====
 
     def create_placed_object(self, context):
@@ -1029,6 +1134,7 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
         self.in_region = self.place_in_region(context)
 
         context.window_manager.modal_handler_add(self)
+        self._iniciar_overlay()            # furo, cotas clicáveis e botão Inserir
         return {'RUNNING_MODAL'}
 
     # ===== Região marcada na parede (feature 011, T019; D-12, RN-11, RN-12) =====
@@ -1073,6 +1179,7 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
         return True
 
     def confirm_placement(self, context):
+        self._parar_overlay()                # o overlay do preview sai antes de abrir o vão
         if self.placed_obj.obj in self.placement_objects:
             self.placement_objects.remove(self.placed_obj.obj)
         self.delete_placement_dimensions()
@@ -1184,6 +1291,16 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
 
         # Left click - place (or capture start point in two-point phase 1)
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
+            # Cota clicável e botão Inserir do overlay (antes de fixar/aplicar)
+            zona = self._zona_no_ponto(event.mouse_x, event.mouse_y)
+            if zona == 'INSERIR':
+                return self.confirm_placement(context)
+            if zona in {'COTA_ESQ', 'COTA_DIR'}:
+                self.offset_from_right = (zona == 'COTA_DIR')
+                self.start_typing(hb_placement.TypingTarget.OFFSET_RIGHT if zona == 'COTA_DIR'
+                                  else hb_placement.TypingTarget.OFFSET_X)
+                self.update_header(context)
+                return {'RUNNING_MODAL'}
             if self.selected_wall:
                 if self.handle_two_point_phase1_click():
                     return {'RUNNING_MODAL'}
@@ -1212,12 +1329,11 @@ class _PlaceWallObjectBase(bpy.types.Operator, WallObjectPlacementMixin):
             return {'RUNNING_MODAL'}
 
         if event.type in {'RIGHTMOUSE', 'ESC'} and event.value == 'PRESS':
+            self._parar_overlay()
             self.delete_placement_dimensions()
             self.cancel_placement(context)
             hb_placement.clear_header_text(context)
             return {'CANCELLED'}
-
-        # D key toggles two-point width mode
         if self.handle_two_point_d_key(event):
             self.update_header(context)
             return {'RUNNING_MODAL'}

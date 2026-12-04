@@ -81,6 +81,45 @@ def script():
           any('fixar' in texto.lower() for texto in textos) and any('aplicar' in texto.lower() for texto in textos),
           str(textos[:6]))
 
+    # 7) overlay do preview: furo, cotas clicáveis e botão Inserir
+    from types import SimpleNamespace
+    metodos = [nome for nome in ('_iniciar_overlay', '_parar_overlay', '_desenhar_overlay', '_pontos_do_vao',
+                                 '_zona_no_ponto') if hasattr(doors_windows._PlaceWallObjectBase, nome)]
+    check("o overlay do preview existe", len(metodos) == 5, str(metodos))
+
+    falso = SimpleNamespace(_zonas={'COTA_ESQ': (0, 0, 40, 20), 'COTA_DIR': (100, 0, 140, 20),
+                                    'INSERIR': (200, 0, 260, 20)})
+    zona = doors_windows._PlaceWallObjectBase._zona_no_ponto
+    check("o clique acha a cota da esquerda", zona(falso, 10, 10) == 'COTA_ESQ', str(zona(falso, 10, 10)))
+    check("o clique acha a cota da direita", zona(falso, 120, 10) == 'COTA_DIR')
+    check("o clique acha o botão Inserir", zona(falso, 220, 10) == 'INSERIR')
+    check("clique fora das zonas não pega nada", zona(falso, 500, 500) is None)
+
+    nomes_modal = doors_windows._PlaceWallObjectBase.modal.__code__.co_names
+    check("o modal consulta as zonas antes de fixar/aplicar",
+          '_zona_no_ponto' in nomes_modal and 'confirm_placement' in nomes_modal, str(nomes_modal[:10]))
+    constantes_modal = doors_windows._PlaceWallObjectBase.modal.__code__.co_consts
+
+    def _textos(constantes):
+        for item in constantes:
+            if isinstance(item, str):
+                yield item
+            elif isinstance(item, (frozenset, tuple, set)):
+                for sub in item:
+                    if isinstance(sub, str):
+                        yield sub
+
+    textos_modal = set(_textos(constantes_modal))
+    check("o modal trata cota e Inserir",
+          {'INSERIR', 'COTA_ESQ', 'COTA_DIR'} <= textos_modal, str(sorted(textos_modal)[:8]))
+
+    check("o furo e as cotas são desligados ao aplicar",
+          '_parar_overlay' in doors_windows._PlaceWallObjectBase.confirm_placement.__code__.co_names)
+    check("o furo e as cotas são desligados ao cancelar",
+          '_parar_overlay' in doors_windows._PlaceWallObjectBase.modal.__code__.co_names)
+    check("o overlay liga junto com o modal",
+          '_iniciar_overlay' in doors_windows._PlaceWallObjectBase.execute.__code__.co_names)
+
 
 try:
     script()
