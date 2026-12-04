@@ -68,14 +68,15 @@ def layout_das_gavetas(modelo, quantidade):
 
 
 def _padrao(context, linha, tipo):
-    """(largura, altura, z) em mm do Padrão de Dimensões para a linha e o tipo, com reserva por tipo."""
+    """(largura, altura, z, profundidade) em mm do Padrão de Dimensões para a linha e o tipo, com reserva por tipo."""
     try:
         from ..operators.cabinet_builder import standard_defaults
         encontrado, _definicao = standard_defaults(context, linha, tipo)
+        profundidade = float(getattr(encontrado, 'depth', 0.0) or 0.0) * 1000.0
         return (float(encontrado.width) * 1000.0, float(encontrado.height) * 1000.0,
-                float(encontrado.z) * 1000.0)
+                float(encontrado.z) * 1000.0, profundidade)
     except (ImportError, AttributeError, KeyError, TypeError, ValueError):
-        return LARGURA_PADRAO, ALTURAS.get(tipo, 720.0), ALTURAS_Z.get(tipo, 0.0)
+        return LARGURA_PADRAO, ALTURAS.get(tipo, 720.0), ALTURAS_Z.get(tipo, 0.0), 0.0
 
 
 def modelos(linha=LINHA_PADRAO):
@@ -102,8 +103,10 @@ def modelo_por_id(modelo_id, linha=LINHA_PADRAO):
 def preset(context, modelo, linha=LINHA_PADRAO):
     """O armário v2 que o modelo do catálogo vira: medidas em mm, frentes, base e o que vem montado."""
     tipo = modelo.cabinet_type
-    padrao_largura, padrao_altura, padrao_z = _padrao(context, linha, tipo)
+    padrao_largura, padrao_altura, padrao_z, padrao_profundidade = _padrao(context, linha, tipo)
     largura = float(modelo.width_mm) if getattr(modelo, 'width_mm', 0) else padrao_largura
+    # Profundidade do Padrão de Dimensões (por linha e tipo); a reserva só entra quando ele não responde.
+    profundidade = padrao_profundidade if padrao_profundidade > 0.0 else PROFUNDIDADES.get(tipo, 560.0)
     gavetas = int(getattr(modelo, 'drawers', 0) or 0)
     abertura = (getattr(modelo, 'door_swing', '') or 'NONE').upper()
     folhas = {'LEFT': 1, 'RIGHT': 1, 'DOUBLE': 2, 'FLIP': 1}.get(abertura, 0)
@@ -115,7 +118,7 @@ def preset(context, modelo, linha=LINHA_PADRAO):
         'tipo': tipo,
         'largura': largura,
         'altura': padrao_altura,
-        'profundidade': PROFUNDIDADES.get(tipo, 560.0),
+        'profundidade': profundidade,
         'z': padrao_z,
         'folhas': folhas,
         'dobradica': 'DIREITA' if abertura == 'RIGHT' else 'ESQUERDA',

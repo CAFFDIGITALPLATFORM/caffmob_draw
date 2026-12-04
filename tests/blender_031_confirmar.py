@@ -118,6 +118,14 @@ def script():
     check("sem armário o rodapé não desenha botão nenhum",
           not operadores(desenhar(panel_window.BTM_PT_ArmarioV2WindowFooter)))
 
+    # Galeria nativa dentro da janela: insere pelo motor novo, com o seletor de linha.
+    registro = desenhar(panel_window.BTM_PT_ArmarioV2WindowGaleria)
+    galeria_ops = [nome for nome in operadores(registro) if nome == 'caffmob.armario_v2_galeria_inserir']
+    campos = [args[0] for nome, args, _kw in registro if nome == 'prop']
+    check("janela do construtor tem a galeria de módulos", len(galeria_ops) >= 5,
+          f"{len(galeria_ops)} modelo(s)")
+    check("galeria da janela tem o seletor de linha", 'btm_galeria_linha' in campos, str(campos))
+
 
 try:
     script()

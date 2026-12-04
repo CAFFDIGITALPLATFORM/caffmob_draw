@@ -87,6 +87,16 @@ def script():
           aereo['folhas'] == 2 and aereo['base'] == 'SUSPENSO' and aereo['z'] > 0.0,
           f"folhas={aereo['folhas']} base={aereo['base']} z={aereo['z']}")
 
+    # Profundidade: vem do Padrão de Dimensões da linha e do tipo, não de uma tabela fixa.
+    from caffmob_draw.operators.cabinet_builder import standard_defaults
+    padrao_base = round(standard_defaults(ctx, 'COZ', 'BASE')[0].depth * 1000.0, 1)
+    padrao_aereo = round(standard_defaults(ctx, 'COZ', 'WALL')[0].depth * 1000.0, 1)
+    balcao_preset = galeria_v2.preset(ctx, galeria_v2.modelo_por_id('balcao_2p'))
+    check("profundidade sai do Padrão de Dimensões (balcão e aéreo)",
+          abs(balcao_preset['profundidade'] - padrao_base) < 0.5 and abs(aereo['profundidade'] - padrao_aereo) < 0.5,
+          f"balcão {balcao_preset['profundidade']} (padrão {padrao_base}), aéreo {aereo['profundidade']} "
+          f"(padrão {padrao_aereo})")
+
     balcao, gerou, avisos = galeria_v2.inserir(ctx, 'balcao_2p')
     check("balcão de 2 portas cria o armário v2 gerado",
           balcao is not None and gerou and balcao.btm_armario.gerado, f"avisos={avisos[:2]}")

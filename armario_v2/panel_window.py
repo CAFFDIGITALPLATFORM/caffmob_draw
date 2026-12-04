@@ -431,6 +431,41 @@ class BTM_PT_ArmarioV2WindowFundos(_AbaPainel, bpy.types.Panel):
         layout.prop(armario, "fundo_recuo", text="Recuo (mm)")
 
 
+# Galeria nativa ----------------------------------------------------------------------------------------------------
+
+class BTM_PT_ArmarioV2WindowGaleria(bpy.types.Panel):
+    """Galeria de modelos dentro da janela: insere já no motor novo, sem passar pela biblioteca herdada."""
+    bl_idname = "BTM_PT_ArmarioV2WindowGaleria"
+    bl_label = "▦ Galeria de Módulos"
+    bl_space_type = 'IMAGE_EDITOR'
+    bl_region_type = 'UI'
+    bl_category = CATEGORIA
+    bl_parent_id = "BTM_PT_ArmarioV2WindowHeader"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        layout = self.layout
+        from . import galeria_v2
+        linha = galeria_v2.linha_da_cena(context)
+        if hasattr(context.scene, 'btm_galeria_linha'):
+            layout.prop(context.scene, "btm_galeria_linha", text="Linha")
+        grupos = galeria_v2.catalogo(context, linha)
+        if not grupos:
+            layout.label(text="Catálogo de modelos indisponível", icon='ERROR')
+            return
+        rotulos = dict((chave, rotulo) for chave, rotulo, _icone in galeria_v2.GRUPOS)
+        icones = dict((chave, icone) for chave, _rotulo, icone in galeria_v2.GRUPOS)
+        for tipo, itens in grupos.items():
+            layout.label(text=rotulos.get(tipo, tipo), icon=icones.get(tipo, 'CUBE'))
+            grade = layout.grid_flow(columns=2, even_columns=True, align=True)
+            for dados in itens:
+                op = grade.operator("caffmob.armario_v2_galeria_inserir",
+                                    text=f"{dados['label']} · {dados['largura']:.0f}")
+                op.modelo = dados['id']
+                op.linha = linha
+        layout.label(text="Entra no cursor 3D, com a caixa e as frentes do modelo", icon='INFO')
+
+
 # Lista de peças / plano de corte ----------------------------------------------------------------------------------
 
 class BTM_PT_ArmarioV2WindowPecas(bpy.types.Panel):
@@ -550,6 +585,7 @@ classes = (
     BTM_PT_ArmarioV2WindowPortas,
     BTM_PT_ArmarioV2WindowDeslizantes,
     BTM_PT_ArmarioV2WindowFundos,
+    BTM_PT_ArmarioV2WindowGaleria,
     BTM_PT_ArmarioV2WindowPecas,
     BTM_PT_ArmarioV2WindowFooter,
 )
