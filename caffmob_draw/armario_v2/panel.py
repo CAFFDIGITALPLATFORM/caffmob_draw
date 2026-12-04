@@ -280,6 +280,17 @@ def _estrutura(layout, context, raiz):
     linha.prop(armario, 'rodizio_trava')
 
     caixa = layout.box()
+    caixa.label(text=tr("Tamponamento"), icon='MOD_SOLIDIFY')
+    grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
+    grade.prop(armario, 'tamponamento_lat_esq')
+    grade.prop(armario, 'tamponamento_lat_dir')
+    grade.prop(armario, 'tamponamento_topo')
+    grade.prop(armario, 'tamponamento_base')
+    grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
+    grade.prop(armario, 'tamponamento_espessura')
+    grade.prop(armario, 'tamponamento_avanco')
+
+    caixa = layout.box()
     caixa.label(text=tr("Espessuras do armário"), icon='MOD_SOLIDIFY')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
     for campo in spec_mod.THICKNESS_FIELDS:

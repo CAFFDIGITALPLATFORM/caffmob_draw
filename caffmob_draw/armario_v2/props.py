@@ -263,6 +263,16 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     pes_quantidade: bpy.props.IntProperty(name="Pés", default=4, min=4, max=6)  # type: ignore
     rodizio_trava: bpy.props.BoolProperty(name="Rodízio com trava", default=False)  # type: ignore
 
+    # Tamponamento por face (spec 1.2).
+    tamponamento_lat_esq: bpy.props.BoolProperty(name="Tamponar lateral esquerda", default=False)  # type: ignore
+    tamponamento_lat_dir: bpy.props.BoolProperty(name="Tamponar lateral direita", default=False)  # type: ignore
+    tamponamento_topo: bpy.props.BoolProperty(name="Tamponar tampo", default=False)  # type: ignore
+    tamponamento_base: bpy.props.BoolProperty(name="Tamponar base", default=False)  # type: ignore
+    tamponamento_espessura: bpy.props.FloatProperty(name="Espessura do tamponamento (mm)", default=18.0,  # type: ignore
+                                                     min=6.0, max=36.0)
+    tamponamento_avanco: bpy.props.FloatProperty(name="Avanço do tamponamento (mm)", default=0.0,  # type: ignore
+                                                  min=0.0, max=40.0)
+
     # Presença das travessas (RF-05, D-22): desligadas como as chapas da caixa (RN-01).
     contra_frente_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
     peca_tras_ativa: bpy.props.BoolProperty(default=False)  # type: ignore

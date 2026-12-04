@@ -133,6 +133,14 @@ class Spec:
     rodape_recuo: float = 0.0
     pes_quantidade: int = 4
     rodizio_trava: bool = False
+
+    # Tamponamento por face (spec 1.2): engrossamento externo, em milimetros.
+    tamponamento_lat_esq: bool = False
+    tamponamento_lat_dir: bool = False
+    tamponamento_topo: bool = False
+    tamponamento_base: bool = False
+    tamponamento_espessura: float = 18.0
+    tamponamento_avanco: float = 0.0
     bloquear_chapa: bool = True
 
     # Presença das chapas da caixa (RN-01, D-18): Montar Caixa liga as quatro, o usuário alterna peça por peça.
