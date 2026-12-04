@@ -1,0 +1,376 @@
+"""Sincronização do editor de armário com a cena (046).
+
+    blender --background --factory-startup --python-exit-code 1 --python tests/blender_046_editor_sync.py
+
+Requisito: cada edição aplicada FORA do editor tem de aparecer DENTRO dele — posição, duplicação, medida — sem
+fechar e reabrir o Blender; e a edição feita dentro continua refletindo na cena. O ensaio cobre o núcleo
+(sessão, assinatura, adoção em ajustes, handler de depsgraph), como na 043: o timer do modal e o desenho GPU
+não são simuláveis headless, então o consumo do timer é exercido pela chamada direta a `window.sincronizar`
+e a bandeira do handler, e o desenho pela leitura de `preview.estado_da_raiz` (o que `desenhar_preview` usa).
+"""
+
+import json
+import sys
+import traceback
+from pathlib import Path
+
+import bpy  # type: ignore
+
+RAIZ_PROJETO = str(Path(__file__).resolve().parents[1])
+if RAIZ_PROJETO not in sys.path:
+    sys.path.insert(0, RAIZ_PROJETO)
+
+from caffmob_draw.armario_v2 import build  # noqa: E402
+from caffmob_draw.armario_v2 import ops  # noqa: E402
+from caffmob_draw.armario_v2 import ops_window  # noqa: E402
+from caffmob_draw.armario_v2 import preview as preview_mod  # noqa: E402
+from caffmob_draw.armario_v2 import props as props_mod  # noqa: E402
+from caffmob_draw.armario_v2 import selecao  # noqa: E402
+from caffmob_draw.armario_v2 import vaos  # noqa: E402
+from caffmob_draw.armario_v2 import window  # noqa: E402
+from caffmob_draw.selection import component_props, component_select  # noqa: E402
+
+FALHAS = []
+
+
+def check(nome, ok, detalhe=''):
+    print(('OK   ' if ok else 'FALHA ') + nome + (f' ({detalhe})' if detalhe and not ok else ''), flush=True)
+    if not ok:
+        FALHAS.append(nome)
+
+
+def registrar_propriedades():
+    """Registra os grupos de propriedades e os operadores que o ensaio usa (com --factory-startup nada está ligado)."""
+    if not hasattr(bpy.types.Object, 'btm_armario'):
+        props_mod.register()
+    if not hasattr(bpy.types.Scene, 'btm_component_select'):
+        component_props.register()
+    if not ops_window.BTM_OT_ArmarioV2WindowDuplicar.is_registered:
+        ops_window.register()
+    if not ops.BTM_OT_ArmarioV2InserirPrateleira.is_registered:
+        ops.register()
+
+
+def montar_armario(largura=600.0, altura=800.0, profundidade=150.0, divisoes=()):
+    """Armário gerado nas medidas pedidas, com sessão da janela aberta nele."""
+    registrar_propriedades()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    cena = bpy.context.scene
+    cena.btm_component_select = True
+    raiz = build.criar_raiz(cena)
+    armario = raiz.btm_armario
+    armario.largura = largura
+    armario.altura = altura
+    armario.profundidade = profundidade
+    armario.lateral_esq_ativa = True
+    armario.lateral_dir_ativa = True
+    armario.base_inf_ativa = True
+    armario.base_sup_ativa = True
+    armario.corredica_comprimento = 100.0     # a corrediça de 300 mm não cabe em 150 mm de profundidade (RN02)
+    ops.semear_contrato(cena, forcar=True)
+    ops.gravar_divisoes(armario, list(divisoes))
+    gerou, avisos = ops.gerar_armario(raiz, bpy.context)
+    check('armário gerado', gerou, '; '.join(avisos))
+    bpy.context.view_layer.objects.active = raiz
+    raiz.select_set(True)
+    sessao = window.JanelaSessao()
+    sessao.armario_root = raiz
+    window.iniciar_sessao(sessao)
+    return raiz, sessao
+
+
+def peca_por_origem(raiz, uid):
+    """Peças do preview (estado_da_raiz, o que o desenho usa) com esta origem_uid."""
+    _spec, pecas = preview_mod.estado_da_raiz(raiz)
+    return [p for p in pecas if p.get('origem_uid') == uid]
+
+
+def objeto_por_origem(raiz, uid):
+    """Objeto da cena cuja `origem` é o uid da divisão."""
+    for filho in raiz.children:
+        parte = getattr(filho, 'btm_armario_parte', None)
+        if parte is not None and getattr(parte, 'origem', '') == uid:
+            return filho
+    return None
+
+
+def caixa_x(peca):
+    """(x0, x1) da caixa em mm, com 1 casa — o ruído float32 da location não pode falhar o ensaio."""
+    (x0, _y0, _z0), (x1, _y1, _z1) = peca['box']
+    return (round(x0, 1), round(x1, 1))
+
+
+def caixa_xz(peca):
+    """(x0, x1, z0, z1) da caixa em mm, com 1 casa."""
+    (x0, _y0, z0), (x1, _y1, z1) = peca['box']
+    return (round(x0, 1), round(x1, 1), round(z0, 1), round(z1, 1))
+
+
+def hits_espelhados(raiz):
+    """Hits como o preview os gravaria na frontal (escala 1 px/mm, sem pan/zoom): rect do box, com origem_uid."""
+    spec = ops.spec_do_armario(raiz)
+    hits = []
+    for dados in build.pecas(spec, ops.divisoes_do_armario(raiz.btm_armario), [], []):
+        (x0, _y0, z0), (x1, _y1, z1) = dados['box']
+        hits.append({'nome': dados['nome'], 'papel': dados['papel'], 'vista': 'FRONTAL',
+                     'componente': dados.get('componente', ''), 'rect': (x0, z0, x1, z1),
+                     'origem_uid': dados.get('origem_uid', '')})
+    return hits
+
+
+def clicar(sessao, x, y):
+    """Seleção pelo mesmo caminho de `window.selecionar_no_ponto`, sem a área da janela (indisponível headless)."""
+    itens = selecao.aplicar_clique(sessao.hits, x, y, sessao.selecionados)
+    if itens:
+        itens = component_select.expandir_componente(sessao.hits, itens[-1])
+    window.definir_selecao(sessao, itens)
+    return sessao.selecionado
+
+
+def editar_fora(raiz):
+    """As três edições externas do requisito: mover a prateleira, duplicá-la, mudar a medida e a posição."""
+    prateleira = objeto_por_origem(raiz, 'prat-1')
+    prateleira.location.z += 0.050          # sobe 50 mm na viewport (cabe no vão; +100 mm em X não caberia:
+                                            # a prateleira tem a largura cheia e o Gerar a devolveria)
+    copia = prateleira.copy()               # duplica fora do editor
+    copia.data = prateleira.data.copy()
+    bpy.context.scene.collection.objects.link(copia)
+    copia.parent = raiz
+    copia.name = 'Prateleira (cópia fora)'
+    copia.location.x += 0.200               # a cópia fica 200 mm à direita da original
+    raiz.btm_armario.largura = 900.0        # ajuste de medida fora
+    raiz.location.x = 1.5                   # move o armário na viewport
+    bpy.context.view_layer.update()
+    return prateleira, copia
+
+
+def ensaio_releitura_e_adocao(raiz, sessao):
+    """Reabrir/focar relê; mover/duplicar/medir fora aparece dentro; a adoção salva no Gerar."""
+    mudou, _info = window.sincronizar(sessao, forcar=True)
+    check('a primeira leitura estabelece a linha de base', mudou and sessao.assinatura is not None)
+    mudou, _info = window.sincronizar(sessao, forcar=True)
+    check('a segunda leitura não vê mudança', not mudou)
+    check('o preview começa com 6 peças', len(preview_mod.estado_da_raiz(raiz)[1]) == 6)
+
+    editar_fora(raiz)
+    # O preview lê o estado vivo: a prateleira movida e a cópia aparecem SEM sincronizar (a leitura é o desenho).
+    prat1 = peca_por_origem(raiz, 'prat-1')
+    check('o preview mostra a prateleira movida (spec 900, +50 mm em Z)',
+          len(prat1) == 2 and caixa_xz(prat1[0]) == (-435.0, 435.0, 315.0, 330.0),
+          f'{[caixa_xz(p) for p in prat1]}')
+    check('o preview mostra a cópia feita fora como peça a mais',
+          any(p.get('nome') == 'Prateleira (cópia fora)' and caixa_xz(p) == (-235.0, 635.0, 315.0, 330.0)
+              for p in prat1),
+          f'{[caixa_xz(p) for p in prat1]}')
+    check('o preview passa a ter 7 peças', len(preview_mod.estado_da_raiz(raiz)[1]) == 7)
+    check('ainda não há ajuste antes de sincronizar', len(raiz.btm_armario.ajustes) == 0)
+
+    mudou, info = window.sincronizar(sessao, forcar=True)
+    check('a sincronização vê a mudança fora', mudou, str(info))
+    check('a sincronização aponta as seções que mudaram',
+          {'spec', 'cena', 'raiz'} <= set(info.get('secoes', ())), str(info.get('secoes')))
+    check('a sincronização adota 1 posição', info.get('posicoes_adotadas') == 1, str(info))
+    check('a sincronização adota 1 duplicata', info.get('duplicatas_adotadas') == 1, str(info))
+    ajuste = next((a for a in raiz.btm_armario.ajustes if a.nome == 'Prateleira'), None)
+    check('o ajuste adotado é 0,05 m em Z',
+          ajuste is not None and abs(ajuste.dz - 0.05) < 1e-6, f'{getattr(ajuste, "dz", None)}')
+    # A cópia da prateleira vira uma divisão nova no spec (a cópia ao lado não cabe: largura cheia do vão).
+    divisoes = ops.divisoes_do_armario(raiz.btm_armario)
+    check('a duplicata adotada vira uma terceira divisão no spec', len(divisoes) == 3,
+          f'{[d.uid for d in divisoes]}')
+    estado = json.loads(sessao.snapshot)
+    ajuste_no_snapshot = next((a for a in estado.get('ajustes', ()) if a.get('nome') == 'Prateleira'), None)
+    check('o instantâneo do Cancelar passa a incluir a edição externa',
+          ajuste_no_snapshot is not None and abs(ajuste_no_snapshot.get('dz', 0.0) - 0.05) < 1e-6
+          and len(estado.get('divisoes', ())) == 3, str(ajuste_no_snapshot))
+
+    # Sem a adoção, o Gerar apagava a cópia e zerava o movimento (a sonda 046 provou): agora ficam.
+    gerou, avisos = ops.gerar_armario(raiz, bpy.context)
+    check('o Gerar depois da adoção funciona', gerou, '; '.join(avisos))
+    prateleira = objeto_por_origem(raiz, 'prat-1')
+    check('o Gerar mantém a prateleira movida', prateleira is not None
+          and abs(prateleira.location.z - 0.05) < 1e-6, f'{getattr(prateleira, "location", None)}')
+    check('o Gerar gera a terceira prateleira adotada',
+          len([o for o in raiz.children
+               if getattr(o, 'btm_armario_parte', None) is not None
+               and o.btm_armario_parte.papel == 'PRATELEIRA']) == 3)
+
+
+def ensaio_sem_loop(raiz, sessao):
+    """Sincronizar de novo não reescreve: a adoção converge e a leitura seguinte já não vê diferença."""
+    mudou, _info = window.sincronizar(sessao, forcar=True)
+    check('a sincronização depois do Gerar vê a cena nova', mudou)
+    antes = len(raiz.btm_armario.ajustes)
+    for _vez in range(3):
+        mudou, info = window.sincronizar(sessao, forcar=True)
+        check('sincronizar sem mudança não reescreve', not mudou and not info.get('posicoes_adotadas')
+              and not info.get('duplicatas_adotadas'), str(info))
+    check('os ajustes não crescem a cada leitura', len(raiz.btm_armario.ajustes) == antes,
+          f'{antes} -> {len(raiz.btm_armario.ajustes)}')
+
+    # Edição DENTRO do editor: o lote move a peça e grava o ajuste; a releitura não reescreve nada.
+    sessao.hits = hits_espelhados(raiz)
+    clicar(sessao, 0.0, 522.0)      # prateleira de cima (prat-2)
+    objeto = objeto_por_origem(raiz, 'prat-2')
+    x_antes = objeto.location.x
+    quantas = window.aplicar_lote(raiz, sessao, 'MOVER_DIR', 10.0)
+    check('o mover em lote dentro do editor anda 10 mm',
+          quantas == 1 and abs(objeto.location.x - (x_antes + 0.01)) < 1e-6, f'{objeto.location.x}')
+    check('o preview mostra o movimento feito dentro',
+          caixa_x(peca_por_origem(raiz, 'prat-2')[0]) == (-425.0, 445.0),
+          f'{[caixa_x(p) for p in peca_por_origem(raiz, "prat-2")]}')
+    mudou, info = window.sincronizar(sessao, forcar=True)
+    ajuste = next((a for a in raiz.btm_armario.ajustes if a.nome == objeto.name), None)
+    check('a releitura depois da edição interna não reescreve o ajuste',
+          info.get('posicoes_adotadas') in (0, None) and ajuste is not None
+          and abs(ajuste.dx - (x_antes + 0.01)) < 1e-6, f'{str(info)} dx={getattr(ajuste, "dx", None)}')
+
+
+def ensaio_handler(raiz, sessao):
+    """O handler de depsgraph levanta a bandeira ao vivo e some quando a sessão termina."""
+    check('sem ativar, não há handler de sincronização',
+          not any(getattr(h, '__name__', '') == '_ao_atualizar_depsgraph'
+                  for h in bpy.app.handlers.depsgraph_update_post))
+    window.sincronizar(sessao, forcar=True)
+    window.ativar_sincronizacao()
+    check('ativar registra o handler',
+          any(getattr(h, '__name__', '') == '_ao_atualizar_depsgraph'
+              for h in bpy.app.handlers.depsgraph_update_post))
+    prateleira = objeto_por_origem(raiz, 'prat-1')
+    prateleira.location.z += 0.050
+    bpy.context.view_layer.update()
+    check('mover fora com o handler ativo levanta a bandeira', sessao.precisa_sincronizar)
+    mudou, info = window.sincronizar(sessao)
+    check('a sincronização consome a bandeira', mudou and not sessao.precisa_sincronizar, str(info))
+    check('a sincronização adota o movimento visto pelo handler',
+          info.get('posicoes_adotadas') == 1, str(info))
+    window.encerrar_sessao()
+    check('encerrar a sessão remove o handler',
+          not any(getattr(h, '__name__', '') == '_ao_atualizar_depsgraph'
+                  for h in bpy.app.handlers.depsgraph_update_post))
+
+
+def ensaio_gesto_adia(raiz, sessao):
+    """Com um gesto de edição ativo, a sincronização adia — a base do gesto é dona das divisões."""
+    window.sincronizar(sessao, forcar=True)
+    ok, _motivo = window.iniciar_edicao(sessao, 'MOVER', 'prat-1')
+    check('a edição começa', ok)
+    prateleira = objeto_por_origem(raiz, 'prat-2')
+    prateleira.location.x += 0.050
+    bpy.context.view_layer.update()
+    mudou, info = window.sincronizar(sessao, forcar=True)
+    check('com o gesto ativo, a sincronização adia sem escrever',
+          not mudou and info.get('adiado') is True, str(info))
+    check('o gesto adiado não adota o movimento', len(raiz.btm_armario.ajustes) == 0)
+    window.encerrar_edicao(sessao, bpy.context, confirmar=False)
+    mudou, info = window.sincronizar(sessao, forcar=True)
+    check('depois do gesto, a sincronização adota o que ficou pendente',
+          mudou and info.get('posicoes_adotadas') == 1, str(info))
+
+
+def ensaio_selecao_podada(raiz, sessao):
+    """A seleção não vira fantasma: a peça apagada fora sai da seleção na sincronização."""
+    window.sincronizar(sessao, forcar=True)
+    window.definir_selecao(sessao, [{'nome': 'Prateleira', 'papel': 'PRATELEIRA', 'vista': 'FRONTAL',
+                                     'origem_uid': 'prat-2'}])
+    check('a seleção começa com a prat-2', window.uid_selecionado(sessao) == 'prat-2')
+    divisoes = [d for d in ops.divisoes_do_armario(raiz.btm_armario) if d.uid != 'prat-2']
+    ops.gravar_divisoes(raiz.btm_armario, divisoes)      # apaga a divisão fora do editor
+    mudou, info = window.sincronizar(sessao, forcar=True)
+    check('a sincronização poda a seleção da peça apagada',
+          mudou and info.get('selecao_podada') == 1 and not sessao.selecionados, str(info))
+
+
+def ensaio_reabrir(raiz, sessao):
+    """Reabrir (sessão nova, sem reiniciar o Blender) relê e adota o que mudou fora."""
+    editar_fora(raiz)
+    nova = window.JanelaSessao()
+    nova.armario_root = raiz
+    window.iniciar_sessao(nova)
+    mudou, info = window.sincronizar(nova, forcar=True)
+    check('a sessão nova vê as edições externas', mudou and info.get('posicoes_adotadas') == 1
+          and info.get('duplicatas_adotadas') == 1, str(info))
+    check('a sessão nova mostra a cópia no preview',
+          any(p.get('extra_cena') for p in preview_mod.estado_da_raiz(raiz)[1]))
+
+
+def ensaio_operador(raiz, sessao):
+    """O operador manual sincroniza e relata; sem mudança, diz que já está sincronizado."""
+    window.sincronizar(sessao, forcar=True)
+    resultado = bpy.ops.caffmob.armario_v2_window_sincronizar()
+    check('o operador manual roda sem mudança', resultado == {'FINISHED'}, str(resultado))
+    objeto_por_origem(raiz, 'prat-1').location.y += 0.020
+    bpy.context.view_layer.update()
+    resultado = bpy.ops.caffmob.armario_v2_window_sincronizar()
+    check('o operador manual adota a mudança', resultado == {'FINISHED'}
+          and len(raiz.btm_armario.ajustes) == 1, str(resultado))
+
+
+def ensaio_edicao_dentro(raiz, sessao):
+    """Editar dentro (MOVER pelo núcleo) muda o spec e regenera — o sentido inverso continua valendo."""
+    window.sincronizar(sessao, forcar=True)
+    ok, motivo = window.iniciar_edicao(sessao, 'MOVER', 'prat-2')
+    check('o mover dentro começa', ok, motivo)
+    ok, motivo = window.editar_por_delta(sessao, 50.0)
+    check('o arraste dentro move 50 mm', ok, motivo)
+    ok, _avisos = window.encerrar_edicao(sessao, bpy.context, confirmar=True)
+    check('o mover dentro confirma e regenera', ok)
+    divisoes = {d.uid: d for d in ops.divisoes_do_armario(raiz.btm_armario)}
+    check('a divisão mudou no spec', abs(divisoes['prat-2'].posicao - 550.0) < 1e-6,
+          f"{divisoes['prat-2'].posicao}")
+    prat2 = peca_por_origem(raiz, 'prat-2')[0]
+    check('a cena regenerada mostra a prateleira no lugar novo',
+          abs(prat2['box'][0][2] - 565.0) < 1e-6 and abs(prat2['box'][1][2] - 580.0) < 1e-6,
+          str(prat2['box']))
+
+
+def main():
+    try:
+        divisoes = [vaos.Divisao('prat-1', vaos.HORIZONTAL, 's0', 250.0, vaos.MOVEL, 15.0),
+                    vaos.Divisao('prat-2', vaos.HORIZONTAL, 's0', 500.0, vaos.MOVEL, 15.0)]
+        raiz, sessao = montar_armario(divisoes=divisoes)
+        ensaio_releitura_e_adocao(raiz, sessao)
+        ensaio_sem_loop(raiz, sessao)
+        raiz, sessao = montar_armario(divisoes=divisoes)
+        ensaio_handler(raiz, sessao)
+        raiz, sessao = montar_armario(divisoes=divisoes)
+        ensaio_gesto_adia(raiz, sessao)
+        raiz, sessao = montar_armario(divisoes=divisoes)
+        ensaio_selecao_podada(raiz, sessao)
+        raiz, sessao = montar_armario(divisoes=divisoes)
+        ensaio_reabrir(raiz, sessao)
+        raiz, sessao = montar_armario(divisoes=divisoes)
+        ensaio_operador(raiz, sessao)
+        raiz, sessao = montar_armario(divisoes=divisoes)
+        ensaio_edicao_dentro(raiz, sessao)
+    except Exception:
+        traceback.print_exc()
+        FALHAS.append('exceção não tratada no ensaio')
+    finally:
+        try:
+            window.encerrar_sessao()
+        except Exception:
+            pass
+        try:
+            ops_window.unregister()
+        except Exception:
+            pass
+        try:
+            ops.unregister()
+        except Exception:
+            pass
+        try:
+            component_props.unregister()
+        except Exception:
+            pass
+        try:
+            props_mod.unregister()
+        except Exception:
+            pass
+    if FALHAS:
+        print(f'\nFALHOU: {len(FALHAS)} falha(s)', flush=True)
+        sys.exit(1)
+    print('\nOK: todos os ensaios 046 passaram', flush=True)
+
+
+main()

@@ -1,13 +1,14 @@
-"""Onda 1 do editor de armário v2 no Blender: identidade, menu de 4 s, vistas, edição e desfazer (029, T022).
+"""Onda 1 do editor de armário v2 no Blender: identidade, menu único de contexto, vistas, edição e desfazer
+(029, T022; bug 043).
 
     blender --background --factory-startup --python-exit-code 1 --python tests/blender_029_janela.py
 
-Sem sessão gráfica o ensaio cobre a máquina de estados da janela (sessão, toque longo, vistas, edição pelo núcleo e
-cancelamento), como já acontece na 028. A aparência do menu e das vistas não é conferida aqui: para isso, abrir a janela
-com interface e olhar a tela.
+Sem sessão gráfica o ensaio cobre a máquina de estados da janela (sessão, menu de contexto, vistas, edição pelo
+núcleo e cancelamento), como já acontece na 028. A aparência do menu e das vistas não é conferida aqui: para isso,
+abrir a janela com interface e olhar a tela.
 
-Cobre: exclusão de peça selecionada resolvida por `origem`, menu de 4 s com as seis ações, as quatro vistas e o
-desfazer de um passo por gesto.
+Cobre: exclusão de peça selecionada resolvida por `origem`, menu de contexto único com as 11 opções, as quatro
+vistas e o desfazer de um passo por gesto.
 """
 
 import sys
@@ -24,6 +25,7 @@ from caffmob_draw.armario_v2 import build  # noqa: E402
 from caffmob_draw.armario_v2 import interacao  # noqa: E402
 from caffmob_draw.armario_v2 import menu  # noqa: E402
 from caffmob_draw.armario_v2 import ops  # noqa: E402
+from caffmob_draw.armario_v2 import ops_window  # noqa: E402
 from caffmob_draw.armario_v2 import props as props_mod  # noqa: E402
 from caffmob_draw.armario_v2 import vaos  # noqa: E402
 from caffmob_draw.armario_v2 import window  # noqa: E402
@@ -135,23 +137,58 @@ def ensaio_exclusao(raiz, sessao):
     check('a seleção obsoleta não devolve uid', window.uid_selecionado(sessao) == '')
 
 
+class _LayoutFalso:
+    """Layout falso que só registra os operadores do menu, sem desenhar nada (o draw real não roda sem janela)."""
+    def __init__(self):
+        self.operadores = []
+
+    def operator(self, idname, text='', icon=''):
+        self.operadores.append(idname)
+        return _OperadorFalso()
+
+    def label(self, text=''):
+        return None
+
+    def separator(self):
+        return None
+
+
+class _OperadorFalso:
+    """Propriedades do operador falso: o menu atribui `.acao` nos itens de lote."""
+
+
+class _MenuFalso:
+    def __init__(self, layout):
+        self.layout = layout
+
+
 def ensaio_menu(sessao):
-    window.iniciar_toque(sessao, 40.0, 40.0, agora=100.0)
-    check('o menu ainda não abriu antes dos 4 s', not window.toque_expirou(sessao, agora=103.9))
-    check('o menu abre aos 4 s', window.toque_expirou(sessao, agora=104.0))
-    window.abrir_menu(sessao)
-    acoes = {acao for acao, _rect in sessao.menu.get('rects', ())}
-    esperadas = {'DUPLICAR', 'MEDIDA', 'MOVER', 'ROTACIONAR', 'REDIMENSIONAR', 'FIXAR_LARGURA'}
-    check('o menu traz as seis ações', acoes == esperadas, str(sorted(acoes)))
-    check('a soltura que abriu o menu não ativa item', bool(sessao.menu.get('solta_ignorada')))
-    rects = sessao.menu.get('rects', ())
-    if rects:
-        acao, (x0, y0, x1, y1) = rects[0]
-        check('o hit test acerta o primeiro item',
-              menu.acao_no_ponto(rects, (x0 + x1) / 2.0, (y0 + y1) / 2.0) == acao)
-        check('clique fora do menu não escolhe ação', menu.acao_no_ponto(rects, -10.0, -10.0) == '')
-    window.fechar_menu(sessao)
-    check('o menu fecha sem alterar a sessão', not window.menu_aberto(sessao))
+    # Bug 043: o menu branco de toque longo (4 s) foi removido; o menu de contexto da janela é só o preto, com as
+    # opções dos dois menus reunidas (mais Adicionar prateleira/gaveta no vão ativo).
+    for nome in ('iniciar_toque', 'toque_expirou', 'abrir_menu', 'fechar_menu', 'menu_aberto'):
+        check(f'o toque longo não existe mais ({nome})', not hasattr(window, nome))
+    for nome in ('ITENS_LONGO', 'layout_longo', 'acao_no_ponto'):
+        check(f'o desenho do menu branco não existe mais ({nome})', not hasattr(menu, nome))
+    menu_classe = ops_window.BTM_MT_ArmarioV2WindowContext
+    window.definir_selecao(sessao, [{'nome': 'Prateleira', 'vista': 'FRONTAL', 'papel': 'PRATELEIRA',
+                                     'origem_uid': 'prat-1'}])
+    falso = _LayoutFalso()
+    menu_classe.draw(_MenuFalso(falso), bpy.context)
+    esperados = ['caffmob.armario_v2_window_girar', 'caffmob.armario_v2_window_duplicar',
+                 'caffmob.armario_v2_window_medida', 'caffmob.armario_v2_window_mover',
+                 'caffmob.armario_v2_window_rotacionar', 'caffmob.armario_v2_window_redimensionar',
+                 'caffmob.armario_v2_window_fixar_largura', 'caffmob.armario_v2_window_lote',
+                 'caffmob.armario_v2_window_lote', 'caffmob.armario_v2_inserir_prateleira',
+                 'caffmob.armario_v2_criar_bloco_gavetas']
+    check('o menu da peça traz as 11 opções na ordem', falso.operadores == esperados, str(falso.operadores))
+    window.definir_selecao(sessao, [])
+    falso = _LayoutFalso()
+    menu_classe.draw(_MenuFalso(falso), bpy.context)
+    check('o menu do vazio traz prateleira, divisória, matriz e gaveta',
+          falso.operadores == ['caffmob.armario_v2_inserir_prateleira',
+                               'caffmob.armario_v2_inserir_divisoria',
+                               'caffmob.armario_v2_inserir_matriz',
+                               'caffmob.armario_v2_criar_bloco_gavetas'], str(falso.operadores))
 
 
 def ensaio_vistas(sessao):

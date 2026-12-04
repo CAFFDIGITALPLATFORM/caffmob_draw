@@ -8,6 +8,12 @@ A sessão guarda ponteiros, o instantâneo do armário para o Cancelar, o desenh
 lateral) e o estado de interface da janela: os hits do último desenho, a **seleção** (uma ou várias peças), a aba ativa
 e as opções Cotas / Mostrar Portas.
 
+Sincronização com a cena (046): o editor relê o armário — não congela o estado da abertura. `assinatura` é a
+impressão digital do estado vivo (spec, coleções, ajustes, objetos da cena e posição da raiz); `sincronizar`
+compara com a última e, quando muda, adota o movimento e a duplicata feitos fora (como `ajustes`, para o Gerar
+não apagá-los) e redesenha. O handler de depsgraph só levanta a bandeira `precisa_sincronizar`; quem escreve é
+o timer do modal — o handler nunca toca nos dados da cena.
+
 Desde a Fase 7:
 
 - os botões do painel **enfileiram** pedidos (`enfileirar`); o modal executa a fila e é quem escreve na cena (RN-02);
@@ -16,9 +22,10 @@ Desde a Fase 7:
   inspeção, porque o Blender expõe `Window.width/height` só como leitura (RN-07).
 """
 
-import time
+import json
 
 import bpy  # type: ignore
+from bpy.app.handlers import persistent  # type: ignore
 
 from ..canvas2d import window as canvas_window
 from ..selection import component_select
@@ -35,15 +42,8 @@ VISTAS = ('SPLIT', 'FRONTAL', 'LATERAL')
 TEMAS = ('LIGHT', 'DARK')
 DELTA_LOTE = 10.0           # mm por toque nas ações de mover
 ARRASTE_MIN_PX = 3.0        # abaixo disso o clique continua sendo clique
-TOQUE_LONGO = 4.0           # segundos com o botão pressionado até o menu abrir (RN-04)
 PAPEIS_DIVISAO = ('DIVISORIA', 'PRATELEIRA')
 MODOS_EDICAO = ('MOVER', 'REDIMENSIONAR', 'DUPLICAR')
-
-
-def _menu_vazio():
-    """Estado do menu fechado; dicionário novo por sessão (nada em atributo de classe, 028 item 2)."""
-    return {'aberto': False, 'ancora': (0.0, 0.0), 'dono': '', 'acao': '', 'solta_ignorada': False,
-            'pressionado': None, 'rects': (), 'disponiveis': ()}
 
 
 class JanelaSessao:
@@ -84,8 +84,12 @@ class JanelaSessao:
         self.zoom_por_vista = {}
         self.pan_por_vista = {}
         self.vistas_rects = []      # [(vista, (x0, y0, x1, y1))] do último desenho, para o ponteiro
-        self.menu = _menu_vazio()   # menu de toque longo (RF-02)
         self.edicao = None          # MOVER/REDIMENSIONAR/DUPLICAR em andamento (RF-03..RF-07)
+        # Sincronização com a cena (046): impressão digital do estado vivo e bandeira do handler de depsgraph.
+        self.assinatura = None      # {seção: texto} da última leitura; None até a primeira sincronização
+        self.precisa_sincronizar = False
+        self.sincronizando = False  # guarda de reentrância da sincronização
+        self.tiques_desde_sync = 0  # tiques do timer do modal desde a última verificação
 
     @property
     def armario_root(self):
@@ -148,7 +152,298 @@ def _restaurar_estado(s):
 
 
 def encerrar_sessao():
+    desativar_sincronizacao()
     _sessao[0] = None
+
+
+# Sincronização com a cena (046) -----------------------------------------------------------------------------------
+#
+# O editor lia o estado do armário só na abertura (o `snapshot`, que é o ponto de retorno do Cancelar) e o preview
+# era puramente paramétrico (`build.pecas` do spec): mover ou duplicar uma prateleira na viewport não aparecia
+# dentro do editor, e o Gerar seguinte apagava as duas mudanças (`build.gerar` começa com `limpar(root)`).
+#
+# O mecanismo tem três peças:
+#
+# 1. `assinatura_do_estado` — impressão digital do estado vivo, por seção (raiz, spec, divisões, gavetas,
+#    internos, ajustes, cena). A comparação por seção diz o que mudou e evita reler tudo à toa.
+# 2. `_ao_atualizar_depsgraph` — handler `depsgraph_update_post`: só levanta `precisa_sincronizar` quando a
+#    atualização toca a raiz, a cena ou um filho do armário. Ele NUNCA escreve na cena: escrever dentro de um
+#    handler de depsgraph é proibido pelo guia do projeto e seria o caminho para um loop. O `update.id` é o ID
+#    avaliado (cópia do depsgraph): compara-se o `.original`. E a edição de propriedade sem callback de update
+#    (ex.: `armario.largura = 900`) não marca o depsgraph — ela é apanhada pela verificação periódica do timer
+#    (~1 s), que é a rede de segurança para o que o handler não vê.
+# 3. `sincronizar` — roda no timer do modal (0,1 s, que já existia), na abertura e no operador manual. Ele lê,
+#    adota e redesenha; a adoção é absoluta e idempotente (o ajuste passa a valer o deslocamento atual do
+#    objeto, não um incremento), então a segunda leitura já não vê diferença — é isso que impede o loop
+#    editor -> cena -> editor. Enquanto um gesto de edição está ativo (`s.edicao`), a sincronização adia tudo:
+#    o gesto é dono da base das divisões até confirmar ou cancelar.
+#
+# A adoção escreve `ajustes` — o mecanismo que o Gerar já usa para reaplicar o arraste e a duplicata do editor.
+# Quando a adoção escreve alguma coisa, o instantâneo do Cancelar é refeito junto: o ponto de retorno acompanha
+# a verdade da cena, então o Cancelar descarta só o que o editor fez e preserva o que o usuário fez fora. Sem
+# isso, fechar sem confirmar apagaria a edição externa adotada. As edições de spec/coleções feitas fora (ex.:
+# largura) aparecem na hora, mas o Cancelar ainda as reverte para o estado da abertura — é o contrato do
+# Cancelar, e OK/Aplicar as mantêm.
+
+TIQUES_PARA_VERIFICAR = 10      # sem bandeira, o timer confere a assinatura a cada 10 tiques (~1 s)
+EPSILON_ADOCAO_M = 0.0005       # abaixo de 0,5 mm o deslocamento é ruído, não edição
+
+
+def _numero(valor):
+    """Float arredondado para a assinatura (o ruído de ponto flutuante não pode parecer edição)."""
+    try:
+        return round(float(valor), 6)
+    except (TypeError, ValueError):
+        return valor
+
+
+def _texto(valor):
+    """Texto estável de um valor para a assinatura; `default=str` cobre enums e vetores."""
+    return json.dumps(valor, sort_keys=True, default=str)
+
+
+def assinatura_do_estado(root):
+    """{seção: texto} do estado vivo do armário; {} sem raiz ou sem o grupo do armário."""
+    if root is None or getattr(root, 'btm_armario', None) is None:
+        return {}
+    from . import ops
+
+    armario = root.btm_armario
+    secoes = {
+        'raiz': _texto({'nome': root.name, 'loc': [_numero(v) for v in root.location],
+                        'rot': [_numero(v) for v in root.rotation_euler],
+                        'esc': [_numero(v) for v in root.scale]}),
+        'spec': _texto(ops._dados(root)),
+        'divisoes': _texto(ops._itens(armario.divisoes, ops.CAMPOS_DIVISAO)),
+        'gavetas': _texto(ops._itens(armario.gavetas, ops.CAMPOS_GAVETA)),
+        'internos': _texto(ops._itens(armario.internos, ops.CAMPOS_INTERNO)),
+        # 'duplicada' entrou em CAMPOS_AJUSTE (046): sem ela, o instantâneo do Cancelar perdia a duplicata
+        # adotada e o Gerar seguinte a apagava. Instantâneos antigos não têm a chave e seguem válidos.
+        'ajustes': _texto(ops._itens(armario.ajustes, ops.CAMPOS_AJUSTE)),
+        'gerado': _texto(bool(armario.gerado)),
+    }
+    cena = []
+    for filho in root.children:
+        parte = getattr(filho, 'btm_armario_parte', None)
+        if parte is None:
+            continue
+        cena.append({'nome': filho.name, 'uid': parte.uid or '', 'papel': parte.papel or '',
+                     'origem': getattr(parte, 'origem', '') or '',
+                     'loc': [_numero(v) for v in filho.location],
+                     'esc': [_numero(v) for v in filho.scale]})
+    secoes['cena'] = _texto(sorted(cena, key=lambda item: item['nome']))
+    return secoes
+
+
+@persistent
+def _ao_atualizar_depsgraph(cena, depsgraph):
+    """Só levanta a bandeira: a atualização tocou o armário da sessão? Nada aqui escreve na cena."""
+    s = _sessao[0]
+    if s is None:
+        return
+    try:
+        raiz = s.armario_root
+    except ReferenceError:
+        return
+    if raiz is None:
+        return
+    try:
+        alvos = {raiz.as_pointer(), cena.as_pointer() if cena is not None else 0}
+        alvos.update(filho.as_pointer() for filho in raiz.children)
+    except ReferenceError:
+        return
+    for atualizacao in depsgraph.updates:
+        try:
+            # `update.id` é o ID avaliado (a cópia do depsgraph), com outro ponteiro: o original é o da cena.
+            original = atualizacao.id.original
+        except (AttributeError, ReferenceError):
+            continue
+        try:
+            if original.as_pointer() in alvos:
+                s.precisa_sincronizar = True
+                return
+        except (AttributeError, ReferenceError):
+            continue
+
+
+def ativar_sincronizacao():
+    """Registra o handler de depsgraph (idempotente); chamado na abertura do editor."""
+    if _ao_atualizar_depsgraph not in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.append(_ao_atualizar_depsgraph)
+
+
+def desativar_sincronizacao():
+    """Remove o handler (idempotente); chamado em todo fim de sessão e no `unregister()`."""
+    if _ao_atualizar_depsgraph in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.remove(_ao_atualizar_depsgraph)
+
+
+def _podar_selecao(s, root):
+    """Tira da seleção as peças que não existem mais (divisão apagada fora); devolve quantas saíram."""
+    if s is None or root is None:
+        return 0
+    from . import ops
+
+    uids = {d.uid for d in ops.divisoes_do_armario(root.btm_armario)}
+    _spec, pecas = preview_mod.estado_da_raiz(root)
+    nomes = {peca.get('nome') for peca in pecas}
+    antes = len(s.selecionados)
+    mantidos = []
+    for item in s.selecionados:
+        origem = (item or {}).get('origem_uid') or ''
+        if origem:
+            if origem in uids:
+                mantidos.append(item)
+        elif (item or {}).get('nome') in nomes:
+            mantidos.append(item)
+    s.selecionados = mantidos
+    if s.selecionado is not None and s.selecionado not in mantidos:
+        s.selecionado = mantidos[-1] if mantidos else None
+    return antes - len(mantidos)
+
+
+def _adotar_copia_divisao(divisoes, spec, alvo, posicao):
+    """(lista, adotou): a cópia vira uma divisão nova no spec.
+
+    Na posição da cópia quando cabe (sem sobrepor a vizinha e dentro do vão, na grade de 5 mm); senão, no maior
+    vão livre — a mesma regra do Duplicar do editor (`vaos.duplicar`). Sem lugar nos dois, não adota: a cópia
+    continua visível no preview, mas o Gerar seguinte não tem onde recriá-la (o mesmo que o editor recusar).
+    """
+    from . import vaos as vaos_mod
+
+    _largura, altura = vaos_mod._regiao(divisoes, spec, alvo.vao)
+    total = altura if alvo.eixo == vaos_mod.HORIZONTAL else _largura
+    try:
+        posicao = vaos_mod._encaixar(float(posicao), 0.0, float(total) - float(alvo.espessura))
+        vaos_mod._conferir_lugar(divisoes, alvo.vao, alvo.eixo, posicao, alvo.espessura, total, "Divisão")
+        nova = vaos_mod.Divisao(vaos_mod._uid(), alvo.eixo, alvo.vao, posicao, alvo.tipo, alvo.espessura,
+                                alvo.recuo_tras, alvo.recuo_frente)
+        return list(divisoes) + [nova], True
+    except ValueError:
+        pass
+    novas, copia, _motivo = vaos_mod.duplicar(divisoes, alvo.uid, spec)
+    return novas, copia is not None
+
+
+def _adotar_edicoes_externas(root):
+    """Adota no spec/`ajustes` o movimento e a duplicata feitos fora do editor; devolve (posições, duplicatas).
+
+    Só a peça principal de cada peça do spec é adotada — a cópia extra nunca ganha ajuste próprio (o Gerar não
+    a acharia pelo nome e o ajuste viraria lixo). As peças aqui são as do spec puro (`build.pecas`): a lista
+    mesclada do preview traz as cópias como peças e inverteria principal e extra. O valor é absoluto: o ajuste
+    passa a ser o deslocamento atual do objeto, então mover a peça de volta a zero zera o ajuste e a leitura
+    seguinte já não vê diferença.
+
+    A duplicata de divisória/prateleira vira uma divisão nova no spec (a cópia ao lado não cabe: a prateleira
+    tem a largura cheia do vão); a das outras peças usa o `registrar_duplicata` de sempre, que o Gerar recria
+    ao lado da original.
+    """
+    from . import build
+    from . import ops
+    from . import vaos as vaos_mod
+
+    armario = root.btm_armario
+    if not armario.gerado:
+        return 0, 0
+    spec = ops.spec_do_armario(root)
+    divisoes = ops.divisoes_do_armario(armario)
+    pecas = build.pecas(spec, divisoes, ops.gavetas_do_armario(armario), ops.internos_do_armario(armario))
+    pares, _orfaos = preview_mod.correspondencias_da_cena(root, pecas)
+    posicoes = duplicatas = 0
+    divisoes_novas = None
+    for _peca, principal, extras in pares:
+        if principal is None:
+            continue
+        dx, dy, dz = (float(v) for v in principal.location)
+        espelho = bool(principal.scale.x < 0.0)
+        if abs(dx) > EPSILON_ADOCAO_M or abs(dy) > EPSILON_ADOCAO_M or abs(dz) > EPSILON_ADOCAO_M or espelho:
+            ajuste = _ajuste_de(root, principal)
+            if ajuste is not None and (abs(float(ajuste.dx) - dx) > EPSILON_ADOCAO_M
+                                       or abs(float(ajuste.dy) - dy) > EPSILON_ADOCAO_M
+                                       or abs(float(ajuste.dz) - dz) > EPSILON_ADOCAO_M
+                                       or bool(ajuste.espelho_x) != espelho):
+                ajuste.dx, ajuste.dy, ajuste.dz = dx, dy, dz
+                ajuste.espelho_x = espelho
+                ajuste.removida = False
+                posicoes += 1
+        if extras:
+            origem = getattr(principal.btm_armario_parte, 'origem', '') or ''
+            alvo = next((d for d in divisoes if d.uid == origem), None)
+            if alvo is not None:
+                if divisoes_novas is None:
+                    divisoes_novas = list(divisoes)
+                for extra in extras:
+                    # Posição da cópia ao longo do eixo da peça, relativa à original (mm).
+                    if alvo.eixo == vaos_mod.HORIZONTAL:
+                        delta = (extra.location.z - principal.location.z) * 1000.0
+                    else:
+                        delta = (extra.location.x - principal.location.x) * 1000.0
+                    if abs(delta) <= EPSILON_ADOCAO_M * 1000.0:
+                        novas, copia, _motivo = vaos_mod.duplicar(divisoes_novas, alvo.uid, spec)
+                        adotou = copia is not None
+                    else:
+                        novas, adotou = _adotar_copia_divisao(divisoes_novas, spec, alvo,
+                                                              float(alvo.posicao) + delta)
+                    if adotou:
+                        divisoes_novas = novas
+                        duplicatas += 1
+            else:
+                ajuste = _ajuste_de(root, principal)
+                if ajuste is not None and not ajuste.duplicada:
+                    ajuste.duplicada = True
+                    duplicatas += 1
+    if divisoes_novas is not None and len(divisoes_novas) != len(divisoes):
+        ops.gravar_divisoes(armario, divisoes_novas)
+    return posicoes, duplicatas
+
+
+def sincronizar(s, forcar=False):
+    """(mudou, info): relê o armário da cena e traz o editor para o estado atual.
+
+    Sem `forcar`, só roda quando o handler levantou a bandeira ou a cada `TIQUES_PARA_VERIFICAR` tiques do timer
+    (a rede de segurança para a atualização que o handler não viu). Com um gesto de edição ativo, adia: devolve
+    `(False, {'adiado': True})` sem tocar em nada. A adoção escreve `ajustes` e, quando escreve, refaz o
+    instantâneo do Cancelar para o ponto de retorno acompanhar a cena (ver o cabeçalho desta seção).
+    """
+    if s is None:
+        return False, {}
+    if s.sincronizando:
+        return False, {}
+    s.tiques_desde_sync += 1
+    if not forcar and not s.precisa_sincronizar and s.tiques_desde_sync < TIQUES_PARA_VERIFICAR:
+        return False, {}
+    s.tiques_desde_sync = 0
+    s.precisa_sincronizar = False
+    root = s.armario_root
+    if root is None:
+        return False, {}
+    atual = assinatura_do_estado(root)
+    if not atual:
+        return False, {}
+    if s.assinatura is not None and atual == s.assinatura:
+        return False, {}
+    mudancas = sorted(secao for secao in atual if s.assinatura is None or atual[secao] != s.assinatura[secao])
+    if s.edicao is not None:
+        return False, {'adiado': True, 'secoes': mudancas}
+    s.sincronizando = True
+    try:
+        posicoes, duplicatas = _adotar_edicoes_externas(root)
+        podadas = _podar_selecao(s, root)
+        if posicoes or duplicatas:
+            # A adoção escreveu: o ponto de retorno do Cancelar passa a incluir a edição externa, para o fechar
+            # sem confirmar não apagá-la. As edições do próprio editor não passam por aqui — o ajuste delas já
+            # existe quando a sincronização lê — então o Cancelar continua revertendo só o que o editor fez.
+            from . import ops
+
+            novo = ops.snapshot_de(root)
+            s.snapshot = novo
+            root.btm_armario.snapshot = novo
+        s.assinatura = assinatura_do_estado(root)
+    finally:
+        s.sincronizando = False
+    _redesenhar()
+    return True, {'secoes': mudancas, 'posicoes_adotadas': posicoes, 'duplicatas_adotadas': duplicatas,
+                  'selecao_podada': podadas}
 
 
 def janela_existe(context=None):
@@ -170,7 +465,7 @@ def descartar_sessao_morta(context=None):
     s = _sessao[0]
     if s is None or janela_existe(context):
         return False
-    _sessao[0] = None
+    encerrar_sessao()
     return True
 
 
@@ -205,6 +500,10 @@ def open_editor(context, s):
     aplicar_memoria(context.scene, s)
     focar_categoria(context, s)
     gravar_memoria(context.scene, s, janela)
+    # Sincronização (046): o handler ao vivo passa a valer e a primeira leitura estabelece a linha de base —
+    # inclusive adotando o que já mudou fora antes de abrir (a prateleira movida na viewport, a duplicata).
+    ativar_sincronizacao()
+    sincronizar(s, forcar=True)
     return janela, area, region
 
 
@@ -398,9 +697,17 @@ def uid_selecionado(s):
     o defeito que fazia a cota responder "Selecione uma divisória" com a peça escolhida. A ligação é o campo `origem`
     (RN-11); armário antigo, sem ele, cai na ordem das chapas do mesmo papel. A peça ativa do clique é tentada
     primeiro, para a ação do conjunto valer uma vez pela peça escolhida.
+
+    A origem vem do hit do preview quando há (bug 043): duas prateleiras têm o mesmo nome ("Prateleira") e o mapa por
+    nome sempre devolvia a primeira — apagar a segunda apagava a primeira, e a cota mostrava os vãos da primeira.
     """
     if s is None or s.armario_root is None:
         return ''
+    uids = {d.uid for d in _divisoes_do_armario(s.armario_root)}
+    for item in [s.selecionado] + list(s.selecionados or ()):
+        origem = (item or {}).get('origem_uid') or ''
+        if origem and origem in uids:
+            return origem
     mapa, _motivo = _mapa_da_estrutura(s.armario_root)
     nomes = [item.get('nome') for item in (s.selecionados or ()) if item.get('nome')]
     ativo = (s.selecionado or {}).get('nome')
@@ -428,6 +735,17 @@ def recusa_da_selecao(root, s):
     return motivo or tr("Seleção desatualizada: nenhuma peça da seleção corresponde à estrutura do armário")
 
 
+def portas_do_armario(armario):
+    """True quando o spec tem porta de abrir ou folha deslizante para mostrar/esconder (bug 043).
+
+    O botão "Portas: On/Off" só oculta no preview e nunca destrói a porta; mas ele lia só o flag da sessão, então
+    ficava "On" mesmo sem porta nenhuma no armário. O estado do botão é o flag E a existência da porta no spec.
+    """
+    if armario is None:
+        return False
+    return bool(getattr(armario, 'porta_ativa', False) or getattr(armario, 'deslizante_ativa', False))
+
+
 def definir_selecao(s, itens):
     """Define a seleção direto pelos itens (usado pelos testes e pelo operador de seleção)."""
     s.selecionados = [item for item in itens or () if item]
@@ -443,14 +761,23 @@ def objetos_da_selecao(root, s):
     """
     if root is None or s is None:
         return []
-    nomes = {item.get('nome') for item in s.selecionados if item.get('nome')}
+    mapa, _motivo = _mapa_da_estrutura(root)
+    # A origem do hit vale primeiro (bug 043): a segunda prateleira é "Prateleira.001" na cena e o nome do preview
+    # ("Prateleira") nunca a alcançava — o arraste e o lote pegavam a primeira prateleira no lugar da clicada.
+    por_origem = {uid: nome for nome, uid in mapa.items()}
+    nomes = set()
+    for item in s.selecionados:
+        origem = item.get('origem_uid') or ''
+        if origem and origem in por_origem:
+            nomes.add(por_origem[origem])
+        elif item.get('nome'):
+            nomes.add(item.get('nome'))
     if not nomes:
         # Sem clique na previa, vale a selecao da cena: e o que o botao direito do viewport enxerga
         # (o menu de contexto nao passa pelo clique da previa).
         import bpy as _bpy
         nomes = {obj.name for obj in (getattr(_bpy.context, "selected_objects", None) or ())
                  if getattr(obj, "parent", None) is root}
-    mapa, _motivo = _mapa_da_estrutura(root)
     alvos = []
     for filho in root.children:
         parte = getattr(filho, 'btm_armario_parte', None)
@@ -545,7 +872,9 @@ def aplicar_lote(root, s, acao, delta=DELTA_LOTE):
 
     Mover desloca em X/Z, espelhar inverte o eixo X no lugar e apagar remove o objeto. Cada alteração fica gravada
     em `Armário v2.ajustes`, então o **Gerar** recria as peças e reaplica o ajuste (T020); Cancelar restaura o
-    instantâneo com a coleção de ajustes junto.
+    instantâneo com a coleção de ajustes junto. O `delta` chega em milímetros (o operador o rotula "Passo (mm)")
+    e a `location` e o ajuste guardam metros: sem a conversão, um toque de 10 mm jogava a peça 10 m para longe
+    do armário (bug 043/006, mesmo cheiro do BUG-20261204-AJST).
     """
     alvos = objetos_da_selecao(root, s)
     if not alvos:
@@ -555,7 +884,7 @@ def aplicar_lote(root, s, acao, delta=DELTA_LOTE):
         eixo = 2 if acao in ('MOVER_CIMA', 'MOVER_BAIXO') else 0
         campo = 'dz' if eixo == 2 else 'dx'
         for obj in alvos:
-            passo = sinal * abs(delta)
+            passo = sinal * abs(delta) * 0.001      # mm -> m, como em `registrar_movimento`
             obj.location[eixo] += passo
             ajuste = _ajuste_de(root, obj)
             if ajuste is not None:
@@ -625,62 +954,6 @@ def cota_no_ponto(s, x, y):
     return ''
 
 
-def iniciar_toque(s, x, y, agora=None):
-    """Marca o início da pressão; o menu abre quando `toque_expirou` disser que passaram 4 s (RN-04)."""
-    if s is None:
-        return
-    s.menu['pressionado'] = {'x': float(x), 'y': float(y),
-                             'desde': time.monotonic() if agora is None else float(agora)}
-    s.menu['aberto'] = False
-
-
-def toque_expirou(s, agora=None):
-    """True quando a pressão atual passou de `TOQUE_LONGO` segundos e o menu ainda não abriu."""
-    if s is None or s.menu.get('aberto'):
-        return False
-    pressionado = s.menu.get('pressionado')
-    if not pressionado:
-        return False
-    agora = time.monotonic() if agora is None else float(agora)
-    return agora - pressionado['desde'] >= TOQUE_LONGO
-
-
-def abrir_menu(s, x=None, y=None):
-    """Abre o menu de toque longo no ponto da pressão; a soltura que o abriu não ativa item (RN-04)."""
-    if s is None:
-        return False
-    from . import menu as menu_mod
-
-    pressionado = s.menu.get('pressionado') or {}
-    ancora = (float(pressionado.get('x', 0.0) if x is None else x),
-              float(pressionado.get('y', 0.0) if y is None else y))
-    _janela, _area, region = _area_da_sessao()
-    largura = float(region.width) if region is not None else 800.0
-    altura = float(region.height) if region is not None else 600.0
-    dono = uid_selecionado(s) or (s.selecionado or {}).get('nome', '')
-    s.menu = _menu_vazio()
-    s.menu.update({'aberto': True, 'ancora': ancora, 'dono': dono, 'solta_ignorada': True,
-                   'rects': tuple(menu_mod.layout_longo(ancora, largura, altura)),
-                   # Sem peça resolvida só a medida do armário vale; o resto fica desabilitado (RN-04).
-                   'disponiveis': (tuple(acao for acao, _rotulo, _icone in menu_mod.ITENS_LONGO) if dono
-                                   else ('MEDIDA',))})
-    s.edicao = None
-    _redesenhar()
-    return True
-
-
-def fechar_menu(s):
-    """Fecha o menu sem alterar o armário."""
-    if s is None:
-        return
-    s.menu = _menu_vazio()
-    _redesenhar()
-
-
-def menu_aberto(s):
-    return bool(s is not None and s.menu.get('aberto'))
-
-
 def iniciar_edicao(s, modo, uid=None):
     """(ok, motivo): começa MOVER/REDIMENSIONAR/DUPLICAR na peça escolhida (RN-05, RN-08, RN-10)."""
     if s is None or s.armario_root is None or modo not in MODOS_EDICAO:
@@ -712,9 +985,13 @@ def _aplicar_edicao(s, novas, valor):
     """Grava as divisões do modo corrente e o valor exibido no campo inline.
 
     A lista de partida (`edicao['base']`) não muda: o arraste e o número digitado são sempre absolutos em relação ao
-    início do gesto, e não se acumulam a cada movimento do mouse.
+    início do gesto, e não se acumulam a cada movimento do mouse. Espessura fora das chapas padrão recusa o passo
+    sem gravar nada (bug 043: a persistência só aceita 6/15/18/25 mm).
     """
-    _gravar_divisoes(s.armario_root, novas)
+    try:
+        _gravar_divisoes(s.armario_root, novas)
+    except ValueError as erro:
+        return False, str(erro)
     s.edicao['valor'] = round(float(valor), 3)
     s.suja = True
     _redesenhar()
@@ -896,5 +1173,5 @@ def register():
 
 
 def unregister():
-    """Nenhuma classe para desregistrar; mantido para compatibilidade com _MODULES."""
-    pass
+    """Nenhuma classe para desregistrar; o handler de sincronização é removido aqui (regra da casa)."""
+    desativar_sincronizacao()

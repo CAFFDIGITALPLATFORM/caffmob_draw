@@ -181,6 +181,8 @@ class BTM_PT_ArmarioV2WindowToolbar(bpy.types.Panel):
         linha.operator("caffmob.armario_v2_window_pedido", text="Montar Caixa", icon="CUBE").acao = 'MONTAR_CAIXA'
         linha.operator("caffmob.armario_v2_window_pedido", text="Limpar", icon="TRASH").acao = 'LIMPAR'
         linha.operator("caffmob.armario_v2_window_abrir_tudo", text="Abrir/Fechar Tudo", icon="ARROW_LEFTRIGHT")
+        # Sincronização (046): relê a cena agora — o ao vivo é o timer do modal, esta é a releitura manual.
+        linha.operator("caffmob.armario_v2_window_sincronizar", text="Sincronizar", icon="FILE_REFRESH")
 
         s = win_mod.sessao()
         vista = getattr(s, 'vista', 'SPLIT') if s is not None else 'SPLIT'
@@ -196,15 +198,21 @@ class BTM_PT_ArmarioV2WindowToolbar(bpy.types.Panel):
         linha.operator("caffmob.armario_v2_window_zoom", text="", icon="HOME").acao = 'RESET'
 
         cotas = s.mostrar_cotas if s is not None else True
-        portas = s.mostrar_portas if s is not None else True
+        # O botão reflete a visibilidade efetiva (bug 043): o flag da sessão sozinho ficava "On" mesmo sem porta
+        # nenhuma no armário. Sem porta no spec, o botão fica desabilitado — Off oculta, On restaura a mesma
+        # porta, sem nunca destruí-la.
+        tem_porta = win_mod.portas_do_armario(raiz.btm_armario)
+        portas = bool(s.mostrar_portas and tem_porta) if s is not None else tem_porta
         layout.separator()
         linha = layout.row(align=True)
         linha.operator("caffmob.armario_v2_window_toggle",
                        text=tr("Cotas: {}").format("On" if cotas else "Off"),
                        icon="DRIVER_DISTANCE", depress=cotas).alvo = 'COTAS'
-        linha.operator("caffmob.armario_v2_window_toggle",
-                       text=tr("Portas: {}").format("On" if portas else "Off"),
-                       icon="MESH_PLANE", depress=portas).alvo = 'PORTAS'
+        celula = linha.row(align=True)
+        celula.enabled = tem_porta
+        celula.operator("caffmob.armario_v2_window_toggle",
+                        text=tr("Portas: {}").format("On" if portas else "Off"),
+                        icon="MESH_PLANE", depress=portas).alvo = 'PORTAS'
         linha.operator("caffmob.armario_v2_window_apenas_laterais", text="", icon="MOD_SOLIDIFY",
                        depress=getattr(s, 'apenas_laterais', False)).criar = False
 

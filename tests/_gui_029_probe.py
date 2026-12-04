@@ -109,14 +109,10 @@ def passo():
             log('pan por vista=' + str(interacao.pan_da_vista(sessao, 'PLANTA')))
             capturar('zoom_pan')
         elif n == 5:
-            sessao = win_mod.sessao()
-            x, y = centro('FRONTAL')
-            win_mod.iniciar_toque(sessao, x, y)
-            win_mod.abrir_menu(sessao)
-            desenhar('menu aberto')
-            capturar('menu')
-            log('menu=' + str({k: (len(v) if isinstance(v, (list, tuple)) else v) for k, v in sessao.menu.items()}))
-            win_mod.fechar_menu(sessao)
+            # Bug 043: o menu branco de toque longo foi removido; o menu de contexto da janela é só o preto
+            # (botão direito). A sonda só confere que o toque longo não existe mais.
+            log('menu branco removido=' + str(not hasattr(win_mod, 'abrir_menu')
+                                              and not hasattr(win_mod, 'iniciar_toque')))
         elif n == 6:
             sessao = win_mod.sessao()
             prateleira = next((h for h in sessao.hits if h.get('papel') == 'PRATELEIRA'), None)
