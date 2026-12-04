@@ -195,6 +195,15 @@ def script():
     check("sem a escala o texto ficaria no tamanho original", abs(sem_escala[0] - 2000.0) < 2.0,
           f"{sem_escala[0]} mm (o valor de antes de redimensionar)")
 
+    # Registrar duas vezes não pode duplicar o desenhador (o antigo desenharia o texto velho por cima).
+    component_overlay.unregister()
+    component_overlay.register()
+    primeiro = component_overlay._registro()[1]
+    component_overlay.register()
+    segundo = component_overlay._registro()[1]
+    check("registrar o overlay duas vezes não duplica o desenhador",
+          primeiro is not None and primeiro == segundo, f"{primeiro} / {segundo}")
+
 
 try:
     script()

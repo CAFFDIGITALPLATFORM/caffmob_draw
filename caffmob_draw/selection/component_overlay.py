@@ -15,6 +15,8 @@ from mathutils import Vector  # type: ignore
 from ..data.i18n import tr
 
 _handles = [None, None]
+_CHAVE_REGISTRO = 'caffmob_component_overlay'       # chave do registro fora do módulo (sobrevive ao reload)
+
 COR = (0.20, 0.62, 0.86, 0.95)
 TEXTO = (1.0, 1.0, 1.0, 1.0)
 # Ordem dos cantos: x em (lo, hi) por fora, depois y e z.
@@ -147,17 +149,33 @@ def _desenhar_texto():
         return
 
 
+def _registro():
+    """Lista dos desenhadores viva **fora** do módulo (em `bpy.app.driver_namespace`).
+
+    BUG-20261204-TEXTO (duplicata): recarregar o módulo zera `_handles`, mas o desenhador antigo continua
+    registrado no Blender e desenha o texto velho por cima do novo. Guardando a lista fora do módulo, o `register`
+    seguinte remove o desenhador anterior antes de pôr o seu.
+    """
+    espaco = getattr(bpy.app, 'driver_namespace', None)
+    if espaco is None:
+        return _handles
+    return espaco.setdefault(_CHAVE_REGISTRO, [None, None])
+
+
 def register():
-    if _handles[0] is None:
-        _handles[0] = bpy.types.SpaceView3D.draw_handler_add(_desenhar_linhas, (), 'WINDOW', 'POST_VIEW')
-    if _handles[1] is None:
-        _handles[1] = bpy.types.SpaceView3D.draw_handler_add(_desenhar_texto, (), 'WINDOW', 'POST_PIXEL')
+    handles = _registro()
+    if handles[0] is None:
+        handles[0] = bpy.types.SpaceView3D.draw_handler_add(_desenhar_linhas, (), 'WINDOW', 'POST_VIEW')
+    if handles[1] is None:
+        handles[1] = bpy.types.SpaceView3D.draw_handler_add(_desenhar_texto, (), 'WINDOW', 'POST_PIXEL')
 
 
 def unregister():
-    if _handles[0] is not None:
-        bpy.types.SpaceView3D.draw_handler_remove(_handles[0], 'WINDOW')
-        _handles[0] = None
-    if _handles[1] is not None:
-        bpy.types.SpaceView3D.draw_handler_remove(_handles[1], 'WINDOW')
-        _handles[1] = None
+    handles = _registro()
+    for indice in (0, 1):
+        if handles[indice] is not None:
+            try:
+                bpy.types.SpaceView3D.draw_handler_remove(handles[indice], 'WINDOW')
+            except (ValueError, RuntimeError):
+                pass
+            handles[indice] = None
