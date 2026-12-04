@@ -259,8 +259,10 @@ def _caixa_da_gaveta(gaveta, spec, x0, z0, largura, profundidade):
     if largura_caixa <= 0.0 or profundidade_caixa <= 0.0:
         return []
     x0, x1 = x0 + gavetas_mod.FOLGA, x0 + largura - gavetas_mod.FOLGA
-    y1 = -profundidade - t_frente
-    y0 = y1 - profundidade_caixa
+    # Y vai de −profundidade (frente) a 0 (trás): a caixa da gaveta fica **atrás da frente** e dentro do vão. Antes
+    # era ancorada em −profundidade − t_frente e a caixa inteira saía 485 mm para fora do armário (bug de 2026-12-04).
+    y0 = -profundidade_caixa              # frente da caixa, encostada atrás da frente do armário
+    y1 = 0.0                             # fundo da caixa, no fundo do armário
     z0, z1 = z0, z0 + gaveta.altura
     curso = profundidade * 0.72
     pecas_caixa = gavetas_mod.chapas(gaveta, largura_caixa, profundidade_caixa, espessura)
@@ -288,9 +290,9 @@ def _caixa_da_gaveta(gaveta, spec, x0, z0, largura, profundidade):
         comprimento, largura_ta = afastador['comprimento'], afastador['largura']
         esp = afastador['espessura']
         if afastador['lado'] == 'frente':
-            caixa = _caixa(x0, x0 + comprimento, y1 - esp, y1, z1 - largura_ta, z1)
-        elif afastador['lado'] == 'tras':
             caixa = _caixa(x0, x0 + comprimento, y0, y0 + esp, z1 - largura_ta, z1)
+        elif afastador['lado'] == 'tras':
+            caixa = _caixa(x0, x0 + comprimento, y1 - esp, y1, z1 - largura_ta, z1)
         elif afastador['lado'] == 'esq':
             caixa = _caixa(x0, x0 + esp, y0, y0 + comprimento, z1 - largura_ta, z1)
         else:
@@ -478,7 +480,13 @@ def _modelo_corredica():
         ferragem = corredica_mod.papel_do_objeto(obj.name)
         if ferragem is None:
             continue
-        cantos = [rotacao @ (obj.matrix_world @ Vector(canto)) for canto in obj.bound_box]
+        # O `global_scale` do import vai para a matriz do objeto, não para os vértices: sem assar a matriz na malha, a
+        # peça que o `gerar` reaproveita volta em milímetros — trilho de 200 m em vez de 200 mm (bug de 2026-12-04).
+        obj.data.transform(obj.matrix_world)
+        obj.matrix_world = Matrix.Identity(4)
+        cantos = [rotacao @ Vector(v.co) for v in obj.data.vertices]
+        if not cantos:
+            continue
         minimo = Vector([min(canto[i] for canto in cantos) for i in range(3)])
         maximo = Vector([max(canto[i] for canto in cantos) for i in range(3)])
         obj.data.use_fake_user = True
@@ -512,7 +520,7 @@ def _modelo_dobradica():
     compartilhadas pelas instâncias) e os objetos do import são removidos, então nada sobra na cena.
     """
     import bpy  # type: ignore
-    from mathutils import Vector  # type: ignore
+    from mathutils import Matrix, Vector  # type: ignore
 
     caminho = str(_caminho_obj_dobradica())
     guardado = _modelos.get(caminho)
@@ -532,7 +540,12 @@ def _modelo_dobradica():
     novos = [obj for obj in bpy.data.objects if obj not in antes and obj.type == 'MESH']
     itens = []
     for obj in novos:
-        cantos = [obj.matrix_world @ Vector(canto) for canto in obj.bound_box]
+        # Mesmo cuidado da corrediça: assar a matriz do import na malha antes de guardar (bug de 2026-12-04).
+        obj.data.transform(obj.matrix_world)
+        obj.matrix_world = Matrix.Identity(4)
+        cantos = [Vector(v.co) for v in obj.data.vertices]
+        if not cantos:
+            continue
         minimo = Vector([min(canto[i] for canto in cantos) for i in range(3)])
         maximo = Vector([max(canto[i] for canto in cantos) for i in range(3)])
         obj.data.use_fake_user = True
