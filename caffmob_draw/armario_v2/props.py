@@ -20,6 +20,10 @@ from .exibicao import EXIBICAO_ITEMS
 
 # Itens do enum de corrediça (spec §4.1); os dados de cada modelo ficam em corredica.MODELOS, lidos pelo build.
 # Layouts de frente e montagem (spec 3.1 e 3.2).
+# Base do modulo (spec 1.1).
+BASE_ITEMS = [('NENHUMA', "Sem base", ""), ('RODAPE', "Rodape em MDF", ""),
+              ('PES', "Pes niveladores", ""), ('RODIZIO', "Rodizios", ""),
+              ('SUSPENSO', "Suspenso (sarrafo na parede)", "")]
 # Sistemas de puxador (spec 5).
 PUXADOR_ITEMS = [('NENHUM', "Sem puxador", ""), ('CAVA', "Cava usinada no MDF", ""),
                  ('PERFIL', "Perfil de alumínio", ""), ('GOLA', "Perfil gola na caixaria", ""),
