@@ -1,0 +1,231 @@
+"""Galeria nativa do construtor v2 (spec, blocos 1 a 9).
+
+A aba GALERIA desenhava as bibliotecas herdadas (frameless, face frame, closets): o módulo saía no motor antigo e
+precisava da ponte de `galeria.py` para virar v2. Aqui a **mesma prateleira de modelos** do catálogo da biblioteca
+(`data/library_models.json`, o arquivo que o painel BIBLIOTECA CAFFMob já desenha) monta o armário **direto no motor
+novo**: medidas do Padrão de Dimensões, caixa completa, fundo, frente, base do módulo, prateleiras e bloco de gavetas
+entram no spec e o armário já nasce gerado.
+
+O catálogo não guarda altura e profundidade (elas vêm do Padrão de Dimensões da linha e do tipo), então:
+
+* altura e `z` de pé saem de `standard_defaults(context, linha, tipo)` — o mesmo caminho do painel da biblioteca;
+* profundidade usa o valor de mercado por tipo (`PROFUNDIDADES`), porque o Padrão não a define por modelo;
+* os dois ficam editáveis no construtor depois de inserir.
+
+Nada aqui lê ou escreve nas bibliotecas herdadas: a galeria v2 funciona com elas desligadas.
+"""
+
+import bpy  # type: ignore
+
+from . import build
+from . import gavetas as gavetas_mod
+from . import ops
+from . import spec as spec_mod
+from . import vaos as vaos_mod
+
+LINHAS = ('COZ', 'DOR', 'BAN', 'SAL', 'ESC')
+LINHA_PADRAO = 'COZ'
+
+# Grupos da galeria, na ordem de leitura do catálogo: (tipo do catálogo, rótulo, ícone)
+GRUPOS = (('BASE', "Balcões", 'CUBE'), ('WALL', "Aéreos", 'TRIA_UP'), ('TALL', "Torres", 'MOD_BUILD'))
+
+# Reserva quando o Padrão de Dimensões não responde (mesma da biblioteca) e a profundidade de mercado por tipo.
+ALTURAS = {'BASE': 720.0, 'WALL': 700.0, 'TALL': 2200.0}
+ALTURAS_Z = {'BASE': 0.0, 'WALL': 1500.0, 'TALL': 0.0}
+PROFUNDIDADES = {'BASE': 560.0, 'WALL': 350.0, 'TALL': 560.0}
+LARGURA_PADRAO = 800.0
+# Base do módulo por tipo (spec 1.1): balcão e torre em rodapé, aéreo suspenso no sarrafo.
+BASES = {'BASE': 'RODAPE', 'WALL': 'SUSPENSO', 'TALL': 'RODAPE'}
+VARIANTE_PRATELEIRA = 'prat_s_recuo'
+
+
+def _padrao(context, linha, tipo):
+    """(largura, altura, z) em mm do Padrão de Dimensões para a linha e o tipo, com reserva por tipo."""
+    try:
+        from ..operators.cabinet_builder import standard_defaults
+        encontrado, _definicao = standard_defaults(context, linha, tipo)
+        return (float(encontrado.width) * 1000.0, float(encontrado.height) * 1000.0,
+                float(encontrado.z) * 1000.0)
+    except (ImportError, AttributeError, KeyError, TypeError, ValueError):
+        return LARGURA_PADRAO, ALTURAS.get(tipo, 720.0), ALTURAS_Z.get(tipo, 0.0)
+
+
+def modelos(linha=LINHA_PADRAO):
+    """Modelos de armário do catálogo da biblioteca que servem na linha (`environments` vazio = todos)."""
+    try:
+        from ..library_panel import models_core
+        lista, _avisos = models_core.load_all_cabinets()
+    except (ImportError, OSError, ValueError):
+        return []
+    if not linha:
+        return list(lista)
+    return [modelo for modelo in lista
+            if not getattr(modelo, 'environments', ()) or linha in modelo.environments]
+
+
+def modelo_por_id(modelo_id, linha=LINHA_PADRAO):
+    """Modelo do catálogo pelo identificador (`balcao_2p`), ou `None`."""
+    for modelo in modelos(linha):
+        if modelo.id == modelo_id:
+            return modelo
+    return None
+
+
+def preset(context, modelo, linha=LINHA_PADRAO):
+    """O armário v2 que o modelo do catálogo vira: medidas em mm, frentes, base e o que vem montado."""
+    tipo = modelo.cabinet_type
+    padrao_largura, padrao_altura, padrao_z = _padrao(context, linha, tipo)
+    largura = float(modelo.width_mm) if getattr(modelo, 'width_mm', 0) else padrao_largura
+    gavetas = int(getattr(modelo, 'drawers', 0) or 0)
+    abertura = (getattr(modelo, 'door_swing', '') or 'NONE').upper()
+    folhas = {'LEFT': 1, 'RIGHT': 1, 'DOUBLE': 2, 'FLIP': 1}.get(abertura, 0)
+    if gavetas:
+        folhas = 0                       # gaveteiro tem frente de gaveta, não porta
+    return {
+        'id': modelo.id,
+        'label': str(getattr(modelo, 'label', '') or modelo.id),
+        'tipo': tipo,
+        'largura': largura,
+        'altura': padrao_altura,
+        'profundidade': PROFUNDIDADES.get(tipo, 560.0),
+        'z': padrao_z,
+        'folhas': folhas,
+        'dobradica': 'DIREITA' if abertura == 'RIGHT' else 'ESQUERDA',
+        'prateleiras': int(getattr(modelo, 'shelves', 0) or 0),
+        'gavetas': gavetas,
+        'base': BASES.get(tipo, 'RODAPE'),
+    }
+
+
+def catalogo(context, linha=LINHA_PADRAO):
+    """{tipo: [presets]} dos modelos do catálogo, na ordem dos grupos (só os tipos que têm modelo)."""
+    grupos = {chave: [] for chave, _rotulo, _icone in GRUPOS}
+    for modelo in modelos(linha):
+        dados = preset(context, modelo, linha)
+        grupos.setdefault(dados['tipo'], []).append(dados)
+    return {tipo: itens for tipo, itens in grupos.items() if itens}
+
+
+
+# Montagem do armário -----------------------------------------------------------------------------------------------
+def _prateleiras(raiz, quantidade):
+    """Espalha `quantidade` prateleiras no vão inteiro, em faixas iguais (o vão raiz aceita posição absoluta)."""
+    if quantidade <= 0:
+        return
+    armario = raiz.btm_armario
+    spec = ops.spec_do_armario(raiz)
+    livre = spec_mod.altura_interna(spec)
+    divisoes = ops.divisoes_do_armario(armario)
+    for indice in range(quantidade):
+        posicao = livre * (indice + 1) / (quantidade + 1)
+        try:
+            divisoes, _nova = vaos_mod.inserir_horizontal(divisoes, spec, vaos_mod.RAIZ, VARIANTE_PRATELEIRA,
+                                                          posicao)
+        except ValueError:                                      # prateleira que não cabe: fica com as de baixo
+            break
+    ops.gravar_divisoes(armario, divisoes)
+
+
+def _bloco_gavetas(raiz, quantidade):
+    """Cria o bloco de gavetas ocupando a altura interna do armário (o gaveteiro do catálogo)."""
+    if quantidade <= 0:
+        return
+    armario = raiz.btm_armario
+    spec = ops.spec_do_armario(raiz)
+    try:
+        lista = gavetas_mod.bloco(spec_mod.altura_interna(spec), quantidade, vao=vaos_mod.RAIZ)
+    except ValueError:
+        return
+    ops.gravar_gavetas(armario, lista)
+
+
+def montar(raiz, dados):
+    """Escreve no armário o que o preset define: medidas, caixa, fundo, frente, base, prateleiras e gavetas."""
+    armario = raiz.btm_armario
+    armario.largura = dados['largura']
+    armario.altura = dados['altura']
+    armario.profundidade = dados['profundidade']
+    # Caixa completa e fundo no canal: o armário já nasce montado, como o módulo da biblioteca.
+    armario.lateral_esq_ativa = True
+    armario.lateral_dir_ativa = True
+    armario.base_inf_ativa = True
+    armario.base_sup_ativa = True
+    armario.fundo_ativo = True
+    armario.base_tipo = dados['base']
+    armario.porta_ativa = dados['folhas'] > 0
+    armario.porta_folhas = max(1, dados['folhas'])
+    armario.porta_dobradica = dados['dobradica']
+    _prateleiras(raiz, dados['prateleiras'])
+    _bloco_gavetas(raiz, dados['gavetas'])
+
+
+def inserir(context, modelo_id, linha=LINHA_PADRAO):
+    """Insere o modelo do catálogo como armário v2 no cursor 3D; devolve `(raiz, gerou, avisos)`.
+
+    Sem modelo correspondente devolve `(None, False, ())` sem mexer na cena.
+    """
+    modelo = modelo_por_id(modelo_id, linha)
+    if modelo is None:
+        return None, False, tuple()
+    dados = preset(context, modelo, linha)
+    raiz = build.criar_raiz(context.scene, nome=dados['label'])
+    montar(raiz, dados)
+    cursor = context.scene.cursor.location
+    raiz.location = (cursor.x, cursor.y, cursor.z + dados['z'] / 1000.0)
+    ops.semear_contrato(context.scene)
+    gerou, avisos = ops.gerar_armario(raiz, context)
+    if getattr(context, 'view_layer', None) is not None:
+        for obj in list(context.view_layer.objects.selected):
+            if obj is not None and obj is not raiz:
+                obj.select_set(False)
+        raiz.select_set(True)
+        context.view_layer.objects.active = raiz
+    return raiz, gerou, tuple(avisos)
+
+
+# Operador ----------------------------------------------------------------------------------------------------------
+class BTM_OT_ArmarioV2GaleriaInserir(bpy.types.Operator):
+    """Insere um modelo do catálogo direto como armário v2, já gerado"""
+
+    bl_idname = "caffmob.armario_v2_galeria_inserir"
+    bl_label = "Inserir modelo na cena"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    modelo: bpy.props.StringProperty(name="Modelo", default="")  # type: ignore
+    linha: bpy.props.EnumProperty(name="Linha", items=[(codigo, codigo, "") for codigo in LINHAS],
+                                  default=LINHA_PADRAO)  # type: ignore
+
+    @classmethod
+    def poll(cls, context):
+        return getattr(context, 'scene', None) is not None
+
+    def execute(self, context):
+        if not self.modelo:
+            self.report({'WARNING'}, "Escolha um modelo da galeria")
+            return {'CANCELLED'}
+        raiz, gerou, avisos = inserir(context, self.modelo, self.linha)
+        if raiz is None:
+            self.report({'WARNING'}, f"Modelo da galeria não encontrado: {self.modelo}")
+            return {'CANCELLED'}
+        for aviso in avisos:
+            self.report({'WARNING'}, aviso)
+        if not gerou:
+            self.report({'WARNING'}, "Armário criado, mas o Gerar recusou: confira o contrato de chapas")
+            return {'FINISHED'}
+        self.report({'INFO'}, f"{raiz.btm_armario.largura:.0f} × {raiz.btm_armario.altura:.0f} × "
+                              f"{raiz.btm_armario.profundidade:.0f} mm")
+        return {'FINISHED'}
+
+
+_CLASSES = (BTM_OT_ArmarioV2GaleriaInserir,)
+
+
+def register():
+    for cls in _CLASSES:
+        bpy.utils.register_class(cls)
+
+
+def unregister():
+    for cls in reversed(_CLASSES):
+        if cls.is_registered:
+            bpy.utils.unregister_class(cls)

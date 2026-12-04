@@ -24,6 +24,34 @@ def _addon_preferences():
     return getattr(addon, 'preferences', None)
 
 
+def draw_gallery_v2_nativa(layout, context):
+    """Galeria nativa v2: modelos do catálogo da biblioteca inseridos já pelo motor novo.
+
+    Mesma prateleira do catálogo (`data/library_models.json`) que o painel BIBLIOTECA CAFFMob desenha, mas o armário
+    nasce no construtor v2 com caixa, fundo, frente, base, prateleiras e gavetas do modelo.
+    """
+    from ..armario_v2 import galeria_v2
+
+    caixa = layout.box()
+    caixa.label(text="Galeria v2 (nativa)", icon='ASSET_MANAGER')
+    grupos = galeria_v2.catalogo(context)
+    if not grupos:
+        caixa.label(text="Catálogo de modelos indisponível", icon='ERROR')
+        return
+    rotulos = dict((chave, rotulo) for chave, rotulo, _icone in galeria_v2.GRUPOS)
+    icones = dict((chave, icone) for chave, _rotulo, icone in galeria_v2.GRUPOS)
+    for tipo, itens in grupos.items():
+        coluna = caixa.column(align=True)
+        coluna.label(text=rotulos.get(tipo, tipo), icon=icones.get(tipo, 'CUBE'))
+        grade = coluna.grid_flow(columns=2, even_columns=True, align=True)
+        for dados in itens:
+            op = grade.operator("caffmob.armario_v2_galeria_inserir",
+                                text=f"{dados['label']} · {dados['largura']:.0f}")
+            op.modelo = dados['id']
+            op.linha = galeria_v2.LINHA_PADRAO
+    caixa.label(text="Entra no cursor 3D, com a caixa e as frentes do modelo", icon='INFO')
+
+
 def draw_gallery_v2_box(layout, context):
     """Caixa do construtor novo na aba GALERIA: o que a galeria insere passa a nascer no armário v2."""
     from ..armario_v2 import galeria
@@ -343,13 +371,14 @@ class BTM_PT_EnvironmentBuilder(bpy.types.Panel):
         # ABA: GALERIA DE MÓDULOS
         # ------------------------------------------------------------------
         elif tab == 'GALERIA':
+            draw_gallery_v2_nativa(layout, context)
             draw_gallery_v2_box(layout, context)
 
             if hb_scene is None:
                 layout.label(text="Biblioteca de módulos indisponível", icon='ERROR')
                 return
 
-            layout.prop(hb_scene, "product_tab", text="Biblioteca")
+            layout.prop(hb_scene, "product_tab", text="Bibliotecas herdadas")
             layout.separator(factor=0.5)
 
             box = layout.box()
