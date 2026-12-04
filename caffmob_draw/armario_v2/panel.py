@@ -247,6 +247,9 @@ def _estrutura(layout, context, raiz):
     linha.prop(armario, 'base_inf_ativa')
     linha.prop(armario, 'base_sup_ativa')
     caixa.prop(armario, 'acabamento')
+    linha = caixa.row(align=True)
+    linha.operator("caffmob.armario_v2_acabamento_todos", text=tr("Aplicar em todos"),
+                   icon='MATERIAL').acabamento = armario.acabamento
 
 
     caixa = layout.box()

@@ -34,6 +34,7 @@ from . import build
 from . import chapas as chapas_mod
 from . import conferencia
 from . import gavetas as gavetas_mod
+from . import props as props_mod
 from . import puxadores as puxadores_mod
 from . import internos as internos_mod
 from . import spec as spec_mod
@@ -685,10 +686,44 @@ class BTM_OT_ArmarioV2Limpar(_ArmarioOperator, bpy.types.Operator):
         return {'FINISHED'}
 
 
+class BTM_OT_ArmarioV2AcabamentoTodos(bpy.types.Operator):
+    """Aplica o acabamento em todos os armários v2 da cena e regenera (o branco é o padrão)"""
+
+    bl_idname = "caffmob.armario_v2_acabamento_todos"
+    bl_label = "Acabamento em todos os armários"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    acabamento: bpy.props.EnumProperty(name="Acabamento", items=props_mod.FINISH_ITEMS,
+                                       default='BRANCO')  # type: ignore
+    regerar: bpy.props.BoolProperty(name="Regerar", default=True,
+                                    description="Refaz as peças para o material novo entrar")  # type: ignore
+
+    def execute(self, context):
+        raizes = [obj for obj in context.scene.objects if obj.get('btm_armario_v2_root')]
+        if not raizes:
+            self.report({'WARNING'}, tr("Nenhum armário v2 na cena"))
+            return {'CANCELLED'}
+        trocados, avisos = 0, []
+        for raiz in raizes:
+            if raiz.btm_armario.acabamento != self.acabamento:
+                raiz.btm_armario.acabamento = self.acabamento
+                trocados += 1
+            if not self.regerar:
+                continue
+            gerou, recados = gerar_armario(raiz, context)
+            avisos.extend(recados)
+            if not gerou:
+                avisos.append(tr("{} não regerou").format(raiz.name))
+        for aviso in avisos[:4]:
+            self.report({'WARNING'}, aviso)
+        self.report({'INFO'}, tr("Acabamento {} em {} armário(s)").format(self.acabamento.lower(), len(raizes)))
+        return {'FINISHED'}
+
+
 classes = (BTM_OT_ArmarioV2Abrir, BTM_OT_ArmarioV2Gerar, BTM_OT_ArmarioV2Aplicar, BTM_OT_ArmarioV2Cancelar,
            BTM_OT_ArmarioV2MontarCaixa, BTM_OT_ArmarioV2SemearContrato, BTM_OT_ArmarioV2Limpar,
            BTM_OT_ArmarioV2InserirDivisoria, BTM_OT_ArmarioV2InserirPrateleira, BTM_OT_ArmarioV2InserirMatriz,
-           BTM_OT_ArmarioV2CriarBlocoGavetas, BTM_OT_ArmarioV2InserirInterno)
+           BTM_OT_ArmarioV2CriarBlocoGavetas, BTM_OT_ArmarioV2InserirInterno, BTM_OT_ArmarioV2AcabamentoTodos)
 
 
 def _outro_no_idname(idname):
