@@ -290,6 +290,24 @@ def _raiz(context):
     return build.raiz_de(getattr(context, 'active_object', None))
 
 
+def _raiz_para_abrir(context):
+    """Raiz do armário que o construtor deve abrir: ativo → selecionado → o único armário v2 da cena.
+
+    Só devolve None (o `execute` cria raiz nova) quando a cena não tem armário v2 nenhum. Sem esta procura, abrir o
+    construtor com nada ativo criava um armário vazio ("Armário v2.001") ao lado do armário do usuário — a janela
+    abria num móvel em branco (bug de 2026-12-04).
+    """
+    root = _raiz(context)
+    if root is not None:
+        return root
+    for obj in getattr(context, 'selected_objects', ()) or ():
+        root = build.raiz_de(obj)
+        if root is not None:
+            return root
+    raizes = [obj for obj in getattr(context.scene, 'objects', ()) if build.e_raiz(obj)]
+    return raizes[0] if len(raizes) == 1 else None
+
+
 def e_raiz(obj):
     """O objeto é a raiz vazia do armário v2 (o critério de `build.e_raiz`)."""
     return build.e_raiz(obj)
@@ -384,7 +402,7 @@ class BTM_OT_ArmarioV2Abrir(_ArmarioOperator, bpy.types.Operator):
         if not bpy.app.background and win_mod.janela_existe():
             self.report({'INFO'}, tr("A janela do construtor já está aberta"))
             return {'CANCELLED'}
-        root = _raiz(context)
+        root = _raiz_para_abrir(context)
         if root is None:
             if e_construcao_antiga(getattr(context, 'active_object', None)):
                 self.report({'WARNING'},

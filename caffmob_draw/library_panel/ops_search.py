@@ -23,7 +23,7 @@ class BTM_OT_LibrarySearch(bpy.types.Operator):
     def poll(cls, context):
         state = getattr(context.window_manager, 'btm_library', None)
         return state is not None and state.mode == 'MAX' and context.area is not None \
-            and context.area.type == 'VIEW_3D'
+            and context.area.type in draw.PANEL_AREAS
 
     def invoke(self, context, event):
         self.before = context.window_manager.btm_library.search

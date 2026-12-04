@@ -25,7 +25,8 @@ WHEEL_STEP = 60.0                         # px × escala por passo da roda
 
 
 def _in_viewport(context):
-    if (context.area is None or context.area.type != 'VIEW_3D' or context.region is None
+    """A área atual é uma superfície da Biblioteca? Viewport 3D em MIN/OPEN; Image Editor na janela própria do MAX."""
+    if (context.area is None or context.area.type not in draw.PANEL_AREAS or context.region is None
             or context.region.type != 'WINDOW' or not hasattr(context.window_manager, 'btm_library')):
         return False
     state = context.window_manager.btm_library
@@ -399,6 +400,14 @@ _EVENTS = ((BTM_OT_LibraryClick.bl_idname, 'LEFTMOUSE', 'PRESS'),
            (BTM_OT_LibraryBlock.bl_idname, 'TRACKPADZOOM', 'ANY'))
 
 
+def _image_keymap(kc):
+    """Nome do keymap do Image Editor (o nativo é 'Image'; devolve um nome novo se a configuração não tiver nenhum)."""
+    for km in kc.keymaps:
+        if getattr(km, 'space_type', '') == 'IMAGE_EDITOR':
+            return km.name
+    return 'Image'
+
+
 def register():
     from ..move_over.ops_drag import VIEW3D_MODE_KEYMAPS
     for cls in classes:
@@ -407,9 +416,12 @@ def register():
     kc = wm.keyconfigs.addon if wm else None
     if kc is None:
         return
+    itens = (_EVENTS[:3]
+             + ((BTM_OT_LibraryHover.bl_idname, 'MOUSEMOVE', 'ANY'),
+                (BTM_OT_LibraryClose.bl_idname, 'ESC', 'PRESS'))
+             + _EVENTS[3:])
     km = kc.keymaps.new(name='3D View', space_type='VIEW_3D')
-    for idname, event, value in _EVENTS[:3] + ((BTM_OT_LibraryHover.bl_idname, 'MOUSEMOVE', 'ANY'),
-                                               (BTM_OT_LibraryClose.bl_idname, 'ESC', 'PRESS')) + _EVENTS[3:]:
+    for idname, event, value in itens:
         kmi = km.keymap_items.new(idname, event, value, any=(event in ('LEFTMOUSE', 'MOUSEMOVE')), head=True)
         _addon_keymaps.append((km, kmi))
     for name in VIEW3D_MODE_KEYMAPS:
@@ -417,6 +429,12 @@ def register():
         for idname, event, value in _EVENTS:
             kmi = km.keymap_items.new(idname, event, value, any=(event == 'LEFTMOUSE'), head=True)
             _addon_keymaps.append((km, kmi))
+    # Janela própria do MAX (Image Editor, revisão 2026-12-04): sem estes itens o painel aparece mas o mouse não
+    # responde — o keymap '3D View' não vale dentro do Image Editor.
+    km = kc.keymaps.new(name=_image_keymap(kc), space_type='IMAGE_EDITOR')
+    for idname, event, value in itens:
+        kmi = km.keymap_items.new(idname, event, value, any=(event in ('LEFTMOUSE', 'MOUSEMOVE')), head=True)
+        _addon_keymaps.append((km, kmi))
 
 
 def unregister():

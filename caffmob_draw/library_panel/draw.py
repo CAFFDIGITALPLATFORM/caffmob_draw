@@ -23,6 +23,9 @@ from ..hb_gpu_draw import get_visible_window_bounds
 from . import categories, categories_core, detail_core, draw_kit as kit, grid_core, layout_core, models_core, style, thumbs_gpu
 
 FONT_SIZE = 11
+# A janela própria do MAX é um Image Editor (revisão 2026-12-04): o painel desenha na viewport (MIN/OPEN) e na
+# janela 2D (MAX), cada uma com o seu draw handler.
+PANEL_AREAS = ('VIEW_3D', 'IMAGE_EDITOR')
 # Cores da 012, mantidas para quem as importa; o desenho usa `style` (feature 014).
 BG = (1.0, 0.984, 0.961, 0.98)              # janela clara do mockup (#FFFBF5)
 BG_HOVER = (1.0, 0.941, 0.875, 0.99)         # #FFF0DF
@@ -66,7 +69,7 @@ CANCEL = N_("Cancelar")
 LOAD_MORE = N_("Carregar mais texturas")
 _more_id = "MOBI:MORE"
 
-_handle = [None]
+_handle = [None, None]        # 0: SpaceView3D (MIN/OPEN na viewport); 1: SpaceImageEditor (janela própria do MAX)
 _mouse = {'pos': (-1, -1), 'region': 0}
 _cache = {}
 _font = {'title': 0, 'loaded': False}
@@ -778,7 +781,7 @@ def _draw_max(context, region, state, mouse, viewport):
 def draw_panel():
     context = bpy.context
     area, region = context.area, context.region
-    if area is None or area.type != 'VIEW_3D' or region is None or region.type != 'WINDOW':
+    if area is None or area.type not in PANEL_AREAS or region is None or region.type != 'WINDOW':
         return
     state = getattr(context.window_manager, 'btm_library', None)
     if state is None:
@@ -806,7 +809,7 @@ def draw_panel():
 def tag_redraw(context):
     for window in context.window_manager.windows:
         for area in window.screen.areas:
-            if area.type == 'VIEW_3D':
+            if area.type in PANEL_AREAS:
                 area.tag_redraw()
 
 
@@ -825,6 +828,8 @@ def register():
         bpy.app.timers.register(_remote_tick, first_interval=0.4, persistent=True)
     if _handle[0] is None:
         _handle[0] = bpy.types.SpaceView3D.draw_handler_add(draw_panel, (), 'WINDOW', 'POST_PIXEL')
+    if _handle[1] is None:                                  # janela própria do MAX (Image Editor)
+        _handle[1] = bpy.types.SpaceImageEditor.draw_handler_add(draw_panel, (), 'WINDOW', 'POST_PIXEL')
 
 
 def unregister():
@@ -833,6 +838,9 @@ def unregister():
     if _handle[0] is not None:
         bpy.types.SpaceView3D.draw_handler_remove(_handle[0], 'WINDOW')
         _handle[0] = None
+    if _handle[1] is not None:
+        bpy.types.SpaceImageEditor.draw_handler_remove(_handle[1], 'WINDOW')
+        _handle[1] = None
     _cache.clear()
     thumbs_gpu.free()
     if _font['loaded'] and _font['title']:

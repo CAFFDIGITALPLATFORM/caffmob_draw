@@ -77,6 +77,35 @@ def main():
         check('sem ponteiro o painel desenha na viewport',
               library_window.draws_here(estado, _Area(987654321)) is True)
 
+        # A janela própria do MAX é um Image Editor (revisão 2026-12-04): o painel desenha lá e não vaza para os
+        # outros Image Editors do addon (Editor de Paredes, Construtor).
+        class _AreaImagem(_Area):
+            type = 'IMAGE_EDITOR'
+
+        estado.mode = 'MAX'
+        estado.area_ptr = "123456789"
+        check('na janela 2D do MAX o painel desenha',
+              library_window.draws_here(estado, _AreaImagem(123456789)) is True)
+        check('o painel não vaza para outro Image Editor',
+              library_window.draws_here(estado, _AreaImagem(987654321)) is False)
+        estado.mode = 'MIN'
+        check('em MIN o painel fica na viewport, não no Image Editor',
+              library_window.draws_here(estado, _AreaImagem(987654321)) is False)
+        estado.area_ptr = ""
+        estado.mode = 'MIN'
+
+        # 2026-12-04: abrir o construtor não cria um armário vazio ao lado do armário do usuário.
+        from caffmob_draw.armario_v2 import build as armario_build
+        from caffmob_draw.armario_v2 import ops as armario_ops
+
+        raiz = armario_build.criar_raiz(bpy.context.scene, nome='Armario teste 001')
+        bpy.context.view_layer.objects.active = None
+        for obj in list(bpy.context.selected_objects):
+            obj.select_set(False)
+        check('o construtor abre o único armário v2 da cena',
+              armario_ops._raiz_para_abrir(bpy.context) == raiz)
+        bpy.data.objects.remove(raiz, do_unlink=True)
+
         # T038: vistas ativas no WindowManager, restauradas numa sessão nova.
         sessao = armario_window.JanelaSessao()
         sessao.vistas_ativas = ('FRONTAL', 'PLANTA')

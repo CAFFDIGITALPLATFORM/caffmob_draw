@@ -76,26 +76,42 @@ def focus_tab(area, category):
     return ui.active_panel_category == category
 
 
+def open_new_window(context, s, missing_window_message):
+    """Duplica a área 3D numa janela nova e a transforma na tela 2D (Image Editor).
+
+    Diferente de `open_window`, **não** usa a área atual como reserva: devolve ``None`` quando a janela nova não pode
+    ser criada, para o chamador decidir o fallback (a Biblioteca MAX, por exemplo, continua na viewport). A área
+    atual nunca é convertida por aqui — quem abre janela própria não pode trocar a vista 3D do usuário.
+    """
+    if context.area is None or context.area.type != 'VIEW_3D' or context.window is None:
+        return None
+    before = {w.as_pointer() for w in context.window_manager.windows}
+    try:
+        with context.temp_override(window=context.window, area=context.area):
+            bpy.ops.screen.area_dupli('INVOKE_DEFAULT')
+    except RuntimeError:
+        return None
+    new = [w for w in context.window_manager.windows if w.as_pointer() not in before]
+    if not new:
+        return None
+    window = new[0]
+    area = max(window.screen.areas, key=lambda a: a.width * a.height)
+    region = prepare(area)
+    s.window_ptr = window.as_pointer()
+    s.area_ptr = area.as_pointer()
+    s.restore_area_type = None
+    return window, area, region
+
+
 def open_window(context, s, missing_window_message):
     """Abre a janela do editor. Devolve (janela, área, região) ou levanta RuntimeError."""
-    source = context.area if context.area is not None and context.area.type == 'VIEW_3D' else None
-    window = area = None
-    if source is not None and context.window is not None:
-        before = {w.as_pointer() for w in context.window_manager.windows}
-        try:
-            with context.temp_override(window=context.window, area=source):
-                bpy.ops.screen.area_dupli('INVOKE_DEFAULT')
-        except RuntimeError:
-            pass
-        new = [w for w in context.window_manager.windows if w.as_pointer() not in before]
-        if new:
-            window = new[0]
-            area = max(window.screen.areas, key=lambda a: a.width * a.height)
-    if area is None:
-        if context.area is None or context.window is None:
-            raise RuntimeError(missing_window_message)
-        window, area = context.window, context.area
-        s.restore_area_type = area.type
+    aberta = open_new_window(context, s, missing_window_message)
+    if aberta is not None:
+        return aberta
+    if context.area is None or context.window is None:
+        raise RuntimeError(missing_window_message)
+    window, area = context.window, context.area
+    s.restore_area_type = area.type
     region = prepare(area)
     s.window_ptr = window.as_pointer()
     s.area_ptr = area.as_pointer()
