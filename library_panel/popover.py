@@ -126,6 +126,11 @@ class BTM_OT_LibraryInsertModel(bpy.types.Operator):
             indice = openings_props.material_index(mat)
             if indice >= 0:
                 root.btm_opening_real['opening_material'] = indice
+            # BUG-20261204-KIND: a porta/janela da biblioteca nasce sem o tipo gravado e o sync
+            # (`openings/sync._kind`) lê 'NONE' como vão livre — a folha era descartada na montagem seguinte.
+            root.btm_opening_real.kind = ('WINDOW' if model.kind == 'WINDOW'
+                                          else 'DOUBLE_DOOR' if door_core.is_double_leaf(model.opening_model)
+                                          else 'DOOR')
             for key, child in build.build(parts, col, window=model.kind == 'WINDOW').items():
                 child.parent = root
                 child['caffmob_papel'] = str(key)

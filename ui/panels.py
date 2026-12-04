@@ -356,6 +356,7 @@ class BTM_PT_EnvironmentBuilder(bpy.types.Panel):
             grid.operator("caffmob_doors_windows.place_window", text="Janela", icon='MESH_GRID')
             grid.operator("caffmob_doors_windows.place_open_door", text="Portal (só batente)", icon='MOD_SOLIDIFY')
             grid.operator("caffmob_doors_windows.place_hole", text="Abertura (só vão)", icon='WORLD')
+            box.operator("caffmob.openings_cleanup", text="Limpar furos sem porta", icon='BRUSH_DATA')
             # Galeria de cores da abertura: branca (padrão), madeira, alumínio e vidro.
             from ..openings import finish as openings_finish
             openings_finish.draw(box, context)

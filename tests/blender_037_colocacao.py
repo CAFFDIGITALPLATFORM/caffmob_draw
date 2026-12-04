@@ -120,6 +120,49 @@ def script():
     check("o overlay liga junto com o modal",
           '_iniciar_overlay' in doors_windows._PlaceWallObjectBase.execute.__code__.co_names)
 
+    # 8) furos órfãos: booleano pendurado e cortador sem abertura (BUG-20261204-ORFAO)
+    from caffmob_draw.openings import ops as openings_ops
+    env.clean_scene()
+    cena = ctx.scene
+    malha_parede = bpy.data.meshes.new("ParedeOrfaMesh")
+    parede = bpy.data.objects.new("ParedeOrfa", malha_parede)
+    cena.collection.objects.link(parede)
+    parede['IS_WALL_BP'] = True
+    parede.modifiers.new(name="Cut - pendurado", type='BOOLEAN').operation = 'DIFFERENCE'
+
+    cortador = bpy.data.objects.new("CortadorOrfao", bpy.data.meshes.new("CortadorOrfaoMesh"))
+    cena.collection.objects.link(cortador)
+    cortador['IS_WALL_CUTTER'] = True
+    cortador.parent = parede
+    mod = parede.modifiers.new(name="Cut - cortador", type='BOOLEAN')
+    mod.object = cortador
+
+    achados = openings_ops.cortadores_orfaos(cena)
+    check("o booleano sem objeto é achado", len(achados['pendurados']) == 1, str(achados['pendurados']))
+    check("o cortador sem porta é achado", len(achados['sem_abertura']) == 1, str(achados['sem_abertura']))
+
+    porta = bpy.data.objects.new("PortaDaParede", None)
+    cena.collection.objects.link(porta)
+    porta['IS_ENTRY_DOOR_BP'] = True
+    porta.parent = parede
+    achados = openings_ops.cortadores_orfaos(cena)
+    check("com a porta na parede o cortador deixa de ser órfão", not achados['sem_abertura'],
+          str(achados['sem_abertura']))
+    bpy.data.objects.remove(porta, do_unlink=True)
+
+    resultado = bpy.ops.caffmob.openings_cleanup()
+    sobrou = openings_ops.cortadores_orfaos(cena)
+    check("a limpeza tira o pendurado e preserva o cortador por padrão",
+          resultado == {'FINISHED'} and not sobrou['pendurados'] and len(sobrou['sem_abertura']) == 1,
+          f"{resultado} {sobrou}")
+
+    resultado = bpy.ops.caffmob.openings_cleanup(cortadores=True)
+    sobrou = openings_ops.cortadores_orfaos(cena)
+    check("com a opção marcada o cortador sem porta também sai",
+          resultado == {'FINISHED'} and not sobrou['pendurados'] and not sobrou['sem_abertura'], str(sobrou))
+    check("a parede fica sem booleano nenhum",
+          [m.type for m in parede.modifiers] == [], str([m.type for m in parede.modifiers]))
+
 
 try:
     script()

@@ -122,6 +122,18 @@ def script():
     check("o batente da porta branca não é madeira", 'BRANCA' in materiais_porta or 'WOOD' not in materiais_porta,
           str(sorted(materiais_porta)))
 
+    # 7) porta da biblioteca nasce com o tipo gravado (sem isso o sync lê NONE como vão livre e perde a folha)
+    antes = {obj.name for obj in bpy.data.objects}
+    resultado = bpy.ops.caffmob.library_insert_model(model_id='porta_giro_lisa', line='COZ')
+    raiz = ctx.view_layer.objects.active
+    check("porta da biblioteca entra com o tipo DOOR",
+          resultado == {'FINISHED'} and raiz is not None and raiz.btm_opening_real.kind == 'DOOR',
+          f"{resultado} kind={getattr(getattr(raiz, 'btm_opening_real', None), 'kind', '?')}")
+    nomes = {slot.material.name for filho in raiz.children for slot in filho.material_slots if slot.material}
+    check("porta da biblioteca sai branca", 'Porta branca laqueada' in nomes, str(sorted(nomes)))
+    for obj in [o for o in bpy.data.objects if o.name not in antes]:
+        bpy.data.objects.remove(obj, do_unlink=True)
+
 
 try:
     script()

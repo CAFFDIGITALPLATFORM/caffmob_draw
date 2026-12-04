@@ -73,7 +73,78 @@ class BTM_OT_DoorInvertHand(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (BTM_OT_OpeningsUpdate, BTM_OT_DoorInvertHand)
+def cortadores_orfaos(scene):
+    """({'pendurados': [(parede, modificador)], 'sem_abertura': [(parede, modificador, cortador)]})
+
+    Dois casos aparecem na cena real (BUG-20261204-ORFAO):
+
+    - **pendurado**: booleano sem objeto (o cortador foi apagado e o modificador ficou) — não abre nada e suja a
+      pilha da parede; é lixo de certeza e sai sempre;
+    - **sem abertura**: cortador de parede (`IS_WALL_CUTTER`) que não tem porta/janela irmã na mesma parede — é o
+      furo que sobra quando a porta é apagada com Del, mas também pode ser um nicho feito de propósito com a
+      ferramenta de corte, então só sai quando o operador pede.
+    """
+    resultado = {'pendurados': [], 'sem_abertura': []}
+    for parede in getattr(scene, 'objects', ()):
+        if not parede.get('IS_WALL_BP'):
+            continue
+        for mod in [m for m in parede.modifiers if m.type == 'BOOLEAN']:
+            cortador = mod.object
+            if cortador is None:
+                resultado['pendurados'].append((parede, mod))
+                continue
+            if not cortador.get('IS_WALL_CUTTER'):
+                continue                     # porta/janela: o próprio vão é o cortador
+            irmaos = cortador.parent.children if cortador.parent else ()
+            tem_abertura = any(irmao is not cortador and (irmao.get('IS_ENTRY_DOOR_BP') or irmao.get('IS_WINDOW_BP'))
+                               for irmao in irmaos)
+            if not tem_abertura:
+                resultado['sem_abertura'].append((parede, mod, cortador))
+    return resultado
+
+
+class BTM_OT_OpeningsCleanup(bpy.types.Operator):
+    """Remove os booleanos pendurados da parede e, se pedido, os cortadores que ficaram sem porta"""
+
+    bl_idname = "caffmob.openings_cleanup"
+    bl_label = "Limpar furos sem porta"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    cortadores: bpy.props.BoolProperty(
+        name="Incluir cortadores sem porta",
+        default=False,
+        description="Remove também os cortadores de parede que não têm porta nem janela (pode ser um nicho feito "
+                    "de propósito: confira antes)")  # type: ignore
+
+    @classmethod
+    def poll(cls, context):
+        return context.scene is not None
+
+    def execute(self, context):
+        achados = cortadores_orfaos(context.scene)
+        pendurados = achados['pendurados']
+        sem_abertura = achados['sem_abertura'] if self.cortadores else []
+        if not pendurados and not sem_abertura:
+            aviso = tr("Nenhum booleano pendurado") if not achados['sem_abertura'] else tr(
+                "{} cortador(es) sem porta: marque a opção para remover").format(len(achados['sem_abertura']))
+            self.report({'INFO'}, aviso)
+            return {'CANCELLED'}
+        removidos = 0
+        for parede, mod in pendurados:
+            if mod.name in [m.name for m in parede.modifiers]:
+                parede.modifiers.remove(mod)
+                removidos += 1
+        for parede, mod, cortador in sem_abertura:
+            if mod.name in [m.name for m in parede.modifiers]:
+                parede.modifiers.remove(mod)
+            if cortador.name in bpy.data.objects:
+                bpy.data.objects.remove(cortador, do_unlink=True)
+                removidos += 1
+        self.report({'INFO'}, tr("{} furo(s) órfão(s) removido(s)").format(removidos))
+        return {'FINISHED'}
+
+
+classes = (BTM_OT_OpeningsUpdate, BTM_OT_DoorInvertHand, BTM_OT_OpeningsCleanup)
 _addon_keymaps = []
 
 
