@@ -1,0 +1,158 @@
+"""Teste das medidas editáveis do componente selecionado (`selection/medidas.py`), sem janela.
+
+    blender --background --factory-startup --python tests/blender_033_medidas.py
+
+Com a seleção por componente ligada, o overlay já mostrava a caixa e o texto das medidas; agora o número também é
+campo na barra lateral e redimensiona a peça. O alvo é o vazio pai do conjunto (o caso da cama importada) ou uma
+malha solta; o armário v2 e as peças dele ficam de fora porque têm construtor próprio.
+"""
+
+import os
+import sys
+import traceback
+from pathlib import Path
+
+import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _blender_env as env  # noqa: E402
+from caffmob_draw.armario_v2 import build  # noqa: E402
+from caffmob_draw.selection import medidas  # noqa: E402
+
+FAILURES = []
+
+
+def check(name, ok, detail=""):
+    print(("OK   " if ok else "FALHA ") + name, detail, flush=True)
+    if not ok:
+        FAILURES.append(name)
+
+
+class _Layout:
+    """Layout de mentira: anota as chamadas e devolve filho, como o layout do Blender."""
+
+    def __init__(self, registro):
+        self.registro = registro
+        self.enabled = True
+
+    def _filho(self, nome, *args, **kwargs):
+        self.registro.append((nome, args, kwargs))
+        return _Layout(self.registro)
+
+    def box(self):
+        return self._filho('box')
+
+    def row(self, **kwargs):
+        return self._filho('row', **kwargs)
+
+    def column(self, **kwargs):
+        return self._filho('column', **kwargs)
+
+    def label(self, **kwargs):
+        self.registro.append(('label', (), kwargs))
+
+    def prop(self, obj, nome, **kwargs):
+        self.registro.append(('prop', (nome,), kwargs))
+
+
+def caixa(nome, dimensoes, local):
+    malha = bpy.data.meshes.new(nome)
+    malha.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)],
+                      [], [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+    objeto = bpy.data.objects.new(nome, malha)
+    bpy.context.scene.collection.objects.link(objeto)
+    objeto.scale = dimensoes
+    objeto.location = local
+    return objeto
+
+
+def cama():
+    """Vazio pai com duas peças, como o móvel importado (a cama do cliente)."""
+    raiz = bpy.data.objects.new("Modern King Bed", None)
+    bpy.context.scene.collection.objects.link(raiz)
+    colchao = caixa("Mattress", (2.0, 1.9, 0.3), (0.0, 0.0, 0.4))
+    colchao.parent = raiz
+    colchao.matrix_parent_inverse.identity()
+    cabec = caixa("Headboard", (2.0, 0.1, 1.1), (0.0, -1.0, 0.0))
+    cabec.parent = raiz
+    cabec.matrix_parent_inverse.identity()
+    env.settle()
+    return raiz
+
+
+def ativar(obj):
+    for outro in list(bpy.context.view_layer.objects):
+        outro.select_set(False)
+    if obj is None:
+        bpy.context.view_layer.objects.active = None
+        return
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+
+
+def script():
+    ctx = bpy.context
+    env.clean_scene()
+    ctx.scene.btm_component_select = True
+
+    raiz = cama()
+    ativar(raiz)
+    check("vazio pai do conjunto é o alvo", medidas.alvo(ctx) is raiz)
+    tamanho = medidas.medidas(raiz)
+    check("medidas saem da caixa envolvente das peças",
+          tamanho is not None and abs(tamanho[0] - 2000.0) < 1.0 and abs(tamanho[2] - 2900.0) < 1.0
+          and abs(tamanho[1] - 1100.0) < 1.0,
+          f"largura/altura/profundidade = {tamanho}")
+
+    campos = ctx.scene.btm_medida_componente
+    check("campos leem o tamanho atual em metros",
+          abs(campos.largura - 2.0) < 1e-4 and abs(campos.profundidade - 2.9) < 1e-4
+          and abs(campos.altura - 1.1) < 1e-4,
+          f"largura={campos.largura:.3f} altura={campos.altura:.3f} profundidade={campos.profundidade:.3f}")
+
+    campos.largura = 1.6
+    tamanho = medidas.medidas(raiz)
+    check("editar a largura redimensiona o conjunto", abs(tamanho[0] - 1600.0) < 1.0, f"{tamanho[0]} mm")
+    campos.profundidade = 2.0
+    campos.altura = 1.0
+    env.settle()
+    tamanho = medidas.medidas(raiz)
+    check("editar altura e profundidade também vale",
+          abs(tamanho[1] - 1000.0) < 1.0 and abs(tamanho[2] - 2000.0) < 1.0, f"{tamanho}")
+
+    solta = caixa("Banco", (0.9, 0.4, 0.5), (3.0, 0.0, 0.0))
+    ativar(solta)
+    check("malha solta também é alvo", medidas.alvo(ctx) is solta)
+    campos.largura = 1.2
+    check("malha solta é redimensionada", abs(medidas.medidas(solta)[0] - 1200.0) < 1.0,
+          f"{medidas.medidas(solta)}")
+
+    armario = build.criar_raiz(ctx.scene, nome="Armário de teste")
+    ativar(armario)
+    check("armário v2 não é alvo das medidas do componente", medidas.alvo(ctx) is None)
+
+    ativar(raiz)
+    ctx.scene.btm_component_select = False
+    check("sem a seleção por componente não há alvo", medidas.alvo(ctx) is None)
+    registro = []
+    medidas.draw(_Layout(registro), ctx)
+    check("sem alvo o painel não desenha nada", not registro, str(registro[:3]))
+
+    ctx.scene.btm_component_select = True
+    registro = []
+    medidas.draw(_Layout(registro), ctx)
+    desenhados = [args[0] for nome, args, _kw in registro if nome == 'prop']
+    textos = [kw.get('text', '') for nome, _args, kw in registro if nome == 'label']
+    check("painel desenha as três medidas", desenhados == ['largura', 'altura', 'profundidade'], str(desenhados))
+    check("painel mostra o texto com os números", any('mm' in str(texto) for texto in textos), str(textos[:3]))
+
+
+try:
+    script()
+except Exception:
+    traceback.print_exc()
+    FAILURES.append("exceção no roteiro")
+
+print(f"blender_033_medidas: {'OK' if not FAILURES else 'FALHAS: ' + ', '.join(FAILURES)}", flush=True)
+os._exit(1 if FAILURES else 0)
