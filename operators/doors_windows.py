@@ -243,17 +243,23 @@ def _caixa_de_corte(cutting_obj, uid):
     nome = "Corte_" + stable_id.short(uid)
     caixa = bpy.data.objects.get(nome)
     malha = caixa.data if caixa is not None else None
-    if caixa is None or malha is None:
-        vertices = [(0.0, 0.0, 0.0), (largura, 0.0, 0.0), (largura, espessura, 0.0), (0.0, espessura, 0.0),
-                    (0.0, 0.0, altura), (largura, 0.0, altura), (largura, espessura, altura), (0.0, espessura, altura)]
-        faces = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-        if caixa is None:
-            malha = bpy.data.meshes.new(nome)
-            caixa = bpy.data.objects.new(nome, malha)
-            (cutting_obj.users_collection or (bpy.context.scene.collection,))[0].objects.link(caixa)
-        malha.clear_geometry()
-        malha.from_pydata(vertices, [], faces)
-        malha.update()
+    # BUG-20261204-ATOLADA: a caixa do corte ia de 0 a `espessura` em Y, mas a porta é montada **centrada** em Y
+    # (marco de -espessura/2 a +espessura/2). O corte pegava só metade da parede (medido: 0,126 de 0,252 m³) e a
+    # porta ficava atolada. Agora o corte atravessa a parede inteira: ± uma espessura em Y, e 10 mm abaixo do piso.
+    fundo = -espessura
+    teto = espessura
+    base_z = -0.01
+    if caixa is None:
+        malha = bpy.data.meshes.new(nome)
+        caixa = bpy.data.objects.new(nome, malha)
+        (cutting_obj.users_collection or (bpy.context.scene.collection,))[0].objects.link(caixa)
+    malha = caixa.data
+    vertices = [(0.0, fundo, base_z), (largura, fundo, base_z), (largura, teto, base_z), (0.0, teto, base_z),
+                (0.0, fundo, altura), (largura, fundo, altura), (largura, teto, altura), (0.0, teto, altura)]
+    faces = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    malha.clear_geometry()
+    malha.from_pydata(vertices, [], faces)
+    malha.update()
     # Sem pai: o cortador filho da abertura (que é filha da parede) fecha um ciclo parede → boolean → cortador →
     # abertura → parede, e o Blender avalia o boolean com matriz inválida (o furo não abria). Em espaço de mundo ele
     # corta; o preço é refazer o corte quando a abertura ou a parede mudar de lugar (`cut_wall` é chamado de novo no

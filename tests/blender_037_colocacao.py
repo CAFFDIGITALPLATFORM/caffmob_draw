@@ -163,6 +163,26 @@ def script():
     check("a parede fica sem booleano nenhum",
           [m.type for m in parede.modifiers] == [], str([m.type for m in parede.modifiers]))
 
+    # 9) a caixa do corte atravessa a parede inteira (BUG-20261204-ATOLADA: cortava só metade da espessura)
+    from caffmob_draw import stable_id
+    malha_vao = bpy.data.meshes.new("VaoTesteMesh")
+    malha_vao.from_pydata([(0, 0, 0), (0.8, 0, 0), (0.8, 0.15, 0), (0, 0.15, 0),
+                           (0, 0, 2.1), (0.8, 0, 2.1), (0.8, 0.15, 2.1), (0, 0.15, 2.1)], [],
+                          [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+    vao = bpy.data.objects.new("VaoTeste", malha_vao)
+    cena.collection.objects.link(vao)
+    uid = stable_id.ensure_uid(vao.btm_opening_real)
+    caixa_corte = doors_windows._caixa_de_corte(vao, uid)
+    ys = [vertice.co.y for vertice in caixa_corte.data.vertices]
+    zs = [vertice.co.z for vertice in caixa_corte.data.vertices]
+    check("o corte passa dos dois lados da espessura da parede",
+          min(ys) <= -0.15 + 1e-6 and max(ys) >= 0.15 - 1e-6, f"Y {min(ys):.3f}..{max(ys):.3f}")
+    check("o corte entra abaixo do piso e vai até a altura do vão",
+          min(zs) < 0.0 and abs(max(zs) - 2.1) < 1e-6, f"Z {min(zs):.3f}..{max(zs):.3f}")
+    check("a caixa do corte é de malha e fica em arame",
+          caixa_corte.type == 'MESH' and caixa_corte.display_type == 'WIRE' and caixa_corte.parent is None,
+          f"{caixa_corte.type} {caixa_corte.display_type} pai={caixa_corte.parent}")
+
 
 try:
     script()
