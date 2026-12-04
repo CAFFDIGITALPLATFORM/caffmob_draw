@@ -263,28 +263,38 @@ def _caixa_da_gaveta(gaveta, spec, x0, z0, largura, profundidade):
     """
     t_frente = spec.espessura_porta
     espessura = spec.espessura_gaveta
-    largura_caixa = largura - 2.0 * gavetas_mod.FOLGA
-    profundidade_caixa = profundidade - t_frente
-    if largura_caixa <= 0.0 or profundidade_caixa <= 0.0:
+    codigo_corredica = getattr(spec, 'corredica', '')
+    dados_corredica = corredica_mod.modelo(codigo_corredica)
+    folga = float(dados_corredica['folga'])          # spec §4.1: folga lateral da caixa por modelo de corrediça
+    largura_caixa = largura - folga
+    disponivel = profundidade - t_frente             # profundidade útil atrás da frente
+    comprimento = float(getattr(spec, 'corredica_comprimento', 0.0) or 0.0) \
+        or corredica_mod.comprimento_nominal(codigo_corredica, disponivel)
+    comprimento = min(comprimento, disponivel)
+    if largura_caixa <= 0.0 or comprimento <= 0.0:
         return []
-    x0, x1 = x0 + gavetas_mod.FOLGA, x0 + largura - gavetas_mod.FOLGA
-    # Y vai de −profundidade (frente) a 0 (trás): a caixa da gaveta fica **atrás da frente** e dentro do vão. Antes
-    # era ancorada em −profundidade − t_frente e a caixa inteira saía 485 mm para fora do armário (bug de 2026-12-04).
-    y0 = -profundidade_caixa              # frente da caixa, encostada atrás da frente do armário
-    y1 = 0.0                             # fundo da caixa, no fundo do armário
+    x0, x1 = x0 + folga / 2.0, x0 + largura - folga / 2.0
+    # Y vai de −profundidade (frente) a 0 (trás): a caixa fica atrás da frente e recua do fundo o que sobra do
+    # comprimento nominal da corrediça (vão de passagem de fiação).
+    y0 = -disponivel
+    y1 = y0 + comprimento
     # A caixa é mais baixa que a frente (spec §4.2): sobram folga em cima e espaço para a corrediça embaixo.
     h_caixa = max(60.0, gaveta.altura - CAIXA_DESCONTO)
     z0, z1 = z0, z0 + h_caixa
     curso = profundidade * 0.72
     idx = gaveta.indice + 1
     t_fundo = spec.espessura_fundo
+    fundo_subida = float(dados_corredica.get('fundo_subida', FUNDO_GAVETA_SUBIDA))
     saida = []
     # Caixa da gaveta (spec §4.2): duas laterais, contra-frente, traseira e fundo. Antes a gaveta saía só com a frente,
     # os afastadores e a corrediça — sem estas peças não existe plano de corte da gaveta (bug de 2026-12-04).
-    for nome_lado, xa, xb in (("Lateral esquerda", x0, x0 + espessura), ("Lateral direita", x1 - espessura, x1)):
-        saida.append(_peca('GAV_LATERAL', f"{nome_lado} da gaveta {idx}",
-                           _caixa(xa, xb, y0, y1, z0, z1), espessura, veio='HORIZONTAL', fitas=FITA_FRENTE,
-                           movel=True, curso=curso, eixo='Y'))
+    # No sistema de lateral metálica slim (`laterais_mdf = False`) as laterais de MDF não entram no corte: a caixa tem
+    # só contra-frente, traseira e fundo, e o kit metálico vai na lista de ferragens (spec §4.1).
+    if dados_corredica.get('laterais_mdf', True):
+        for nome_lado, xa, xb in (("Lateral esquerda", x0, x0 + espessura), ("Lateral direita", x1 - espessura, x1)):
+            saida.append(_peca('GAV_LATERAL', f"{nome_lado} da gaveta {idx}",
+                               _caixa(xa, xb, y0, y1, z0, z1), espessura, veio='HORIZONTAL', fitas=FITA_FRENTE,
+                               movel=True, curso=curso, eixo='Y'))
     saida.append(_peca('GAV_CFRE', f"Contra-frente da gaveta {idx}",
                        _caixa(x0 + espessura, x1 - espessura, y0, y0 + espessura, z0, z1), espessura,
                        veio='HORIZONTAL', fitas=FITA_FRENTE, movel=True, curso=curso, eixo='Y'))
@@ -293,9 +303,9 @@ def _caixa_da_gaveta(gaveta, spec, x0, z0, largura, profundidade):
                        veio='HORIZONTAL', fitas=FITA_FRENTE, movel=True, curso=curso, eixo='Y'))
     saida.append(_peca('GAV_FUNDO', f"Fundo da gaveta {idx}",
                        _caixa(x0 + espessura, x1 - espessura, y0 + espessura, y1 - espessura,
-                              z0 + FUNDO_GAVETA_SUBIDA, z0 + FUNDO_GAVETA_SUBIDA + t_fundo), t_fundo,
+                              z0 + fundo_subida, z0 + fundo_subida + t_fundo), t_fundo,
                        movel=True, curso=curso, eixo='Y'))
-    pecas_caixa = gavetas_mod.chapas(gaveta, largura_caixa, profundidade_caixa, espessura)
+    pecas_caixa = gavetas_mod.chapas(gaveta, largura_caixa, comprimento, espessura)
     verticais = [p for p in pecas_caixa if p['papel'] == 'SEPARADOR' and p['nome'].startswith('Separador vertical')]
     horizontais = [p for p in pecas_caixa if p['papel'] == 'SEPARADOR' and p['nome'].startswith('Separador horizontal')]
     colunas = max(1, int(gaveta.separador_colunas))
@@ -329,9 +339,10 @@ def _caixa_da_gaveta(gaveta, spec, x0, z0, largura, profundidade):
             caixa = _caixa(x1 - esp, x1, y0, y0 + comprimento, z1 - largura_ta, z1)
         saida.append(_peca('AFASTADOR', f"{afastador['nome']} da gaveta {idx}", caixa, esp,
                            movel=True, curso=curso, eixo='Y'))
-    if gaveta.corredica_3d:
-        saida.extend(corredica_mod.pecas(_caixa(x0, x1, y0, y1, z0, z1), curso=curso,
-                                         indice=gaveta.indice + 1))
+    # A geometria 3D da corrediça existe só para a telescópica (assets/slides); nos outros modelos o kit vai para a
+    # lista de ferragens e a caixa já sai com a folga e o comprimento do modelo (spec §4.1).
+    if gaveta.corredica_3d and str(codigo_corredica or '').upper() in ('', corredica_mod.TELESCOPICA):
+        saida.extend(corredica_mod.pecas(_caixa(x0, x1, y0, y1, z0, z1), curso=curso, indice=idx))
     return saida
 
 

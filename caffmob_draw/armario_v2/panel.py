@@ -247,6 +247,11 @@ def _estrutura(layout, context, raiz):
     caixa.prop(armario, 'travessa_altura', text=tr("Altura da travessa (mm)"))
 
     caixa = layout.box()
+    caixa.label(text=tr("Corrediças das gavetas"), icon='MOD_SHRINKWRAP')
+    caixa.prop(armario, 'corredica')
+    caixa.prop(armario, 'corredica_comprimento', text=tr("Comprimento nominal (0 = automático)"))
+
+    caixa = layout.box()
     caixa.label(text=tr("Espessuras do armário"), icon='MOD_SOLIDIFY')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
     for campo in spec_mod.THICKNESS_FIELDS:

@@ -34,6 +34,43 @@ MEDIDAS = {
 
 ROTULOS = {TRILHO_EXT: "trilho externo", TRILHO_INT: "trilho interno", GAIOLA: "gaiola"}
 
+# Modelos de corrediça (spec §4.1): cada um muda a **folga lateral** da caixa da gaveta, o **comprimento nominal**
+# disponível e a altura do fundo. Antes o v2 só conhecia a telescópica e descontava 3 mm por lado, qualquer que fosse
+# a ferragem. `laterais_mdf = False` é o sistema de lateral metálica slim, que tira as laterais de MDF do corte.
+TELESCOPICA, OCULTA, SLIM = 'TELESCOPICA', 'OCULTA', 'SLIM'
+
+NOMINAIS_PADRAO = (300.0, 350.0, 400.0, 450.0, 500.0, 550.0)
+
+MODELOS = {
+    TELESCOPICA: {'nome': "Telescópica 45 mm", 'folga': 25.4, 'comprimentos': NOMINAIS_PADRAO,
+                  'fundo_subida': 10.0, 'laterais_mdf': True},
+    OCULTA: {'nome': "Oculta (sob a gaveta)", 'folga': 12.0,
+             'comprimentos': (270.0, 300.0, 350.0, 400.0, 450.0, 500.0, 550.0),
+             'fundo_subida': 15.0, 'laterais_mdf': True},
+    SLIM: {'nome': "Lateral metálica slim", 'folga': 2.0,
+           'comprimentos': (270.0, 300.0, 350.0, 400.0, 450.0, 500.0),
+           'fundo_subida': 12.0, 'laterais_mdf': False},
+}
+
+ITEM_CORREDICA = [(codigo, dados['nome'], "") for codigo, dados in MODELOS.items()]
+
+
+def modelo(codigo):
+    """Dados do modelo de corrediça; código desconhecido cai na telescópica (o mesmo padrão do armário)."""
+    return MODELOS.get(str(codigo or TELESCOPICA).upper(), MODELOS[TELESCOPICA])
+
+
+def folga_lateral(codigo):
+    """Folga total na largura da caixa da gaveta, em milímetros (spec §4.1)."""
+    return float(modelo(codigo)['folga'])
+
+
+def comprimento_nominal(codigo, disponivel):
+    """Maior comprimento nominal do modelo que cabe na profundidade disponível (spec §4.1 e §7)."""
+    opcoes = modelo(codigo)['comprimentos']
+    cabem = [valor for valor in opcoes if float(valor) <= float(disponivel) + 1e-6]
+    return float(cabem[-1]) if cabem else float(opcoes[0])
+
 # O OBJ traz quatro objetos (`slide-st48-0200-0_1` a `_4`): trilho externo, trilho interno e as duas gaiolas.
 PAPEIS_DO_OBJ = {'1': TRILHO_EXT, '2': TRILHO_INT, '3': GAIOLA, '4': GAIOLA}
 

@@ -106,6 +106,9 @@ class Spec:
     espessura_gaveta: float = 15.0
     espessura_porta: float = 15.0
     espessura_folha: float = 15.0
+    # Corrediça das gavetas (spec §4.1): o modelo define a folga lateral da caixa e o comprimento nominal.
+    corredica: str = 'TELESCOPICA'
+    corredica_comprimento: float = 0.0        # 0 = automático (maior nominal que cabe na profundidade)
     bloquear_chapa: bool = True
 
     # Presença das chapas da caixa (RN-01, D-18): Montar Caixa liga as quatro, o usuário alterna peça por peça.

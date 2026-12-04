@@ -18,6 +18,11 @@ import bpy  # type: ignore
 
 from .exibicao import EXIBICAO_ITEMS
 
+# Itens do enum de corrediça (spec §4.1); os dados de cada modelo ficam em corredica.MODELOS, lidos pelo build.
+CORREDICA_ITEMS = [("TELESCOPICA", "Telescópica 45 mm", ""),
+                   ("OCULTA", "Oculta (sob a gaveta)", ""),
+                   ("SLIM", "Lateral metálica slim", "")]
+
 # Itens dos enums --------------------------------------------------------------------------------------------------
 
 THICKNESS_ITEMS = [
@@ -208,6 +213,13 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     orientacao_tras: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
     # Altura da travessa (contra-frente e peça de trás) em mm: 90 padrão, 70 em balcões (antes era fixa em 90).
     travessa_altura: bpy.props.FloatProperty(default=90.0, min=30.0, max=300.0)  # type: ignore
+
+    # Corrediça das gavetas (spec §4.1): o modelo muda a folga lateral e a profundidade da caixa da gaveta; o
+    # comprimento 0 escolhe automaticamente o maior nominal que cabe na profundidade.
+    corredica: bpy.props.EnumProperty(name="Corrediça", items=CORREDICA_ITEMS,  # type: ignore
+                                      default='TELESCOPICA')
+    corredica_comprimento: bpy.props.FloatProperty(name="Comprimento da corrediça (mm)", default=0.0,  # type: ignore
+                                                   min=0.0, max=600.0)
 
     # Presença das travessas (RF-05, D-22): desligadas como as chapas da caixa (RN-01).
     contra_frente_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
