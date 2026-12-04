@@ -14,6 +14,7 @@ TAG = 'btm_opening_material'
 ASSETS = os.path.join(os.path.dirname(__file__), "assets")
 
 FINISH_KEYS = {
+    'branca': 'BRANCA',
     'madeira': 'WOOD',
     'aluminio': 'ALU',
     'blindex': 'GLASS',
@@ -28,6 +29,8 @@ def resolve_finish_key(finish):
 
 # chave: (nome, cor, metálico, rugosidade, extras)
 SPECS = {
+    # Branco laqueado é o acabamento padrão da porta e da janela (RF: a galeria abre no branco e o usuário troca).
+    'BRANCA': ("Porta branca laqueada", (0.93, 0.93, 0.91), 0.0, 0.42, {'Coat Weight': 0.12, 'Coat Roughness': 0.25}),
     'WOOD': ("Nogueira verniz acetinado", (0.32, 0.18, 0.075), 0.0, 0.35, {'Coat Weight': 0.18, 'Coat Roughness': 0.3}),
     'METAL': ("Aço inox escovado", (0.46, 0.49, 0.51), 1.0, 0.27, {}),
     'RUBBER': ("Borracha EPDM", (0.012, 0.016, 0.014), 0.0, 0.68, {}),

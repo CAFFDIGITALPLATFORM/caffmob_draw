@@ -122,8 +122,10 @@ class BTM_OT_LibraryInsertModel(bpy.types.Operator):
                 root.location.z = model.sill_mm / 1000.0
             root.btm_plane.object_kind = 'OPENING'
             root.btm_opening_real['opening_model'] = model.opening_model
-            if mat in ('madeira', 'aluminio', 'blindex'):
-                root.btm_opening_real['opening_material'] = ('madeira', 'aluminio', 'blindex').index(mat)
+            from ..openings import props as openings_props
+            indice = openings_props.material_index(mat)
+            if indice >= 0:
+                root.btm_opening_real['opening_material'] = indice
             for key, child in build.build(parts, col, window=model.kind == 'WINDOW').items():
                 child.parent = root
                 child['caffmob_papel'] = str(key)

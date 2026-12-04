@@ -8,6 +8,8 @@ from dataclasses import dataclass
 
 FRAME, FRAME_HW, LEAF, LEAF_HW = 'FRAME', 'FRAME_HW', 'LEAF', 'LEAF_HW'
 WOOD, METAL, RUBBER, SLOT, BRASS, ALU, GLASS = 'WOOD', 'METAL', 'RUBBER', 'SLOT', 'BRASS', 'ALU', 'GLASS'
+# Branco laqueado é o acabamento padrão da porta e da janela (mesma chave de `materials.SPECS`).
+BRANCA = 'BRANCA'
 LEAF_T = 0.040                 # espessura da folha
 FLOOR_GAP = 0.008              # folga no piso
 MARCO = 0.046                  # largura do marco
@@ -34,6 +36,7 @@ SLIDING_MODELS = (
 DOOR_MODELS = SWING_MODELS + SLIDING_MODELS
 
 FINISH_MAP = {
+    'branca': BRANCA,
     'madeira': WOOD,
     'aluminio': ALU,
     'blindex': GLASS,
@@ -296,7 +299,8 @@ def door_parts(width, height, wall, hinge='LEFT', side='NEG_Y', double=False, op
                model='porta_giro_almofadada', material='madeira'):
     """Peças da porta no referencial da caixa. `width` e `height` são da folha (de cada folha, na dupla)."""
     finish = resolve_finish(material)
-    frame_mat = ALU if finish in (ALU, GLASS) else WOOD
+    # Batente acompanha o acabamento: branca fica branca (antes só alumínio/vidro saíam da madeira).
+    frame_mat = ALU if finish in (ALU, GLASS) else finish
     b = _Builder(primary=frame_mat)
     use_double = is_double_leaf(model, double)
     if open_door:

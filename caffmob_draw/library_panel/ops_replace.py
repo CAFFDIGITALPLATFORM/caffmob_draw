@@ -341,10 +341,10 @@ class BTM_OT_LibraryReplaceSelected(bpy.types.Operator):
                 )
             elif openings_sync.is_opening(root):
                 root.btm_opening_real['opening_model'] = plan.opening_model
-                if plan.opening_material in ('madeira', 'aluminio', 'blindex'):
-                    root.btm_opening_real['opening_material'] = ('madeira', 'aluminio', 'blindex').index(
-                        plan.opening_material
-                    )
+                from ..openings import props as openings_props
+                indice = openings_props.material_index(plan.opening_material)
+                if indice >= 0:
+                    root.btm_opening_real['opening_material'] = indice
                 if plan.family == 'DOOR':
                     is_dbl = door_core.is_double_leaf(plan.opening_model)
                     root.btm_opening_real.kind = 'DOUBLE_DOOR' if is_dbl else 'DOOR'

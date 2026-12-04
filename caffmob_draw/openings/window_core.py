@@ -131,7 +131,8 @@ def window_parts(width, height, wall, model='janela_correr_2f', material='alumin
     model = model or 'janela_correr_2f'
     material = material or 'aluminio'
     finish = resolve_finish(material)
-    prof_mat = WOOD if finish == WOOD else ALU
+    # Perfil acompanha o acabamento: janela branca fica branca (antes só madeira saía do alumínio).
+    prof_mat = ALU if finish in (ALU, GLASS) else finish
     hw_mat = ALU if prof_mat == ALU else METAL
     w, h, P = width, height, PROFILE
     parts = []

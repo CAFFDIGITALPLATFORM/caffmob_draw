@@ -493,7 +493,7 @@ class Home_Builder_Scene_Props(PropertyGroup):
                             subtype='DISTANCE',precision=5)  # type: ignore
     window_width: FloatProperty(name="Window Width", default=inch(34),subtype='DISTANCE',precision=5)  # type: ignore
     window_height: FloatProperty(name="Window Height", default=inch(34),subtype='DISTANCE',precision=5)  # type: ignore
-    window_height_from_floor: FloatProperty(name="Window Height From Floor", default=inch(36),subtype='DISTANCE',precision=5)  # type: ignore
+    window_height_from_floor: FloatProperty(name="Window Height From Floor", default=0.9, subtype='DISTANCE', precision=5)  # type: ignore
 
     wall_material: PointerProperty(name="Wall Material", type=bpy.types.Material, update=update_wall_material)# type: ignore
 

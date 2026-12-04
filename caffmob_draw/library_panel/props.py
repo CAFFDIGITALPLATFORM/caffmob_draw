@@ -15,6 +15,7 @@ MODES = [('MIN', "Minimizado", "Só o rótulo BIBLIOTECA CAFFMOB"),
          ('OPEN', "Aberto", "Coluna de categorias"),
          ('MAX', "Maximizado", "Retângulo com a grade")]
 OPENING_MATERIALS = [
+    ('branca', "Branca", "Esquadria branca laqueada (padrão)"),
     ('madeira', "Madeira", "Esquadria em madeira"),
     ('aluminio', "Alumínio", "Esquadria em alumínio"),
     ('blindex', "Blindex", "Esquadria em vidro temperado"),
@@ -50,7 +51,7 @@ class BTM_PG_LibraryState(bpy.types.PropertyGroup):
     category: bpy.props.StringProperty()  # type: ignore
     line: bpy.props.StringProperty(default='COZ')  # type: ignore
     opening_material: bpy.props.EnumProperty(name="Material da esquadria", items=OPENING_MATERIALS,
-                                             default='madeira')  # type: ignore
+                                             default='branca')  # type: ignore
     theme: bpy.props.EnumProperty(name="Tema", items=[('LIGHT', "Light", ""), ('DARK', "Dark", "")],
                                   default='LIGHT')  # type: ignore
     # Detalhe branco do módulo (medidas e ambiente antes de inserir/arrastar).

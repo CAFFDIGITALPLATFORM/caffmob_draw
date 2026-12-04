@@ -10,10 +10,17 @@ import bpy  # type: ignore
 KIND_ITEMS = [('NONE', "Nenhum", "Caixa antiga, sem a porta real"), ('DOOR', "Porta", ""),
               ('DOUBLE_DOOR', "Porta dupla", ""), ('OPEN_DOOR', "Vão aberto", ""), ('WINDOW', "Janela", "")]
 MATERIAL_ITEMS = [
+    ('branca', "Branca", "Porta e janela brancas laqueadas (padrão)"),
     ('madeira', "Madeira", "Acabamento em madeira"),
     ('aluminio', "Alumínio", "Acabamento em alumínio"),
     ('blindex', "Blindex", "Vidro temperado com ferragens aparentes"),
 ]
+
+
+def material_index(nome):
+    """Índice do acabamento em `MATERIAL_ITEMS` (`btm_opening_real['opening_material']` guarda o índice)."""
+    chaves = [chave for chave, _rotulo, _descricao in MATERIAL_ITEMS]
+    return chaves.index(nome) if nome in chaves else -1
 MODEL_VERSION = 2
 
 
@@ -69,7 +76,7 @@ class BTM_PG_Opening(bpy.types.PropertyGroup):
     opening_model: bpy.props.StringProperty(name="Modelo da abertura", default="",
                                             update=_opening_style_changed)  # type: ignore
     opening_material: bpy.props.EnumProperty(name="Material da abertura", items=MATERIAL_ITEMS,
-                                             default='madeira', update=_opening_style_changed)  # type: ignore
+                                             default='branca', update=_opening_style_changed)  # type: ignore
     signature: bpy.props.StringProperty()  # type: ignore
     model_version: bpy.props.IntProperty(default=0)  # type: ignore
     assembly: bpy.props.PointerProperty(type=bpy.types.Object)  # type: ignore
