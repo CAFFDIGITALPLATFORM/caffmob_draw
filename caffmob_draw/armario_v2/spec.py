@@ -141,6 +141,12 @@ class Spec:
     tamponamento_base: bool = False
     tamponamento_espessura: float = 18.0
     tamponamento_avanco: float = 0.0
+
+    # Acessorios internos opcionais (spec 7), so entram no BOM.
+    acessorio_tapete: bool = False
+    acessorio_divisor: bool = False
+    acessorio_led: bool = False
+    acessorio_lixeira: bool = False
     bloquear_chapa: bool = True
 
     # Presença das chapas da caixa (RN-01, D-18): Montar Caixa liga as quatro, o usuário alterna peça por peça.

@@ -291,6 +291,14 @@ def _estrutura(layout, context, raiz):
     grade.prop(armario, 'tamponamento_avanco')
 
     caixa = layout.box()
+    caixa.label(text=tr("Acessórios"), icon='ADD')
+    grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
+    grade.prop(armario, 'acessorio_tapete')
+    grade.prop(armario, 'acessorio_divisor')
+    grade.prop(armario, 'acessorio_led')
+    grade.prop(armario, 'acessorio_lixeira')
+
+    caixa = layout.box()
     caixa.label(text=tr("Espessuras do armário"), icon='MOD_SOLIDIFY')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
     for campo in spec_mod.THICKNESS_FIELDS:

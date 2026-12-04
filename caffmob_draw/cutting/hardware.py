@@ -134,12 +134,74 @@ def _armario_v2_hinges(scene):
     return items
 
 
+def bom_v2_rows(scene):
+    """BOM do armario v2 (spec 7): chapa por espessura, fita, ferragens e acessorios.
+
+    Le as pecas que o Gerar deixou na cena (comprimento, largura, espessura, material e fitas), entao nao
+    recalcula nada: o BOM e o reflexo do que esta no arquivo.
+    """
+    from ..armario_v2 import bom as bom_mod
+    from ..armario_v2 import spec as spec_mod
+    rows = []
+    for obj in scene.objects:
+        if not obj.get("btm_armario_v2_root"):     # so a raiz do armario v2, nao cada peca
+            continue
+        armario = getattr(obj, "btm_armario", None)
+        if armario is None:
+            continue
+        dados = {}
+        for campo in spec_mod.Spec.__dataclass_fields__:
+            if hasattr(armario, campo):
+                dados[campo] = getattr(armario, campo)
+        spec = spec_mod.Spec(**dados)
+        partes = []
+        gavetas = 0
+        portas = 0
+        prateleiras = 0
+        area_gavetas = 0.0
+        for filho in obj.children_recursive:
+            parte = getattr(filho, "btm_armario_parte", None)
+            if parte is None or not parte.papel:
+                continue
+            if parte.papel == "FRENTE_GAVETA":
+                gavetas += 1
+            elif parte.papel in ("PORTA", "FOLHA"):
+                portas += 1
+            elif parte.papel == "PRATELEIRA":
+                prateleiras += 1
+            if parte.papel == "GAV_FUNDO":
+                area_gavetas += (parte.comprimento_mm * parte.largura_mm) / 1000000.0
+            partes.append({"espessura_mm": parte.espessura_mm, "comprimento_mm": parte.comprimento_mm,
+                           "largura_mm": parte.largura_mm, "material": parte.material,
+                           "fita_l1": parte.fita_l1, "fita_l2": parte.fita_l2,
+                           "fita_w1": parte.fita_w1, "fita_w2": parte.fita_w2})
+        for linha in bom_mod.chapas(partes):
+            chapas = bom_mod.chapas_estimadas(linha["m2"])
+            rows.append({"code": "CHAPA_%g" % linha["espessura"],
+                         "name": "Chapa %g mm %s (%d chapa(s))" % (linha["espessura"], linha["material"], chapas),
+                         "quantity": linha["m2"], "module_uid": obj.name, "unit": "m2"})
+        for linha in bom_mod.fitas(partes):
+            rows.append({"code": "FITA_%g" % linha["espessura"],
+                         "name": "Fita %g mm x %g mm" % (linha["largura"], linha["espessura"]),
+                         "quantity": linha["metros"], "module_uid": obj.name, "unit": "m"})
+        oculta = str(getattr(spec, "corredica", "")).upper() == "OCULTA"
+        for linha in bom_mod.ferragens(gavetas, portas, prateleiras, oculta):
+            linha["module_uid"] = obj.name
+            rows.append(linha)
+        for linha in bom_mod.acessorios(spec, gavetas, area_gavetas):
+            linha["module_uid"] = obj.name
+            rows.append(linha)
+    return rows
+
+
 def base_rows(scene):
     """Linhas de BOM da base dos armarios v2 (spec 1.1): pes niveladores e rodizios."""
     from ..armario_v2 import base as base_mod
     from ..armario_v2 import spec as spec_mod
     rows = []
     for obj in scene.objects:
+        if not obj.get("btm_armario_v2_root"):     # so a raiz do armario v2, nao cada peca
+            continue
         armario = getattr(obj, "btm_armario", None)
         if armario is None:
             continue
@@ -159,6 +221,8 @@ def puxador_rows(scene):
     from ..armario_v2 import spec as spec_mod
     rows = []
     for obj in scene.objects:
+        if not obj.get("btm_armario_v2_root"):     # so a raiz do armario v2, nao cada peca
+            continue
         armario = getattr(obj, "btm_armario", None)
         if armario is None:
             continue
@@ -193,4 +257,4 @@ def collect(scene, ensure_uid=True):
                 items += drawer_items(1, module.uid, _blum(obj, module.obj))
     items += _armario_v2_hinges(scene)
     return (summarize(items) + slide_rows(_drawer_slides(scene)) + handrail_rows(_stair_handrails(scene))
-            + puxador_rows(scene) + base_rows(scene))
+            + puxador_rows(scene) + base_rows(scene) + bom_v2_rows(scene))

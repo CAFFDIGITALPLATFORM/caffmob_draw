@@ -273,6 +273,12 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     tamponamento_avanco: bpy.props.FloatProperty(name="Avanço do tamponamento (mm)", default=0.0,  # type: ignore
                                                   min=0.0, max=40.0)
 
+    # Acessorios internos opcionais (spec 7).
+    acessorio_tapete: bpy.props.BoolProperty(name="Tapete antiderrapante", default=False)  # type: ignore
+    acessorio_divisor: bpy.props.BoolProperty(name="Divisor de talheres", default=False)  # type: ignore
+    acessorio_led: bpy.props.BoolProperty(name="Iluminação LED", default=False)  # type: ignore
+    acessorio_lixeira: bpy.props.BoolProperty(name="Lixeira embutida", default=False)  # type: ignore
+
     # Presença das travessas (RF-05, D-22): desligadas como as chapas da caixa (RN-01).
     contra_frente_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
     peca_tras_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
