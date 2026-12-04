@@ -124,6 +124,14 @@ def normalize(context, scene):
             continue
         if root.select_get(view_layer=view_layer):
             obj.select_set(False, view_layer=view_layer)
+            # Extremidade inteira (011): o vazio pai E as pecas filhas, para mover e medir o conjunto todo.
+            # children_recursive visita cada descendente uma vez, entao nao ha laco pai/filho.
+            if getattr(root, 'type', '') == 'EMPTY':
+                for filho in root.children_recursive:
+                    try:
+                        filho.select_set(True, view_layer=view_layer)
+                    except (RuntimeError, ReferenceError):
+                        continue
             promoted += 1
     active = view_layer.objects.active
     if active is not None and active.name not in exempt:

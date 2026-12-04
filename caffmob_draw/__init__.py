@@ -45,7 +45,7 @@ from . import object_library
 from . import openings
 from . import cladding
 from . import edgeband  # feature 067 onda 4: fita de borda visual
-from .selection import component_props, component_select, component_pick, overlap_select
+from .selection import component_overlay, component_props, component_select, component_pick, overlap_select
 from . import target  # feature 067: alvo da seleção, depois de selection e antes de ui
 from . import mechanisms  # feature 067 onda 5: mecanismos e editor animado
 from .selection import migration_front_roles  # feature 067 onda 5: M-08
@@ -430,7 +430,7 @@ def register():
     cladding.register()
     edgeband.register()
     # Seleção por componente (feature 011)
-    for _module in (component_props, component_select, component_pick):
+    for _module in (component_props, component_select, component_pick, component_overlay):
         _module.register()
     # Seletor de sobreposição (feature 016, D-09): depois da seleção por componente, que continua com Alt.
     overlap_select.register()
@@ -520,7 +520,7 @@ def unregister():
     migration_front_roles.unregister()
     target.unregister()
     overlap_select.unregister()
-    for _module in (component_pick, component_select, component_props):
+    for _module in (component_overlay, component_pick, component_select, component_props):
         _module.unregister()
     edgeband.unregister()
     cladding.unregister()
