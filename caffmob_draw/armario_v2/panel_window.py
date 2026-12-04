@@ -15,8 +15,10 @@ enfileiram um pedido (`caffmob.armario_v2_window_pedido`) que o modal processa (
 import bpy  # type: ignore
 
 from ..data.i18n import tr
+from . import assets_ferragens as assets_mod
 from . import build
-
+from . import corredica as corredica_mod
+from . import dobradica as dobradica_mod
 from . import selecao
 from . import validar
 from . import window as win_mod
@@ -324,6 +326,17 @@ class BTM_PT_ArmarioV2WindowGavetas(_AbaPainel, bpy.types.Panel):
             return
         armario = raiz.btm_armario
         layout.label(text=tr("Gavetas: {}").format(len(armario.gavetas)))
+        # Corrediça do catálogo v2 (031, RF01): seletor contextual com desconto e nominal automático.
+        col = layout.column(align=True)
+        col.prop(armario, "corredica", text="Corrediça")
+        col.prop(armario, "corredica_comprimento", text="Comprimento (0 = automático)")
+        disponivel = armario.profundidade - float(armario.espessura_porta)
+        layout.label(text=tr("Desconto: {} mm · automático: {} mm").format(
+            f"{corredica_mod.folga_lateral(armario.corredica):g}",
+            f"{corredica_mod.comprimento_nominal(armario.corredica, disponivel):g}"))
+        for problema in corredica_mod.validar_corredica(
+                armario.corredica, disponivel, float(armario.corredica_comprimento or 0.0) or None):
+            layout.label(text=problema, icon='ERROR')
         col = layout.column(align=True)
         col.prop(armario, "bloco_quantidade", text="Quantidade")
         col.prop(armario, "bloco_altura", text="Altura do bloco (mm)")
@@ -378,8 +391,35 @@ class BTM_PT_ArmarioV2WindowPortas(_AbaPainel, bpy.types.Panel):
             return
         armario = raiz.btm_armario
         layout.prop(armario, "porta_ativa", text="Porta de abrir")
-        layout.prop(armario, "porta_folhas", text="Folhas")
-        layout.prop(armario, "porta_dobradica", text="Dobradiça")
+        if armario.porta_ativa:
+            layout.prop(armario, "porta_folhas", text="Folhas")
+            layout.prop(armario, "porta_dobradica", text="Dobradiça")
+            # Dobradiça do catálogo v2 (031, RF01): tipo, ângulo, tecnologia, caneco e fixação.
+            layout.prop(armario, "dobradica_tipo", text="Tipo")
+            layout.prop(armario, "dobradica_angulo", text="Ângulo")
+            layout.prop(armario, "dobradica_tecnologia", text="Fechamento")
+            layout.prop(armario, "dobradica_caneco", text="Caneco")
+            layout.prop(armario, "dobradica_fixacao", text="Fixação")
+            altura_porta = armario.altura \
+                - (float(armario.espessura_base_inferior) if armario.base_inf_ativa else 0.0) \
+                - (float(armario.espessura_base_superior) if armario.base_sup_ativa else 0.0)
+            layout.label(text=tr("Dobradiças por folha (altura {} mm): {}").format(
+                f"{altura_porta:g}", dobradica_mod.quantidade(altura_porta)))
+            # Malha da dobradiça (031): de onde sai o modelo 3D — pasta do usuário, pacote ou fallback.
+            origem, artigo = assets_mod.origem_da_dobradica(
+                armario.dobradica_tipo, armario.dobradica_angulo,
+                pasta_usuario=assets_mod.pasta_usuario_ferragens())
+            if origem == 'usuario':
+                layout.label(text=tr("Malha da dobradiça: {} (pasta do usuário)").format(artigo))
+            elif origem == 'repo':
+                layout.label(text=tr("Malha da dobradiça: modelo do pacote (sem malha medida)"))
+            else:
+                layout.label(text=tr("Malha da dobradiça: fallback procedural (sem arquivo)"))
+            tem_gaveta_interna = any(item.modelo.startswith('s_cf_') for item in armario.gavetas)
+            for problema in dobradica_mod.validar_dobradica(
+                    armario.dobradica_tipo, armario.dobradica_angulo, tem_gaveta_interna,
+                    min(armario.folga_superior, armario.folga_inferior)):
+                layout.label(text=problema, icon='ERROR')
 
 
 # Deslizantes ------------------------------------------------------------------------------------------------------

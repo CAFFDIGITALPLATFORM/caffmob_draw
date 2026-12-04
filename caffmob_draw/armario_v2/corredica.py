@@ -14,6 +14,10 @@ a animação passa a reconhecer a gaiola por `ferragem` em vez do papel (RN-10, 
 
 Referencial igual ao de `build`: X centrado na largura, Y de `−profundidade` (frente) a 0 (trás), Z de 0 (piso) a
 `altura`. A caixa recebida é a da gaveta, já descontada a frente e o recuo do trilho da deslizante (RN-06).
+
+Catálogo v2 (elicitação `_reversa_forward/031-catalogo-ferragens/elicitacao-ferragens-v2.md` §4): modelos reais de
+mercado com folga, comprimentos nominais, carga, fundo_subida e laterais_mdf. Os códigos `TELESCOPICA`, `OCULTA` e
+`SLIM` são aliases retrocompatíveis de arquivos existentes.
 """
 
 import re
@@ -24,6 +28,18 @@ TRILHO_EXT, TRILHO_INT, GAIOLA = 'TRILHO_EXT', 'TRILHO_INT', 'GAIOLA'
 FERRAGENS = (TRILHO_EXT, TRILHO_INT, GAIOLA)
 ESQUERDA, DIREITA = 'ESQUERDA', 'DIREITA'
 LADOS = (ESQUERDA, DIREITA)
+
+# Corrediça oculta Hettich Quadro V6 (031, malha do usuário, CC BY-ND 4.0 — nunca entra no repo):
+# a malha é o par dividido por lado (`quadro_v6_oculta_<nominal>_<lado>.obj`, 3 sólidos por lado).
+CORREDICA_QUADRO = 'CORREDICA_QUADRO'
+# Largura de um lado do conjunto e altura do conjunto, em mm (medidos na malha dividida).
+QUADRO_LARGURA_LADO_MM = 35.5
+QUADRO_ALTURA_MM = 44.5
+# Âncora local da malha, em mm, no referencial da malha (origem no centro da face frontal do par):
+# face externa do lado, face frontal (Y 0) e topo do conjunto (Z +22,25) — medidos na divisão.
+QUADRO_ANCORA_LOCAL = {'ESQUERDA': (-120.5, 0.0, 22.25), 'DIREITA': (120.5, 0.0, 22.25)}
+# Nominais com malha medida do usuário (os demais nominais usam o fallback procedural).
+QUADRO_NOMINAIS_COM_MALHA = (250.0, 450.0)
 
 # Medidas do conjunto ST48 do anexo, em milímetros: curso, altura e espessura de cada parte.
 MEDIDAS = {
@@ -38,18 +54,62 @@ ROTULOS = {TRILHO_EXT: "trilho externo", TRILHO_INT: "trilho interno", GAIOLA: "
 # disponível e a altura do fundo. Antes o v2 só conhecia a telescópica e descontava 3 mm por lado, qualquer que fosse
 # a ferragem. `laterais_mdf = False` é o sistema de lateral metálica slim, que tira as laterais de MDF do corte.
 TELESCOPICA, OCULTA, SLIM = 'TELESCOPICA', 'OCULTA', 'SLIM'
+TELESCOPICA_H45, TELESCOPICA_PESADA = 'TELESCOPICA_H45', 'TELESCOPICA_PESADA'
+OCULTA_TANDEM, OCULTA_QUADRO, OCULTA_TOQUE = 'OCULTA_TANDEM', 'OCULTA_QUADRO', 'OCULTA_TOQUE'
+LEGRABOX, MERIVOBOX, ROLDANA = 'LEGRABOX', 'MERIVOBOX', 'ROLDANA'
+
+# RN02 (elicitação v2, §6): folga traseira de segurança entre a corrediça e o fundo do módulo, em milímetros.
+FOLGA_TRASEIRA_MM = 15.0
+# RF03: abertura por toque exige barra de sincronização quando a gaveta passa desta largura, em milímetros.
+LARGURA_SINCRONIZACAO_MM = 600.0
 
 NOMINAIS_PADRAO = (300.0, 350.0, 400.0, 450.0, 500.0, 550.0)
 
 MODELOS = {
     TELESCOPICA: {'nome': "Telescópica 45 mm", 'folga': 25.4, 'comprimentos': NOMINAIS_PADRAO,
-                  'fundo_subida': 10.0, 'laterais_mdf': True},
+                  'fundo_subida': 10.0, 'laterais_mdf': True, 'carga_kg': 45.0,
+                  'referencia': "Telescópica genérica H45 (legado)"},
+    TELESCOPICA_H45: {'nome': "Telescópica FGVTN H45", 'folga': 25.4,
+                      'comprimentos': (250.0, 300.0, 350.0, 400.0, 450.0, 500.0, 550.0),
+                      'fundo_subida': 10.0, 'laterais_mdf': True, 'carga_kg': 40.0,
+                      'referencia': "FGVTN H45: 40 kg/par, 250-550 mm (PDF técnico FGVTN)"},
+    TELESCOPICA_PESADA: {'nome': "Telescópica pesada H50-H53", 'folga': 26.0, 'folga_max': 38.0,
+                         'comprimentos': (300.0, 350.0, 400.0, 450.0, 500.0, 550.0, 600.0),
+                         'fundo_subida': 10.0, 'laterais_mdf': True, 'carga_kg': 90.0,
+                         'referencia': "FGVTN TT90: 90 kg; folga 26 mm, 38 mm no máximo por fabricante"},
     OCULTA: {'nome': "Oculta (sob a gaveta)", 'folga': 12.0,
              'comprimentos': (270.0, 300.0, 350.0, 400.0, 450.0, 500.0, 550.0),
-             'fundo_subida': 15.0, 'laterais_mdf': True},
+             'fundo_subida': 15.0, 'laterais_mdf': True, 'carga_kg': 50.0,
+             'referencia': "Oculta genérica (legado)"},
+    OCULTA_TANDEM: {'nome': "Oculta Blum TANDEM / MOVENTO", 'folga': 12.0,
+                    'comprimentos': (270.0, 300.0, 350.0, 400.0, 450.0, 500.0, 550.0),
+                    'fundo_subida': 15.0, 'laterais_mdf': True, 'carga_kg': 60.0,
+                    'referencia': "Blum TANDEM / MOVENTO 60 kg (MOVENTO também em 40 kg)"},
+    OCULTA_QUADRO: {'nome': "Oculta Hettich Quadro V6", 'folga': 10.0,
+                    'comprimentos': (250.0, 300.0, 350.0, 400.0, 450.0, 500.0, 550.0),
+                    'fundo_subida': 12.0, 'laterais_mdf': True, 'carga_kg': 30.0,
+                    'referencia': "Hettich Quadro V6: 30 kg (a confirmar no catálogo Hettich); "
+                                  "250 mm existe (art. 9135981) e 250/450 têm malha medida do usuário"},
+    OCULTA_TOQUE: {'nome': "Oculta push-to-open", 'folga': 12.0,
+                   'comprimentos': (300.0, 350.0, 400.0, 450.0, 500.0, 550.0),
+                   'fundo_subida': 15.0, 'laterais_mdf': True, 'carga_kg': 50.0, 'toque': True,
+                   'referencia': "Oculta com abertura por toque; sincronização acima de 600 mm (RF03)"},
     SLIM: {'nome': "Lateral metálica slim", 'folga': 2.0,
            'comprimentos': (270.0, 300.0, 350.0, 400.0, 450.0, 500.0),
-           'fundo_subida': 12.0, 'laterais_mdf': False},
+           'fundo_subida': 12.0, 'laterais_mdf': False, 'carga_kg': 70.0,
+           'referencia': "Sistema box genérico (legado)"},
+    LEGRABOX: {'nome': "Blum Legrabox", 'folga': 42.0,
+               'comprimentos': (270.0, 300.0, 350.0, 400.0, 450.0, 500.0, 550.0),
+               'fundo_subida': 12.0, 'laterais_mdf': False, 'carga_kg': 40.0,
+               'referencia': "Blum Legrabox: 42 mm é exemplo de um perfil, não regra universal (v2 §2)"},
+    MERIVOBOX: {'nome': "Blum Merivobox", 'folga': 42.0,
+                'comprimentos': (270.0, 300.0, 350.0, 400.0, 450.0, 500.0, 550.0),
+                'fundo_subida': 12.0, 'laterais_mdf': False, 'carga_kg': 40.0,
+                'referencia': "Blum Merivobox: desconto por perfil, como o Legrabox (v2 §2)"},
+    ROLDANA: {'nome': "Roldana epóxi (econômica)", 'folga': 25.0,
+              'comprimentos': (250.0, 300.0, 350.0, 400.0, 450.0, 500.0, 550.0),
+              'fundo_subida': 10.0, 'laterais_mdf': True, 'carga_kg': 25.0,
+              'referencia': "Corrediça convencional pintada, extração parcial sem amortecimento"},
 }
 
 ITEM_CORREDICA = [(codigo, dados['nome'], "") for codigo, dados in MODELOS.items()]
@@ -65,11 +125,55 @@ def folga_lateral(codigo):
     return float(modelo(codigo)['folga'])
 
 
+def largura_caixa(vao_interno, codigo):
+    """Largura líquida da caixa da gaveta: vão interno menos a folga total do modelo, em milímetros."""
+    return float(vao_interno) - folga_lateral(codigo)
+
+
 def comprimento_nominal(codigo, disponivel):
-    """Maior comprimento nominal do modelo que cabe na profundidade disponível (spec §4.1 e §7)."""
+    """Maior comprimento nominal do modelo que cabe na profundidade disponível (spec §4.1 e §7, RN02).
+
+    RN02 (v2): `C ≤ P_interna − 15 mm` — a folga traseira de segurança entra aqui. Sem nenhum nominal que caiba,
+    volta o menor do modelo (a validação de `validar_corredica` sinaliza o problema em vez de silenciar).
+    """
     opcoes = modelo(codigo)['comprimentos']
-    cabem = [valor for valor in opcoes if float(valor) <= float(disponivel) + 1e-6]
+    limite = float(disponivel) - FOLGA_TRASEIRA_MM
+    cabem = [valor for valor in opcoes if float(valor) <= limite + 1e-6]
     return float(cabem[-1]) if cabem else float(opcoes[0])
+
+
+def codigo_bom(codigo, comprimento_mm):
+    """Código da lista de ferragens de um par de corrediças, ex. `CORREDICA_TELESCOPICA_H45_450`."""
+    codigo = str(codigo or TELESCOPICA).upper()
+    if codigo not in MODELOS:
+        codigo = TELESCOPICA
+    return f"CORREDICA_{codigo}_{int(float(comprimento_mm))}"
+
+
+def nome_bom(codigo, comprimento_mm):
+    """Nome da lista de ferragens de um par de corrediças, ex. `Telescópica FGVTN H45 450 mm (par)`."""
+    return f"{modelo(codigo)['nome']} {int(float(comprimento_mm))} mm (par)"
+
+
+def validar_corredica(codigo, profundidade_interna_mm, comprimento_mm=None, largura_vao_mm=None):
+    """[str] dos problemas da corrediça escolhida (RF03); lista vazia = combinação válida.
+
+    `comprimento_mm=None` valida o comprimento automático; com valor, valida o manual. A barra de sincronização
+    só é exigida quando o modelo é de toque e a gaveta passa de 600 mm de largura.
+    """
+    dados = modelo(codigo)
+    profundidade = float(profundidade_interna_mm)
+    comprimento = float(comprimento_mm) if comprimento_mm else comprimento_nominal(codigo, profundidade)
+    problemas = []
+    if comprimento > profundidade - FOLGA_TRASEIRA_MM + 1e-6:
+        problemas.append(
+            f"Corrediça de {comprimento:g} mm não cabe: profundidade interna de {profundidade:g} mm exige no "
+            f"máximo {profundidade - FOLGA_TRASEIRA_MM:g} mm (RN02, folga traseira de {FOLGA_TRASEIRA_MM:g} mm)")
+    if dados.get('toque') and largura_vao_mm is not None and float(largura_vao_mm) > LARGURA_SINCRONIZACAO_MM:
+        problemas.append(
+            f"Gaveta com {float(largura_vao_mm):g} mm e abertura por toque exige barra de sincronização "
+            f"(largura acima de {LARGURA_SINCRONIZACAO_MM:g} mm)")
+    return problemas
 
 # O OBJ traz quatro objetos (`slide-st48-0200-0_1` a `_4`): trilho externo, trilho interno e as duas gaiolas.
 PAPEIS_DO_OBJ = {'1': TRILHO_EXT, '2': TRILHO_INT, '3': GAIOLA, '4': GAIOLA}
@@ -145,4 +249,41 @@ def pecas(caixa, curso=0.0, indice=1, lados=LADOS):
         for item in itens:
             if item['lado'] == lado and item['conjunto'] is None:
                 item['conjunto'] = conjunto
+    return itens
+
+
+def pecas_quadro(caixa, comprimento_nominal, curso=0.0, indice=1, fundo_subida=12.0, lados=LADOS):
+    """[dict] da corrediça oculta Quadro V6 de uma gaveta, um item por lado, em milímetros.
+
+    `caixa` é a caixa da gaveta no referencial do armário; `comprimento_nominal` é o nominal do modelo
+    (só 250 e 450 têm malha medida do usuário — os demais usam o fallback procedural, com a mesma caixa).
+    O topo do conjunto encosta no fundo da gaveta (`z0 + fundo_subida`, 12 mm para a Quadro).
+
+    O item leva `ferragem='CORREDICA_QUADRO'`, `lado`, `ancora` (face externa do lado + face frontal
+    da caixa + topo do conjunto) e `ancora_local` (o mesmo ponto no referencial da malha, medido na
+    divisão): o alinhamento usa a âncora, não a bbox. `movel` é False: a malha de cada lado é um
+    objeto só com os três sólidos fundidos (trilho fixo + trilho da gaveta + gaiola), então o conjunto
+    inteiro fica parado na animação — o trilho da gaveta não desliza junto com ela (limitação conhecida).
+    """
+    (x0, y0, z0), (x1, y1, z1) = caixa
+    if x1 - x0 <= 0.0 or y1 - y0 <= 0.0 or z1 - z0 <= 0.0:
+        return []
+    itens = []
+    for lado in lados:
+        esquerda = lado == ESQUERDA
+        if esquerda:
+            x_a, x_b = x0, x0 + QUADRO_LARGURA_LADO_MM
+            ancora = (x_a, y0, z0 + fundo_subida)
+        else:
+            x_a, x_b = x1 - QUADRO_LARGURA_LADO_MM, x1
+            ancora = (x_b, y0, z0 + fundo_subida)
+        caixa_lado = _caixa(x_a, x_b, y0, y0 + float(comprimento_nominal),
+                            z0 + fundo_subida - QUADRO_ALTURA_MM, z0 + fundo_subida)
+        itens.append({'papel': '', 'ferragem': CORREDICA_QUADRO,
+                      'nome': f"Corrediça Quadro {lado.lower()} da gaveta {indice}",
+                      'box': caixa_lado, 'espessura': QUADRO_LARGURA_LADO_MM,
+                      'material': 'FERRAGEM', 'movel': False, 'curso': 0.0, 'eixo': 'Y',
+                      'lado': lado, 'conjunto': caixa_lado, 'ancora': ancora,
+                      'ancora_local': QUADRO_ANCORA_LOCAL[lado],
+                      'comprimento_nominal': float(comprimento_nominal)})
     return itens
