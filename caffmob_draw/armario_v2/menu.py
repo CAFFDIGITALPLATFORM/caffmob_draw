@@ -145,6 +145,33 @@ class BTM_OT_ArmarioV2Excluir(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class BTM_OT_ArmarioV2Girar(bpy.types.Operator):
+    """Troca a divisoria por prateleira e a prateleira por divisoria, mantendo a proporcao no vao"""
+
+    bl_idname = "caffmob.armario_v2_girar"
+    bl_label = "Girar (divisória <-> prateleira)"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return _alvo_de_divisao(context)[1] is not None
+
+    def execute(self, context):
+        raiz, divisao, _posicao = _alvo_de_divisao(context)
+        if raiz is None or divisao is None:
+            self.report({'WARNING'}, tr("Selecione uma divisória ou prateleira do armário"))
+            return {'CANCELLED'}
+        anteriores = ops.divisoes_do_armario(raiz.btm_armario)
+        divisoes, nova, motivo = vaos_mod.girar(anteriores, divisao.uid, ops.spec_do_armario(raiz))
+        if nova is None:
+            self.report({'WARNING'}, motivo)
+            return {'CANCELLED'}
+        ops.gravar_divisoes(raiz.btm_armario, divisoes)
+        if not _regerar(raiz, context, anteriores, lambda aviso: self.report({'WARNING'}, aviso), self):
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 def desenhar_menu(layout, context):
     """Itens do menu de contexto para a peça sob a seleção; sem armário v2, nada é desenhado."""
     raiz, peca = _alvo(context)
@@ -161,13 +188,15 @@ def desenhar_menu(layout, context):
         layout.separator()
         layout.operator("caffmob.armario_v2_duplicar", text=tr("Duplicar"), icon='DUPLICATE')
         layout.operator("caffmob.armario_v2_excluir", text=tr("Excluir"), icon='X')
+        layout.operator("caffmob.armario_v2_girar", text=tr("Girar (divisória <-> prateleira)"),
+                        icon='LOOP_BACK')
 
 
 def _menu(self, context):
     desenhar_menu(self.layout, context)
 
 
-classes = (BTM_OT_ArmarioV2Duplicar, BTM_OT_ArmarioV2Excluir)
+classes = (BTM_OT_ArmarioV2Duplicar, BTM_OT_ArmarioV2Excluir, BTM_OT_ArmarioV2Girar)
 
 
 def register():

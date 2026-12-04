@@ -64,6 +64,23 @@ def medidas_mm(lo, hi):
     return (round((hi.x - lo.x) * 1000.0), round((hi.y - lo.y) * 1000.0), round((hi.z - lo.z) * 1000.0))
 
 
+def medidas_do_armario(obj):
+    """(largura, altura, profundidade) do spec quando o vazio e um armario v2, senao None.
+
+    E o mesmo raciocinio do editor de armario: as cotas do projeto vem do spec, nao da caixa envolvente
+    das pecas (que inclui frentes e tamponamento e por isso le diferente da barra lateral).
+    """
+    if not obj.get('btm_armario_v2_root'):
+        return None
+    armario = getattr(obj, 'btm_armario', None)
+    if armario is None:
+        return None
+    try:
+        return (round(float(armario.largura)), round(float(armario.altura)), round(float(armario.profundidade)))
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
 def cantos_da_caixa(lo, hi):
     return [Vector((x, y, z)) for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
 
@@ -107,7 +124,11 @@ def _desenhar_texto():
         ponto = view3d_utils.location_3d_to_region_2d(regiao, r3d, obj.matrix_world @ ((lo + hi) / 2.0))
         if ponto is None:
             return
-        comprimento, profundidade, altura = medidas_mm(lo, hi)
+        do_spec = medidas_do_armario(obj)
+        if do_spec is not None:
+            comprimento, altura, profundidade = do_spec
+        else:
+            comprimento, profundidade, altura = medidas_mm(lo, hi)
         texto = tr("{} x {} x {} mm").format(comprimento, altura, profundidade)
         blf.size(0, 13)
         blf.color(0, *TEXTO)

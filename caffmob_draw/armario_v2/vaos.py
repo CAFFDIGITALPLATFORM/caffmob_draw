@@ -401,6 +401,30 @@ def trocar_eixo(divisoes, spec, uid, passo=GRADE):
     return restante + [nova], nova, ''
 
 
+def girar(divisoes, uid, spec):
+    """(lista, nova, motivo): troca divisoria por prateleira e vice-versa, mantendo a proporcao no vao.
+
+    A posicao e proporcional: a mesma razao que a peca ocupava no eixo antigo vale no novo (uma divisoria a
+    30% da largura vira uma prateleira a 30% da altura), arredondada na grade de 5 mm e limitada ao vao.
+    """
+    alvo = _alvo(divisoes, uid)
+    if alvo is None:
+        return list(divisoes), None, tr("Divisão não encontrada")
+    largura, altura = _regiao(divisoes, spec, alvo.vao)
+    if alvo.eixo == VERTICAL:
+        novo_eixo, antigo, novo = HORIZONTAL, largura, altura
+    else:
+        novo_eixo, antigo, novo = VERTICAL, altura, largura
+    if antigo <= 0.0 or novo <= 0.0:
+        return list(divisoes), None, tr("Vão sem medida para girar")
+    razao = min(max(float(alvo.posicao) / antigo, 0.0), 1.0)
+    posicao = round(razao * novo / 5.0) * 5.0
+    posicao = min(max(posicao, 0.0), max(0.0, novo - alvo.espessura))
+    nova = Divisao(alvo.uid, novo_eixo, alvo.vao, posicao, alvo.tipo, alvo.espessura,
+                   alvo.recuo_tras, alvo.recuo_frente)
+    return [nova if item.uid == alvo.uid else item for item in divisoes], nova, ""
+
+
 def duplicar(divisoes, uid, spec, distancia=None):
     """(lista, nova divisão ou None, motivo).
 
