@@ -68,7 +68,7 @@ CANECOS = {35: {'diametro_mm': 35, 'profundidade_mm': 12.8,
 # do caneco Ø35, então o alinhamento usa este ponto, não a bbox da malha.
 DISTANCIA_CANECO_BORDA_MM = 22.5
 
-# Dobradiças Hettich medidas (031, malhas do usuário, CC BY-ND 4.0 — nunca entram no repo):
+# Dobradiças Hettich medidas (031, CC BY-ND 4.0 — no pacote desde 2026-12-05, assets/ferragens/):
 # (tipo, ângulo) → arquivo esperado, artigo, e bbox da malha em mm *relativa à origem*,
 # que é o centro da boca do caneco Ø35. O caneco está no eixo Y 0 (boca) até −12,8 mm
 # nas 8645i e −11,5 mm na 8657i; a placa de montagem está a +19 mm do caneco em +X

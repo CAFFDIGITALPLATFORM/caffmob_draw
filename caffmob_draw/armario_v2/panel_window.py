@@ -430,7 +430,10 @@ class BTM_PT_ArmarioV2WindowPortas(_AbaPainel, bpy.types.Panel):
             if origem == 'usuario':
                 layout.label(text=tr("Malha da dobradiça: {} (pasta do usuário)").format(artigo))
             elif origem == 'repo':
-                layout.label(text=tr("Malha da dobradiça: modelo do pacote (sem malha medida)"))
+                if artigo:
+                    layout.label(text=tr("Malha da dobradiça: {} (modelo do pacote)").format(artigo))
+                else:
+                    layout.label(text=tr("Malha da dobradiça: modelo do pacote (sem malha medida)"))
             else:
                 layout.label(text=tr("Malha da dobradiça: fallback procedural (sem arquivo)"))
             tem_gaveta_interna = any(item.modelo.startswith('s_cf_') for item in armario.gavetas)

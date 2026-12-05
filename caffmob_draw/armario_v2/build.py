@@ -813,7 +813,7 @@ def _modelo_dobradica():
 
 
 def _modelo_dobradica_hettich(caminho):
-    """Dobradiça Hettich medida (malha do usuário), com as duas variantes de lado, ou `None`.
+    """Dobradiça Hettich medida (malha do pacote ou do usuário), com as duas variantes de lado, ou `None`.
 
     O arquivo vem em milímetros (`global_scale` MM) e com a origem no centro da boca do caneco Ø35.
     O modelo guarda duas variantes da malha: a original (DIREITA) e a girada 180° em torno do eixo do
@@ -878,7 +878,7 @@ def _modelo_dobradica_hettich(caminho):
 
 
 def _modelo_corredica_quadro(caminho_esquerda, caminho_direita):
-    """Par da Quadro V6 dividido por lado (malha do usuário), ou `None`.
+    """Par da Quadro V6 dividido por lado (malha medida do pacote ou do usuário), ou `None`.
 
     Cada lado é um OBJ só (a malha do lado inteiro, 3 sólidos fundidos): o modelo guarda um item por
     lado, com `origem='ancora'` — o alinhamento usa a âncora do item (face externa + face frontal +
@@ -937,11 +937,12 @@ def _modelo_corredica_quadro(caminho_esquerda, caminho_direita):
 
 
 def _modelo_dobradica_da_lista(lista, pasta_usuario):
-    """Modelo da dobradiça da lista: Hettich (malha do usuário) quando a configuração tem uma, senão o anexo.
+    """Modelo da dobradiça da lista: Hettich (malha medida) quando a configuração tem uma, senão o anexo.
 
-    A malha Hettich só é usada quando a origem é 'usuario': sem o arquivo na pasta do usuário, a
-    configuração Hettich (RETA_110, CURVA_110, RETA_165) volta ao anexo antigo, cuja origem é o canto
-    mínimo da bbox — carregar o anexo como Hettich desalinharia o caneco.
+    A malha Hettich é usada quando a origem é 'usuario' (pasta do usuário) ou 'repo' (pacote,
+    `assets/ferragens/`): sem o arquivo em lugar nenhum, a configuração Hettich (RETA_110, CURVA_110,
+    RETA_165) volta ao anexo antigo, cuja origem é o canto mínimo da bbox — carregar o anexo como
+    Hettich desalinharia o caneco.
     """
     for item in lista:
         if item.get('ferragem') != dobradica_mod.DOBRADICA:
@@ -949,7 +950,7 @@ def _modelo_dobradica_da_lista(lista, pasta_usuario):
         tipo = item.get('dobradica_tipo', 'RETA')
         angulo = item.get('dobradica_angulo', 110)
         origem, _artigo = assets_mod.origem_da_dobradica(tipo, angulo, pasta_usuario=pasta_usuario)
-        if origem == 'usuario':
+        if origem in ('usuario', 'repo'):
             caminho = assets_mod.arquivo_da_dobradica(tipo, angulo, pasta_usuario=pasta_usuario)
             modelo = _modelo_dobradica_hettich(caminho)
             if modelo is not None:

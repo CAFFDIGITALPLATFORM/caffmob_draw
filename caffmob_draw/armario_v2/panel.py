@@ -282,12 +282,14 @@ def _estrutura(layout, context, raiz):
         caixa.label(text=tr("Desconto na largura: {} mm · comprimento automático: {} mm").format(
             f"{folga:g}", f"{nominal:g}"), icon='INFO')
         manual = float(armario.corredica_comprimento or 0.0) or None
-        # Malha da Quadro V6 (031): de onde sai o modelo 3D do nominal efetivo — pasta do usuário ou fallback.
+        # Malha da Quadro V6 (031): de onde sai o modelo 3D do nominal efetivo — pasta do usuário, pacote ou fallback.
         if str(armario.corredica or '').upper() == corredica_mod.OCULTA_QUADRO:
             origem, artigo = assets_mod.origem_da_corredica_quadro(
                 manual or nominal, 'ESQUERDA', pasta_usuario=assets_mod.pasta_usuario_ferragens())
             if origem == 'usuario':
                 caixa.label(text=tr("Malha da corrediça: {} (pasta do usuário)").format(artigo), icon='INFO')
+            elif origem == 'repo':
+                caixa.label(text=tr("Malha da corrediça: {} (modelo do pacote)").format(artigo), icon='INFO')
             else:
                 caixa.label(text=tr("Malha da corrediça: fallback procedural (sem arquivo)"), icon='INFO')
         largura_vao = armario.largura - (float(armario.espessura_lateral) if armario.lateral_esq_ativa else 0.0) \
@@ -542,7 +544,10 @@ def _portas(layout, _context, raiz):
         if origem == 'usuario':
             caixa.label(text=tr("Malha da dobradiça: {} (pasta do usuário)").format(artigo), icon='INFO')
         elif origem == 'repo':
-            caixa.label(text=tr("Malha da dobradiça: modelo do pacote (sem malha medida)"), icon='INFO')
+            if artigo:
+                caixa.label(text=tr("Malha da dobradiça: {} (modelo do pacote)").format(artigo), icon='INFO')
+            else:
+                caixa.label(text=tr("Malha da dobradiça: modelo do pacote (sem malha medida)"), icon='INFO')
         else:
             caixa.label(text=tr("Malha da dobradiça: fallback procedural (sem arquivo)"), icon='INFO')
         tem_gaveta_interna = any(item.modelo.startswith('s_cf_') for item in armario.gavetas)

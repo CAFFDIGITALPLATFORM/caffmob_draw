@@ -4,7 +4,8 @@
 
 Tudo passa pelos `bl_idname` de verdade (`tests/_blender_env.py` registra o add-on inteiro):
 
-1. Gerar um armário com duas folhas de porta cria as dobradiças do `assets/hinges/dobradica.obj` na aresta de cada
+1. Gerar um armário com duas folhas de porta cria as dobradiças Hettich Sensys
+   (`assets/ferragens/sensys_8645i_reta_110.obj`, CC BY-ND 4.0) na aresta de cada
    folha, com `papel` vazio e `ferragem = 'DOBRADICA'`; a malha é a do OBJ (não a caixa de reserva), elas ficam fora do
    plano de corte e entram em `hardware[]` como "Dobradiça";
 2. abrir a porta leva as dobradiças no pivô da folha e fechar devolve cada uma ao lugar;
@@ -123,8 +124,8 @@ def run_dobradica(ctx):
     check("dobradiça na aresta esquerda da porta, do lado de dentro",
           abs(dx0 - px0) < 1.0 and abs(dy0 - py0) < 1.0, f"x {dx0:.1f} de {px0:.1f}; y {dy0:.1f} de {py0:.1f}")
     check("dobradiça dentro da altura da porta e com a medida do modelo",
-          dz0 >= pz0 - 0.1 and dz1 <= pz1 + 0.1 and abs((dz1 - dz0) - 52.2) < 1.0,
-          f"z {dz0:.1f}–{dz1:.1f} de {pz0:.1f}–{pz1:.1f}")
+          dz0 >= pz0 - 0.1 and dz1 <= pz1 + 0.1 and abs((dz1 - dz0) - 67.15) < 1.0,
+          f"z {dz0:.1f}–{dz1:.1f} de {pz0:.1f}–{pz1:.1f}")  # 67,15 mm: altura Z da Sensys 8645i no pacote
 
     itens = part_extractor.extract_production_parts(ctx)[0]
     nomes = [item.name.upper() for item in itens if item.source == 'ARMARIO_V2']
@@ -165,8 +166,9 @@ def run_lista(ctx, root):
     linhas_dobradica = [linha for linha in conteudo.splitlines() if 'DOBRADICA' in linha]
     quantidade = sum(int(linha.split()[-1]) for linha in linhas_dobradica)
     check("dobradiças somadas na lista com as medidas do modelo",
-          quantidade == 10 and all('87.7' in linha and '27.2' in linha for linha in linhas_dobradica),
+          quantidade == 10 and all('83.8' in linha and '38.7' in linha for linha in linhas_dobradica),
           f"{quantidade} dobradiça(s) em {len(linhas_dobradica)} linha(s)")
+    # Medidas da Sensys 8645i no pacote (83,8 × 67,1/67,2 × 38,7 mm); o anexo antigo media 87,7 × 52,2 × 27,2.
     check("lista fecha com o total de linhas e de peças", 'peça(s)' in conteudo)
     bpy.data.objects.remove(solto, do_unlink=True)
 

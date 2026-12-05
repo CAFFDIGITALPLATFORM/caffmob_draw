@@ -275,33 +275,41 @@ respostas do Leonardo, e a conversa de 2026-12-04.
 
 ## Decisões pendentes com o Leonardo
 
-- [ ] Espessura como `FloatProperty` (libera Fixar largura/Redimensionar
-  para chapas fora do padrão) — decisão de compatibilidade de .blend.
-- [ ] Girar/Rotacionar: move a peça e zera a espessura — é por desenho ou
-  deve preservar posição/espessura?
-- [ ] LED: manter `hide_viewport=True` (só aparece no render) ou só
+- [x] Espessura como `FloatProperty` (libera Fixar largura/Redimensionar
+  para chapas fora do padrão) — RESPONDIDO 2026-12-05 ~02:59: sim, foco a partir do 5.2.0.
+  Implementar em seguida.
+- [x] Girar/Rotacionar: move a peça e zera a espessura — RESPONDIDO 2026-12-05 ~02:59: preserva
+  posição/espessura. Implementar em seguida.
+- [x] LED: manter `hide_viewport=True` (só aparece no render) ou só
   `hide_select=True` (ver a fita acesa modelando)? LED de topo/base a 30mm
-  da frente — confirmar 30mm?
-- [ ] Portas traseiras da ilha dupla-face: recebem/espelham o
-  `porta_sentido` da frente?
-- [ ] Com `misto_dobradica` em Borda externa/Junto à divisória, o
+  da frente — RESPONDIDO 2026-12-05 ~02:59: só `hide_select=True`; LED de topo/base a 30mm da frente
+  CONFIRMADO. Implementar em seguida.
+- [x] Portas traseiras da ilha dupla-face: recebem/espelham o
+  `porta_sentido` da frente? — RESPONDIDO 2026-12-05 ~02:59: sim, espelham o sentido da frente.
+  Implementar em seguida.
+- [x] Com `misto_dobradica` em Borda externa/Junto à divisória, o
   CTRL+SHIFT+I não move mais a porta do misto (a escolha relativa vence
-  a global) — comportamento aceito ou deve inverter junto?
-- [ ] Push/PR das branches `integracao/031-032-correcoes` e
-  `feat/031-catalogo-ferragens` — nada enviado até agora.
+  a global) — RESPONDIDO 2026-12-05 ~02:59: a escolha relativa vence (às vezes é um caso só para um lado).
+  Implementar/confirmar em seguida.
+- [x] Substituir reto estreito→canto L: recusar com aviso ou ajustar sozinho? — RESPONDIDO 2026-12-05
+  ~02:59: ajustar sozinho com aviso de 5 segundos. Implementar em seguida.
+- [x] Push/PR das branches `integracao/031-032-correcoes` e
+  `feat/031-catalogo-ferragens` — RESPONDIDO 2026-12-05 ~02:59: sim, enviar; só dar o link.
+  FEITO: PRs #49/#50 abertas.
 
 ## Ferragens (031)
 
-- [ ] RN01: limite de contagem de dobradiças — repo usa 2000mm, elicitação
-  dizia 2100mm.
-- [ ] RN02: regra −15mm pode encurtar gavetas existentes em um passo nominal
-  (ex.: 510mm úteis → 500→450mm).
+- [x] RN01: limite de contagem de dobradiças — RESPONDIDO 2026-12-05 ~02:59: vale a elicitação, 2100mm.
+  Implementar em seguida.
+- [x] RN02: regra −15mm pode encurtar gavetas existentes em um passo nominal
+  (ex.: 510mm úteis → 500→450mm) — RESPONDIDO 2026-12-05 ~02:59: aceito. Registrado.
 - [ ] Blum bloqueado (3 modelos: CLIP top BLUMOTION 110°, TANDEM/MOVENTO 450,
   LEGRABOX pure 450) — precisa do login do Leonardo em e-services.blum.com.
-- [ ] Dobradiça genérica .skp: conversão precisa de exportação no SketchUp
-  ou importador na máquina dele.
-- [ ] Copiar as malhas convertidas para `caffmob_draw/assets/` e apontar o
-  `ferragens.json` — decisão dele (licença CC BY-ND, uso local).
+- [ ] Dobradiça genérica .skp: conversão via conversor online no navegador dele — EM ANDAMENTO (resposta 3,
+  2026-12-05 ~02:59; ele não tem SketchUp na máquina).
+- [x] Copiar as malhas convertidas para `caffmob_draw/assets/` e apontar o
+  `ferragens.json` — RESPONDIDO 2026-12-05 ~02:59: entram no repo, com certeza. RESOLVIDO neste commit
+  (assets/ferragens/ + NOTICE CC BY-ND 4.0; Quadro por lado, par OBJ+GLB junto).
 - [ ] Dobradiça 110°/165° do catálogo não alimenta o `curso_mm` da abertura
   (sempre 95°) — fora do escopo até aqui.
 
@@ -311,11 +319,14 @@ respostas do Leonardo, e a conversa de 2026-12-04.
 - [ ] Componentes pedra/metal (2), Curvo, Côncavo, Gav Curvo, Gav Côncavo (6).
 - [ ] Frentes perfiladas (9): Almofada, Fresada, Fresada 02, Colonial,
   Colonial 02, Colonial 03, Bicolor, Chanfrada, Country — estilos
-  registrados, relevo geométrico pendente (decisão aberta: fresa como
-  usinagem CNC ou como geometria).
+  registrados, relevo geométrico pendente. RESPONDIDO 2026-12-05 ~02:59:
+  ambos — parte técnica (dado de usinagem CNC) e parte visual (geometria).
+  Implementar em seguida.
 - [ ] Inferiores côncavo (1) + Superiores côncavos (3) — frentes em arco.
 
 ## Testes manuais — só o Leonardo pode fazer (headless não cobre)
+
+RESPONDIDO 2026-12-05 ~02:59: sim, pode ser a qualquer momento — aguardando ele.
 
 - [ ] Ctrl+Shift+I real (aberturas + armário).
 - [ ] Mouse real: hover/clique no overlay.
