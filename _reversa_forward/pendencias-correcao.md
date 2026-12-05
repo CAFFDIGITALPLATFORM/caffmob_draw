@@ -35,6 +35,34 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   motivo (ver próximo item). 3 aborts por falta de EGL headless;
   `blender_024_migracao` (`VERSAO_ATUAL`); demais falhas funcionais
   variadas.
+- [ ] Suíte Blender — lista atual (rodada completa 2026-12-05 ~02:36 -03,
+  Blender 5.2.0 headless, 255 arquivos): **238 PASS / 17 FAIL** (era
+  205/46 em 251 arquivos na auditoria 5.3). Logs em
+  `~/workspace/suite-run-52/logs-52/` (runner em
+  `~/workspace/suite-run-52/run_suite.sh`). **Ambiente, não corrigíveis
+  em código aqui (7):** EGL sem `libEGL.so.1` (3: `009_library_smoke`,
+  `012_groups_smoke`, `024_visual`); PIL ausente no Python do Blender
+  (`047_montar_video`); MOBI de ensaio em 127.0.0.1 ausente (2:
+  `065_ida_e_volta`, `ensaio_mobi`); timer que não dispara em background
+  (`065_enviar_v2`, "Timer não terminou" — timers nunca disparam
+  headless, já provado). **Funcionais (10):** `007_window_smoke` (vão
+  cortado e janela centrada na espessura); `012_cabinet_standard_smoke`
+  (categoria repetida recusada; modelo balcão 2 portas em Banheiro);
+  `017_reabrir_smoke` (`ValueError`: sem folga para a prateleira,
+  sobram −15 mm, mínimo 20 mm); `024_exibicao` (operador desligou o
+  cursor 3D — pré-existente, igual no HEAD limpo); `026_dobradica_`
+  `lista_conversao_smoke` (dobradiça ~1–2 mm fora na aresta esquerda);
+  `026_parity` (`KeyError: 'cutlist'`, C02); `029_janela` (menu espera o
+  operador de bloco — REGRESSÃO do `e6c7783`, ver abaixo);
+  `066_authored_library` (painel sem categoria de armários autorais —
+  pré-existente, igual no HEAD limpo); `071_promob`
+  (`AttributeError: 'Vector' object has no attribute 'location'`);
+  `080_medidas_reais` (substituir: gaveteiro mede 0,0 mm reais;
+  destino com escala; parâmetro = medida física). **Próximo item
+  recomendado:** `029_janela` — é regressão do trabalho desta branch
+  (o `e6c7783` repointou o menu para `inserir_gaveta` e não atualizou
+  o teste, que espera `criar_bloco_gavetas` nas 2 listas; o resto do
+  menu confere; o teste não é tocado desde `0d98f09`).
 - [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
   agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
   `blender_011_region_smoke`, `blender_066_door_transfer`,
@@ -190,6 +218,21 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   pré-existentes. Ressalva: arquivo salvo antes da correção BUG-20261204-KIND (tipo real 'NONE') continua
   caindo no `opening_type` padrão 'DOOR' — sem dado para distinguir; e trocar "Tipo de Abertura" no painel de
   uma abertura da biblioteca não muda o tipo resolvido (ele vem do modelo gravado).
+- [x] `blender_024_textura` (`AttributeError: textura_padrao` sem `NOME_NO`) — RESOLVIDO (2026-12-05,
+  commit deste item): o teste estava desatualizado, não o módulo. Em `2e435c1` havia um só tom (MDF claro),
+  constantes planas `NOME_*` e textura para todos os acabamentos; o `839eb27` ("branco padrão", sincronizado
+  com a extensão instalada) refez o módulo para tons por acabamento (`TONS`: BRANCO padrão + CLARO) e só
+  aplica textura ao acabamento com tom próprio — o MADEIRADO nasce com cor chapada, por desenho (o grão
+  branco substituiria a cor madeirada no Base Color). O teste continuava pedindo `NOME_NO`/`NOME_IMAGEM`
+  com `materiais('MADEIRADO')` (que nem recebe textura). Correção no teste: acabamento padrão
+  (`textura_padrao.PADRAO`) + nomes por tom (`TONS[PADRAO]`), e checagem nova travando que o MADEIRADO
+  continua sem textura. O `blender_024_visual.py` tinha a mesma referência obsoleta (`:67` e `:227`): usa
+  CLARO (o controle liso é gerado da base clara e o teste checa "tom bege") + `TONS['CLARO']['no']`;
+  não roda headless (EGL), então a correção dele foi provada por sonda (nó CLARO com imagem empacotada
+  512²), não pelo teste inteiro. Verificado: 024_textura 10/10 no 5.2 e no 5.3; vizinhos 024_migracao,
+  024_prefs, 024_uv, 066_cladding_texture OK no 5.2; 024_exibicao com a mesma 1 falha pré-existente
+  ("operador desligou o cursor 3D"); check_api OK; ruff limpo; suíte pura 1903 com as mesmas 8 falhas
+  + 4 erros pré-existentes.
 
 ## Decisões pendentes com o Leonardo
 
