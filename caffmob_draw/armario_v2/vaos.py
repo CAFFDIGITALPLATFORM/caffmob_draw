@@ -207,6 +207,21 @@ def _folga_no_vao(divisoes, vao, eixo, posicao, espessura):
     return menor
 
 
+def _meio_livre(divisoes, vao, eixo, total):
+    """Meio do maior vão livre do eixo, em mm: onde a peça nasce sem `posicao` (RN-11).
+
+    Sem peças no vão é o meio do vão inteiro; com peças, é o meio do maior segmento livre — a mesma regra do
+    `duplicar`. Sem isso a segunda inserção sem posição caía exatamente sobre a primeira e o `_conferir_lugar`
+    (BUG-20261204-CHOC) a recusava: na UI real, o segundo clique em "Inserir prateleira" no mesmo vão era
+    CANCELLED. A checagem de folga continua valendo depois: sem espaço, a inserção recusa como antes.
+    """
+    faixas = _faixas(_ordenar(divisoes, vao, eixo), total)
+    if not faixas:
+        return total / 2.0
+    inicio, fim = max(faixas, key=lambda faixa: faixa[1] - faixa[0])
+    return (inicio + fim) / 2.0
+
+
 def _conferir_lugar(divisoes, vao, eixo, posicao, espessura, total, rotulo):
     """Recusa peça que passa do vão ou que encosta na vizinha (BUG-20261204-CHOC).
 
@@ -239,13 +254,13 @@ def depurar(divisoes):
 
 
 def inserir_vertical(divisoes, spec, vao, variante, posicao=None):
-    """(lista nova, divisão criada). Sem `posicao`, a divisória nasce no meio do vão."""
+    """(lista nova, divisão criada). Sem `posicao`, a divisória nasce no meio do maior vão livre."""
     dados = VARIANTES_VERTICAIS.get(variante)
     if dados is None:
         raise ValueError(f"Variante de divisória desconhecida: {variante}")
     largura, _altura = _regiao(divisoes, spec, vao)
     if posicao is None:
-        posicao = largura / 2.0
+        posicao = _meio_livre(divisoes, vao, VERTICAL, largura)
     if not 0.0 < posicao < largura:
         raise ValueError(f"Posição da divisória fora do vão de {largura:g} mm")
     espessura = dados['espessura'] if dados['espessura'] is not None else spec.espessura_divisoria
@@ -256,13 +271,13 @@ def inserir_vertical(divisoes, spec, vao, variante, posicao=None):
 
 
 def inserir_horizontal(divisoes, spec, vao, variante, posicao=None):
-    """(lista nova, prateleira criada). Sem `posicao`, a prateleira nasce no meio do vão."""
+    """(lista nova, prateleira criada). Sem `posicao`, a prateleira nasce no meio do maior vão livre."""
     dados = VARIANTES_HORIZONTAIS.get(variante)
     if dados is None:
         raise ValueError(f"Variante de prateleira desconhecida: {variante}")
     _largura, altura = _regiao(divisoes, spec, vao)
     if posicao is None:
-        posicao = altura / 2.0
+        posicao = _meio_livre(divisoes, vao, HORIZONTAL, altura)
     if not 0.0 < posicao < altura:
         raise ValueError(f"Posição da prateleira fora do vão de {altura:g} mm")
     _conferir_lugar(divisoes, vao, HORIZONTAL, posicao, float(spec.espessura_prateleira), altura, "Prateleira")

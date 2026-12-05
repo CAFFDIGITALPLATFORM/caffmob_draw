@@ -48,8 +48,17 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   headless, já provado). **Funcionais (10):** `007_window_smoke` (vão
   cortado e janela centrada na espessura); `012_cabinet_standard_smoke`
   (categoria repetida recusada; modelo balcão 2 portas em Banheiro);
-  `017_reabrir_smoke` (`ValueError`: sem folga para a prateleira,
-  sobram −15 mm, mínimo 20 mm); `024_exibicao` (operador desligou o
+  `017_reabrir_smoke` — RESOLVIDO 2026-12-05 ~02:42 -03 (commit
+  neste item): a causa era de produção, não do teste — o `839eb27`
+  adicionou a folga mínima de 20 mm (BUG-20261204-CHOC, correta) mas
+  manteve o padrão "meio do vão inteiro" em `vaos.inserir_*`; a 2ª
+  prateleira sem posição caía exatamente sobre a 1ª (1185 mm no vão
+  interno de 2370 mm) e era recusada com folga −15 mm — na UI real, o
+  2º clique em "Inserir prateleira" no mesmo vão era CANCELLED. O
+  padrão agora é o meio do maior vão livre (mesma regra do
+  `duplicar`, RN-11): 1ª em 1185, 2ª em 592,5, 3ª em 1785, folgas
+  577,5/585 mm; sem espaço, continua recusando. Teste puro novo com
+  as duas travas (distribuição + recusa em vão de 60 mm).
   cursor 3D — pré-existente, igual no HEAD limpo); `026_dobradica_`
   `lista_conversao_smoke` (dobradiça ~1–2 mm fora na aresta esquerda);
   `026_parity` (`KeyError: 'cutlist'`, C02); `029_janela` — RESOLVIDO
@@ -62,7 +71,9 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   `080_medidas_reais` (substituir: gaveteiro mede 0,0 mm reais;
   destino com escala; parâmetro = medida física). **Com o 029 verde,
   restam 9 funcionais + 7 de ambiente (16 FAIL; suíte completa não
-  rodada de novo após este fix). Próximo item a escolher entre as 9
+  rodada de novo após este fix). Com o 017 verde, restam 8 funcionais
+  + 7 de ambiente (15 FAIL, derivado 16 − 1; suíte completa não rodada
+  de novo após este fix). Próximo item a escolher entre as 8
   funcionais restantes.**
 - [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
   agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
