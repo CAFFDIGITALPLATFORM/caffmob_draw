@@ -208,17 +208,17 @@ def validar_dobradica(tipo=RETA, angulo=ANGULO_PADRAO, tem_gaveta_interna=False,
 
 
 def quantidade(altura):
-    """Número de dobradiças de uma folha pela altura, em milímetros (2 até 900, 5 acima de 2000).
+    """Número de dobradiças de uma folha pela altura, em milímetros (2 até 900, 5 acima de 2100).
 
-    DIVERGÊNCIA (elicitação v2, §6): a elicitação v1 pedia 4 dobradiças até 2100 mm; o repositório usa 4 até
-    2000 mm e 5 acima de 2000 mm, e nenhum teste existente prova o 2100 mm — o limiar do repo foi mantido.
+    RN01 (elicitação v2, §6): 2 até 900 mm, 3 até 1600 mm, 4 até 2100 mm, 5 acima de 2100 mm.
+    Decisão do Leonardo (2026-12-05): vale a elicitação, 2100 mm.
     """
     altura = float(altura)
     if altura <= 900.0:
         return 2
     if altura <= 1600.0:
         return 3
-    if altura <= 2000.0:
+    if altura <= 2100.0:
         return 4
     return 5
 

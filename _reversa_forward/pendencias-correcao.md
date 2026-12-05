@@ -300,7 +300,8 @@ respostas do Leonardo, e a conversa de 2026-12-04.
 ## Ferragens (031)
 
 - [x] RN01: limite de contagem de dobradiças — RESPONDIDO 2026-12-05 ~02:59: vale a elicitação, 2100mm.
-  Implementar em seguida.
+  IMPLEMENTADO 2026-12-05 ~03:20: `dobradica.quantidade()` usa 2100 mm (4 até 2100, 5 acima); teste
+  `test_031_catalogo_ferragens` atualizado (2001→4, 2100→4, 2101→5); elicitação v2 §6 e §8 alinhadas.
 - [x] RN02: regra −15mm pode encurtar gavetas existentes em um passo nominal
   (ex.: 510mm úteis → 500→450mm) — RESPONDIDO 2026-12-05 ~02:59: aceito. Registrado.
 - [ ] Blum bloqueado (3 modelos: CLIP top BLUMOTION 110°, TANDEM/MOVENTO 450,
