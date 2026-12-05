@@ -139,6 +139,11 @@ def script():
     check("correr tem a deslizante ativa no armário",
           desl is not None and desl.btm_armario.deslizante_ativa
           and desl.btm_armario.deslizante_folhas == 2, "")
+    # O `inserir` espelha medidas, linha e frente nos props legados: o correr não tem porta de abrir no legado.
+    check("legado do correr: sem porta de abrir, linha padrão",
+          desl is not None and desl.btm_cabinet.door_swing == 'NONE'
+          and desl.btm_cabinet.line == 'COZ' and desl.get('btm_line') == 'COZ',
+          f"{desl.btm_cabinet.door_swing if desl else '?'} / {desl.get('btm_line') if desl else '?'}")
 
     # P2 — CR: vão cego com painel fixo e 1 folha na zona aberta.
     cr, gerou, _avisos = galeria_v2.inserir(ctx, 'canto_cr_esq_950')
@@ -335,6 +340,10 @@ def script():
 
     # P1 — Gola/Cava vertical e borda de alumínio passam pelas props até o BOM.
     balcao, gerou, _avisos = galeria_v2.inserir(ctx, 'balcao_2p')
+    check("legado do balcão: DOUBLE, 800 mm, linha COZ",
+          balcao.btm_cabinet.door_swing == 'DOUBLE' and abs(balcao.btm_cabinet.width - 0.8) < 1e-6
+          and balcao.btm_cabinet.line == 'COZ' and balcao.get('btm_line') == 'COZ',
+          f"{balcao.btm_cabinet.door_swing} {balcao.btm_cabinet.width:.3f} {balcao.btm_cabinet.line}")
     balcao.btm_armario.puxador = 'GOLA'
     balcao.btm_armario.puxador_orientacao = 'VERTICAL'
     balcao.btm_armario.borda_aluminio = True

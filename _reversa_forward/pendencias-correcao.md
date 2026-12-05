@@ -58,7 +58,21 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   Verde em 5.2 e 5.3 (27 checagens); vizinhos 010/011/066 OK nos dois; `check_api` OK; ruff
   limpo; puros `test_aggregate_limits` + `test_window_core` 11/11; `012` segue com as 2
   falhas dele, sem regressão; `012_cabinet_standard_smoke`
-  (categoria repetida recusada; modelo balcão 2 portas em Banheiro);
+  — RESOLVIDO 2026-12-05 ~06:30 -03 (commit neste item): duas causas
+  diferentes. (1) "categoria repetida recusada": bug do teste desde a criação — pedia para recusar criar
+  "cozinha", mas "Cozinha" nunca foi categoria (as fixas são Armários/Portas/Janelas/Armários autorais;
+  provado na base `2e435c1`, onde a mesma falha já existia). A checagem agora recusa a repetição real
+  ("lavanderia" depois de criar "Lavanderia", case-insensível) e a recriação de fixa ("Armários"); a
+  docstring de `categories_core.py` dizia que as fixas eram Cozinha/Banheiro/Sala/Home office — corrigida.
+  (2) "modelo balcão 2 portas em Banheiro": regressão de produção da 032 — na base passava (o caminho antigo
+  gravava os props legados); o caminho v2 (`galeria_v2.inserir`) só escrevia `btm_armario` e deixava
+  `btm_cabinet` no padrão (LEFT/COZ/18 mm) — a sonda mediu door_swing=LEFT, thickness=0,018, line=COZ
+  quando o preset dizia 2 folhas/800 mm. Correção: `_sincronizar_legado` em `galeria_v2.py` espelha
+  medidas, linha e frente nos props legados + `btm_line` (como o `build_module` antigo; SLIDE/BIFOLD vão
+  para 'NONE' no legado, sem equivalente no enum). Verde em 5.2 e 5.3; vizinhos 017/042/043 OK nos dois;
+  `check_api` OK; ruff limpo; suíte pura 1942 testes, 8 falhas + 3 erros — idênticos ao HEAD limpo via
+  `git stash` (i18n, EI4W, library_categories ×3, door_core, smoke_021, packaging, 017_build,
+  017_corredica, 029_vaos_edicao);
   `017_reabrir_smoke` — RESOLVIDO 2026-12-05 ~02:42 -03 (commit
   neste item): a causa era de produção, não do teste — o `839eb27`
   adicionou a folga mínima de 20 mm (BUG-20261204-CHOC, correta) mas

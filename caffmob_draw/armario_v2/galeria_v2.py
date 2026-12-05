@@ -364,6 +364,41 @@ def montar(raiz, dados):
             _bloco_gavetas(raiz, dados['gavetas'], dados['layout'])
 
 
+# Frente do catálogo sem equivalente no enum legado (`btm_cabinet.door_swing`): deslizante e bifold têm
+# as flags próprias do v2; no legado ficam sem porta.
+_LEGADO_SWING = {'NONE': 'NONE', 'LEFT': 'LEFT', 'RIGHT': 'RIGHT', 'DOUBLE': 'DOUBLE', 'FLIP': 'FLIP'}
+
+
+def _sincronizar_legado(context, raiz, modelo, dados, linha):
+    """Espelha medidas, linha e frente nos props legados (`btm_cabinet`, `btm_line`).
+
+    O caminho antigo (`cabinet_builder.build_module`) grava esses campos; o v2 só escrevia `btm_armario` e
+    deixava os legados no padrão (LEFT/COZ/18 mm) — o painel de substituição, a inspeção e a linha do módulo
+    (`scene_divisions`, `part_sources`) leem os legados. A raiz v2 é um vazio, então os `update` de geometria
+    dos props legados não disparam; mesmo assim escreve com a geometria suspensa, como o `build_module`.
+    """
+    cab = getattr(raiz, 'btm_cabinet', None)
+    if cab is None:
+        return
+    linha = linha if linha in LINHAS else LINHA_PADRAO
+    from ..data.properties import suspended_geometry
+    with suspended_geometry():
+        cab.width = float(dados['largura']) / 1000.0
+        cab.height = float(dados['altura']) / 1000.0
+        cab.depth = float(dados['profundidade']) / 1000.0
+        cab.cabinet_type = dados['tipo']
+        cab.line = linha
+        cab.door_swing = _LEGADO_SWING.get((getattr(modelo, 'door_swing', '') or '').upper(), 'NONE')
+        cab.shelves = int(getattr(modelo, 'shelves', 0) or 0)
+        try:
+            from ..operators.cabinet_builder import standard_defaults
+            encontrado, _definicao = standard_defaults(context, linha, dados['tipo'])
+            cab.thickness = float(encontrado.carcass)
+        except (ImportError, AttributeError, KeyError, TypeError, ValueError):
+            pass  # sem Padrão, a espessura fica no padrão do prop (18 mm)
+    raiz['btm_line'] = linha
+
+
 def inserir(context, modelo_id, linha=LINHA_PADRAO, largura=None, altura=None, profundidade=None, z=None):
     """Insere o modelo do catálogo como armário v2 no cursor 3D; devolve `(raiz, gerou, avisos)`.
 
@@ -379,6 +414,7 @@ def inserir(context, modelo_id, linha=LINHA_PADRAO, largura=None, altura=None, p
             dados[campo] = float(valor)
     raiz = build.criar_raiz(context.scene, nome=dados['label'])
     montar(raiz, dados)
+    _sincronizar_legado(context, raiz, modelo, dados, linha)
     cursor = context.scene.cursor.location
     raiz.location = (cursor.x, cursor.y, cursor.z + dados['z'] / 1000.0)
     ops.semear_contrato(context.scene)
