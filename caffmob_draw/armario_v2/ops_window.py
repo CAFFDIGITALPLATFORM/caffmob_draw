@@ -1136,6 +1136,10 @@ class BTM_OT_ArmarioV2WindowSincronizar(_WindowOperator, bpy.types.Operator):
             partes.append(tr("{} posição(ões) adotada(s)").format(info['posicoes_adotadas']))
         if info.get('duplicatas_adotadas'):
             partes.append(tr("{} duplicata(s) adotada(s)").format(info['duplicatas_adotadas']))
+        if info.get('remocoes_adotadas'):
+            partes.append(tr("{} remoção(ões) adotada(s)").format(info['remocoes_adotadas']))
+        if info.get('remocoes_restauradas'):
+            partes.append(tr("{} peça(s) restaurada(s)").format(info['remocoes_restauradas']))
         if info.get('selecao_podada'):
             partes.append(tr("{} peça(s) podada(s) da seleção").format(info['selecao_podada']))
         detalhe = "; ".join(partes) if partes else tr("seções: {}").format(", ".join(info.get('secoes', ())))

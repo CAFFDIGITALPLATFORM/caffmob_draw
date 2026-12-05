@@ -608,23 +608,29 @@ def ensaio_limites_sincronizacao():
     fotografar('gerar-remove-duplicata', 'Gerar: a cópia sem lugar some (não foi adotada)', raiz)
     window.encerrar_sessao()
 
-    # 4. Peça apagada fora do editor: o preview ainda a mostra (spec) e o Gerar a recria — não é remoção.
+    # 4. Peça apagada fora do editor: a sincronização adota a remoção — o preview já não a mostra e o Gerar
+    # não a recria (a divisão sai do spec).
     raiz, sessao, modal = abrir_editor(divisoes=divisoes)
     prat1 = objeto_por_origem(raiz, 'prat-1')
     bpy.data.objects.remove(prat1, do_unlink=True)
     bpy.context.view_layer.update()
     _mudou, info = window.sincronizar(sessao, forcar=True)
-    check('o preview ainda mostra a peça apagada fora (spec)',
-          peca_no_preview(raiz, 'prat-1') is not None, str(info))
-    fotografar('peca-apagada-fora', 'Prateleira apagada fora: o preview ainda a mostra (spec)', raiz)
+    check('a sincronização adota a remoção da peça apagada fora',
+          info.get('remocoes_adotadas') == 1, str(info))
+    check('a remoção tira a divisão do spec',
+          [d.uid for d in ops.divisoes_do_armario(raiz.btm_armario)] == ['prat-2'],
+          str([d.uid for d in ops.divisoes_do_armario(raiz.btm_armario)]))
+    check('o preview já não mostra a peça apagada fora',
+          peca_no_preview(raiz, 'prat-1') is None, str(info))
+    fotografar('peca-apagada-fora', 'Prateleira apagada fora: o preview já não a mostra (remoção adotada)', raiz)
     bpy.context.view_layer.objects.active = raiz
     resultado = bpy.ops.caffmob.armario_v2_gerar()
-    check('o Gerar recria a peça apagada fora', resultado == {'FINISHED'}
-          and objeto_por_origem(raiz, 'prat-1') is not None, str(resultado))
-    fotografar('gerar-recria-peca', 'Gerar: a peça apagada fora volta', raiz, 'prat-1')
+    check('o Gerar não recria a peça apagada fora', resultado == {'FINISHED'}
+          and objeto_por_origem(raiz, 'prat-1') is None, str(resultado))
+    fotografar('gerar-nao-recria-peca', 'Gerar: a peça apagada fora não volta', raiz, 'prat-1')
     window.encerrar_sessao()
 
-    # 5. Cancelar reverte a edição externa ao estado da abertura (só adoção de posição/duplicata entra no snapshot).
+    # 5. Cancelar reverte a edição externa ao estado da abertura (só adoção de posição/duplicata/remoção entra no snapshot).
     raiz, sessao, modal = abrir_editor(divisoes=divisoes)
     raiz.btm_armario.largura = 900.0
     bpy.context.view_layer.update()

@@ -84,8 +84,18 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   `066_authored_library` falha no HEAD limpo também (pré-existente, confirmado via git stash);
   `066_cladding_bench` (T086) e `066_resize_rules` passam com e sem as correções. ruff indisponível nesta
   máquina (`command not found`) — conferido só o limite de 120 colunas nas linhas tocadas.
-- [ ] Peça apagada fora do editor continua sendo recriada pelo Gerar
-  (limitação confirmada pelo harness, não corrigida).
+- [x] Peça apagada fora do editor continua sendo recriada pelo Gerar
+  — RESOLVIDO (commit deste item, 2026-12-05): a sincronização adota a remoção. Divisão (prateleira/divisória)
+  sai do spec; peça estrutural (lateral, base, fundo, porta) ganha `ajuste.removida` (uid + papel + nome do
+  spec). Só adota o que o editor já viu na cena (assinatura anterior) e nunca a peça rodada. Cancelar preserva
+  a remoção adotada e reverte só o que o editor fez. Verificado: 046 (2 ensaios novos) + 047 item 4 reescrito
+  + 043, no 5.2 e no 5.3; check_api OK; ruff OK; suíte pura relevante 139 testes OK. Limitação conhecida: peça
+  apagada ANTES de abrir o editor não é adotada na abertura (sem linha de base) — o Gerar a recria e o usuário
+  apaga de novo dentro do editor. Buraco pré-existente, provado por sonda e NÃO corrigido aqui: apagar as DUAS
+  prateleiras pelo caminho de dentro do editor deixa 1 de volta após o Gerar — o Blender reutiliza o nome
+  livre ("Prateleira") e o ajuste da segunda (nome "Prateleira.001") não casa; mudar `_ajuste_da_peca` para
+  uid+papel sem nome faria a cópia apagada apagar a original, então o nome é estrutural. Ver
+  `blender_046_editor_sync.py` (`ensaio_remocao_adotada`, `ensaio_remocao_peca_estrutural`).
 - [ ] Movimento fora do vão: o Gerar clampa o objeto, mas o ajuste continua
   0,3 m (não corrige o ajuste).
 - [ ] Só testável na UI real por uma pessoa: popup do menu preto (trava o
@@ -99,7 +109,8 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   sintéticos no modal real, 77 checagens PASS (commit `1df9bc5`). O teste
   com pessoa real na UI continua na seção de testes manuais.
 - [ ] Cancelar reverte edições feitas fora do editor ao estado de abertura.
-- [ ] Peça apagada fora do editor é recriada pelo Gerar (não adotada como remoção).
+- [x] Peça apagada fora do editor é recriada pelo Gerar (não adotada como remoção) — RESOLVIDO, ver o item
+  marcado acima (mesma correção; duplicata desta lista).
 - [ ] Movimento que não cabe no vão é devolvido para dentro pelo Gerar.
 - [ ] Duplicata de divisão sem espaço não é adotada (some no próximo Gerar).
 - [x] Preview ignorava ajustes `removida` — corrigido em `1df9bc5` (peças

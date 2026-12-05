@@ -196,6 +196,101 @@ def ensaio_releitura_e_adocao(raiz, sessao):
                and o.btm_armario_parte.papel == 'PRATELEIRA']) == 3)
 
 
+def ensaio_remocao_adotada(raiz, sessao):
+    """A peça apagada fora do editor é adotada como remoção: o Gerar não a recria."""
+    window.sincronizar(sessao, forcar=True)
+    sessao.snapshot = ops.snapshot_de(raiz)   # ponto de retorno da abertura, como o operador de abrir faz
+    check('a linha de base tem 2 divisões', len(ops.divisoes_do_armario(raiz.btm_armario)) == 2)
+
+    prat2 = objeto_por_origem(raiz, 'prat-2')
+    bpy.data.objects.remove(prat2, do_unlink=True)
+    bpy.context.view_layer.update()
+    mudou, info = window.sincronizar(sessao, forcar=True)
+    check('a sincronização adota 1 remoção', mudou and info.get('remocoes_adotadas') == 1, str(info))
+    check('a remoção tira a divisão do spec',
+          [d.uid for d in ops.divisoes_do_armario(raiz.btm_armario)] == ['prat-1'],
+          str([d.uid for d in ops.divisoes_do_armario(raiz.btm_armario)]))
+    check('o preview não mostra mais a peça apagada', peca_por_origem(raiz, 'prat-2') == [])
+    estado = json.loads(sessao.snapshot)
+    check('o instantâneo do Cancelar passa a incluir a remoção', len(estado.get('divisoes', ())) == 1)
+
+    gerou, avisos = ops.gerar_armario(raiz, bpy.context)
+    check('o Gerar depois da adoção funciona', gerou, '; '.join(avisos))
+    check('o Gerar não recria a peça apagada fora', objeto_por_origem(raiz, 'prat-2') is None
+          and len([o for o in raiz.children
+                   if getattr(o, 'btm_armario_parte', None) is not None
+                   and o.btm_armario_parte.papel == 'PRATELEIRA']) == 1)
+    mudou, info = window.sincronizar(sessao, forcar=True)
+    check('sincronizar depois da remoção adotada não reescreve',
+          not info.get('remocoes_adotadas') and not info.get('posicoes_adotadas')
+          and not info.get('duplicatas_adotadas'), str(info))
+
+    # Peça rodada não é dada como apagada: o objeto existe, fora do mapa de chapas legíveis.
+    prat1 = objeto_por_origem(raiz, 'prat-1')
+    prat1.rotation_euler = (0.0, 0.0, 0.26)
+    prat1.location.x += 0.010
+    bpy.context.view_layer.update()
+    mudou, info = window.sincronizar(sessao, forcar=True)
+    check('a peça rodada não é adotada como remoção',
+          not info.get('remocoes_adotadas') and len(ops.divisoes_do_armario(raiz.btm_armario)) == 1,
+          str(info))
+    gerou, _avisos = ops.gerar_armario(raiz, bpy.context)
+    check('o Gerar mantém a peça rodada', gerou and objeto_por_origem(raiz, 'prat-1') is not None)
+
+    # Peça presente com ajuste de remoção antigo: o desfazer trouxe a peça de volta, a remoção é desfeita.
+    prat1 = objeto_por_origem(raiz, 'prat-1')
+    ajuste = window._ajuste_de(raiz, prat1)
+    ajuste.removida = True
+    mudou, info = window.sincronizar(sessao, forcar=True)
+    check('a peça presente tem a remoção desfeita',
+          info.get('remocoes_restauradas') == 1 and not ajuste.removida, str(info))
+    gerou, _avisos = ops.gerar_armario(raiz, bpy.context)
+    check('o Gerar mantém a peça restaurada', gerou and objeto_por_origem(raiz, 'prat-1') is not None)
+
+    # Cancelar: preserva a remoção adotada e reverte o movimento feito dentro do editor.
+    sessao.hits = hits_espelhados(raiz)
+    window.definir_selecao(sessao, [{'nome': 'Prateleira', 'papel': 'PRATELEIRA', 'vista': 'FRONTAL',
+                                     'origem_uid': 'prat-1'}])
+    objeto = objeto_por_origem(raiz, 'prat-1')
+    x_antes = objeto.location.x
+    quantas = window.aplicar_lote(raiz, sessao, 'MOVER_DIR', 10.0)
+    check('o mover em lote dentro do editor anda 10 mm',
+          quantas == 1 and abs(objeto.location.x - (x_antes + 0.01)) < 1e-6, f'{objeto.location.x}')
+    ops.aplicar_snapshot(raiz, sessao.snapshot)
+    gerou, _avisos = ops.gerar_armario(raiz, bpy.context)
+    check('o Cancelar preserva a remoção adotada',
+          len(ops.divisoes_do_armario(raiz.btm_armario)) == 1 and objeto_por_origem(raiz, 'prat-2') is None)
+    check('o Cancelar reverte o movimento feito dentro',
+          abs(objeto_por_origem(raiz, 'prat-1').location.x - x_antes) < 1e-6,
+          f'{objeto_por_origem(raiz, "prat-1").location.x}')
+
+
+def ensaio_remocao_peca_estrutural(raiz, sessao):
+    """A peça estrutural apagada fora é adotada como remoção (ajuste): o Gerar não a recria."""
+    window.sincronizar(sessao, forcar=True)
+    sessao.snapshot = ops.snapshot_de(raiz)   # ponto de retorno da abertura, como o operador de abrir faz
+    lateral = next(o for o in raiz.children
+                   if getattr(o, 'btm_armario_parte', None) is not None
+                   and o.btm_armario_parte.papel == 'LATERAL' and o.name == 'Lateral esquerda')
+    bpy.data.objects.remove(lateral, do_unlink=True)
+    bpy.context.view_layer.update()
+    mudou, info = window.sincronizar(sessao, forcar=True)
+    check('a sincronização adota 1 remoção estrutural', mudou and info.get('remocoes_adotadas') == 1,
+          str(info))
+    check('a lateral apagada fora some do preview',
+          not any(p.get('nome') == 'Lateral esquerda' for p in preview_mod.estado_da_raiz(raiz)[1]))
+    gerou, avisos = ops.gerar_armario(raiz, bpy.context)
+    check('o Gerar depois da adoção funciona', gerou, '; '.join(avisos))
+    check('o Gerar não recria a lateral apagada fora',
+          not any(getattr(o, 'btm_armario_parte', None) is not None
+                  and o.btm_armario_parte.papel == 'LATERAL' and o.name == 'Lateral esquerda'
+                  for o in raiz.children))
+    check('a outra lateral continua',
+          any(getattr(o, 'btm_armario_parte', None) is not None
+              and o.btm_armario_parte.papel == 'LATERAL' and o.name == 'Lateral direita'
+              for o in raiz.children))
+
+
 def ensaio_sem_loop(raiz, sessao):
     """Sincronizar de novo não reescreve: a adoção converge e a leitura seguinte já não vê diferença."""
     mudou, _info = window.sincronizar(sessao, forcar=True)
@@ -330,7 +425,11 @@ def main():
                     vaos.Divisao('prat-2', vaos.HORIZONTAL, 's0', 500.0, vaos.MOVEL, 15.0)]
         raiz, sessao = montar_armario(divisoes=divisoes)
         ensaio_releitura_e_adocao(raiz, sessao)
-        ensaio_sem_loop(raiz, sessao)
+        ensaio_sem_loop(raiz, sessao)   # mesmo armário: a releitura alargou para 900 mm, e o ensaio conta com isso
+        raiz, sessao = montar_armario(divisoes=divisoes)
+        ensaio_remocao_adotada(raiz, sessao)
+        raiz, sessao = montar_armario(divisoes=divisoes)
+        ensaio_remocao_peca_estrutural(raiz, sessao)
         raiz, sessao = montar_armario(divisoes=divisoes)
         ensaio_handler(raiz, sessao)
         raiz, sessao = montar_armario(divisoes=divisoes)

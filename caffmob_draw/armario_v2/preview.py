@@ -220,8 +220,8 @@ def _removida(raiz, peca, indice):
     O ajuste casa por uid estrutural + papel, o mesmo critério posicional de `build.gerar` (`raiz/PAPEL/índice`):
     o nome não entra porque o ajuste guarda o nome do objeto na cena ("Prateleira.001") e a peça do spec se chama
     "Prateleira" — é o que fazia o filtro não casar. Sem o filtro, a peça apagada continuava desenhada e clicável
-    no preview mesmo depois do Gerar — que, certo, não a recriava. A peça apagada fora do editor (sem ajuste)
-    continua aparecendo: é a limitação documentada, e o Gerar a recria.
+    no preview mesmo depois do Gerar — que, certo, não a recriava. A peça apagada fora do editor também some daqui:
+    a sincronização adota a remoção (a divisão sai do spec, ou o ajuste é criado) antes do próximo desenho.
     """
     armario = getattr(raiz, 'btm_armario', None)
     if armario is None:

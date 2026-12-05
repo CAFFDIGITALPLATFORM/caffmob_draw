@@ -10,9 +10,9 @@ e as opções Cotas / Mostrar Portas.
 
 Sincronização com a cena (046): o editor relê o armário — não congela o estado da abertura. `assinatura` é a
 impressão digital do estado vivo (spec, coleções, ajustes, objetos da cena e posição da raiz); `sincronizar`
-compara com a última e, quando muda, adota o movimento e a duplicata feitos fora (como `ajustes`, para o Gerar
-não apagá-los) e redesenha. O handler de depsgraph só levanta a bandeira `precisa_sincronizar`; quem escreve é
-o timer do modal — o handler nunca toca nos dados da cena.
+compara com a última e, quando muda, adota o movimento, a duplicata e a remoção feitos fora (como `ajustes` —
+e, para a divisão, tirando-a do spec — para o Gerar não desfazê-los) e redesenha. O handler de depsgraph só
+levanta a bandeira `precisa_sincronizar`; quem escreve é o timer do modal — o handler nunca toca nos dados da cena.
 
 Desde a Fase 7:
 
@@ -178,12 +178,12 @@ def encerrar_sessao():
 #    editor -> cena -> editor. Enquanto um gesto de edição está ativo (`s.edicao`), a sincronização adia tudo:
 #    o gesto é dono da base das divisões até confirmar ou cancelar.
 #
-# A adoção escreve `ajustes` — o mecanismo que o Gerar já usa para reaplicar o arraste e a duplicata do editor.
-# Quando a adoção escreve alguma coisa, o instantâneo do Cancelar é refeito junto: o ponto de retorno acompanha
-# a verdade da cena, então o Cancelar descarta só o que o editor fez e preserva o que o usuário fez fora. Sem
-# isso, fechar sem confirmar apagaria a edição externa adotada. As edições de spec/coleções feitas fora (ex.:
-# largura) aparecem na hora, mas o Cancelar ainda as reverte para o estado da abertura — é o contrato do
-# Cancelar, e OK/Aplicar as mantêm.
+# A adoção escreve `ajustes` (e, para a divisão apagada, tira a divisão do spec) — o mecanismo que o Gerar já
+# usa para reaplicar o arraste, a duplicata e a remoção do editor. Quando a adoção escreve alguma coisa, o
+# instantâneo do Cancelar é refeito junto: o ponto de retorno acompanha a verdade da cena, então o Cancelar
+# descarta só o que o editor fez e preserva o que o usuário fez fora. Sem isso, fechar sem confirmar apagaria
+# a edição externa adotada. As edições de spec/coleções feitas fora (ex.: largura) aparecem na hora, mas o
+# Cancelar ainda as reverte para o estado da abertura — é o contrato do Cancelar, e OK/Aplicar as mantêm.
 
 TIQUES_PARA_VERIFICAR = 10      # sem bandeira, o timer confere a assinatura a cada 10 tiques (~1 s)
 EPSILON_ADOCAO_M = 0.0005       # abaixo de 0,5 mm o deslocamento é ruído, não edição
@@ -325,18 +325,116 @@ def _adotar_copia_divisao(divisoes, spec, alvo, posicao):
     return novas, copia is not None
 
 
-def _adotar_edicoes_externas(root):
-    """Adota no spec/`ajustes` o movimento e a duplicata feitos fora do editor; devolve (posições, duplicatas).
+def _uid_estrutural(root, peca, indice):
+    """Uid que o Gerar grava na peça (`build.gerar`, o mesmo de `preview._removida`)."""
+    return f"{root.name}/{(peca.get('ferragem') or peca['papel'])}/{indice}"
 
-    Só a peça principal de cada peça do spec é adotada — a cópia extra nunca ganha ajuste próprio (o Gerar não
-    a acharia pelo nome e o ajuste viraria lixo). As peças aqui são as do spec puro (`build.pecas`): a lista
-    mesclada do preview traz as cópias como peças e inverteria principal e extra. O valor é absoluto: o ajuste
-    passa a ser o deslocamento atual do objeto, então mover a peça de volta a zero zera o ajuste e a leitura
-    seguinte já não vê diferença.
+
+def _objeto_da_peca_existe(root, peca, indice):
+    """O objeto da peça existe na cena, mesmo rodado (fora do mapa de chapas legíveis)?
+
+    A correspondência só vê chapas legíveis: a peça rodada some do mapa e pareceria apagada. O uid
+    estrutural e a origem não mudam com a rotação, então conferem-se nos filhos da raiz — o nome distingue
+    a principal das cópias, que herdam uid e origem.
+    """
+    uid = _uid_estrutural(root, peca, indice)
+    origem = peca.get('origem_uid') or ''
+    for filho in root.children:
+        parte = getattr(filho, 'btm_armario_parte', None)
+        if parte is None or filho.name != peca['nome']:
+            continue
+        if parte.uid == uid:
+            return True
+        if origem and getattr(parte, 'origem', '') == origem:
+            return True
+    return False
+
+
+def _ajuste_da_peca_no_spec(root, peca, indice):
+    """Ajuste gravado para esta peça do spec (uid + papel + nome do spec), ou None.
+
+    O Gerar casa o ajuste por uid + papel + nome, e o objeto recriado se chama como o spec — por isso a
+    chave inclui o nome do spec, e não o nome que o objeto tinha na cena (a cópia se chama "Prateleira.001").
+    """
+    armario = getattr(root, 'btm_armario', None)
+    if armario is None:
+        return None
+    uid = _uid_estrutural(root, peca, indice)
+    for ajuste in armario.ajustes:
+        if ajuste.uid == uid and ajuste.papel == peca['papel'] and ajuste.nome == peca['nome']:
+            return ajuste
+    return None
+
+
+def _adotar_remocao(root, peca, indice):
+    """Marca a peça apagada fora como removida (o Gerar não a recria); devolve True quando escreveu.
+
+    É o mesmo mecanismo do apagar dentro do editor (`aplicar_lote` APAGAR e o operador do menu): o ajuste
+    fica gravado e o Gerar seguinte não recria a peça, e o preview já a esconde (`preview._removida`). Só
+    vale para a peça que não é divisão — a divisão sai do spec (ver `_adotar_edicoes_externas`).
+    """
+    armario = getattr(root, 'btm_armario', None)
+    if armario is None:
+        return False
+    ajuste = _ajuste_da_peca_no_spec(root, peca, indice)
+    if ajuste is not None:
+        if ajuste.removida:
+            return False
+        ajuste.removida = True
+        return True
+    ajuste = armario.ajustes.add()
+    ajuste.uid = _uid_estrutural(root, peca, indice)
+    ajuste.nome = peca['nome']
+    ajuste.papel = peca['papel']
+    ajuste.removida = True
+    return True
+
+
+def _vistos_na_assinatura(assinatura):
+    """{origem_uid e uid estrutural} que a última leitura viu na cena.
+
+    A remoção externa só é adotada para a peça que o editor já viu na cena: sem essa evidência, a peça sem
+    objeto pode ser uma divisão acrescentada sem Gerar — ou apagada antes de abrir — e apagar a divisão do
+    spec seria apagar o trabalho novo, não adotar uma remoção.
+    """
+    if not assinatura:
+        return set()
+    try:
+        itens = json.loads(assinatura.get('cena', '[]'))
+    except (TypeError, ValueError):
+        return set()
+    vistos = set()
+    for item in itens or ():
+        if not isinstance(item, dict):
+            continue
+        if item.get('origem'):
+            vistos.add(item['origem'])
+        if item.get('uid'):
+            vistos.add(item['uid'])
+    return vistos
+
+
+def _adotar_edicoes_externas(root, vistos=frozenset()):
+    """Adota no spec/`ajustes` o movimento, a duplicata e a remoção feitos fora do editor.
+
+    Devolve (posições, duplicatas, remoções, restaurações). Só a peça principal de cada peça do spec é
+    adotada — a cópia extra nunca ganha ajuste próprio (o Gerar não a acharia pelo nome e o ajuste viraria
+    lixo). As peças aqui são as do spec puro (`build.pecas`): a lista mesclada do preview traz as cópias
+    como peças e inverteria principal e extra. O valor é absoluto: o ajuste passa a ser o deslocamento atual
+    do objeto, então mover a peça de volta a zero zera o ajuste e a leitura seguinte já não vê diferença.
 
     A duplicata de divisória/prateleira vira uma divisão nova no spec (a cópia ao lado não cabe: a prateleira
     tem a largura cheia do vão); a das outras peças usa o `registrar_duplicata` de sempre, que o Gerar recria
     ao lado da original.
+
+    A remoção é o simétrico da duplicata: a peça do spec sem objeto na cena, que o editor já viu na cena
+    (`vistos`, da assinatura anterior), foi apagada fora — a divisão sai do spec (a prateleira some da lista
+    de divisões, como se apagada na aba Divisões) e a peça que não é divisão ganha `ajuste.removida` (o mesmo
+    do apagar dentro do editor). A divisão sai do spec, e não só do ajuste, porque as prateleiras se chamam
+    todas "Prateleira": o ajuste casa por nome e o Gerar renomeia a recriada ("Prateleira", "Prateleira.001"),
+    então apagar as duas pelo ajuste deixava uma voltar (sonda 2026-12-05). A peça rodada não conta como
+    apagada (o objeto existe, fora do mapa de chapas legíveis) e a peça que o editor nunca viu não é adotada.
+    Quando a peça existe na cena, uma remoção adotada antes é desfeita (o desfazer trouxe a peça de volta).
     """
     from . import build
     from . import ops
@@ -344,16 +442,42 @@ def _adotar_edicoes_externas(root):
 
     armario = root.btm_armario
     if not armario.gerado:
-        return 0, 0
+        return 0, 0, 0, 0
     spec = ops.spec_do_armario(root)
     divisoes = ops.divisoes_do_armario(armario)
     pecas = build.pecas(spec, divisoes, ops.gavetas_do_armario(armario), ops.internos_do_armario(armario))
     pares, _orfaos = preview_mod.correspondencias_da_cena(root, pecas)
-    posicoes = duplicatas = 0
+    posicoes = duplicatas = remocoes = restauradas = 0
     divisoes_novas = None
-    for _peca, principal, extras in pares:
-        if principal is None:
+    divisoes_mudaram = False
+    for indice, (_peca, principal, extras) in enumerate(pares):
+        if (_peca.get('ferragem') or '') not in ('', 'NENHUMA'):
             continue
+        origem = _peca.get('origem_uid') or ''
+        uid = _uid_estrutural(root, _peca, indice)
+        if principal is None:
+            # Peça do spec sem objeto na cena: apagada fora do editor — adota a remoção, salvo se o objeto
+            # existir fora do mapa de chapas legíveis (peça rodada) ou se o editor nunca a viu na cena.
+            if _objeto_da_peca_existe(root, _peca, indice):
+                continue
+            if origem not in vistos and uid not in vistos:
+                continue
+            if origem:
+                if divisoes_novas is None:
+                    divisoes_novas = list(divisoes)
+                antes = len(divisoes_novas)
+                divisoes_novas = [d for d in divisoes_novas if d.uid != origem]
+                if len(divisoes_novas) != antes:
+                    divisoes_mudaram = True
+                    remocoes += 1
+            elif _adotar_remocao(root, _peca, indice):
+                remocoes += 1
+            continue
+        # A peça existe na cena: uma remoção adotada antes não vale mais (o desfazer trouxe a peça de volta).
+        for ajuste in armario.ajustes:
+            if ajuste.uid == uid and ajuste.papel == _peca['papel'] and ajuste.removida:
+                ajuste.removida = False
+                restauradas += 1
         dx, dy, dz = (float(v) for v in principal.location)
         espelho = bool(principal.scale.x < 0.0)
         if abs(dx) > EPSILON_ADOCAO_M or abs(dy) > EPSILON_ADOCAO_M or abs(dz) > EPSILON_ADOCAO_M or espelho:
@@ -386,15 +510,18 @@ def _adotar_edicoes_externas(root):
                                                               float(alvo.posicao) + delta)
                     if adotou:
                         divisoes_novas = novas
+                        divisoes_mudaram = True
                         duplicatas += 1
             else:
                 ajuste = _ajuste_de(root, principal)
                 if ajuste is not None and not ajuste.duplicada:
                     ajuste.duplicada = True
                     duplicatas += 1
-    if divisoes_novas is not None and len(divisoes_novas) != len(divisoes):
+    if divisoes_mudaram:
+        # Escreve pela bandeira, e não pelo tamanho: adotar uma duplicata (+1) e uma remoção (−1) na mesma
+        # leitura deixa o tamanho igual, mas o conteúdo mudou.
         ops.gravar_divisoes(armario, divisoes_novas)
-    return posicoes, duplicatas
+    return posicoes, duplicatas, remocoes, restauradas
 
 
 def sincronizar(s, forcar=False):
@@ -427,9 +554,10 @@ def sincronizar(s, forcar=False):
         return False, {'adiado': True, 'secoes': mudancas}
     s.sincronizando = True
     try:
-        posicoes, duplicatas = _adotar_edicoes_externas(root)
+        posicoes, duplicatas, remocoes, restauradas = _adotar_edicoes_externas(
+            root, _vistos_na_assinatura(s.assinatura))
         podadas = _podar_selecao(s, root)
-        if posicoes or duplicatas:
+        if posicoes or duplicatas or remocoes or restauradas:
             # A adoção escreveu: o ponto de retorno do Cancelar passa a incluir a edição externa, para o fechar
             # sem confirmar não apagá-la. As edições do próprio editor não passam por aqui — o ajuste delas já
             # existe quando a sincronização lê — então o Cancelar continua revertendo só o que o editor fez.
@@ -443,6 +571,7 @@ def sincronizar(s, forcar=False):
         s.sincronizando = False
     _redesenhar()
     return True, {'secoes': mudancas, 'posicoes_adotadas': posicoes, 'duplicatas_adotadas': duplicatas,
+                  'remocoes_adotadas': remocoes, 'remocoes_restauradas': restauradas,
                   'selecao_podada': podadas}
 
 
