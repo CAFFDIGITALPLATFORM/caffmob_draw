@@ -165,9 +165,22 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   `module_resize` é feature, não fix — o `read_params`/escrita do BTM chamaria o gerador antigo
   numa raiz v2). Verde em 5.2 e 5.3 (163 OK); vizinhos 079/078/071 OK nos dois; `check_api` OK;
   ruff limpo; suíte pura 1942 testes, 8 falhas + 3 erros + 5 pulados — idênticos ao baseline.
-  Com o 080 verde, restam 0 funcionais + 7 de ambiente (7 FAIL, derivado; suíte completa não
-  rodada de novo após este fix).
-  Próximo item: nenhum — a suíte funcional está zerada; restam só os 7 de ambiente.**
+  Com o 080 verde, restam 0 funcionais + 7 de ambiente — e a classe EGL foi destravada com
+  `xvfb-run` (2026-12-05 ~08:07 -03, commit neste item). Verificação: `009_library_smoke` e
+  `012_groups_smoke` passam sob xvfb no 5.2 e no 5.3 (antes abortavam sem `libEGL.so.1`);
+  `024_visual` NÃO passa: o 1º render completa (~66 s no 5.2, ~122 s no 5.3), mas o 2º render
+  (material liso, mesmo 256×256 e 1024 amostras TAA) não termina nem em 900 s sob llvmpipe —
+  não é EGL, é lentidão do render em software; segue FAIL por timeout (exit=124). O runner
+  `~/workspace/suite-run-52/run_suite.sh` agora usa `xvfb-run -a` quando disponível, com
+  fallback para sem X virtual (timeout continua 300 s). Suíte completa sob o runner atualizado
+  (Blender 5.2.0, 256 arquivos, logs em `~/workspace/suite-run-52/logs-52-xvfb-2/`): **251 PASS /
+  5 FAIL** (era 238/17 em 255 arquivos na triagem). Restam só ambiente: `024_visual` (timeout
+  no 2º render), PIL ausente (`047_montar_video`), timer que não dispara headless
+  (`065_enviar_v2`), MOBI de ensaio ausente (2: `065_ida_e_volta`, `ensaio_mobi`). Ressalva:
+  na 1ª rodada sob xvfb o placar foi 250/6 — o `067_proto_snapshot` falhou (p95 69,75 ms > 50 ms)
+  e passou na 2ª rodada (p95 22,83 ms) e sozinho com e sem xvfb (p95 23,43/25,24 ms): pico
+  transitório de latência, não lentidão do xvfb (a mediana é a mesma, ~20,5 ms, nas 4 medições).
+  Próximo item: nenhum — a suíte funcional está zerada; restam só os 5 de ambiente.**
 - [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
   agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
   `blender_011_region_smoke`, `blender_066_door_transfer`,
