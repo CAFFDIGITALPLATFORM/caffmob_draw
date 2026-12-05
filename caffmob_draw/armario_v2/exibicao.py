@@ -17,6 +17,10 @@ from bpy.app.handlers import persistent  # type: ignore
 from ..data.i18n import N_, tr
 
 EXIBICAO_SO, EXIBICAO_LINHAS = 'TEXTURA_SO', 'TEXTURA_LINHAS'
+# Versão atual da migração de exibição (T011): `migrar()` carimba as raízes com ela e só volta a
+# migrar as que ainda estão na versão 0. Era usada em `migrar()` sem estar definida (NameError no
+# load_post); o valor 1 é o que o docstring, a 024_migracao ("versão vira 1") e a 024_visual esperam.
+VERSAO_ATUAL = 1
 EXIBICAO_ITEMS = [
     (EXIBICAO_SO, N_("Somente textura"), N_("Material puro, sem linhas de aresta")),
     (EXIBICAO_LINHAS, N_("Textura com linhas"), N_("Material com as arestas de todos os objetos")),

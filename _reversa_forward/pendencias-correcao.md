@@ -164,8 +164,17 @@ respostas do Leonardo, e a conversa de 2026-12-04.
 
 ## Bugs pré-existentes (fora do escopo até aqui, 3× reportados)
 
-- [ ] `NameError: VERSAO_ATUAL` em `armario_v2/exibicao.py:96` no `load_post`
-  ao abrir qualquer .blend.
+- [x] `NameError: VERSAO_ATUAL` em `armario_v2/exibicao.py:96` no `load_post`
+  ao abrir qualquer .blend — RESOLVIDO (2026-12-05): a constante nunca tinha sido definida — usada
+  desde a criação do arquivo (1b07683) sem declaração em lugar nenhum do repo. Definida
+  `VERSAO_ATUAL = 1` em `exibicao.py` (valor que o docstring, a 024_migracao e a 024_visual
+  esperam; a 024_visual também lê `exibicao.VERSAO_ATUAL`). Verificado: 024_migracao 10/10 no 5.2
+  e no 5.3; sonda de load_post real (salvar .blend com versão 0 e reabrir) 7/7 no 5.2 e no 5.3 —
+  a raiz migra para 1 na abertura e é idempotente na segunda; 024_prefs 0 falhas; check_api OK;
+  ruff limpo; suíte pura 1902 com as mesmas 8 falhas + 4 erros pré-existentes (o 4º erro,
+  `test_zip_tem_manifesto_na_raiz`, falha igual no HEAD limpo via stash — build.py sai 1 neste
+  ambiente). Restam pré-existentes na 024: 024_exibicao "operador desligou o cursor 3D" (igual no
+  HEAD limpo) e 024_visual sem EGL headless (igual no HEAD limpo).
 - [ ] Janela da biblioteca resolve `detail='DOOR'` enquanto `kind='WINDOW'`.
 
 ## Decisões pendentes com o Leonardo
