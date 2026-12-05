@@ -12,6 +12,8 @@
 7. o overlay desenha o arco de abertura da porta selecionada e o arco vira junto com a direção;
 8. regressão compacta: a abertura de parede continua funcionando (o 038 cobre o resto).
 9. ilha dupla-face: a traseira espelha o sentido da frente (animação e arco); regerar mantém; inverter volta.
+10. misto: a escolha relativa da dobradiça vence o CTRL+SHIFT+I — no padrão inverte como hoje; com Borda
+    externa/Junto à divisória a folha não se move (nem a dobradiça, nem o giro) e o inverter avisa.
 """
 
 import math
@@ -326,6 +328,71 @@ def script():
           all(lado_da_folha_dupla(raiz6, f) == 'FORA' for f in frente6))
     check("dupla-face: depois de inverter, a traseira abre para fora do lado dela",
           all(lado_da_folha_dupla(raiz6, f) == 'FORA' for f in tras6))
+
+    # 10. Misto: a escolha relativa da dobradiça vence o CTRL+SHIFT+I (Leonardo, 2026-12-05) — às vezes é
+    # um caso só para um lado. No padrão o inverter funciona como hoje; com Borda externa/Junto à
+    # divisória a folha não se move (nem a dobradiça, nem o giro) e o inverter avisa.
+    from caffmob_draw.armario_v2 import galeria_v2, misto as misto_mod
+    from caffmob_draw.armario_v2 import ops as ops_misto
+    raiz7, gerou, _avisos = galeria_v2.inserir(ctx, 'aereo_misto_1p_4g_400')
+    check("misto: o preset monta com 1 porta", raiz7 is not None and gerou
+          and len(folhas_porta(raiz7)) == 1, str(_avisos))
+
+    def estado_misto(raiz):
+        """(dobradiça efetiva, dobradiça na cena, ângulo da animação, global, sentido, ler)."""
+        folha = folhas_porta(raiz)[0]
+        armario = raiz.btm_armario
+        return (misto_mod.dobradica_efetiva(armario.misto_lado, armario.misto_dobradica,
+                                            armario.porta_dobradica),
+                direcao.lado_da_dobradica_na_cena(folha),
+                round(angulo_animacao(folha, raiz), 1),
+                armario.porta_dobradica, armario.porta_sentido, direcao.ler(raiz))
+
+    def base_misto(raiz, opcao):
+        """Volta o misto à base (gavetas à direita, ESQUERDA/FORA) com a opção dada e regenera."""
+        armario = raiz.btm_armario
+        armario.misto_lado = 'DIREITA'
+        armario.porta_dobradica = 'ESQUERDA'
+        armario.porta_sentido = 'FORA'
+        armario.misto_dobradica = opcao
+        gerou, avisos = ops_misto.gerar_armario(raiz, ctx)
+        env.settle()
+        assert gerou, f"o misto não gerou com {opcao}: {avisos}"
+
+    base_misto(raiz7, 'PADRAO')
+    check("misto PADRAO: antes de inverter, a dobradiça efetiva é a do armário (ESQUERDA, −95°)",
+          estado_misto(raiz7) == ('ESQUERDA', 'ESQUERDA', -95.0, 'ESQUERDA', 'FORA', 'FORA_ESQ'),
+          str(estado_misto(raiz7)))
+    selecionar(folhas_porta(raiz7)[0])
+    resultado = bpy.ops.caffmob.door_inverter_lado()
+    env.settle()
+    check("misto PADRAO: inverter executa", resultado == {'FINISHED'}, str(resultado))
+    check("misto PADRAO: depois de inverter, a porta inverte como hoje (DIREITA, −95°)",
+          estado_misto(raiz7) == ('DIREITA', 'DIREITA', -95.0, 'DIREITA', 'DENTRO', 'DENTRO_DIR'),
+          str(estado_misto(raiz7)))
+
+    base_misto(raiz7, 'EXTERNA')
+    check("misto EXTERNA: antes de inverter, a dobradiça fica na borda externa (ESQUERDA, −95°)",
+          estado_misto(raiz7) == ('ESQUERDA', 'ESQUERDA', -95.0, 'ESQUERDA', 'FORA', 'FORA_ESQ'),
+          str(estado_misto(raiz7)))
+    selecionar(folhas_porta(raiz7)[0])
+    resultado = bpy.ops.caffmob.door_inverter_lado()
+    env.settle()
+    check("misto EXTERNA: inverter é recusado (CANCELLED)", resultado == {'CANCELLED'}, str(resultado))
+    check("misto EXTERNA: depois de inverter, a porta não se move (ESQUERDA, −95°)",
+          estado_misto(raiz7) == ('ESQUERDA', 'ESQUERDA', -95.0, 'ESQUERDA', 'FORA', 'FORA_ESQ'),
+          str(estado_misto(raiz7)))
+
+    base_misto(raiz7, 'DIVISORIA')
+    check("misto DIVISORIA: antes de inverter, a dobradiça fica junto à divisória (DIREITA, +95°)",
+          estado_misto(raiz7) == ('DIREITA', 'DIREITA', 95.0, 'ESQUERDA', 'FORA', 'FORA_ESQ'),
+          str(estado_misto(raiz7)))
+    avisos = direcao.inverter(raiz7, context=ctx)
+    env.settle()
+    check("misto DIVISORIA: inverter avisa", len(avisos) == 1, str(avisos))
+    check("misto DIVISORIA: depois de inverter, a porta não se move (DIREITA, +95°)",
+          estado_misto(raiz7) == ('DIREITA', 'DIREITA', 95.0, 'ESQUERDA', 'FORA', 'FORA_ESQ'),
+          str(estado_misto(raiz7)))
 
     # 8. Regressão compacta: a abertura de parede continua funcionando.
     from caffmob_draw import hb_types

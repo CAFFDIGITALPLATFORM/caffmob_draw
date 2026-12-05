@@ -317,7 +317,14 @@ respostas do Leonardo, e a conversa de 2026-12-04.
 - [x] Com `misto_dobradica` em Borda externa/Junto à divisória, o
   CTRL+SHIFT+I não move mais a porta do misto (a escolha relativa vence
   a global) — RESPONDIDO 2026-12-05 ~02:59: a escolha relativa vence (às vezes é um caso só para um lado).
-  Implementar/confirmar em seguida.
+  IMPLEMENTADO 2026-12-05 ~03:47: a sonda provou que o comportamento NÃO era o decidido — a dobradiça
+  efetiva ficava (a relativa vencia), mas o `porta_sentido` virava e o giro invertia o sinal (−95° → +95°
+  na EXTERNA, +95° → −95° na DIVISORIA): a porta passava a abrir para dentro. Correção em
+  `direcao.inverter`: com o misto em Borda externa/Junto à divisória o inverter não move nada e avisa
+  ("A dobradiça da porta do misto está fixada na borda escolhida: o inverter não move a folha"); no
+  Padrão inverte como hoje. Travado com a seção 10 no 044 (10 checagens: PADRAO inverte, EXTERNA/
+  DIVISORIA não se movem nem na dobradiça nem no giro, operador CANCELLED na EXTERNA). Verificado: 044
+  OK no 5.2 e no 5.3; 042 OK nos dois; check_api OK; ruff limpo; suíte pura 044+042: 64 OK.
 - [x] Substituir reto estreito→canto L: recusar com aviso ou ajustar sozinho? — RESPONDIDO 2026-12-05
   ~02:59: ajustar sozinho com aviso de 5 segundos. Implementar em seguida.
 - [x] Push/PR das branches `integracao/031-032-correcoes` e

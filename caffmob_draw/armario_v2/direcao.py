@@ -22,7 +22,9 @@ Comportamento por tipo de porta:
 - **Giro (porta de abrir, com dobradiça):** as quatro direções valem; inverter **espelha** a folha — troca o lado
   da dobradiça E o sentido (DENTRO_ESQ ↔ FORA_DIR, DENTRO_DIR ↔ FORA_ESQ), então o sinal do giro se mantém e a
   folha passa para a outra borda. Com `ALTERNADA` o padrão mantém a fase (dobradiças nas bordas externas) e só o
-  sentido vira: não há valor de spec para a fase alternada invertida.
+  sentido vira: não há valor de spec para a fase alternada invertida. No misto lado a lado com a dobradiça fixada
+  na borda escolhida (Borda externa/Junto à divisória, Leonardo 2026-12-05), a escolha relativa vence: o inverter
+  não move a folha e avisa, porque espelhar trocaria a borda.
 - **Correr (porta deslizante):** não tem dobradiça para inverter nem giro para escolher — `definir` e `inverter`
   avisam e **não alteram nada**, em vez de fingir que trocaram.
 - **Basculante / bifold:** não existem no motor v2. A ponte do editor antigo converte a basculante em porta de
@@ -325,7 +327,9 @@ def inverter(raiz, folha=None, context=None):
     """Espelha a folha: troca o lado da dobradiça E o sentido; devolve os avisos.
 
     Com `ALTERNADA` só o sentido vira — o padrão alternado mantém a fase (dobradiças nas bordas externas), porque
-    não há valor de spec para a fase alternada invertida.
+    não há valor de spec para a fase alternada invertida. No misto lado a lado com a dobradiça fixada na borda
+    escolhida (Borda externa/Junto à divisória, Leonardo 2026-12-05), a escolha relativa vence: espelhar
+    trocaria a borda, então o inverter não move a folha e avisa (como na deslizante).
     """
     if raiz is None:
         return ["O armário não foi encontrado"]
@@ -335,6 +339,13 @@ def inverter(raiz, folha=None, context=None):
     pode, aviso = acao_para_tipo(tipo_da_porta(armario))
     if not pode:
         return [aviso]
+    from ..data.i18n import tr
+    from . import misto as misto_mod
+    if (getattr(armario, 'misto_lado_a_lado', False)
+            and misto_mod.normalizar_dobradica(getattr(armario, 'misto_dobradica', 'PADRAO'))
+            != misto_mod.DOBRADICA_PADRAO):
+        return [tr("A dobradiça da porta do misto está fixada na borda escolhida: "
+                   "o inverter não move a folha")]
     atual = ler(raiz, folha)
     if atual is None:
         return ["O armário não tem porta de abrir para inverter"]
