@@ -8,14 +8,37 @@ nenhum item sem prova (teste ou verificação no Blender).
 Fonte das listas: auditoria da galeria, relatório do coordenador (9 pacotes),
 respostas do Leonardo, e a conversa de 2026-12-04.
 
-## Em andamento (agente em execução, 2026-12-04 ~21:25)
+## Concluído (2026-12-04 ~21:48)
 
-- [ ] Harness de teste simulando uma pessoa no editor de armário
-  (eventos sintéticos no modal, cenários ponta a ponta) — relatório deve
-  dizer o que passou e o que falhou, sem inventar.
-- [ ] Compatibilidade com o Blender 5.3.0 (lançado 2026-11-10; addon declara
-  mínimo 5.2.0, tudo testado só no 5.2.0) — rodar as suítes no 5.3,
-  corrigir o que quebrar, manter compatibilidade com o 5.2.
+- [x] Harness de teste simulando uma pessoa no editor de armário —
+  `tests/blender_047_editor_usuario_simulado.py`, 77 checagens PASS
+  (commit `1df9bc5`): modal real alimentado com eventos sintéticos,
+  fluxo ponta a ponta (clicar só a prateleira, arrastar, duplicar,
+  apagar, Portas off/on, Gerar, Cancelar). Vídeo da simulação em
+  `_reversa_forward/simulação-editor/simulacao-editor.mp4` (não versionado).
+  3 correções encontradas e aplicadas: ESC não regenerava; preview listava
+  peça apagada em lote; uid obsoleto resolvia para outra prateleira
+  (causa do menu preto sem Girar).
+- [x] Compatibilidade com o Blender 5.3.0 — auditado, nenhuma quebra só do
+  5.3 (commit `9d9ed9c`, teste `tests/blender_053_compat.py` verde no 5.3
+  e no 5.2; `blender_version_min` continua 5.2.0). Suíte Blender no 5.3:
+  205 PASS, 46 FAIL — os mesmos 46 falham no 5.2 com erro idêntico.
+
+## Ainda pendente (do que o harness/5.3 revelou)
+
+- [ ] 46 falhas da suíte Blender (pré-existentes, iguais no 5.2 e no 5.3):
+  13 arquivos `ValueError: Input 'Right' não encontrado no Geometry Nodes`
+  (grupo de nós da parede sem os inputs `Left`/`Right`); 3 aborts por falta
+  de EGL headless; `blender_024_migracao` (`VERSAO_ATUAL`); demais falhas
+  funcionais variadas.
+- [ ] Peça apagada fora do editor continua sendo recriada pelo Gerar
+  (limitação confirmada pelo harness, não corrigida).
+- [ ] Movimento fora do vão: o Gerar clampa o objeto, mas o ajuste continua
+  0,3 m (não corrige o ajuste).
+- [ ] Só testável na UI real por uma pessoa: popup do menu preto (trava o
+  Blender headless com segfault), desenho GPU do preview, contorno laranja
+  de seleção, hover/clique/long-press de verdade. O vídeo em Cycles não
+  substitui a visão do Workbench na UI.
 
 ## Editor de armário — inconsistências conhecidas (não provadas na UI real)
 
