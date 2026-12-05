@@ -413,9 +413,12 @@ def _tem_filhas(divisoes, alvo):
 def trocar_eixo(divisoes, spec, uid, passo=GRADE):
     """(lista, girada ou None, motivo): gira a peça 90° trocando o papel dela (RN-07, D-04).
 
-    A peça sai do vão atual e entra no vão que contém o centro; `posicao` e `espessura` saem do papel de destino e o
-    encaixe é refeito na grade. Se o centro cair fora da árvore, se não houver espaço ou se o vão tiver subdivisões
-    dependentes, a ação é recusada sem alterar nada. O `uid` é mantido: é a mesma peça, com outro papel.
+    A peça sai do vão atual e entra no vão que contém o centro; o encaixe é refeito na grade. Decisão 12
+    (2026-12-05): o giro PRESERVA a posição e a espessura — a posição nova centra a peça na linha do centro
+    antigo e a espessura é a da peça, não a do papel de destino (a RN-07/D-04 original tirava as duas do papel
+    de destino, o que "zerava" a espessura de uma peça decimal ou redimensionada). Se o centro cair fora da
+    árvore, se não houver espaço ou se o vão tiver subdivisões dependentes, a ação é recusada sem alterar nada.
+    O `uid` é mantido: é a mesma peça, com outro papel.
     """
     alvo = _alvo(divisoes, uid)
     if alvo is None:
@@ -446,7 +449,7 @@ def trocar_eixo(divisoes, spec, uid, passo=GRADE):
         # O centro pode cair na faixa da própria peça (o vão tem um buraco onde ela está): aí o destino é o vão dela.
         caminho = alvo.vao
         cx, cz, cw, ch = regioes_todas[alvo.vao]
-    espessura = float(spec.espessura_divisoria if novo_eixo == VERTICAL else spec.espessura_prateleira)
+    espessura = float(alvo.espessura)
     if novo_eixo == VERTICAL:
         total = cw
         centro = centro_x - cx
@@ -468,25 +471,28 @@ def trocar_eixo(divisoes, spec, uid, passo=GRADE):
 
 
 def girar(divisoes, uid, spec):
-    """(lista, nova, motivo): troca divisoria por prateleira e vice-versa, mantendo a proporcao no vao.
+    """(lista, nova, motivo): troca divisoria por prateleira e vice-versa, girando em torno do centro.
 
-    A posicao e proporcional: a mesma razao que a peca ocupava no eixo antigo vale no novo (uma divisoria a
-    30% da largura vira uma prateleira a 30% da altura), arredondada na grade de 5 mm e limitada ao vao.
+    Decisão 12 (2026-12-05): o giro PRESERVA a posição e a espessura — a peça nova fica centrada na linha do
+    centro da antiga (a divisória vira prateleira no meio da altura do vão; a prateleira vira divisória no meio
+    da largura), com a mesma espessura e no mesmo vão. A proporção antiga (a mesma razão que a peça ocupava no
+    eixo antigo valia no novo) deslocava a peça — uma divisória a 300 mm virava prateleira a 610 mm — e foi
+    substituída. A volta não devolve a posição exata ao longo do eixo: a prateleira ocupa a largura inteira e
+    não guarda onde a divisória estava; o que volta é o papel, a espessura e a linha do centro.
     """
     alvo = _alvo(divisoes, uid)
     if alvo is None:
         return list(divisoes), None, tr("Divisão não encontrada")
     largura, altura = _regiao(divisoes, spec, alvo.vao)
     if alvo.eixo == VERTICAL:
-        novo_eixo, antigo, novo = HORIZONTAL, largura, altura
+        novo_eixo, total = HORIZONTAL, altura
     else:
-        novo_eixo, antigo, novo = VERTICAL, altura, largura
-    if antigo <= 0.0 or novo <= 0.0:
+        novo_eixo, total = VERTICAL, largura
+    if total <= 0.0:
         return list(divisoes), None, tr("Vão sem medida para girar")
-    razao = min(max(float(alvo.posicao) / antigo, 0.0), 1.0)
-    posicao = round(razao * novo / 5.0) * 5.0
-    posicao = min(max(posicao, 0.0), max(0.0, novo - alvo.espessura))
-    nova = Divisao(alvo.uid, novo_eixo, alvo.vao, posicao, alvo.tipo, alvo.espessura,
+    espessura = float(alvo.espessura)
+    posicao = _encaixar(total / 2.0 - espessura / 2.0, 0.0, max(0.0, total - espessura))
+    nova = Divisao(alvo.uid, novo_eixo, alvo.vao, posicao, alvo.tipo, espessura,
                    alvo.recuo_tras, alvo.recuo_frente)
     return [nova if item.uid == alvo.uid else item for item in divisoes], nova, ""
 

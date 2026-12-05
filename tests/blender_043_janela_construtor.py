@@ -245,20 +245,55 @@ def ensaio_menu_operadores(raiz, sessao):
 def ensaio_girar_rotacionar(raiz, sessao):
     """Bug 2: Girar e Rotacionar trocam o papel da peça sem erro (o uid é mantido).
 
-    O giro é por desenho: a posição e a espessura saem do papel de destino (`vaos.trocar_eixo`), então a ida e
-    volta não devolve a peça ao milímetro de origem — só o papel e o uid são preservados.
+    Decisão 12 (2026-12-05): o giro PRESERVA a posição e a espessura — a peça nova fica centrada na linha
+    do centro da antiga (vão interno 570 x 770 mm), com a mesma espessura. A volta devolve o papel e a
+    espessura, não a posição exata ao longo do eixo.
     """
     sessao.hits = hits_espelhados(raiz)
     clicar(sessao, 0.0, 522.0)      # prat-2 (z 515..530)
     resultado = bpy.ops.caffmob.armario_v2_window_girar()
-    eixo = next(d.eixo for d in ops.divisoes_do_armario(raiz.btm_armario) if d.uid == 'prat-2')
-    check('Girar troca prateleira por divisória', resultado == {'FINISHED'} and eixo == vaos.VERTICAL,
-          f'{resultado} {eixo}')
+    divisao = next(d for d in ops.divisoes_do_armario(raiz.btm_armario) if d.uid == 'prat-2')
+    check('Girar troca prateleira por divisória', resultado == {'FINISHED'} and divisao.eixo == vaos.VERTICAL,
+          f'{resultado} {divisao.eixo}')
+    check('Girar preserva a espessura', abs(divisao.espessura - 15.0) < 1e-6, f'{divisao.espessura}')
+    check('Girar centra a divisória no meio da largura',
+          abs(divisao.posicao + divisao.espessura / 2.0 - 570.0 / 2.0) < 5.0, f'pos {divisao.posicao}')
     resultado = bpy.ops.caffmob.armario_v2_window_rotacionar()
-    eixo = next(d.eixo for d in ops.divisoes_do_armario(raiz.btm_armario) if d.uid == 'prat-2')
-    check('Rotacionar devolve divisória a prateleira', resultado == {'FINISHED'} and eixo == vaos.HORIZONTAL,
-          f'{resultado} {eixo}')
+    divisao = next(d for d in ops.divisoes_do_armario(raiz.btm_armario) if d.uid == 'prat-2')
+    check('Rotacionar devolve divisória a prateleira', resultado == {'FINISHED'} and divisao.eixo == vaos.HORIZONTAL,
+          f'{resultado} {divisao.eixo}')
+    check('Rotacionar preserva a espessura', abs(divisao.espessura - 15.0) < 1e-6, f'{divisao.espessura}')
+    check('Rotacionar centra a prateleira no meio da altura',
+          abs(divisao.posicao + divisao.espessura / 2.0 - 770.0 / 2.0) < 5.0, f'pos {divisao.posicao}')
     check('o uid sobrevive ao giro', peca_com_origem(raiz, 'prat-2') is not None)
+
+
+def ensaio_girar_espessura_decimal(raiz, sessao):
+    """Decisão 12: a peça de 15,5 mm gira sem perder o decimal — nem no Girar, nem no Rotacionar, nem na cena.
+
+    Montagem de uma prateleira só: com outra prateleira no mesmo vão, a divisória girada ocupa só a faixa
+    abaixo dela (regra pré-existente da repartição do vão), e a altura da cena não seria a do vão inteiro.
+    """
+    sessao.hits = hits_espelhados(raiz)
+    clicar(sessao, 0.0, 522.0)      # prat-2 (z 515..530,5)
+    check('a prateleira decimal é a prat-2', window.uid_selecionado(sessao) == 'prat-2',
+          window.uid_selecionado(sessao))
+    resultado = bpy.ops.caffmob.armario_v2_window_girar()
+    divisao = next(d for d in ops.divisoes_do_armario(raiz.btm_armario) if d.uid == 'prat-2')
+    check('Girar troca a prateleira decimal por divisória',
+          resultado == {'FINISHED'} and divisao.eixo == vaos.VERTICAL, f'{resultado} {divisao.eixo}')
+    check('Girar preserva os 15,5 mm', abs(divisao.espessura - 15.5) < 1e-6, f'{divisao.espessura}')
+    objeto = peca_com_origem(raiz, 'prat-2')
+    dim = tuple(round(v * 1000.0, 1) for v in objeto.dimensions) if objeto is not None else ()
+    check('a divisória mede 15,5 x 150 x 770 mm na cena', dim == (15.5, 150.0, 770.0), str(dim))
+    resultado = bpy.ops.caffmob.armario_v2_window_rotacionar()
+    divisao = next(d for d in ops.divisoes_do_armario(raiz.btm_armario) if d.uid == 'prat-2')
+    check('Rotacionar devolve a prateleira decimal',
+          resultado == {'FINISHED'} and divisao.eixo == vaos.HORIZONTAL, f'{resultado} {divisao.eixo}')
+    check('Rotacionar preserva os 15,5 mm', abs(divisao.espessura - 15.5) < 1e-6, f'{divisao.espessura}')
+    objeto = peca_com_origem(raiz, 'prat-2')
+    dim = tuple(round(v * 1000.0, 1) for v in objeto.dimensions) if objeto is not None else ()
+    check('a prateleira mede 570 x 150 x 15,5 mm na cena', dim == (570.0, 150.0, 15.5), str(dim))
 
 
 def ensaio_fixar_divisoria(raiz, sessao):
@@ -429,6 +464,10 @@ def main():
         # Bug 2: Girar/Rotacionar numa montagem própria (o giro move a peça, então o inserir não cabe depois dele).
         raiz, sessao = montar_armario(divisoes=divisoes)
         ensaio_girar_rotacionar(raiz, sessao)
+        # Decisão 12: Girar/Rotacionar numa prateleira de 15,5 mm (o giro não pode zerar o decimal).
+        raiz, sessao = montar_armario(divisoes=[
+            vaos.Divisao('prat-2', vaos.HORIZONTAL, 's0', 500.0, vaos.MOVEL, 15.5)])
+        ensaio_girar_espessura_decimal(raiz, sessao)
         # Bug 2: Fixar largura numa divisória vertical (montagem própria, 1 divisória a 300 mm).
         raiz, sessao = montar_armario(
             divisoes=[vaos.Divisao('div-1', vaos.VERTICAL, 's0', 300.0, vaos.MOVEL, 15.0)])

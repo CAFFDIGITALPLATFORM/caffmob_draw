@@ -300,7 +300,20 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   `tests/fixtures/espessura_antiga.blend`) + `blender_024_migracao.py` (migração + callback); verdes em
   5.2.0 e 5.3.0; suíte pura idêntica ao baseline (1910 testes, 8 falhas + 4 erros pré-existentes).
 - [x] Girar/Rotacionar: move a peça e zera a espessura — RESPONDIDO 2026-12-05 ~02:59: preserva
-  posição/espessura. Implementar em seguida.
+  posição/espessura. IMPLEMENTADO 2026-12-05 ~04:40: `vaos.girar` (menu preto + janela) trocou a posição
+  proporcional pela centrada na linha do centro da peça (a divisória vira prateleira no meio da altura do
+  vão; a prateleira vira divisória no meio da largura), com a mesma espessura e no mesmo vão; `vaos.trocar_eixo`
+  (Rotacionar) passou a manter a espessura da peça em vez da do papel de destino (a RN-07/D-04 original
+  tirava posição e espessura do destino). Sonda (vão 970 x 1970 mm): antes, Girar levava a divisória de
+  300 mm para prateleira a 610 mm (centro deslocado 367,5 mm) e o Rotacionar zerava 15,5 mm para 15,0 mm;
+  depois, Girar leva a prateleira a 980 mm (centro na linha, a menos da grade de 5 mm) e o Rotacionar mantém
+  os 15,5 mm. A volta devolve o papel, a espessura e a linha do centro — não a posição exata ao longo do
+  eixo, que a prateleira não guarda (ocupa a largura inteira). Testes novos: `GirarTest` + 2 de espessura
+  decimal em `test_029_vaos_edicao.py` (32/32) e `ensaio_girar_espessura_decimal` em `blender_043`
+  (110 checagens, inclui a divisória de 15,5 x 150 x 770 mm na cena); verdes em 5.2.0 e 5.3.0; vizinhos
+  044 (96) e 047 (88) verdes nas duas; suíte pura idêntica ao baseline (1953 testes, as mesmas 10 falhas
+  pré-existentes). Ressalva: com outra prateleira no mesmo vão, a divisória girada ocupa só a faixa abaixo
+  dela na cena (regra pré-existente da repartição do vão, não mexida).
 - [x] LED: manter `hide_viewport=True` (só aparece no render) ou só
   `hide_select=True` (ver a fita acesa modelando)? LED de topo/base a 30mm
   da frente — RESPONDIDO 2026-12-05 ~02:59: só `hide_select=True`; LED de topo/base a 30mm da frente
