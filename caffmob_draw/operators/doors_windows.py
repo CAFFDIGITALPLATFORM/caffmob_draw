@@ -246,8 +246,14 @@ def _caixa_de_corte(cutting_obj, uid):
     # BUG-20261204-ATOLADA: a caixa do corte ia de 0 a `espessura` em Y, mas a porta é montada **centrada** em Y
     # (marco de -espessura/2 a +espessura/2). O corte pegava só metade da parede (medido: 0,126 de 0,252 m³) e a
     # porta ficava atolada. Agora o corte atravessa a parede inteira: ± uma espessura em Y, e 10 mm abaixo do piso.
-    fundo = -espessura
-    teto = espessura
+    # BUG-20261204-COPLANAR: o teto da caixa era exatamente `+espessura`, coplanar com a face de trás da parede
+    # (a parede vai de 0 a `espessura` no referencial da abertura): o boolean EXACT deixava a face de trás
+    # inteira cobrindo o vão — o furo era um bolso cego, aberto só na frente. Medido na malha avaliada: os 4
+    # pontos de amostra do vão cobertos na face de trás; com 10 mm de folga para além de cada face, os 4 abrem.
+    # A folga segue a convenção do `base_z` (-10 mm abaixo do piso).
+    margem = 0.01
+    fundo = -espessura - margem
+    teto = espessura + margem
     base_z = -0.01
     if caixa is None:
         malha = bpy.data.meshes.new(nome)
@@ -293,6 +299,38 @@ def _dims_do_vao(abertura):
     return (dims[0] or 0.8), (dims[1] or 0.15), (dims[2] or 2.1)
 
 
+def boolean_da_abertura(wall_obj, opening):
+    """Os modificadores BOOLEAN da parede que cortam o vão desta abertura (lista, pode estar vazia).
+
+    Desde BUG-20261204-CORTE o objeto do boolean é a caixa de malha `Corte_<uid8>`, não a própria abertura — mas
+    arquivos antigos ainda apontam para a abertura. Casa pelos três sinais (o objeto em si, o nome da caixa ou do
+    modificador pelo uid, ou `btm_opening` com o nome da abertura) para nenhum caminho de busca ficar cego quando
+    a abertura é renomeada: o uid não muda, o nome sim.
+    """
+    from .. import stable_id
+    uid8 = ""
+    try:
+        uid8 = stable_id.short(opening.btm_opening_real.uid)
+    except Exception:
+        pass
+    nome_corte = "Corte_" + uid8 if uid8 else ""
+    nome_mod = "Boolean_" + uid8 if uid8 else ""
+    achados = []
+    for mod in wall_obj.modifiers:
+        if mod.type != 'BOOLEAN':
+            continue
+        alvo = mod.object
+        if alvo is None:
+            continue
+        if alvo is opening:
+            achados.append(mod)
+        elif uid8 and (alvo.name == nome_corte or mod.name == nome_mod):
+            achados.append(mod)
+        elif alvo.get('IS_WALL_CUTTER') and alvo.get('btm_opening') == opening.name:
+            achados.append(mod)
+    return achados
+
+
 def cut_wall(wall_obj, cutting_obj):
     """Corta o vão na parede com um boolean DIFFERENCE (EXACT) pelo objeto cortador; devolve o modificador.
 
@@ -306,11 +344,12 @@ def cut_wall(wall_obj, cutting_obj):
     # O furo é cortado por uma caixa de malha (a malha da `GeoNodeCage` não corta: BUG-20261204-CORTE).
     cortador = _caixa_de_corte(cutting_obj, uid) if hasattr(cutting_obj, 'btm_opening_real') else cutting_obj
     mod_name = "Boolean_" + stable_id.short(uid)
-    matches = [m for m in wall_obj.modifiers if m.type == 'BOOLEAN' and m.object == cortador]
+    matches = boolean_da_abertura(wall_obj, cutting_obj)
     if matches:
         for extra in matches[1:]:
             wall_obj.modifiers.remove(extra)
         matches[0].name = mod_name
+        matches[0].object = cortador       # boolean antigo apontava para a própria abertura: migra para a caixa
         return matches[0]
     mod = wall_obj.modifiers.new(name=mod_name, type='BOOLEAN')
     mod.operation = 'DIFFERENCE'

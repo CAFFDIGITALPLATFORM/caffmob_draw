@@ -91,6 +91,7 @@ def install(context, frame, wall, sill=DEFAULT_SILL):
 
 def uninstall(context, cage):
     """Solta a esquadria na posição do mundo, tira o corte e apaga a jaula; devolve a esquadria."""
+    from ..operators.doors_windows import boolean_da_abertura
     frame = cage.btm_window.frame
     wall = cage.parent
     if frame is not None:
@@ -101,9 +102,12 @@ def uninstall(context, cage):
         frame.matrix_parent_inverse = Matrix.Identity(4)
         frame.matrix_world = world
     if wall is not None:
-        for mod in list(wall.modifiers):
-            if mod.type == 'BOOLEAN' and mod.object == cage:
-                wall.modifiers.remove(mod)
+        for mod in boolean_da_abertura(wall, cage):
+            cortador = mod.object
+            wall.modifiers.remove(mod)
+            if (cortador is not None and cortador is not cage
+                    and cortador.get('IS_WALL_CUTTER') and cortador.name in bpy.data.objects):
+                bpy.data.objects.remove(cortador, do_unlink=True)
     for child in list(cage.children):
         if child is not frame:
             bpy.data.objects.remove(child, do_unlink=True)

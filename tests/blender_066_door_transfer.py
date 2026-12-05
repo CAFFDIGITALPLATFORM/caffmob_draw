@@ -58,7 +58,19 @@ def scene():
 
 
 def booleans(door):
-    return [(o, m) for o in ctx.scene.objects for m in o.modifiers if m.type == 'BOOLEAN' and m.object == door]
+    """(parede, modificador) do furo desta porta: o objeto do boolean é a caixa `Corte_*` (BUG-20261204-CORTE).
+
+    Implementação independente do helper do addon: casa pela caixa (`Corte_<uid8>`), pelo nome do modificador
+    (`Boolean_<uid8>`) ou, para arquivos antigos, pela própria porta.
+    """
+    uid8 = door.btm_opening_real.uid[:8]
+    def pertence(mod):
+        alvo = mod.object
+        if alvo is None:
+            return False
+        return alvo is door or alvo.name == "Corte_" + uid8 or mod.name == "Boolean_" + uid8
+    return [(o, m) for o in ctx.scene.objects for m in o.modifiers
+            if m.type == 'BOOLEAN' and pertence(m)]
 
 
 def run():
