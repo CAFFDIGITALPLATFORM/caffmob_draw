@@ -84,7 +84,21 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   `duplicar`, RN-11): 1ª em 1185, 2ª em 592,5, 3ª em 1785, folgas
   577,5/585 mm; sem espaço, continua recusando. Teste puro novo com
   as duas travas (distribuição + recusa em vão de 60 mm).
-  cursor 3D — pré-existente, igual no HEAD limpo); `026_dobradica_`
+  `024_exibicao` — RESOLVIDO 2026-12-05 ~06:35 -03 (commit neste
+  item): só o teste, desatualizado desde a criação (`2e435c1`, nunca
+  tocado desde então) — executava o diálogo com `EXEC_DEFAULT` e
+  esperava o cursor 3D desligado, mas o `turn_off_3d_cursor` tem
+  `default=False` de propósito: a descrição diz "Keep it OFF so the
+  3D Cursor stays visible" porque o addon insere os módulos na posição
+  do cursor (`placement.py:58`, `galeria_v2.py:418/466/555`,
+  `popover.py:120`, `object_library/ops.py:72`,
+  `cabinet_builder.py:107`). A falha era a mesma no HEAD limpo
+  (provado via `git stash`). Correção: a checagem agora trava o
+  comportamento real — o padrão mantém o cursor visível, e a opção
+  marcada (`turn_off_3d_cursor=True`) o desliga. Verde em 5.2 e 5.3
+  (25 checagens); vizinhos 024_migracao/textura/prefs/uv OK nos dois;
+  `024_visual` não roda headless (sem libEGL — ambiente); `check_api`
+  OK; ruff limpo; puros 024 12/12; `026_dobradica_`
   `lista_conversao_smoke` (dobradiça ~1–2 mm fora na aresta esquerda);
   `026_parity` — RESOLVIDO 2026-12-05 ~03:06 -03 (commit neste
   item): o teste estava quebrado desde a criação (`2e435c1`, nunca
@@ -125,8 +139,10 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   + 7 de ambiente (14 FAIL, derivado 15 − 1; suíte completa não rodada
   de novo após este fix). Com o 026 verde, restam 6 funcionais
   + 7 de ambiente (13 FAIL, derivado 14 − 1; suíte completa não rodada
-  de novo após este fix). Próximo item a escolher entre as 6
-  funcionais restantes.**
+  de novo após este fix). Com o 007, o 012 e o 024_exibicao verdes,
+  restam 3 funcionais + 7 de ambiente (10 FAIL, derivado; suíte
+  completa não rodada de novo após este fix). Próximo item a escolher
+  entre as 3 funcionais restantes.**
 - [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
   agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
   `blender_011_region_smoke`, `blender_066_door_transfer`,
