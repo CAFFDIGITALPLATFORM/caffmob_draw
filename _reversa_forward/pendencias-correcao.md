@@ -381,8 +381,17 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   (ex.: 510mm úteis → 500→450mm) — RESPONDIDO 2026-12-05 ~02:59: aceito. Registrado.
 - [ ] Blum bloqueado (3 modelos: CLIP top BLUMOTION 110°, TANDEM/MOVENTO 450,
   LEGRABOX pure 450) — precisa do login do Leonardo em e-services.blum.com.
-- [ ] Dobradiça genérica .skp: conversão via conversor online no navegador dele — EM ANDAMENTO (resposta 3,
-  2026-12-05 ~02:59; ele não tem SketchUp na máquina).
+- [ ] Dobradiça genérica .skp: conversão via conversor online no navegador dele — CONVERTIDA 2026-12-05
+  ~03:39 (Innerscene, OBJ+GLB, 11.607 tris; reescalada ×0.1 para 88,6×52,7×27,4 mm), MAS BLOQUEADA para
+  entrar no repo: a verificação no Blender 5.2 (2026-12-05 ~06:15) mediu o caneco em **Ø21,3 mm** (cilindro
+  real, 610 verts a r 10,64 mm, centro Y 42,1 / Z −14, X 9..19 mm), não Ø35 — e NÃO é erro de escala: a
+  escala ×0.1 está certa (placa 52,7 mm, comprimento 88,6 mm, furos Ø~8–9 mm conferem; reescalar ×1,65 para
+  o caneco chegar a Ø35 faria a dobradiça ter 146 mm e a placa 87 mm). O modelo do 3D Warehouse ("hinge",
+  Men in Black) não é uma dobradiça Ø35 dimensionalmente correta — nenhum cilindro Ø35 existe na malha
+  (os verts a r~17,5 mm são arcos soltos, não parede de caneco: cobertura angular 2×60°, sem círculo nas
+  seções). Falta: outro modelo genérico Ø35 com caneco real (ou aceitar que a genérica fica no procedural;
+  a RETA 110° já tem a Sensys 8645i no repo). Arquivos convertidos em
+  `~/workspace/ferragens-downloads/convertidos/dobradica_generica_35.obj` + `.glb` (fora do repo).
 - [x] Copiar as malhas convertidas para `caffmob_draw/assets/` e apontar o
   `ferragens.json` — RESPONDIDO 2026-12-05 ~02:59: entram no repo, com certeza. RESOLVIDO neste commit
   (assets/ferragens/ + NOTICE CC BY-ND 4.0; Quadro por lado, par OBJ+GLB junto).
