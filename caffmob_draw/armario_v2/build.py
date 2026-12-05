@@ -30,6 +30,7 @@ import math
 import os
 from pathlib import Path
 
+from . import assets_ferragens as assets_mod
 from . import corredica as corredica_mod
 from . import puxadores as puxadores_mod
 from . import base as base_mod
@@ -293,8 +294,13 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             itens.append(_peca('PORTA', f"Porta {folha.indice + 1}", caixa_folha,
                                folha.espessura, veio='VERTICAL', fitas=SEM_FITA, movel=True,
                                curso=folha.graus, eixo='GIRO'))
-            # Dobradiças da folha (026): ferragem no verso da porta, fora do plano de chapa.
-            itens.extend(dobradica_mod.pecas(caixa_folha, folha.dobradica, folha.indice + 1, folha.graus))
+            # Dobradiças da folha (026, catálogo v2 031): ferragem no verso da porta, fora do plano de chapa.
+            itens.extend(dobradica_mod.pecas(caixa_folha, folha.dobradica, folha.indice + 1, folha.graus,
+                                             tipo=getattr(spec, 'dobradica_tipo', 'RETA'),
+                                             angulo=getattr(spec, 'dobradica_angulo', 110),
+                                             tecnologia=getattr(spec, 'dobradica_tecnologia', 'SOFT_CLOSE'),
+                                             caneco=getattr(spec, 'dobradica_caneco', 35),
+                                             fixacao=getattr(spec, 'dobradica_fixacao', 'CLICK')))
             cursor += folha.largura
     elif spec.deslizante_ativa:
         folhas = portas_mod.folhas_deslizantes(comprimento_frente, spec.deslizante_folhas,
@@ -402,10 +408,16 @@ def _caixa_da_gaveta(gaveta, spec, x0, z0, largura, profundidade):
             caixa = _caixa(x1 - esp, x1, y0, y0 + comprimento, z1 - largura_ta, z1)
         saida.append(_peca('AFASTADOR', f"{afastador['nome']} da gaveta {idx}", caixa, esp,
                            movel=True, curso=curso, eixo='Y'))
-    # A geometria 3D da corrediça existe só para a telescópica (assets/slides); nos outros modelos o kit vai para a
-    # lista de ferragens e a caixa já sai com a folga e o comprimento do modelo (spec §4.1).
-    if gaveta.corredica_3d and str(codigo_corredica or '').upper() in ('', corredica_mod.TELESCOPICA):
+    # A geometria 3D da corrediça existe só para a telescópica (assets/slides) e para a Quadro V6
+    # (malha do usuário, por lado); nos outros modelos o kit vai para a lista de ferragens e a caixa já
+    # sai com a folga e o comprimento do modelo (spec §4.1). A H45 usa a mesma geometria telescópica
+    # do anexo ST48. Sem a malha do usuário, a Quadro usa a caixa de reserva procedural, sem erro.
+    if gaveta.corredica_3d and str(codigo_corredica or '').upper() in (
+            '', corredica_mod.TELESCOPICA, corredica_mod.TELESCOPICA_H45):
         saida.extend(corredica_mod.pecas(_caixa(x0, x1, y0, y1, z0, z1), curso=curso, indice=idx))
+    if gaveta.corredica_3d and str(codigo_corredica or '').upper() == corredica_mod.OCULTA_QUADRO:
+        saida.extend(corredica_mod.pecas_quadro(_caixa(x0, x1, y0, y1, z0, z1), comprimento,
+                                                curso=curso, indice=idx, fundo_subida=fundo_subida))
     return saida
 
 
@@ -675,17 +687,191 @@ def _modelo_dobradica():
     return modelo
 
 
-def _modelos_das_ferragens(lista):
-    """{ferragem: modelo do OBJ} das ferragens que a lista usa; vazio quando não há nenhuma ou falta o arquivo."""
+def _modelo_dobradica_hettich(caminho):
+    """Dobradiça Hettich medida (malha do usuário), com as duas variantes de lado, ou `None`.
+
+    O arquivo vem em milímetros (`global_scale` MM) e com a origem no centro da boca do caneco Ø35.
+    O modelo guarda duas variantes da malha: a original (DIREITA) e a girada 180° em torno do eixo do
+    caneco (Y) para a ESQUERDA — o mesmo gesto de virar a dobradiça para usar do outro lado; a malha é
+    simétrica em Z, então o giro não desloca nada e as normais ficam certas (rotação própria).
+    `origem='caneco'`: o alinhamento usa a âncora do item, não a bbox — alinhar pela bbox deslocaria
+    o caneco ~5 mm em X, ~5 mm em Y e ~7,5 mm em Z.
+    """
+    import bpy  # type: ignore
+    from mathutils import Matrix, Vector  # type: ignore
+
+    caminho = str(caminho)
+    chave = ('hettich', caminho)
+    guardado = _modelos.get(chave)
+    if guardado is not None:
+        if all(nome in bpy.data.meshes for nome in guardado['malhas']):
+            return guardado
+        _modelos.pop(chave, None)
+    if not os.path.exists(caminho):
+        _modelos[chave] = None
+        return None
+    antes = set(bpy.data.objects)
+    try:
+        bpy.ops.wm.obj_import(filepath=caminho, forward_axis='Y', up_axis='Z', global_scale=MM)
+    except RuntimeError:
+        _modelos[chave] = None
+        return None
+    novos = [obj for obj in bpy.data.objects if obj not in antes and obj.type == 'MESH']
+    itens, malhas = [], []
+    for obj in novos:
+        # Mesmo cuidado da corrediça: assar a matriz do import na malha antes de guardar (bug de 2026-12-04).
+        obj.data.transform(obj.matrix_world)
+        obj.matrix_world = Matrix.Identity(4)
+        obj.data.use_fake_user = True
+        # Variante ESQUERDA: giro de 180° em torno de Y (eixo do caneco), pela origem.
+        girada = obj.data.copy()
+        girada.transform(Matrix.Rotation(math.pi, 4, 'Y'))
+        girada.use_fake_user = True
+        for rotulo, malha in (('DIREITA', obj.data), ('ESQUERDA', girada)):
+            cantos = [Vector(v.co) for v in malha.vertices]
+            if not cantos:
+                continue
+            minimo = Vector([min(canto[i] for canto in cantos) for i in range(3)])
+            maximo = Vector([max(canto[i] for canto in cantos) for i in range(3)])
+            itens.append((malha.name, dobradica_mod.DOBRADICA, minimo, maximo, rotulo))
+            malhas.append(malha.name)
+    for obj in novos:
+        bpy.data.objects.remove(obj, do_unlink=True)
+    if not itens:
+        _modelos[chave] = None
+        return None
+    modelo = {
+        'itens': itens,
+        'malhas': malhas,
+        'minimo': Vector([min(item[2][i] for item in itens) for i in range(3)]),
+        'maximo': Vector([max(item[3][i] for item in itens) for i in range(3)]),
+        'rotacao': 0.0,
+        'origem': 'caneco',
+    }
+    _modelos[chave] = modelo
+    return modelo
+
+
+def _modelo_corredica_quadro(caminho_esquerda, caminho_direita):
+    """Par da Quadro V6 dividido por lado (malha do usuário), ou `None`.
+
+    Cada lado é um OBJ só (a malha do lado inteiro, 3 sólidos fundidos): o modelo guarda um item por
+    lado, com `origem='ancora'` — o alinhamento usa a âncora do item (face externa + face frontal +
+    topo) e a âncora local da malha (`corredica.QUADRO_ANCORA_LOCAL`), não a bbox.
+    """
+    import bpy  # type: ignore
+    from mathutils import Matrix, Vector  # type: ignore
+
+    chave = ('quadro', str(caminho_esquerda), str(caminho_direita))
+    guardado = _modelos.get(chave)
+    if guardado is not None:
+        if all(nome in bpy.data.meshes for nome in guardado['malhas']):
+            return guardado
+        _modelos.pop(chave, None)
+    itens, malhas = [], []
+    for lado, caminho in (('ESQUERDA', caminho_esquerda), ('DIREITA', caminho_direita)):
+        caminho = str(caminho)
+        if not os.path.exists(caminho):
+            _modelos[chave] = None
+            return None
+        antes = set(bpy.data.objects)
+        try:
+            bpy.ops.wm.obj_import(filepath=caminho, forward_axis='Y', up_axis='Z', global_scale=MM)
+        except RuntimeError:
+            _modelos[chave] = None
+            return None
+        novos = [obj for obj in bpy.data.objects if obj not in antes and obj.type == 'MESH']
+        for obj in novos:
+            # Mesmo cuidado da corrediça: assar a matriz do import na malha antes de guardar (bug de 2026-12-04).
+            obj.data.transform(obj.matrix_world)
+            obj.matrix_world = Matrix.Identity(4)
+            obj.data.use_fake_user = True
+            cantos = [Vector(v.co) for v in obj.data.vertices]
+            if not cantos:
+                continue
+            minimo = Vector([min(canto[i] for canto in cantos) for i in range(3)])
+            maximo = Vector([max(canto[i] for canto in cantos) for i in range(3)])
+            itens.append((obj.data.name, corredica_mod.CORREDICA_QUADRO, minimo, maximo, lado))
+            malhas.append(obj.data.name)
+        for obj in novos:
+            bpy.data.objects.remove(obj, do_unlink=True)
+    if not itens:
+        _modelos[chave] = None
+        return None
+    modelo = {
+        'itens': itens,
+        'malhas': malhas,
+        'minimo': Vector([min(item[2][i] for item in itens) for i in range(3)]),
+        'maximo': Vector([max(item[3][i] for item in itens) for i in range(3)]),
+        'rotacao': 0.0,
+        'origem': 'ancora',
+        'ancora_local': dict(corredica_mod.QUADRO_ANCORA_LOCAL),
+    }
+    _modelos[chave] = modelo
+    return modelo
+
+
+def _modelo_dobradica_da_lista(lista, pasta_usuario):
+    """Modelo da dobradiça da lista: Hettich (malha do usuário) quando a configuração tem uma, senão o anexo.
+
+    A malha Hettich só é usada quando a origem é 'usuario': sem o arquivo na pasta do usuário, a
+    configuração Hettich (RETA_110, CURVA_110, RETA_165) volta ao anexo antigo, cuja origem é o canto
+    mínimo da bbox — carregar o anexo como Hettich desalinharia o caneco.
+    """
+    for item in lista:
+        if item.get('ferragem') != dobradica_mod.DOBRADICA:
+            continue
+        tipo = item.get('dobradica_tipo', 'RETA')
+        angulo = item.get('dobradica_angulo', 110)
+        origem, _artigo = assets_mod.origem_da_dobradica(tipo, angulo, pasta_usuario=pasta_usuario)
+        if origem == 'usuario':
+            caminho = assets_mod.arquivo_da_dobradica(tipo, angulo, pasta_usuario=pasta_usuario)
+            modelo = _modelo_dobradica_hettich(caminho)
+            if modelo is not None:
+                return modelo
+        return _modelo_dobradica()
+    return _modelo_dobradica()
+
+
+def _modelo_quadro_da_lista(lista, pasta_usuario):
+    """Modelo da Quadro V6 da lista: os dois lados do nominal usado, ou `None` (fallback procedural).
+
+    Um nominal por armário: todas as gavetas partilham a profundidade, então os itens da lista têm o
+    mesmo nominal; com nominais misturados, devolve `None` em vez de carregar o comprimento errado.
+    """
+    nominais = {item.get('comprimento_nominal')
+                for item in lista if item.get('ferragem') == corredica_mod.CORREDICA_QUADRO}
+    if len(nominais) != 1:
+        return None
+    comprimento = next(iter(nominais))
+    caminhos = {lado: assets_mod.arquivo_da_corredica_quadro(comprimento, lado, pasta_usuario=pasta_usuario)
+                for lado in corredica_mod.LADOS}
+    if not all(caminhos.values()):
+        return None
+    return _modelo_corredica_quadro(caminhos['ESQUERDA'], caminhos['DIREITA'])
+
+
+def _modelos_das_ferragens(lista, pasta_usuario=None):
+    """{ferragem: modelo do OBJ} das ferragens que a lista usa; vazio quando não há nenhuma ou falta o arquivo.
+
+    A pasta do usuário é resolvida aqui (uma vez por geração) e passada aos resolvedores; sem ela, só os
+    assets do pacote são usados — o comportamento antigo.
+    """
     ferragens = {item.get('ferragem') for item in lista if item.get('ferragem')}
     modelos = {}
+    if pasta_usuario is None:
+        pasta_usuario = assets_mod.pasta_usuario_ferragens()
     if ferragens & set(corredica_mod.FERRAGENS):
         modelo = _modelo_corredica()
         if modelo is not None:
             for codigo in corredica_mod.FERRAGENS:
                 modelos[codigo] = modelo
+    if corredica_mod.CORREDICA_QUADRO in ferragens:
+        modelo = _modelo_quadro_da_lista(lista, pasta_usuario)
+        if modelo is not None:
+            modelos[corredica_mod.CORREDICA_QUADRO] = modelo
     if dobradica_mod.DOBRADICA in ferragens:
-        modelo = _modelo_dobradica()
+        modelo = _modelo_dobradica_da_lista(lista, pasta_usuario)
         if modelo is not None:
             modelos[dobradica_mod.DOBRADICA] = modelo
     return modelos
@@ -696,8 +882,13 @@ def _objetos_da_peca(dados, modelos):
 
     A ferragem alinha o conjunto do OBJ pela caixa de referência (`conjunto`), então as partes que o arquivo traz
     ficam na posição relativa entre si: na corrediça, o trilho interno e as gaiolas em relação ao trilho externo;
-    na dobradiça, o braço e o copo em relação à caixa dela. Sem arquivo, o núcleo de cada ferragem já devolve as
-    caixas equivalentes.
+    na dobradiça, o braço e o copo em relação à caixa dela. Modelos com variante por lado (Hettich, Quadro)
+    guardam o lado no item e só a variante do item é usada.
+
+    Alinhamento por origem, quando o modelo a define: `caneco` (Hettich) usa a âncora do item — o centro do
+    caneco Ø35, que é a origem da malha; `ancora` (Quadro) usa a âncora do item menos a âncora local da malha.
+    Sem âncora (ou sem origem no modelo), volta ao alinhamento pela bbox, como antes. Sem arquivo, o núcleo de
+    cada ferragem já devolve as caixas equivalentes.
     """
     import bpy  # type: ignore
     from mathutils import Vector  # type: ignore
@@ -706,12 +897,30 @@ def _objetos_da_peca(dados, modelos):
     modelo = (modelos or {}).get(ferragem) if ferragem else None
     if modelo is not None:
         escolhidas = [item for item in modelo['itens'] if item[1] == ferragem]
+        lado = dados.get('lado')
+        com_lado = [item for item in escolhidas if len(item) > 4 and item[4] == lado]
+        if com_lado:
+            escolhidas = com_lado
         if escolhidas:
-            (x0, y0, z0), _ = dados.get('conjunto') or dados['box']
-            alvo = Vector((x0 * MM, y0 * MM, z0 * MM))
-            deslocamento = alvo - modelo['minimo']
+            origem = modelo.get('origem', 'bbox')
+            if origem == 'caneco' and dados.get('ancora') is not None:
+                # A origem da malha é o centro do caneco: o deslocamento é a âncora (mm → m).
+                deslocamento = Vector(dados['ancora']) * MM
+            elif origem == 'ancora' and dados.get('ancora') is not None:
+                local = (modelo.get('ancora_local') or {}).get(lado)
+                if local is not None:
+                    deslocamento = (Vector(dados['ancora']) - Vector(local)) * MM
+                else:
+                    deslocamento = None
+            else:
+                deslocamento = None
+            if deslocamento is None:
+                (x0, y0, z0), _ = dados.get('conjunto') or dados['box']
+                alvo = Vector((x0 * MM, y0 * MM, z0 * MM))
+                deslocamento = alvo - modelo['minimo']
             objetos = []
-            for numero, (nome_malha, _ferragem, _minimo, _maximo) in enumerate(escolhidas):
+            for numero, item in enumerate(escolhidas):
+                nome_malha = item[0]
                 # O número fica antes do sufixo " da gaveta N", que é o que agrupa a peça na animação.
                 nome = dados['nome'] if len(escolhidas) == 1 else dados['nome'].replace(
                     ' da gaveta ', f' {numero + 1} da gaveta ')
