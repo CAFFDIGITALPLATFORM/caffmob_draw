@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT))
 import _blender_env  # noqa: F401,E402
 
-from caffmob_draw.armario_v2 import build, ops_window, validar, window  # noqa: E402
+from caffmob_draw.armario_v2 import build, ops_window, panel_window, validar, window  # noqa: E402
 
 FAILURES = []
 
@@ -56,8 +56,11 @@ def run():
     check("Montar Caixa antes da 026", len(pecas(root)) >= 5, len(pecas(root)))
 
     # Export JSON + cutlist -----------------------------------------------------------------------------------------
+    # O operador tem dois esquemas: V2 (padrão, estado do editor) e V1 (spec + cutlist). A seção C02/C08 prova o
+    # caminho V1, então o esquema é passado explicitamente — sem ele o padrão V2 não tem `pecas`/`cutlist`
+    # (KeyError: 'cutlist' no C08) e o teste quebra desde a criação (2e435c1), sem que o módulo esteja errado.
     caminho = os.path.join(tempfile.gettempdir(), "caffmob_armario_026.json")
-    resultado = bpy.ops.caffmob.armario_v2_window_export_json('EXEC_DEFAULT', filepath=caminho)
+    resultado = bpy.ops.caffmob.armario_v2_window_export_json('EXEC_DEFAULT', filepath=caminho, esquema='V1')
     with open(caminho, encoding='utf-8') as arquivo:
         dados = json.load(arquivo)
     check("C02 export JSON grava o arquivo", resultado == {'FINISHED'} and os.path.exists(caminho), str(resultado))
@@ -65,6 +68,40 @@ def run():
           and dados.get("pecas") and dados.get("cutlist"), list(dados))
     check("C08 cutlist cobre as peças geradas", sum(g["quantidade"] for g in dados["cutlist"]) == len(dados["pecas"]))
     os.unlink(caminho)
+
+    # O padrão (sem esquema) continua sendo o V2 — travado aqui para ninguém trocar o default sem ver.
+    caminho_v2 = os.path.join(tempfile.gettempdir(), "caffmob_armario_026_v2.json")
+    resultado_v2 = bpy.ops.caffmob.armario_v2_window_export_json('EXEC_DEFAULT', filepath=caminho_v2)
+    with open(caminho_v2, encoding='utf-8') as arquivo:
+        dados_v2 = json.load(arquivo)
+    check("C02 export padrão é V2 (caff_mob_armario_v2)", resultado_v2 == {'FINISHED'}
+          and dados_v2.get("schema") == "caff_mob_armario_v2" and dados_v2.get("dimensions_mm"),
+          dados_v2.get("schema"))
+    os.unlink(caminho_v2)
+
+    # Botão "Exportar cutlist JSON" do painel de peças: o rótulo promete cutlist, então o botão já nasce com V1.
+    class LayoutPecas:
+        def __init__(self):
+            self.operadores = []
+
+        def label(self, **_kw):
+            pass
+
+        def operator(self, idname, **_kw):
+            op = SimpleNamespace(idname=idname)
+            self.operadores.append(op)
+            return op
+
+        def column(self, **_kw):
+            return self
+
+    lay_pecas = LayoutPecas()
+    panel_window.BTM_PT_ArmarioV2WindowPecas.draw(SimpleNamespace(layout=lay_pecas), bpy.context)
+    export_op = next((o for o in lay_pecas.operadores
+                      if o.idname == "caffmob.armario_v2_window_export_json"), None)
+    check("C02 botão Exportar cutlist JSON usa o esquema V1", export_op is not None
+          and getattr(export_op, 'esquema', None) == 'V1',
+          None if export_op is None else getattr(export_op, 'esquema', None))
 
     # Vista / tema --------------------------------------------------------------------------------------------------
     bpy.ops.caffmob.armario_v2_window_vista(vista='LATERAL')
@@ -77,7 +114,9 @@ def run():
     check("C10 tema volta para Light", s.tema == 'LIGHT', s.tema)
 
     # Duplicata manual + Gerar --------------------------------------------------------------------------------------
-    alvo = pecas(root)[0]
+    # O alvo é uma lateral: a primeira peça (Base inferior) ocupa toda a largura e o Duplicar recusa por falta de
+    # lugar ao lado (BUG-20261204-CHOC, 839eb27) — o teste nasceu antes dessa recusa e nunca chegou a rodar o C05.
+    alvo = next(o for o in pecas(root) if o.btm_armario_parte.papel == 'LATERAL')
     window.definir_selecao(s, [{"nome": alvo.name, "vista": "FRONTAL"}])
     antes = len(pecas(root))
     bpy.ops.caffmob.armario_v2_window_duplicar()
@@ -108,6 +147,9 @@ def run():
         def __init__(self):
             self.itens = []
 
+        def label(self, **_kw):
+            pass
+
         def separator(self):
             pass
 
@@ -132,13 +174,19 @@ def run():
     window.selecionar_no_ponto = lambda _ctx, _s, *_a, **_k: {"nome": obj.name, "vista": "FRONTAL"}
     window._area_da_sessao = lambda: (None, None, None)
     try:
-        modal = SimpleNamespace(_drag=None)
-        ev = SimpleNamespace(type='LEFTMOUSE', value='PRESS', mouse_x=100, mouse_y=100, shift=False, ctrl=False)
+        # O modal falso espelha o estado de classe do operador (_drag/_pan/_tab_pronta/_timer); sem eles o modal
+        # quebra ao ler o atributo que o invoke real zeraria.
+        modal = SimpleNamespace(_drag=None, _pan=None, _tab_pronta=False, _timer=None)
+        # O evento real do Blender sempre traz os modificadores; o modal lê `event.alt` (seleção por componente).
+        ev = SimpleNamespace(type='LEFTMOUSE', value='PRESS', mouse_x=100, mouse_y=100, shift=False, ctrl=False,
+                              alt=False)
         ops_window.BTM_OT_ArmarioV2WindowModal.modal(modal, bpy.context, ev)
-        ev = SimpleNamespace(type='MOUSEMOVE', value='NOTHING', mouse_x=120, mouse_y=110)
+        ev = SimpleNamespace(type='MOUSEMOVE', value='NOTHING', mouse_x=120, mouse_y=110, shift=False, ctrl=False,
+                              alt=False)
         ops_window.BTM_OT_ArmarioV2WindowModal.modal(modal, bpy.context, ev)
         moveu = obj.location.x
-        ev = SimpleNamespace(type='LEFTMOUSE', value='RELEASE', mouse_x=120, mouse_y=110)
+        ev = SimpleNamespace(type='LEFTMOUSE', value='RELEASE', mouse_x=120, mouse_y=110, shift=False, ctrl=False,
+                              alt=False)
         ops_window.BTM_OT_ArmarioV2WindowModal.modal(modal, bpy.context, ev)
         ajuste = next((x for x in root.btm_armario.ajustes if x.nome == obj.name), None)
         check("C07 modal arrasta a peça", abs(moveu) > 1e-9, moveu)

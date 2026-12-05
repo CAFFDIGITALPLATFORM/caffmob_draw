@@ -576,7 +576,8 @@ class BTM_PT_ArmarioV2WindowPecas(bpy.types.Panel):
         if spec is None:
             return
         layout.label(text=tr("{} peça(s)").format(len(itens)))
-        layout.operator("caffmob.armario_v2_window_export_json", text="Exportar cutlist JSON", icon="EXPORT")
+        layout.operator("caffmob.armario_v2_window_export_json", text="Exportar cutlist JSON",
+                        icon="EXPORT").esquema = 'V1'
         col = layout.column(align=True)
         for item in itens[:24]:
             (x0, _y0, z0), (x1, _y1, z1) = item['box']

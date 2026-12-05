@@ -61,8 +61,27 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   as duas travas (distribuição + recusa em vão de 60 mm).
   cursor 3D — pré-existente, igual no HEAD limpo); `026_dobradica_`
   `lista_conversao_smoke` (dobradiça ~1–2 mm fora na aresta esquerda);
-  `026_parity` (`KeyError: 'cutlist'`, C02); `029_janela` — RESOLVIDO
-  2026-12-05 ~02:37 -03 (commit neste item; era regressão do `e6c7783`:
+  `026_parity` — RESOLVIDO 2026-12-05 ~03:06 -03 (commit neste
+  item): o teste estava quebrado desde a criação (`2e435c1`, nunca
+  tocado desde então) — chamava o export sem `esquema` (padrão V2,
+  `caff_mob_armario_v2`, sem `pecas`/`cutlist`) e assertava o payload
+  V1; o `KeyError: 'cutlist'` era o C08 lendo a chave inexistente. O
+  módulo estava certo (o puro `test_armario_026_parity` cobre o V1).
+  Correção: teste passa `esquema='V1'` no C02/C08 + trava nova de
+  que o padrão continua V2; de quebra, o botão "Exportar cutlist
+  JSON" do painel de peças agora já nasce com `esquema='V1'` (o
+  rótulo prometia cutlist e o diálogo abria em V2 — travado por
+  checagem nova desenhando o painel). Escondidos atrás do abort no
+  C08, caíram juntos: C05 (a 1ª peça é a Base inferior, largura
+  cheia — o Duplicar recusa por falta de lugar ao lado,
+  BUG-20261204-CHOC, `839eb27`; o alvo agora é uma lateral, provado
+  5→6 + gravada + sobrevive ao Gerar), o menu (o `draw` ganhou
+  `layout.label` depois do teste — o fake ganhou o método) e o modal
+  (eventos falsos sem `alt` e modal falso sem `_pan`/`_tab_pronta`).
+  `026_parity` verde em 5.2 e 5.3 (24 checagens); `029`/`043`/`046`/
+  `047` verdes no 5.2; `check_api` OK; ruff limpo; suíte pura
+  idêntica ao HEAD limpo (1905 testes, 8 falhas + 3 erros);
+  `029_janela` — RESOLVIDO 2026-12-05 ~02:37 -03 (commit neste item; era regressão do `e6c7783`:
   o teste esperava `criar_bloco_gavetas`, o menu traz
   `inserir_gaveta`; só o idname nas 2 listas, o resto conferia);
   `066_authored_library` (painel sem categoria de armários autorais —
@@ -79,7 +98,9 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   + 7 de ambiente (15 FAIL, derivado 16 − 1; suíte completa não rodada
   de novo após este fix). Com o 071 verde, restam 7 funcionais
   + 7 de ambiente (14 FAIL, derivado 15 − 1; suíte completa não rodada
-  de novo após este fix). Próximo item a escolher entre as 7
+  de novo após este fix). Com o 026 verde, restam 6 funcionais
+  + 7 de ambiente (13 FAIL, derivado 14 − 1; suíte completa não rodada
+  de novo após este fix). Próximo item a escolher entre as 6
   funcionais restantes.**
 - [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
   agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
