@@ -66,14 +66,20 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   o teste esperava `criar_bloco_gavetas`, o menu traz
   `inserir_gaveta`; só o idname nas 2 listas, o resto conferia);
   `066_authored_library` (painel sem categoria de armários autorais —
-  pré-existente, igual no HEAD limpo); `071_promob`
-  (`AttributeError: 'Vector' object has no attribute 'location'`);
+  pré-existente, igual no HEAD limpo); `071_promob` — RESOLVIDO
+  2026-12-05 ~02:51 -03 (commit neste item; só o teste: `alvo_de`
+  devolve um Vector, não um objeto — o teste lia `.location.z` em 2
+  lugares; o correto é `.z`, como o próprio `cameras.py` faz
+  (`alvo.z`) e como o `blender_cameras_colecao.py` trata o alvo
+  migrado; zero código de produção);
   `080_medidas_reais` (substituir: gaveteiro mede 0,0 mm reais;
   destino com escala; parâmetro = medida física). **Com o 029 verde,
   restam 9 funcionais + 7 de ambiente (16 FAIL; suíte completa não
   rodada de novo após este fix). Com o 017 verde, restam 8 funcionais
   + 7 de ambiente (15 FAIL, derivado 16 − 1; suíte completa não rodada
-  de novo após este fix). Próximo item a escolher entre as 8
+  de novo após este fix). Com o 071 verde, restam 7 funcionais
+  + 7 de ambiente (14 FAIL, derivado 15 − 1; suíte completa não rodada
+  de novo após este fix). Próximo item a escolher entre as 7
   funcionais restantes.**
 - [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
   agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
