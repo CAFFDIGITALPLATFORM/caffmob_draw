@@ -708,9 +708,17 @@ def uid_selecionado(s):
         origem = (item or {}).get('origem_uid') or ''
         if origem and origem in uids:
             return origem
+        # Origem presente mas fora do spec: a seleção é obsoleta (a divisão sumiu) e o mapa por nome resolveria
+        # para OUTRA prateleira — o Girar aparecia, mas para a peça errada (047). Sem origem, o mapa por nome
+        # continua valendo (seleção por nome, armário antigo).
+        if origem:
+            continue
     mapa, _motivo = _mapa_da_estrutura(s.armario_root)
-    nomes = [item.get('nome') for item in (s.selecionados or ()) if item.get('nome')]
-    ativo = (s.selecionado or {}).get('nome')
+    # Só os itens sem origem usam o mapa por nome: o item com origem obsoleta já foi descartado acima e o nome
+    # dele ("Prateleira") resolveria para a primeira prateleira do armário — a peça errada (047).
+    sem_origem = [item for item in (s.selecionados or ()) if not (item or {}).get('origem_uid')]
+    nomes = [item.get('nome') for item in sem_origem if item.get('nome')]
+    ativo = (s.selecionado or {}).get('nome') if not (s.selecionado or {}).get('origem_uid') else None
     if ativo in nomes:
         nomes.remove(ativo)
         nomes.insert(0, ativo)

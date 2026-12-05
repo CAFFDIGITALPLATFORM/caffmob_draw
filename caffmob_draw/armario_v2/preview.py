@@ -214,6 +214,25 @@ def correspondencias_da_cena(raiz, pecas):
     return pares, orfaos
 
 
+def _removida(raiz, peca, indice):
+    """A peça foi apagada em lote (`ajuste.removida`): o Gerar não a recria e o preview não a desenha (047).
+
+    O ajuste casa por uid estrutural + papel, o mesmo critério posicional de `build.gerar` (`raiz/PAPEL/índice`):
+    o nome não entra porque o ajuste guarda o nome do objeto na cena ("Prateleira.001") e a peça do spec se chama
+    "Prateleira" — é o que fazia o filtro não casar. Sem o filtro, a peça apagada continuava desenhada e clicável
+    no preview mesmo depois do Gerar — que, certo, não a recriava. A peça apagada fora do editor (sem ajuste)
+    continua aparecendo: é a limitação documentada, e o Gerar a recria.
+    """
+    armario = getattr(raiz, 'btm_armario', None)
+    if armario is None:
+        return False
+    uid = f"{raiz.name}/{(peca.get('ferragem') or peca['papel'])}/{indice}"
+    for ajuste in armario.ajustes:
+        if ajuste.uid == uid and ajuste.papel == peca['papel']:
+            return bool(ajuste.removida)
+    return False
+
+
 def _aplicar_estado_da_cena(raiz, pecas):
     """Peças do spec com a caixa real da cena, mais as cópias e os órfãos feitos fora do editor.
 
@@ -225,7 +244,9 @@ def _aplicar_estado_da_cena(raiz, pecas):
     """
     pares, orfaos = correspondencias_da_cena(raiz, pecas)
     saida = []
-    for peca, principal, extras in pares:
+    for indice, (peca, principal, extras) in enumerate(pares):
+        if _removida(raiz, peca, indice):
+            continue
         if principal is None:
             saida.append(peca)
             continue

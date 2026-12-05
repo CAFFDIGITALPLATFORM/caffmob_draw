@@ -281,7 +281,16 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
             if s.armario_root is not None and s.snapshot:
                 try:
                     ops_v2.aplicar_snapshot(s.armario_root, s.snapshot)
-                    if not s.armario_root.btm_armario.gerado:
+                    if s.armario_root.btm_armario.gerado:
+                        # O Cancelar do painel refaz as peças depois de restaurar o instantâneo; o ESC fazia
+                        # só a metade: o spec voltava, mas a cena ficava com a peça arrastada/apagada até o
+                        # próximo Gerar — e reabrir o editor adotava o movimento descartado como edição externa
+                        # (047). Regenerar aqui fecha o descarte de verdade.
+                        gerou, avisos = ops_v2.gerar_armario(s.armario_root, context)
+                        self._avisar(avisos)
+                        if not gerou:
+                            self.report({'WARNING'}, "Não foi possível refazer o armário ao descartar")
+                    else:
                         build.limpar(s.armario_root)
                 except ValueError:
                     pass
