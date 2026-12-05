@@ -5,6 +5,9 @@ Antes da correção, selecionar um armário v2 e clicar em "Substituir pelo sele
 troca reto -> canto inicializava o segundo braço com a largura padrão (800 mm). Agora a largura (e o
 segundo braço do canto) vêm do que está na cena: reto -> canto L usa a largura do armário (920 mm),
 canto reto usa o vão cego do modelo (350 mm), e canto -> reto zera o segundo braço.
+
+Decisão 10 (Leonardo, 2026-12-05): reto estreito -> canto L ajusta sozinho em vez de recusar — a segunda
+perna vira a do modelo (900 mm) quando cabe, senão profundidade + largura — com aviso de 5 segundos.
 """
 
 import os
@@ -24,6 +27,8 @@ os.environ.setdefault("CAFFMOB_DRAW_STANDARDS_DB", os.path.join(_TMP_STANDARDS.n
 
 import caffmob_draw as addon  # noqa: E402
 from caffmob_draw.armario_v2 import galeria_v2  # noqa: E402
+from caffmob_draw.library_panel import ops_replace  # noqa: E402
+from caffmob_draw.ui import save_feedback  # noqa: E402
 
 addon.register()
 addon.load_file_post(None)
@@ -102,6 +107,41 @@ if filha is not None:
     check("substituir pela peça filha executa", res == {"FINISHED"}, str(res))
     check("largura mantida pela peça filha", abs(raiz.btm_armario.largura - 920.0) < 1e-6,
           raiz.btm_armario.largura)
+
+# 6. Decisão 10: reto estreito 400 × 560 -> canto L ajusta sozinho (não recusa): a segunda perna vira a do
+# modelo (900 mm, que cabe) e o aviso de 5 s é armado na barra de status.
+raiz2, gerou2, _avisos2 = galeria_v2.inserir(
+    bpy.context, "balcao_1p", linha="COZ", largura=400.0, altura=870.0, profundidade=560.0)
+check("insere reto estreito 400 mm", raiz2 is not None and gerou2, str(gerou2))
+_selecionar_unico(raiz2)
+res = bpy.ops.caffmob.library_replace_selected(model_id="canto_l_balcao")
+check("substituir reto estreito por canto L executa", res == {"FINISHED"}, str(res))
+check("reto estreito vira canto L", raiz2.btm_armario.corner_kind == "L",
+      raiz2.btm_armario.corner_kind)
+check("reto estreito mantém a largura", abs(raiz2.btm_armario.largura - 400.0) < 1e-6,
+      raiz2.btm_armario.largura)
+check("reto estreito mantém a profundidade", abs(raiz2.btm_armario.profundidade - 560.0) < 1e-6,
+      raiz2.btm_armario.profundidade)
+check("segunda perna ajustada para a do modelo",
+      abs(float(raiz2.btm_armario.right_width_mm or 0.0) - 900.0) < 1e-4,
+      raiz2.btm_armario.right_width_mm)
+check("aviso de 5 segundos", ops_replace.AVISO_AJUSTE_SEGUNDOS == 5.0,
+      ops_replace.AVISO_AJUSTE_SEGUNDOS)
+check("limpeza do aviso armada no timer",
+      bpy.app.timers.is_registered(save_feedback._clear))
+
+# 7. Nem a perna do modelo cabe (profundidade 1000 > 900): profundidade + largura (1400 mm).
+raiz3, gerou3, _avisos3 = galeria_v2.inserir(
+    bpy.context, "balcao_1p", linha="COZ", largura=400.0, altura=870.0, profundidade=1000.0)
+check("insere reto estreito fundo 1000 mm", raiz3 is not None and gerou3, str(gerou3))
+_selecionar_unico(raiz3)
+res = bpy.ops.caffmob.library_replace_selected(model_id="canto_l_balcao")
+check("substituir reto fundo por canto L executa", res == {"FINISHED"}, str(res))
+check("reto fundo vira canto L", raiz3.btm_armario.corner_kind == "L",
+      raiz3.btm_armario.corner_kind)
+check("segunda perna ajustada para profundidade + largura",
+      abs(float(raiz3.btm_armario.right_width_mm or 0.0) - 1400.0) < 1e-4,
+      raiz3.btm_armario.right_width_mm)
 
 print("blender_079_substituir_v2: " + ("OK" if not FALHAS else "FALHAS: " + ", ".join(FALHAS)), flush=True)
 os._exit(1 if FALHAS else 0)

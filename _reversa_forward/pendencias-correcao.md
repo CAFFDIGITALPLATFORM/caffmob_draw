@@ -326,7 +326,20 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   DIVISORIA não se movem nem na dobradiça nem no giro, operador CANCELLED na EXTERNA). Verificado: 044
   OK no 5.2 e no 5.3; 042 OK nos dois; check_api OK; ruff limpo; suíte pura 044+042: 64 OK.
 - [x] Substituir reto estreito→canto L: recusar com aviso ou ajustar sozinho? — RESPONDIDO 2026-12-05
-  ~02:59: ajustar sozinho com aviso de 5 segundos. Implementar em seguida.
+  ~02:59: ajustar sozinho com aviso de 5 segundos. IMPLEMENTADO 2026-12-05 ~03:57: novo
+  `replace_core.ajustar_segunda_perna_l` — a segunda perna precisa passar da profundidade (a porta lateral
+  teria profundidade `right_width_mm - profundidade` <= 0 e o Gerar recusava); ordem: (1) a largura da cena,
+  quando cabe; (2) a segunda perna do próprio modelo do catálogo, quando cabe; (3) profundidade + largura da
+  cena (a extensão vira a largura da cena e sempre cabe, `largura >= 100 mm` por `LIMITS_MM`) — não há caso
+  impossível no substituir. O plano registra a original em `segunda_perna_original_mm` e o operador avisa
+  por 5 s na barra de status (`save_feedback.show`, timer de limpeza) + relatório WARNING. Números provados
+  no 5.2: reto 400×560 → canto L vira 900 mm (modelo); reto 400×1000 → 1400 mm (profundidade + largura);
+  o caso que cabia (920×560) continua 920 mm, sem ajuste. Verificado: teste puro novo em
+  `test_078_replace_core` (6 casos) + seções 6 e 7 no 079 (38 checagens) OK no 5.2 e no 5.3; 078 e 042 OK
+  nos dois; check_api OK; ruff limpo exceto o F401 pré-existente em `ops_replace.py:15` (falha igual no
+  HEAD limpo via stash); suíte pura 1910 com as mesmas 8 falhas + 4 erros pré-existentes. Ressalva: o
+  caso vizinho reto estreito → canto reto (CR) tem recusa própria (vão cego 350 mm >= largura 300 mm) —
+  fora desta decisão, fica como item próprio.
 - [x] Push/PR das branches `integracao/031-032-correcoes` e
   `feat/031-catalogo-ferragens` — RESPONDIDO 2026-12-05 ~02:59: sim, enviar; só dar o link.
   FEITO: PRs #49/#50 abertas.

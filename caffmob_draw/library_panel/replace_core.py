@@ -9,6 +9,10 @@ Regras:
     canto (`L` ou `OBLIQUE`), `width_mm` e `depth_mm` vão para o braço principal e o segundo braço
     (`right_width_mm`) usa a largura do móvel selecionado na cena — nunca a largura padrão (Leonardo, 2026-12-04) —
     ou é preservado entre dois cantos. No canto reto (`CR`), o segundo braço é o vão cego do próprio modelo.
+  - Canto em `L` estreito (decisão 10, Leonardo 2026-12-05): quando a largura da cena não passa da profundidade,
+    o segundo braço é ajustado sozinho — primeiro para a segunda perna do próprio modelo do catálogo, se couber,
+    senão para `profundidade + largura` (a extensão vira a largura da cena e sempre cabe) — e o plano registra
+    a largura original em `segunda_perna_original_mm` para o operador avisar por 5 segundos.
 """
 
 from collections import namedtuple
@@ -28,8 +32,29 @@ SelectionTarget = namedtuple(
 ReplacementPlan = namedtuple(
     'ReplacementPlan',
     'family model_id opening_model opening_material cabinet_type door_swing shelves drawers '
-    'corner_kind structure_id width_mm height_mm depth_mm right_width_mm sill_mm wall_thickness_mm line',
+    'corner_kind structure_id width_mm height_mm depth_mm right_width_mm sill_mm wall_thickness_mm line '
+    'segunda_perna_original_mm',
 )
+
+
+def ajustar_segunda_perna_l(candidata_mm, largura_mm, profundidade_mm, modelo_right_width_mm):
+    """Ajuste automático da segunda perna do canto em `L` (decisão 10, Leonardo 2026-12-05).
+
+    A perna precisa passar da profundidade (`spec.py`: `right_width_mm > profundidade`), senão o `L` não tem
+    perna — a porta lateral teria profundidade `right_width_mm - profundidade` <= 0 e o Gerar recusava.
+    Devolve `(segunda_perna_mm, original_mm)`: `original_mm` é 0.0 quando não houve ajuste.
+    Ordem: (1) a candidata, quando cabe; (2) a segunda perna do próprio modelo do catálogo, quando cabe;
+    (3) `profundidade + largura` da cena — a extensão vira a largura da cena e sempre cabe
+    (`largura >= 100 mm` por `LIMITS_MM`), então não há caso impossível no substituir.
+    """
+    candidata = float(candidata_mm)
+    profundidade = float(profundidade_mm)
+    if candidata > profundidade:
+        return candidata, 0.0
+    modelo = float(modelo_right_width_mm or 0.0)
+    if modelo > profundidade:
+        return modelo, candidata
+    return profundidade + float(largura_mm), candidata
 
 # Limites dimensionais seguros em milímetros
 LIMITS_MM = {
@@ -171,6 +196,7 @@ def plan_replacement(target, candidate, *, active_material=None):
             sill_mm=float(target.sill_mm),
             wall_thickness_mm=float(target.wall_thickness_mm or 150.0),
             line=target.line or 'COZ',
+            segunda_perna_original_mm=0.0,
         )
 
     # Família MODULE
@@ -194,6 +220,13 @@ def plan_replacement(target, candidate, *, active_material=None):
                 right_width_mm = float(target.width_mm)
         else:
             right_width_mm = 0.0
+        segunda_perna_original_mm = 0.0
+        if corner_kind == 'L':
+            # Decisão 10: a largura da cena pode não passar da profundidade e o Gerar recusaria;
+            # ajusta sozinho (modelo, senão profundidade + largura) e registra a original para o aviso.
+            right_width_mm, segunda_perna_original_mm = ajustar_segunda_perna_l(
+                right_width_mm, float(target.width_mm), float(target.depth_mm),
+                float(model.right_width_mm or 0.0))
         return ReplacementPlan(
             family='MODULE',
             model_id=model.id,
@@ -212,6 +245,7 @@ def plan_replacement(target, candidate, *, active_material=None):
             sill_mm=0.0,
             wall_thickness_mm=0.0,
             line=line,
+            segunda_perna_original_mm=segunda_perna_original_mm,
         )
 
     # Módulo salvo do usuário (`.blend` em `candidate['blend']`)
@@ -233,4 +267,5 @@ def plan_replacement(target, candidate, *, active_material=None):
         sill_mm=0.0,
         wall_thickness_mm=0.0,
         line=line,
+        segunda_perna_original_mm=0.0,
     )

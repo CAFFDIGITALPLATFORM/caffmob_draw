@@ -112,6 +112,66 @@ class ReplaceCore078Test(unittest.TestCase):
         self.assertEqual(plan_straight.depth_mm, 580.0)
         self.assertEqual(plan_straight.right_width_mm, 0.0)
 
+    def test_ajuste_automatico_da_segunda_perna_no_canto_l(self):
+        # Decisão 10 (Leonardo, 2026-12-05): reto estreito -> canto L ajusta sozinho, em vez de recusar
+        # (a perna precisa passar da profundidade, senão o Gerar recusa). A original fica registrada no plano.
+        canto_l = mc.find_any("canto_l_balcao")  # modelo 900 mm, segunda perna 900 mm
+        estreito = rc.SelectionTarget(
+            family='MODULE', width_mm=400, height_mm=870, depth_mm=560,
+            right_width_mm=0, corner_kind='NONE', line='COZ'
+        )
+        plan = rc.plan_replacement(estreito, canto_l)
+        self.assertEqual(plan.corner_kind, 'L')
+        self.assertEqual(plan.width_mm, 400.0)
+        self.assertEqual(plan.depth_mm, 560.0)
+        self.assertEqual(plan.right_width_mm, 900.0)  # segunda perna do modelo, que cabe
+        self.assertEqual(plan.segunda_perna_original_mm, 400.0)
+
+        # No limite (largura == profundidade) também ajusta: a regra é estrita (perna > profundidade).
+        limite = rc.SelectionTarget(
+            family='MODULE', width_mm=560, height_mm=870, depth_mm=560,
+            right_width_mm=0, corner_kind='NONE', line='COZ'
+        )
+        plan_limite = rc.plan_replacement(limite, canto_l)
+        self.assertEqual(plan_limite.right_width_mm, 900.0)
+        self.assertEqual(plan_limite.segunda_perna_original_mm, 560.0)
+
+        # Nem a perna do modelo cabe (profundidade 1000 > 900): profundidade + largura da cena (1400 mm).
+        fundo = rc.SelectionTarget(
+            family='MODULE', width_mm=400, height_mm=870, depth_mm=1000,
+            right_width_mm=0, corner_kind='NONE', line='COZ'
+        )
+        plan_fundo = rc.plan_replacement(fundo, canto_l)
+        self.assertEqual(plan_fundo.right_width_mm, 1400.0)
+        self.assertEqual(plan_fundo.segunda_perna_original_mm, 400.0)
+
+        # O caso que já cabia continua igual, sem ajuste registrado.
+        cabe = rc.SelectionTarget(
+            family='MODULE', width_mm=920, height_mm=870, depth_mm=560,
+            right_width_mm=0, corner_kind='NONE', line='COZ'
+        )
+        plan_cabe = rc.plan_replacement(cabe, canto_l)
+        self.assertEqual(plan_cabe.right_width_mm, 920.0)
+        self.assertEqual(plan_cabe.segunda_perna_original_mm, 0.0)
+
+        # Canto L -> canto L preservado e válido: nada muda.
+        valido = rc.SelectionTarget(
+            family='MODULE', width_mm=950, height_mm=720, depth_mm=580,
+            right_width_mm=1050, corner_kind='L', line='COZ'
+        )
+        plan_valido = rc.plan_replacement(valido, canto_l)
+        self.assertEqual(plan_valido.right_width_mm, 1050.0)
+        self.assertEqual(plan_valido.segunda_perna_original_mm, 0.0)
+
+        # Canto L -> canto L com a perna preservada inválida (400 <= 560): ajusta para a do modelo.
+        quebrado = rc.SelectionTarget(
+            family='MODULE', width_mm=950, height_mm=720, depth_mm=560,
+            right_width_mm=400, corner_kind='L', line='COZ'
+        )
+        plan_quebrado = rc.plan_replacement(quebrado, canto_l)
+        self.assertEqual(plan_quebrado.right_width_mm, 900.0)
+        self.assertEqual(plan_quebrado.segunda_perna_original_mm, 400.0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -18,6 +18,9 @@ from . import draw, models_core, replace_core
 
 PRESET_EXTRA_PROP = "btm_preset_extra"
 
+# Decisão 10 (Leonardo, 2026-12-05): o aviso do ajuste automático da segunda perna fica 5 s na barra de status.
+AVISO_AJUSTE_SEGUNDOS = 5.0
+
 
 def _add_box_to_bm(bm, x0, x1, y0, y1, z0, z1):
     verts = [
@@ -427,6 +430,16 @@ class BTM_OT_LibraryReplaceSelected(bpy.types.Operator):
         root.select_set(True)
         context.view_layer.objects.active = root
         self.report({'INFO'}, tr("Item substituído por {}").format(plan.model_id))
+        if plan.segunda_perna_original_mm > 0:
+            # Decisão 10: o ajuste é avisado por 5 segundos na barra de status (e no relatório do operador,
+            # que fica no histórico) — o aviso vem depois do INFO para a barra mostrar o aviso, não o sucesso.
+            from ..ui import save_feedback
+            aviso = tr("Segunda perna do canto em L ajustada de {} mm para {} mm "
+                       "(precisa passar da profundidade de {} mm)").format(
+                f"{float(plan.segunda_perna_original_mm):g}", f"{float(plan.right_width_mm):g}",
+                f"{float(plan.depth_mm):g}")
+            self.report({'WARNING'}, aviso)
+            save_feedback.show(aviso, seconds=AVISO_AJUSTE_SEGUNDOS)
         return {'FINISHED'}
 
 
