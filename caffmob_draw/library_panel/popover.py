@@ -134,6 +134,10 @@ class BTM_OT_LibraryInsertModel(bpy.types.Operator):
             root.btm_opening_real.kind = ('WINDOW' if model.kind == 'WINDOW'
                                           else 'DOUBLE_DOOR' if door_core.is_double_leaf(model.opening_model)
                                           else 'DOOR')
+            # O painel mostra `btm_opening.opening_type` como "Tipo de Abertura" e o resolvedor o lê quando o
+            # tipo real não foi gravado: sem gravar aqui ele ficava no padrão 'DOOR' e a janela da biblioteca
+            # resolvia `detail='DOOR'` (e mostrava "Porta" no painel).
+            root.btm_opening.opening_type = 'WINDOW' if model.kind == 'WINDOW' else 'DOOR'
             for key, child in build.build(parts, col, window=model.kind == 'WINDOW').items():
                 child.parent = root
                 child['caffmob_papel'] = str(key)

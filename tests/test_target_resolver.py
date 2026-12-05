@@ -5,6 +5,7 @@ import unittest
 
 import _bootstrap  # noqa: F401
 import _target_stubs as stubs
+from caffmob_draw.selection import classify as cls
 from caffmob_draw.target import resolver as r
 
 
@@ -36,6 +37,8 @@ class ResolverTest(unittest.TestCase):
         self.check(s.wall, r.WALL, r.SCOPE_OBJECT)
         self.check(s.room_door, r.OPENING, r.SCOPE_OBJECT, detail='DOOR')
         self.check(s.btm_door, r.OPENING, r.SCOPE_OBJECT, detail='DOOR', library='BTM')   # BTM DOOR é Porta
+        self.check(s.btm_window, r.OPENING, r.SCOPE_OBJECT, detail='WINDOW', library='BTM')  # BTM WINDOW é Janela
+        self.check(s.cutter, r.OPENING, r.SCOPE_OBJECT, detail='WINDOW', library='BTM')
         self.check(s.window, r.OPENING, r.SCOPE_OBJECT, detail='WINDOW')
         self.check(s.cladding, r.CLADDING, r.SCOPE_OBJECT, owner=s.wall)                 # não vira a parede
         self.check(s.floor, r.FLOOR, r.SCOPE_OBJECT)
@@ -44,6 +47,27 @@ class ResolverTest(unittest.TestCase):
         self.check(s.camera, r.CAMERA, r.SCOPE_OBJECT, move_uid=0)
         self.check(s.annotation, r.ANNOTATION, r.SCOPE_OBJECT)
         self.check(s.free, r.OTHER, r.SCOPE_OBJECT, move_uid=s.free.session_uid)
+
+    def test_abertura_da_biblioteca_resolve_pelo_tipo_gravado(self):
+        """A janela da biblioteca resolvia `detail='DOOR'` com `kind='WINDOW'`: o `opening_type` fica no padrão
+        'DOOR' (o popover nunca o gravava) e o resolvedor o lia como verdade. O tipo gravado
+        (`btm_opening_real.kind`) vale mais; o `opening_type` só vale sem ele (cortador da ferramenta de corte).
+        """
+        s = self.s
+        # Janela da biblioteca: tipo real WINDOW vence o opening_type no padrão DOOR.
+        self.assertEqual(cls.classify(s.btm_window).kind, cls.WINDOW)
+        self.assertEqual(r.resolve(s.btm_window, [s.btm_window]).detail, 'WINDOW')
+        # Porta da biblioteca: o classify também distinguia mal — toda abertura `OPENING` era WINDOW.
+        self.assertEqual(cls.classify(s.btm_door).kind, cls.ROOM_DOOR)
+        self.assertEqual(r.resolve(s.btm_door, [s.btm_door]).detail, 'DOOR')
+        # Cortador sem tipo real: o opening_type gravado pelo opening_builder continua valendo.
+        self.assertEqual(cls.classify(s.cutter).kind, cls.WINDOW)
+        self.assertEqual(r.resolve(s.cutter, [s.cutter]).detail, 'WINDOW')
+        # Sem registro nenhum: o comportamento antigo (WINDOW) é preservado.
+        antiga = stubs.Obj("Abertura antiga", btm_plane=stubs.plane('OPENING'))
+        self.assertIsNone(cls.recorded_opening_kind(antiga))
+        self.assertEqual(cls.classify(antiga).kind, cls.WINDOW)
+        self.assertEqual(r.resolve(antiga, [antiga]).detail, 'WINDOW')
 
     def test_fallback_rotulado(self):
         target = self.check(self.s.obstacle, r.OBSTACLE, r.SCOPE_OBJECT)

@@ -175,7 +175,21 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   `test_zip_tem_manifesto_na_raiz`, falha igual no HEAD limpo via stash — build.py sai 1 neste
   ambiente). Restam pré-existentes na 024: 024_exibicao "operador desligou o cursor 3D" (igual no
   HEAD limpo) e 024_visual sem EGL headless (igual no HEAD limpo).
-- [ ] Janela da biblioteca resolve `detail='DOOR'` enquanto `kind='WINDOW'`.
+- [x] Janela da biblioteca resolve `detail='DOOR'` enquanto `kind='WINDOW'` — RESOLVIDO (2026-12-05):
+  a abertura da biblioteca gravava o tipo só em `btm_opening_real.kind` (correto) e os dois resolvedores liam
+  outros campos: o `classify` marcava toda abertura `OPENING` como WINDOW (a porta da biblioteca também
+  classificava como janela) e o `resolver._opening_type` lia `btm_opening.opening_type`, que o popover nunca
+  gravava e fica no padrão 'DOOR' — o painel mostrava "Porta" para a janela. Correção na fonte, em 3 pontos:
+  novo `selection/classify.recorded_opening_kind` (tipo real quando gravado, senão o `opening_type` do
+  cortador da ferramenta de corte), usado pelo `classify` e pelo `_opening_type`; e o popover passa a gravar
+  `btm_opening.opening_type` na inserção, para o campo "Tipo de Abertura" do painel nascer certo. Verificado:
+  sonda reproduziu antes (janela: kind WINDOW + detail DOOR + seção "Porta"); teste novo
+  `blender_067_biblioteca_aberturas` 13/13 no 5.2 e no 5.3; puro `test_target_resolver` 7/7 (o teste novo
+  falha 2× sem a correção, provado via stash); vizinhos 036/041/066_door_transfer/078 OK no 5.2,
+  067_onda1_selecao OK no xvfb; check_api OK; ruff limpo; suíte pura 1903 com as mesmas 8 falhas + 4 erros
+  pré-existentes. Ressalva: arquivo salvo antes da correção BUG-20261204-KIND (tipo real 'NONE') continua
+  caindo no `opening_type` padrão 'DOOR' — sem dado para distinguir; e trocar "Tipo de Abertura" no painel de
+  uma abertura da biblioteca não muda o tipo resolvido (ele vem do modelo gravado).
 
 ## Decisões pendentes com o Leonardo
 

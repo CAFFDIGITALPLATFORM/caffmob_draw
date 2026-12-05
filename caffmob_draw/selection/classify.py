@@ -42,6 +42,25 @@ FRONT_ROLES = frozenset({'DOOR', 'DRAWER_FRONT', 'PULLOUT_FRONT', 'TILT_OUT', 'F
                          'CLOSET_DOOR_FRONT', 'CLOSET_DRAWER_FRONT'})
 
 
+def recorded_opening_kind(obj):
+    """'DOOR' ou 'WINDOW' pelo tipo gravado na abertura da camada nova, ou None sem registro.
+
+    A abertura da biblioteca grava o tipo em `btm_opening_real.kind` (o popover) e o cortador da ferramenta
+    de corte em `btm_opening.opening_type` (o opening_builder); o padrão de `opening_type` é 'DOOR', então
+    ele só vale quando o tipo real não foi gravado — sem esta precedência a janela da biblioteca resolvia
+    `detail='DOOR'` (e a porta da biblioteca, `kind='WINDOW'`).
+    """
+    real = getattr(obj, 'btm_opening_real', None)
+    kind = getattr(real, 'kind', 'NONE') if real is not None else 'NONE'
+    if kind == 'WINDOW':
+        return 'WINDOW'
+    if kind in ('DOOR', 'DOUBLE_DOOR', 'OPEN_DOOR'):
+        return 'DOOR'
+    opening = getattr(obj, 'btm_opening', None)
+    tipo = getattr(opening, 'opening_type', '') if opening is not None else ''
+    return tipo if tipo in ('DOOR', 'WINDOW') else None
+
+
 def btm_kind(obj):
     """Tipo da camada nova (`btm_plane.object_kind`) só quando foi gravado de propósito; senão "".
 
@@ -183,7 +202,8 @@ def classify(obj):
             return Classified(WINDOW, node, node, 'HB')
         kind = _btm_kind(node)
         if kind == 'OPENING':
-            return Classified(WINDOW, node, node, 'BTM')
+            registrado = recorded_opening_kind(node)
+            return Classified(ROOM_DOOR if registrado == 'DOOR' else WINDOW, node, node, 'BTM')
         if kind == 'GEOMETRY':
             return Classified(GEOMETRY, node, node, 'BTM')
         if node.get('IS_OBSTACLE') or node.get('IS_SOFFIT_BP'):

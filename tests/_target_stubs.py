@@ -46,6 +46,14 @@ def scene():
     s.wall = Obj("Parede 1", props={'IS_WALL_BP': True})
     s.room_door = Obj("Porta de entrada", parent=s.wall, props={'IS_ENTRY_DOOR_BP': True})
     s.btm_door = Obj("Abertura", btm_plane=plane('OPENING'), btm_opening=types.SimpleNamespace(opening_type='DOOR'))
+    # Janela da biblioteca: o popover grava o tipo real ('WINDOW') mas o `opening_type` fica no padrão 'DOOR' —
+    # sem a precedência do tipo gravado ela resolvia `detail='DOOR'`.
+    s.btm_window = Obj("Janela da biblioteca", btm_plane=plane('OPENING'),
+                       btm_opening=types.SimpleNamespace(opening_type='DOOR'),
+                       btm_opening_real=types.SimpleNamespace(kind='WINDOW'))
+    # Cortador da ferramenta de corte: sem tipo real, só o `opening_type` gravado pelo opening_builder.
+    s.cutter = Obj("BTM_Janela_Cut", btm_plane=plane('OPENING'),
+                   btm_opening=types.SimpleNamespace(opening_type='WINDOW'))
     s.window = Obj("Janela", parent=s.wall, props={'IS_WINDOW_BP': True})
     s.cladding = Obj("Ripado", parent=s.wall, btm_cladding=types.SimpleNamespace(uid='c1', host=s.wall))
     s.floor = Obj("Piso", props={'IS_FLOOR_BP': True})
