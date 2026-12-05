@@ -35,13 +35,39 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   motivo (ver próximo item). 3 aborts por falta de EGL headless;
   `blender_024_migracao` (`VERSAO_ATUAL`); demais falhas funcionais
   variadas.
-- [ ] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
-  agora falham por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
+- [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
+  agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
   `blender_011_region_smoke`, `blender_066_door_transfer`,
-  `blender_011_component_smoke` — o booleano aponta para a caixa cortadora
-  `Corte_*` (mudança BUG-20261204-CORTE), e os testes ainda esperam a
-  própria porta (`m.object == door` / `booleans(door)` vazio). **Em
-  andamento (2026-12-04 ~23:36).**
+  `blender_011_component_smoke` — RESOLVIDO (commit `ad5f903`,
+  2026-12-04 ~23:50). Decisão: o comportamento certo é o do `cut_wall`
+  atual (booleano na caixa cortadora `Corte_*`, BUG-20261204-CORTE) e os
+  testes estavam desatualizados — prova: o furo é cortado de verdade e a
+  porta transfere (010/066 verdes com a checagem pelo cortador). Correções:
+  (1) coplanaridade (BUG-20261204-COPLANAR): a caixa tinha o teto exato na
+  face de trás da parede e o boolean EXACT deixava o vão cego na face de
+  trás — agora a caixa passa 10 mm de cada lado; travado por
+  `vao_atravessa` em `_openings_env.py`. (2) novo helper
+  `boolean_da_abertura` em `doors_windows.py` (casa por objeto, nome da
+  caixa/modificador ou `btm_opening`), usado por `cut_wall` (reaponta
+  boolean antigo), transferência, apagar agregado/instalar, migração e
+  apagar abertura; cortador órfão removido junto (BUG-20261204-ORFAO).
+  (3) `normalized()` do 011_component chamava `on_depsgraph_update`, que
+  só agenda timer (nunca dispara em segundo plano) — agora chama
+  `normalize` direto. (4) as 3 checagens de seleção do 011_component
+  esperavam só a raiz, mas o comportamento pedido pelo cliente (ef37579)
+  é selecionar o vão inteiro — expectativas atualizadas; e
+  `component.partes` passou a excluir o texto "DOOR"/"WINDOW" escondido
+  na vista (não entra na seleção nem no overlay). Os 4 passam no 5.2 e
+  no 5.3; vizinhos (037, 038, 039, 040, 041, 042, 043, 044, 045, 046,
+  MMVI, YIMY, 7DHT, NQ2L, TU4V, 066_authored_adopt, 066_composite_leaf)
+  verdes; suíte pura com as mesmas 8 falhas + 3 erros pré-existentes
+  (confirmado no HEAD limpo via git stash). Novo achado pré-existente
+  fora do escopo: `blender_066_cladding_transfer` falha no HEAD limpo
+  ("mover janela dispara sincronização") — fica pendente abaixo.
+- [ ] `blender_066_cladding_transfer` falha (pré-existente, provado no HEAD
+  limpo via git stash em 2026-12-04 ~23:50): "mover janela dispara
+  sincronização" — mover a janela não muda o `params_hash` do revestimento.
+  Não tocado neste item; fora do escopo dos 4 desmascarados.
 - [ ] Peça apagada fora do editor continua sendo recriada pelo Gerar
   (limitação confirmada pelo harness, não corrigida).
 - [ ] Movimento fora do vão: o Gerar clampa o objeto, mas o ajuste continua
