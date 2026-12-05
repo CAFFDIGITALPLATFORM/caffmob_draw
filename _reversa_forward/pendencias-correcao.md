@@ -191,7 +191,26 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   isolado no 5.2 e no 5.3 (exit=0, 27 frames legendados, vídeo montado, página escrita).
   Placar esperado 253/3 — a confirmar na próxima rodada completa do runner. Restam só
   ambiente: timer que não dispara headless (`065_enviar_v2`), MOBI de ensaio ausente (2:
-  `065_ida_e_volta`, `ensaio_mobi`) — o `024_visual` e o `047_montar_video` saíram da lista. Ressalva:
+  `065_ida_e_volta`, `ensaio_mobi`) — o `024_visual` e o `047_montar_video` saíram da lista.
+  Investigação MOBI 2026-12-05 ~09:12 -03: o "MOBI de ensaio" NÃO é um mock deste repo — é o
+  backend real do caff-mobi (TypeScript, `apps/caff-mobi` no `caff_systems`) com MySQL 8.4
+  descartável em 127.0.0.1:33364, ligado pelo harness `scripts/mobi/servidor-de-ensaio-064.sh`
+  (onboarding da 065: `PRONTO http://127.0.0.1:33384/__ensaio/064`; o 061 monta só a API do
+  aparelho). Os 2 testes exigem esse backend de verdade: `CAFFMOB_BASE=http://127.0.0.1:<porta>`
+  + fluxo RFC 8628 com aprovação automática do aparelho + CRUD `/api/draw/v1/ambientes` e
+  `/api/draw/v1/modelos` com versionamento e 409 + catálogo de texturas + revogação (401); o
+  `065_ida_e_volta` exige ainda `T121_PREPARO` (token + ambiente v2 criados pela web, via
+  `t121-preparo.mts` contra o banco de ensaio). NÃO dá para ligar nesta máquina: o script do
+  harness não existe em nenhum clone aqui (`find` em todo `~/workspace`: zero resultados; o
+  clone `caff-systems-investigation/repo` está na branch `feat/signature-post-clubs` e não tem
+  `scripts/` nem `apps/caff-mobi/scripts/`), não há docker (o script gerencia o contêiner
+  MySQL) nem MySQL instalado (`mysqld`/`mysql` ausentes). O único falso do repo,
+  `tests/fake_texture_server.py`, cobre só texturas + auth (063 T058), não ambientes/modelos —
+  e inventar um servidor está fora do escopo (não feito). Os 2 testes abortam no import sem
+  `CAFFMOB_BASE` (AssertionError, linhas 34 e 19 — logs da última rodada completa). Para
+  destravar: trazer o harness do `caff_systems` (branch com `scripts/mobi/`) + docker + MySQL
+  8.4 + `node_modules` do caff-mobi — bring-up de backend, item próprio, não desta tarefa.
+  Ressalva:
   na 1ª rodada sob xvfb o placar foi 250/6 — o `067_proto_snapshot` falhou (p95 69,75 ms > 50 ms)
   e passou na 2ª rodada (p95 22,83 ms) e sozinho com e sem xvfb (p95 23,43/25,24 ms): pico
   transitório de latência, não lentidão do xvfb (a mediana é a mesma, ~20,5 ms, nas 4 medições).
