@@ -3,15 +3,16 @@
 Só roda dentro do Blender (`bpy` por import tardio nas funções, como `build.py`): o núcleo puro — medidas, cor,
 energia e validação — vive em `nicho.py` e é importável nos testes sem `bpy`.
 
-A sub-coleção `LED_System_<id>` é filha da coleção do armário, oculta no viewport (`hide_viewport`) e fora da
-seleção direta (`hide_select` em cada objeto): só o painel do nicho a controla. Os objetos são filhos da raiz, com
+A sub-coleção `LED_System_<id>` é filha da coleção do armário, visível no viewport e fora da
+seleção direta (`hide_select` na coleção e em cada objeto — decisão 7 do Leonardo, 2026-12-05: o sistema aparece na
+vista, mas nada dele é selecionável): só o painel do nicho a controla. Os objetos são filhos da raiz, com
 a matriz inversa identidade, como as chapas do `build.gerar` — as coordenadas já vêm em metros no referencial do
 armário (X centrado, Y de −profundidade/frente a 0/trás, Z de 0/piso a altura).
 
 O perfil é a calha de alumínio em U (3 faces: alma + duas abas), o difusor é um plano fino de 15 mm de largura e
 a Area Light fica 2 mm abaixo do difusor: shape `RECTANGLE`, `size` = comprimento − 10 mm, `size_y` 0,015 m,
 `spread` 120° (110–130°), energia de 15–25 W por metro linear e sombra ligada. Funciona em Eevee Next e Cycles; a
-coleção oculta mantém o viewport leve.
+coleção visível mostra o perfil, o difusor e a luz no viewport, sem deixar selecionar nada dela.
 """
 
 import math
@@ -186,10 +187,13 @@ def _fitas(spec, pecas):
     elif posicao == nicho_mod.TOPO_BASE:
         # A fita corre entre as laterais: o comprimento é a largura interna, como nas prateleiras.
         largura_interna = (x1 - x0) - esq - dir_
+        # 30 mm da frente (decisão 7 do Leonardo, 2026-12-05): o centro da canaleta fica a 30 mm da borda
+        # frontal, como nas prateleiras (`CANALETA_DISTANCIA_FRENTE_MM`) — antes ficava no meio da profundidade.
+        centro_y = -profundidade + nicho_mod.CANALETA_DISTANCIA_FRENTE_MM
         if spec.base_sup_ativa:
-            _horizontal("Topo", largura_interna, -profundidade / 2.0, float(spec.altura) - sup)
+            _horizontal("Topo", largura_interna, centro_y, float(spec.altura) - sup)
         if spec.base_inf_ativa:
-            _horizontal("Base", largura_interna, -profundidade / 2.0, inf, virada=True)
+            _horizontal("Base", largura_interna, centro_y, inf, virada=True)
     return fitas
 
 
@@ -218,6 +222,7 @@ def _criar_luz(nome, colecao, raiz, matriz, comprimento_m, spec):
     deslocamento = Matrix.Translation((0.0, 0.0, -nicho_mod.LUZ_AFASTAMENTO_MM * MM))
     objeto.matrix_basis = matriz @ deslocamento
     objeto.hide_select = True
+    objeto['IS_LED_SYSTEM'] = True     # não é peça: o editor de armário e a colisão pulam o sistema LED
     return objeto
 
 
@@ -237,7 +242,10 @@ def aplicar_led(raiz, spec, pecas):
     colecao = bpy.data.collections.new(nome_colecao(raiz))
     destino = (raiz.users_collection or (bpy.context.scene.collection,))[0]
     destino.children.link(colecao)
-    colecao.hide_viewport = True
+    # Decisão 7 do Leonardo (2026-12-05): o sistema LED aparece no viewport (`hide_viewport` falso) e não é
+    # selecionável (`hide_select` na coleção e em cada objeto) — antes a coleção era oculta.
+    colecao.hide_viewport = False
+    colecao.hide_select = True
     perfil = material_perfil()
     difusor = material_difusor(getattr(spec, 'led_temperatura', 3000), getattr(spec, 'led_intensidade', 100.0))
     objetos = []
@@ -253,6 +261,7 @@ def aplicar_led(raiz, spec, pecas):
         objeto.matrix_parent_inverse = _identidade()
         objeto.data.materials.append(perfil)
         objeto.hide_select = True
+        objeto['IS_LED_SYSTEM'] = True     # não é peça: o editor de armário e a colisão pulam o sistema LED
         objetos.append(objeto)
         vertices_d, faces_d = _caixa_centrada(comprimento, nicho_mod.DIFUSOR_LARGURA_MM * MM, MM)
         difusor_obj = bpy.data.objects.new(
@@ -263,6 +272,7 @@ def aplicar_led(raiz, spec, pecas):
         difusor_obj.matrix_parent_inverse = _identidade()
         difusor_obj.data.materials.append(difusor)
         difusor_obj.hide_select = True
+        difusor_obj['IS_LED_SYSTEM'] = True     # não é peça: o editor de armário e a colisão pulam o sistema LED
         objetos.append(difusor_obj)
         objetos.append(_criar_luz(f"Luz LED {indice + 1}", colecao, raiz, matriz, comprimento, spec))
     return objetos

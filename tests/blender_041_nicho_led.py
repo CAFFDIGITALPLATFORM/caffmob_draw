@@ -5,7 +5,7 @@
 Nicho de 1000 × 2000 × 500 mm, laterais de 18 mm (largura interna 964 mm, altura interna 1970 mm), duas
 prateleiras, fundo ativo, LED a 80% e 3000K. Para cada modo (prateleiras/frente, laterais verticais, topo/base):
 
-1. o Gerar cria a sub-coleção `LED_System_<id>` oculta no viewport e fora da seleção direta;
+1. o Gerar cria a sub-coleção `LED_System_<id>` visível no viewport e fora da seleção direta;
 2. perfil em U (3 faces, `MAT_LED_PERFIL`), difusor (`MAT_LED_DIFUSOR`, cor da temperatura, emissão pela
    intensidade) e Area Light retangular com shape, size, size_y, spread, energia, sombra e MIS corretos;
 3. a energia é 20 W por metro linear ponderada pela intensidade;
@@ -28,6 +28,7 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _blender_env as env  # noqa: E402
 from caffmob_draw.armario_v2 import build, led, nicho, ops, panel, vaos  # noqa: E402
+from caffmob_draw.cabinet_editor import bridge  # noqa: E402
 from caffmob_draw.cutting import hardware  # noqa: E402
 
 FAILURES = []
@@ -115,7 +116,9 @@ def conferir_modo(modo, comprimento_m, energia_esperada_w):
     check(f"coleção LED_System existe ({modo})", colecao is not None)
     if colecao is None:
         return raiz
-    check(f"coleção oculta no viewport ({modo})", colecao.hide_viewport)
+    check(f"coleção visível no viewport e fora da seleção ({modo})",
+          not colecao.hide_viewport and colecao.hide_select,
+          f"hide_viewport={colecao.hide_viewport} hide_select={colecao.hide_select}")
     destino = (raiz.users_collection or (bpy.context.scene.collection,))[0]
     check(f"coleção é filha da coleção do armário ({modo})", colecao.name in [c.name for c in destino.children])
     check(f"duas fitas: perfis, difusores e luzes ({modo})",
@@ -214,6 +217,18 @@ def main():
           str(luzes[0].matrix_basis.translation.x))
     # Topo e base: duas fitas de 0,964 m.
     raiz = conferir_modo(nicho.TOPO_BASE, 0.964, 15.424)
+    # LED de topo/base a 30 mm da frente (decisão 7): frente em Y = −0,500 m, centro da canaleta em −0,470 m.
+    _colecao, luzes, perfis, _difusores = sistema(raiz)
+    ys = [v.co.y for v in perfis[0].data.vertices]
+    check("LED topo/base a 30 mm da frente",
+          abs(luzes[0].matrix_basis.translation.y - (-0.470)) < 0.002
+          and abs((min(ys) + max(ys)) / 2.0 - (-0.470)) < 0.002,
+          f"luz_y={luzes[0].matrix_basis.translation.y} perfil_y={(min(ys) + max(ys)) / 2.0}")
+    # O sistema LED é visível, mas não é peça: o editor de armário não o lista nas peças da elevação.
+    partes = bridge.parts(bpy.context, raiz)
+    check("editor não lista o LED como peça",
+          not any('LED' in parte.name for parte in partes),
+          str([parte.name for parte in partes if 'LED' in parte.name]))
     # LED desligado remove a coleção.
     raiz.btm_armario.led_ativo = False
     ops.gerar_armario(raiz, bpy.context)

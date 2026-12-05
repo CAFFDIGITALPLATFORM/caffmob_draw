@@ -28,7 +28,7 @@ from . import structure as st
 
 CUSTOM_FIELDS = ('door_style', 'drawer_style', 'pull_model', 'pull_position', 'front_material', 'interior')
 _LIBRARY_HOLDER = {'FACE_FRAME': 'face_frame_cabinet', 'CLOSETS': 'hb_closet_starter', 'BTM': 'btm_cabinet'}
-_SKIP_TAGS = ('IS_CUTTING_OBJ', 'IS_2D_ANNOTATION', 'IS_DIMENSION', 'obj_x')
+_SKIP_TAGS = ('IS_CUTTING_OBJ', 'IS_2D_ANNOTATION', 'IS_DIMENSION', 'obj_x', 'IS_LED_SYSTEM')
 
 
 def info_of(root):

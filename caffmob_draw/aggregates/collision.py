@@ -106,7 +106,8 @@ def _targets(obj):
     for other in bpy.context.scene.objects:
         if other.name in skip or not group.is_body(other) or other.display_type in _SKIP_DISPLAY:
             continue
-        if other.get('IS_CUTTING_OBJ') or other.get('IS_2D_ANNOTATION') or not other.visible_get():
+        if other.get('IS_CUTTING_OBJ') or other.get('IS_2D_ANNOTATION') or other.get('IS_LED_SYSTEM') \
+                or not other.visible_get():
             continue
         if own_frame and other.get(OPENING_FRAME_PROP) == own_frame:
             continue              # marco da porta/janela real da própria folha: ela encosta nele fechada (010)

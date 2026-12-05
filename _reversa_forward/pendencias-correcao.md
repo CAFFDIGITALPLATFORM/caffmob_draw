@@ -283,7 +283,10 @@ respostas do Leonardo, e a conversa de 2026-12-04.
 - [x] LED: manter `hide_viewport=True` (só aparece no render) ou só
   `hide_select=True` (ver a fita acesa modelando)? LED de topo/base a 30mm
   da frente — RESPONDIDO 2026-12-05 ~02:59: só `hide_select=True`; LED de topo/base a 30mm da frente
-  CONFIRMADO. Implementar em seguida.
+  CONFIRMADO. IMPLEMENTADO 2026-12-05 ~03:40: coleção `LED_System_<id>` com `hide_viewport=False` +
+  `hide_select=True` (coleção e objetos), LED topo/base a 30 mm da frente (antes no meio da profundidade,
+  Y −0,250 → −0,470 m no nicho de 500 mm); objetos LED marcados `IS_LED_SYSTEM` para o editor de armário,
+  a colisão e os agregados continuarem pulando o sistema (antes pulavam pela coleção oculta).
 - [x] Portas traseiras da ilha dupla-face: recebem/espelham o
   `porta_sentido` da frente? — RESPONDIDO 2026-12-05 ~02:59: sim, espelham o sentido da frente.
   Implementar em seguida.

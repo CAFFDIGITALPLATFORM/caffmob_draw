@@ -18,8 +18,8 @@ O recuo frontal das prateleiras do nicho é imposto no `build.pecas` (o `ops.div
 gravados, então confiar no campo da divisória deixaria a prateleira encostar no perfil vertical): 15 mm no geral,
 35 mm com LED lateral. A profundidade da prateleira é `P_prat = P_ext − E_fundo − Recuo_tras − Recuo_front`.
 
-O LED visual vive em `led.py`: sub-coleção oculta `LED_System_<id>`, perfil em U, difusor `MAT_LED_DIFUSOR` e Area
-Light retangular. O que aqui é número (comprimento do perfil, energia, emissão, cor) é o que `led.py` aplica na cena.
+O LED visual vive em `led.py`: sub-coleção `LED_System_<id>` visível no viewport e fora da seleção direta,
+perfil em U, difusor `MAT_LED_DIFUSOR` e Area Light retangular. O que aqui é número (comprimento do perfil, energia, emissão, cor) é o que `led.py` aplica na cena.
 """
 
 from . import spec as spec_mod
