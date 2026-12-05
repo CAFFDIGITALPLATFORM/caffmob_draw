@@ -11,6 +11,7 @@
 6. a porta deslizante não tem dobradiça para inverter: o poll não passa e `definir` avisa sem alterar nada;
 7. o overlay desenha o arco de abertura da porta selecionada e o arco vira junto com a direção;
 8. regressão compacta: a abertura de parede continua funcionando (o 038 cobre o resto).
+9. ilha dupla-face: a traseira espelha o sentido da frente (animação e arco); regerar mantém; inverter volta.
 """
 
 import math
@@ -41,7 +42,7 @@ def selecionar(obj):
 
 
 def montar_armario(largura=1000.0, altura=2400.0, profundidade=510.0, folhas=1, dobradica='ESQUERDA',
-                   sentido='FORA', deslizante=False):
+                   sentido='FORA', deslizante=False, dupla_face=False):
     """Armário v2 gerado a partir das props, como o construtor faz; devolve a raiz."""
     from caffmob_draw.armario_v2 import build, ops
     raiz = build.criar_raiz(bpy.context.scene)
@@ -55,6 +56,8 @@ def montar_armario(largura=1000.0, altura=2400.0, profundidade=510.0, folhas=1, 
     armario.porta_sentido = sentido
     armario.deslizante_ativa = deslizante
     armario.deslizante_folhas = 2
+    armario.dupla_face = dupla_face
+    armario.fundo_ativo = not dupla_face    # a ilha dupla-face não tem fundo (só porta de abrir)
     ops.semear_contrato(bpy.context.scene)
     gerou, avisos = ops.gerar_armario(raiz, bpy.context)
     env.settle()
@@ -83,6 +86,37 @@ def lado_do_arco(folha):
         return 0, None
     frente_y = min((folha.matrix_world @ Vector(c)).y for c in folha.bound_box)
     return (1 if dados['aberta'].y > frente_y else -1), dados
+
+
+def folhas_dupla_face(raiz):
+    """(frente, traseira): as folhas da frente (Y < 0) e as de trás (Y ≈ 0) da ilha dupla-face."""
+    frente, traseira = [], []
+    inversa = raiz.matrix_world.inverted()
+    for folha in folhas_porta(raiz):
+        pontos = [inversa @ folha.matrix_world @ Vector(c) for c in folha.bound_box]
+        y_min = min(p[1] for p in pontos) * 1000.0
+        (traseira if y_min >= -0.5 else frente).append(folha)
+    return frente, traseira
+
+
+def lado_da_folha_dupla(raiz, folha):
+    """'FORA' quando a folha abre para fora do seu lado, 'DENTRO' para dentro (ilha dupla-face).
+
+    A ponta aberta do arco, no referencial do armário: na frente, fora é Y < −profundidade; atrás, fora é
+    Y > 0. A traseira é a folha com Y mínimo ≈ 0.
+    """
+    from caffmob_draw.selection import component_overlay
+    dados = component_overlay.arco_da_porta(folha)
+    if dados is None:
+        return None
+    profundidade = float(raiz.btm_armario.profundidade)
+    ponta_y = (raiz.matrix_world.inverted() @ dados['aberta']).y * 1000.0
+    inversa = raiz.matrix_world.inverted()
+    pontos = [inversa @ folha.matrix_world @ Vector(c) for c in folha.bound_box]
+    y_min = min(p[1] for p in pontos) * 1000.0
+    if y_min >= -0.5:  # traseira: fora é +Y
+        return 'FORA' if ponta_y > 0.0 else 'DENTRO'
+    return 'FORA' if ponta_y < -profundidade else 'DENTRO'
 
 
 def conferir_direcao(raiz, chave, rotulo):
@@ -248,6 +282,50 @@ def script():
     selecionar(folha5)
     lado_depois, _d = lado_do_arco(folha5)
     check("overlay: depois de inverter, o arco aponta para dentro", lado_depois == 1, str(lado_depois))
+
+    # 9. Ilha dupla-face: a traseira espelha o sentido da frente (animação e arco); regerar mantém; inverter volta.
+    raiz6 = montar_armario(largura=800.0, altura=2100.0, profundidade=560.0, folhas=2,
+                           dobradica='ESQUERDA', sentido='FORA', dupla_face=True)
+    frente6, tras6 = folhas_dupla_face(raiz6)
+    check("dupla-face: o armário gerou 2 folhas na frente e 2 atrás",
+          len(frente6) == 2 and len(tras6) == 2, f"{len(frente6)}+{len(tras6)}")
+    check("dupla-face: ler devolve FORA_ESQ (a direção do armário é a da frente)",
+          direcao.ler(raiz6) == 'FORA_ESQ', direcao.ler(raiz6))
+    check("dupla-face: a frente abre para fora (FORA)",
+          all(lado_da_folha_dupla(raiz6, f) == 'FORA' for f in frente6),
+          str([lado_da_folha_dupla(raiz6, f) for f in frente6]))
+    check("dupla-face: a traseira abre para fora do lado dela (FORA)",
+          all(lado_da_folha_dupla(raiz6, f) == 'FORA' for f in tras6),
+          str([lado_da_folha_dupla(raiz6, f) for f in tras6]))
+    check("dupla-face: a animação gira a frente −95° e a traseira +95° (sentido espelhado)",
+          all(abs(angulo_animacao(f, raiz6) + 95.0) < 0.5 for f in frente6)
+          and all(abs(angulo_animacao(f, raiz6) - 95.0) < 0.5 for f in tras6),
+          str([round(angulo_animacao(f, raiz6), 1) for f in frente6 + tras6]))
+    avisos = direcao.definir(raiz6, 'DENTRO_ESQ', ctx)
+    env.settle()
+    check("dupla-face: definir DENTRO_ESQ não avisa", not avisos, str(avisos))
+    frente6, tras6 = folhas_dupla_face(raiz6)    # o Gerar recria as folhas: as antigas ficam obsoletas
+    check("dupla-face: com DENTRO, a frente abre para dentro",
+          all(lado_da_folha_dupla(raiz6, f) == 'DENTRO' for f in frente6))
+    check("dupla-face: com DENTRO, a traseira abre para dentro do lado dela",
+          all(lado_da_folha_dupla(raiz6, f) == 'DENTRO' for f in tras6))
+    from caffmob_draw.armario_v2 import ops as ops6
+    gerou, avisos = ops6.gerar_armario(raiz6, ctx)
+    env.settle()
+    check("dupla-face: regerar gera", gerou, str(avisos))
+    frente6, tras6 = folhas_dupla_face(raiz6)
+    check("dupla-face: regerar mantém a traseira para dentro",
+          all(lado_da_folha_dupla(raiz6, f) == 'DENTRO' for f in tras6))
+    selecionar(frente6[0])
+    resultado = bpy.ops.caffmob.door_inverter_lado()
+    env.settle()
+    check("dupla-face: inverter executa", resultado == {'FINISHED'}, str(resultado))
+    check("dupla-face: inverter volta a FORA_DIR", direcao.ler(raiz6) == 'FORA_DIR', direcao.ler(raiz6))
+    frente6, tras6 = folhas_dupla_face(raiz6)
+    check("dupla-face: depois de inverter, a frente abre para fora",
+          all(lado_da_folha_dupla(raiz6, f) == 'FORA' for f in frente6))
+    check("dupla-face: depois de inverter, a traseira abre para fora do lado dela",
+          all(lado_da_folha_dupla(raiz6, f) == 'FORA' for f in tras6))
 
     # 8. Regressão compacta: a abertura de parede continua funcionando.
     from caffmob_draw import hb_types

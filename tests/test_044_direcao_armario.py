@@ -1,8 +1,8 @@
 """044 (direção do armário): sentido de abertura da porta de giro, os quatro lados e o arco.
 
 Contrato de `armario_v2/portas.py` (`sentido` em `portas_de_abrir`, `sinal_de_giro`) e de
-`armario_v2/direcao.py` (`DIRECOES`, `direcao_da_folha`, `inverter_chave`, `arco_de_abertura`, `tipo_da_porta`,
-`acao_para_tipo`), mais o `porta_sentido` do spec. Python puro, em milímetros, sem `bpy`.
+`armario_v2/direcao.py` (`DIRECOES`, `direcao_da_folha`, `inverter_chave`, `arco_de_abertura`, `sentido_efetivo`,
+`tipo_da_porta`, `acao_para_tipo`), mais o `porta_sentido` do spec. Python puro, em milímetros, sem `bpy`.
 """
 
 import importlib
@@ -47,6 +47,16 @@ class DirecaoArmarioTest(unittest.TestCase):
         self.assertEqual([f.sentido for f in folhas], [1.0, -1.0])
         self.assertEqual(portas.portas_de_abrir(600.0, 1, dobradica='ESQUERDA', sentido='DENTRO')[0].sentido, 1.0)
         self.assertEqual(portas.portas_de_abrir(600.0, 1, dobradica='DIREITA', sentido='DENTRO')[0].sentido, -1.0)
+
+    def test_sentido_efetivo_espelha_a_traseira(self):
+        # Ilha dupla-face (Leonardo, 2026-12-05): a traseira (Y ≈ 0) espelha o sentido da frente; a frente
+        # (Y < 0) mantém. A tolerância cobre o ruído de ponto flutuante da matriz.
+        self.assertEqual(direcao.sentido_efetivo(-575.0, 'FORA'), 'FORA')
+        self.assertEqual(direcao.sentido_efetivo(-575.0, 'DENTRO'), 'DENTRO')
+        self.assertEqual(direcao.sentido_efetivo(0.0, 'FORA'), 'DENTRO')
+        self.assertEqual(direcao.sentido_efetivo(0.0, 'DENTRO'), 'FORA')
+        self.assertEqual(direcao.sentido_efetivo(-0.4, 'FORA'), 'DENTRO')
+        self.assertEqual(direcao.sentido_efetivo(-15.0, 'FORA'), 'FORA')
 
     def test_sinal_de_giro_e_a_tabela_dos_quatro_lados(self):
         self.assertEqual(portas.sinal_de_giro('ESQUERDA', 'FORA'), -1.0)

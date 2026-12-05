@@ -12,7 +12,10 @@ regenera o armário (`ops.gerar_armario`), então a direção sobrevive a qualqu
 Semântica do sentido (porta de giro): `FORA` é o sentido normal da dobradiça — a folha gira para fora do armário,
 para o ambiente (esquerda −95°, direita +95°, como `portas.sinal_de_giro`); `DENTRO` inverte o sinal e a folha gira
 para dentro do armário, então ao animar ela varre o interior. O arco do overlay (`selection/component_overlay.py`)
-aponta para o lado do giro e prova o sentido sem abrir a porta.
+aponta para o lado do giro e prova o sentido sem abrir a porta. Na ilha dupla-face a traseira espelha o sentido da
+frente (Leonardo, 2026-12-05): a face de trás é o +Y, o contrário da frente, então o sentido efetivo dela inverte
+(`sentido_efetivo`) — com a frente em FORA, a traseira também abre para fora, do lado dela. A dobradiça fica na
+mesma aresta em X nos dois lados; só o sentido do giro espelha.
 
 Comportamento por tipo de porta:
 
@@ -85,6 +88,20 @@ def inverter_chave(chave):
 def sinal_de_giro(lado, sentido=FORA):
     """Sinal do giro da folha: o de `portas.sinal_de_giro` (esquerda −1, direita +1 no `FORA`)."""
     return portas_mod.sinal_de_giro(lado, sentido)
+
+
+def sentido_efetivo(y_min_mm, sentido):
+    """Sentido de abertura efetivo da folha: a traseira (ilha dupla-face) espelha o da frente (Leonardo, 2026-12-05).
+
+    `y_min_mm` é o Y mínimo da caixa da folha no referencial do armário, em milímetros (frente em −profundidade,
+    trás em 0). A traseira fica na face de trás (Y ≈ 0): o 'fora' dela é o +Y, o contrário do da frente — então o
+    sentido inverte, e a folha abre para fora do seu lado: com a frente em FORA, a traseira também abre FORA (do
+    lado dela); com a frente em DENTRO, a traseira também abre para dentro. A frente (Y < 0) mantém o sentido.
+    """
+    sentido = str(sentido or '').upper()
+    if float(y_min_mm) >= -0.5:
+        return DENTRO if sentido == FORA else FORA
+    return sentido
 
 
 def arco_de_abertura(caixa_folha, lado, sentido=FORA, graus=portas_mod.ABERTURA_GRAUS, passos=24):

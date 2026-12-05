@@ -387,7 +387,11 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                                  caneco=getattr(spec, 'dobradica_caneco', 35),
                                                  fixacao=getattr(spec, 'dobradica_fixacao', 'CLICK')))
                 cursor += folha.largura
-        # Dupla-face (032): as portas traseiras espelham as da frente, sem fundo (só porta de abrir).
+        # Dupla-face (032): as portas traseiras espelham as da frente, sem fundo (só porta de abrir). O sentido
+        # NÃO é passado aqui de propósito: `Folha.sentido` não é gravado na peça — o giro sai das props da raiz
+        # na animação e no arco do overlay, e lá a traseira espelha o sentido da frente (`sentido_efetivo`):
+        # com a frente em FORA, a traseira também abre para fora, do lado dela. A dobradiça fica na mesma
+        # aresta em X; só o sentido do giro espelha.
         if getattr(spec, 'dupla_face', False) and not getattr(spec, 'bifold', False) \
                 and not getattr(spec, 'basculante', False):
             folhas_tras = portas_mod.portas_de_abrir(comprimento_frente, spec.porta_folhas,

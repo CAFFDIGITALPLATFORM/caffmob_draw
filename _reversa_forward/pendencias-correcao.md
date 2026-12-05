@@ -272,6 +272,18 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   024_prefs, 024_uv, 066_cladding_texture OK no 5.2; 024_exibicao com a mesma 1 falha pré-existente
   ("operador desligou o cursor 3D"); check_api OK; ruff limpo; suíte pura 1903 com as mesmas 8 falhas
   + 4 erros pré-existentes.
+- [ ] Dobradiças da porta traseira (ilha dupla-face) — NOVO ACHADO 2026-12-05 ~03:40, provado por sonda no
+  5.2 (ilha 800×2100×560, 2 folhas, ESQUERDA, FORA): (1) o braço da dobradiça traseira aponta para FORA do
+  armário — caixa Y [2,2, 86,0] mm atrás do fundo, enquanto a da frente vai Y [−572,8, −489,0] mm para DENTRO
+  do armário (`dobradica.ancora_caneco` usa `y1` da caixa como verso — certo na frente, errado atrás, onde o
+  verso é `y0`; e `_caixa_hettich` espelha só o X, não o Y); no caminho procedural (`modelo_het is None`) é
+  pior: `braco = min(..., max(0.0, -y0))` dá 0 com `y0 = 0` e a traseira nasce SEM dobradiça. (2) As
+  dobradiças traseiras são atribuídas à folha da frente: o `build` nomeia as duas com "Dobradiça N da porta
+  M" (a traseira vira ".001") e o `anim._dobradicas_da_porta` casa por nome — a frente "tem" 8 dobradiças e
+  a traseira 0; tocar numa dobradiça traseira resolve para a folha da FRENTE (`_porta_da_dobradica`), e
+  `direcao.ler_da_folha` da traseira devolve `None`. O giro em si não depende das dobradiças (o pivô sai da
+  caixa da folha), por isso ficou fora da decisão 8 — corrigir em item próprio (nomear a traseira como
+  "da porta traseira M" + espelhar a âncora/orientação Y no `dobradica.pecas`).
 
 ## Decisões pendentes com o Leonardo
 
@@ -289,7 +301,19 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   a colisão e os agregados continuarem pulando o sistema (antes pulavam pela coleção oculta).
 - [x] Portas traseiras da ilha dupla-face: recebem/espelham o
   `porta_sentido` da frente? — RESPONDIDO 2026-12-05 ~02:59: sim, espelham o sentido da frente.
-  Implementar em seguida.
+  IMPLEMENTADO 2026-12-05 ~03:40: novo `direcao.sentido_efetivo` — a traseira (Y ≈ 0) inverte o sentido,
+  a frente mantém; aplicado na animação (`anim._deslocamento_de`) e no arco do overlay
+  (`component_overlay.arco_da_porta`). Prova por sonda no 5.2 (ilha 800×2100×560, 2 folhas, ESQUERDA):
+  antes, com a frente FORA a traseira abria para DENTRO (ponta Y −383,5 mm, dentro do armário); depois,
+  frente −95° (ponta −958,5 mm) e traseira +95° (ponta +383,5 mm) — as duas para fora do seu lado; com
+  DENTRO, as duas para dentro. O sentido NÃO é gravado na geração: `Folha.sentido` não chega na peça (só
+  `curso=95°`), o giro sai das props da raiz — por isso o espelhamento vive na animação/overlay, não no
+  `build` (só o comentário da dupla-face foi atualizado). A dobradiça fica na mesma aresta em X nos dois
+  lados; só o sentido do giro espelha. Verificado: teste novo no 044 (puro `sentido_efetivo` + seção 9 no
+  Blender: frente/traseira FORA, DENTRO, regerar mantém, inverter volta) OK no 5.2 e no 5.3; 042/043 OK
+  nos dois; check_api OK; ruff limpo; suíte pura 1909 com as mesmas 8 falhas + 3 erros pré-existentes.
+  Ressalva: as dobradiças da traseira continuam com o braço para fora e atribuídas à folha da frente —
+  item próprio registrado acima, em "Bugs pré-existentes".
 - [x] Com `misto_dobradica` em Borda externa/Junto à divisória, o
   CTRL+SHIFT+I não move mais a porta do misto (a escolha relativa vence
   a global) — RESPONDIDO 2026-12-05 ~02:59: a escolha relativa vence (às vezes é um caso só para um lado).

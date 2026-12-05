@@ -251,9 +251,12 @@ def _deslocamento_de(obj, raiz):
         except (ReferenceError, AttributeError):
             pass
         # Sentido de abertura da porta (044, direção do armário): o `FORA` é o sentido normal da dobradiça
-        # (esquerda −95°, direita +95°) e o `DENTRO` inverte o sinal — a folha gira para dentro do armário.
+        # (esquerda −95°, direita +95°) e o `DENTRO` inverte o sinal — a folha gira para dentro do armário. Na
+        # ilha dupla-face a traseira espelha o sentido da frente: a face de trás é o +Y, então o mesmo ângulo
+        # abriria a traseira para dentro — o `sentido_efetivo` inverte para ela abrir para fora do seu lado.
         lado = portas_mod.ESQUERDA if esquerda else portas_mod.DIREITA
         sentido = str(getattr(getattr(raiz, 'btm_armario', None), 'porta_sentido', 'FORA') or 'FORA')
+        sentido = direcao_mod.sentido_efetivo(y_min * 1000.0, sentido)
         return ('girar', pivo, direcao_mod.sinal_de_giro(lado, sentido) * math.radians(float(parte.curso_mm)))
     curso = float(parte.curso_mm) * build.MM
     if getattr(parte, 'ferragem', 'NENHUMA') == 'GAIOLA':

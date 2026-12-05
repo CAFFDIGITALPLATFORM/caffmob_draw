@@ -176,6 +176,8 @@ def arco_da_porta(folha):
         pontos = [inversa @ folha.matrix_world @ Vector(canto) for canto in folha.bound_box]
         lo = tuple(min(p[i] for p in pontos) * 1000.0 for i in range(3))
         hi = tuple(max(p[i] for p in pontos) * 1000.0 for i in range(3))
+        # A traseira (ilha dupla-face, Y ≈ 0) espelha o sentido da frente: o arco aponta para fora do lado dela.
+        sentido = direcao_mod.sentido_efetivo(lo[1], sentido)
         arco = direcao_mod.arco_de_abertura((lo, hi), lado, sentido)
         if arco is None:
             return None
