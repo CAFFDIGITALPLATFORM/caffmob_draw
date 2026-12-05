@@ -99,7 +99,19 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   (25 checagens); vizinhos 024_migracao/textura/prefs/uv OK nos dois;
   `024_visual` não roda headless (sem libEGL — ambiente); `check_api`
   OK; ruff limpo; puros 024 12/12; `026_dobradica_`
-  `lista_conversao_smoke` (dobradiça ~1–2 mm fora na aresta esquerda);
+  `lista_conversao_smoke` — RESOLVIDO 2026-12-05 ~06:44 -03 (commit neste item; só o teste): a
+  checagem esperava a caixa da dobradiça rente à borda da folha (x −485,0; y −525,0), mas a
+  malha medida é alinhada pela âncora do caneco, não pela bbox — a sonda provou que a origem do
+  objeto é o centro do copo (−462,5; −510,0), a 22,5 mm da borda e no verso da folha, e a caixa
+  medida é x −483,75 (placa a 21,25 mm do centro do caneco → 1,25 mm dentro da borda) e y −522,8
+  (copo de 12,8 mm numa porta de 15 mm → fundo 2,2 mm atrás da face, sem atravessar). A caixa
+  procedural antiga era rente por construção — a checagem media a caixa errada. A falha era a
+  mesma no HEAD limpo (provado via `git stash`, valores idênticos). Correção: a checagem agora
+  compara com o esperado da regra da âncora (constantes `HETTICH`/`DISTANCIA_CANECO_BORDA_MM`)
+  + trava nova de que o copo fica dentro da espessura (não atravessa a face nem sai pela borda).
+  Verde em 5.2 e 5.3; vizinhos 031/044/042 OK nos dois; `check_api` OK; ruff com 1 F841
+  pré-existente fora do diff (`largura` sem uso em `run_conversao`); suíte pura 1942 testes,
+  8 falhas + 3 erros + 5 pulados — idênticos ao baseline;
   `026_parity` — RESOLVIDO 2026-12-05 ~03:06 -03 (commit neste
   item): o teste estava quebrado desde a criação (`2e435c1`, nunca
   tocado desde então) — chamava o export sem `esquema` (padrão V2,
@@ -141,8 +153,10 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   + 7 de ambiente (13 FAIL, derivado 14 − 1; suíte completa não rodada
   de novo após este fix). Com o 007, o 012 e o 024_exibicao verdes,
   restam 3 funcionais + 7 de ambiente (10 FAIL, derivado; suíte
-  completa não rodada de novo após este fix). Próximo item a escolher
-  entre as 3 funcionais restantes.**
+  completa não rodada de novo após este fix). Com o 026 verde, restam 2 funcionais
+  + 7 de ambiente (9 FAIL, derivado; suíte completa não rodada de novo após este fix).
+  Próximo item a escolher entre as 2 funcionais restantes (`066_authored_library`,
+  `080_medidas_reais`).**
 - [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
   agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
   `blender_011_region_smoke`, `blender_066_door_transfer`,
