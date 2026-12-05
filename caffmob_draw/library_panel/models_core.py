@@ -25,7 +25,7 @@ Model = namedtuple(
 )
 CABINET_TYPES = ('BASE', 'WALL', 'TALL')
 DOOR_SWINGS = ('NONE', 'LEFT', 'RIGHT', 'DOUBLE', 'FLIP', 'SLIDE', 'BIFOLD')
-CORNER_KINDS = ('NONE', 'L', 'OBLIQUE', 'CR')
+CORNER_KINDS = ('NONE', 'L', 'OBLIQUE', 'CR', 'CONCAVO')
 OPENING_KINDS = ('DOOR', 'WINDOW')
 OPENING_CATEGORIES = (
     'portas_giro',
@@ -397,7 +397,8 @@ def thumb_shapes(cabinet_type, width_mm, height_mm, z_mm, door_swing, shelves, b
 
     bx, by, bw, bh = box
     pad = min(bw, bh) * THUMB_PAD
-    eff_width = float(width_mm) + (float(right_width_mm) * 0.35 if corner_kind in ('L', 'OBLIQUE') else 0.0)
+    eff_width = float(width_mm) + (float(right_width_mm) * 0.35
+                                   if corner_kind in ('L', 'OBLIQUE', 'CONCAVO') else 0.0)
     width, height, z = max(1.0, eff_width), max(1.0, float(height_mm)), max(0.0, float(z_mm))
     scale = (bh - 2 * pad) / max(THUMB_REF_MM, z + height)
     scale = min(scale, (bw - 2 * pad) / width)                 # largo demais: encolhe para caber
@@ -483,6 +484,10 @@ def thumb_shapes(cabinet_type, width_mm, height_mm, z_mm, door_swing, shelves, b
         # Chanfro central do canto oblíquo
         chamfer_w = cw * 0.46
         doors.append((cx + (cw - chamfer_w) / 2.0, front_y + gap * 1.5, chamfer_w, front_h - 3 * gap))
+    elif corner_kind == 'CONCAVO':
+        # Arco reentrante do canto côncavo: mesma marca do L, mas curva (esboço; a curva real está no 3D).
+        fold_x = cx + cw * 0.52
+        doors.append((fold_x - max(1.0, gap * 0.4), front_y + gap, max(2.0, gap * 0.8), front_h - 2 * gap))
 
     rows = max(0, int(shelves))
     shelf_ys = [front_y + front_h * (i + 1) / (rows + 1) for i in range(rows)]

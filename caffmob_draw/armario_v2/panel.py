@@ -304,6 +304,10 @@ def _estrutura(layout, context, raiz):
     caixa.prop(armario, 'layout_frentes')
     caixa.prop(armario, 'frente_montagem')
     caixa.prop(armario, 'frente_estilo')
+    if armario.frente_estilo == 'BICOLOR':
+        caixa.prop(armario, 'frente_miolo_material')
+    if armario.frente_estilo == 'COUNTRY':
+        caixa.prop(armario, 'frente_country_desenho')
     caixa.prop(armario, 'borda_aluminio')
     caixa.prop(armario, 'borda_aluminio_filete_mm')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)

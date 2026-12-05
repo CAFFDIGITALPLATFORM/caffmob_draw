@@ -157,13 +157,15 @@ class Spec:
     led_intensidade: float = 80.0
 
     # Cantos da galeria (032, Pacote E): 'NONE' reto, 'L' duas pernas, 'OBLIQUE' quina cortada a 45°,
-    # 'CR' canto reto (confirmado por Leonardo, 2026-12-04; o vão sem uso ao lado do canto é o vão cego).
-    # `right_width_mm` é a segunda perna (L/obliquo) ou a largura do vão cego (CR); `testa_ajuste_mm` é a
-    # testa lateral de 15–60 mm do oblíquo com ajuste.
+    # 'CR' canto reto (confirmado por Leonardo, 2026-12-04; o vão sem uso ao lado do canto é o vão cego),
+    # 'CONCAVO' canto com arco reentrante (raio padrão 250 mm, decisão 13).
+    # `right_width_mm` é a segunda perna (L/obliquo/côncavo) ou a largura do vão cego (CR);
+    # `testa_ajuste_mm` é a testa lateral de 15–60 mm do oblíquo com ajuste.
     corner_kind: str = 'NONE'
     corner_side: str = 'ESQ'
     right_width_mm: float = 0.0
     testa_ajuste_mm: float = 0.0
+    raio_concavo_mm: float = 250.0
 
     # Frentes especiais da galeria (032, Pacote E): bifold (folhas articuladas), basculante (folha de eixo
     # no topo, com pistão no BOM), dupla-face (portas na frente e atrás, sem fundo) e nicho vazado (nicho
@@ -179,12 +181,15 @@ class Spec:
     # nos 4 LADOS da porta (perfil de proteção/acabamento, filete visível 2–8 mm, canto meia-esquadria
     # 45°; item de BOM, não puxador). `frente_estilo` é o estilo da folha (Imagem 9): Reta e Lisa são
     # diferentes (plana com fita 0,45–2 mm vs. minimalista laqueada, sem relevos); os estilos perfilados
-    # (Almofada/Fresada/Colonial/Chanfrada/Country/Bicolor) ficam registrados no spec, mas a folha nasce
-    # plana — o relevo geométrico é P3 (`frentes.geometria_pendente`).
+    # (Almofada/Fresada/Colonial/Chanfrada/Country/Bicolor) nascem com o relevo na malha da folha e a
+    # operação CNC no dado de usinagem (`relevo.py`, decisão 13). `frente_miolo_material` é o material do
+    # miolo bicolor e `frente_country_desenho` é o desenho das réguas do Country (Z, X ou DIAGONAL).
     puxador_orientacao: str = 'HORIZONTAL'
     borda_aluminio: bool = False
     borda_aluminio_filete_mm: float = 4.0
     frente_estilo: str = 'RETA'
+    frente_miolo_material: str = 'BRANCO'
+    frente_country_desenho: str = 'Z'
 
     # Espessura do rodapé avulso/componente (032, Pacote E): 15 mm é o padrão do módulo; a spec do catálogo
     # pede 18 mm para a peça avulsa 18×100×2100 — a espessura é parametrizada, não hardcodada.
@@ -307,8 +312,19 @@ def validate(spec):
     if dados_dobradica['tipo'] == 'SUPERCURVA' and min(spec.folga_superior, spec.folga_inferior) < 2.0:
         problemas.append(tr("Dobradiça supercurva (embutida) exige folga perimetral de 2 a 3 mm"))
     # Cantos e frentes da galeria (032, Pacote E).
-    if spec.corner_kind not in ('NONE', 'L', 'OBLIQUE', 'CR'):
+    if spec.corner_kind not in ('NONE', 'L', 'OBLIQUE', 'CR', 'CONCAVO'):
         problemas.append(tr("Tipo de canto desconhecido: {}").format(spec.corner_kind))
+    if spec.corner_kind == 'CONCAVO':
+        segunda = float(getattr(spec, 'right_width_mm', 0.0) or 0.0)
+        if segunda <= float(spec.profundidade):
+            problemas.append(tr("Segunda perna do côncavo precisa passar da profundidade: {} mm").format(
+                f"{segunda:g}"))
+        raio = float(getattr(spec, 'raio_concavo_mm', 250.0) or 0.0)
+        if not 50.0 <= raio <= 600.0:
+            problemas.append(tr("Raio do côncavo fora da faixa: {} mm (use 50–600 mm)").format(f"{raio:g}"))
+        livre = min(float(spec.largura), segunda) - float(spec.profundidade)
+        if livre < 70.0:
+            problemas.append(tr("Côncavo precisa de 70 mm livres no canto (tem {} mm)").format(f"{livre:g}"))
     if str(getattr(spec, 'corner_side', 'ESQ')).upper() not in ('ESQ', 'DIR'):
         problemas.append(tr("Lado do canto desconhecido: {}").format(getattr(spec, 'corner_side', '')))
     testa = float(getattr(spec, 'testa_ajuste_mm', 0.0) or 0.0)
@@ -346,6 +362,13 @@ def validate(spec):
     from . import frentes as frentes_mod
     if str(getattr(spec, 'frente_estilo', 'RETA')).upper() not in frentes_mod.VALIDOS:
         problemas.append(tr("Estilo de frente desconhecido: {}").format(getattr(spec, 'frente_estilo', '')))
+    if str(getattr(spec, 'frente_miolo_material', 'BRANCO')).upper() not in ('BRANCO', 'MADEIRADO',
+                                                                              'CINZA', 'PRETO'):
+        problemas.append(tr("Material do miolo bicolor desconhecido: {}").format(
+            getattr(spec, 'frente_miolo_material', '')))
+    if str(getattr(spec, 'frente_country_desenho', 'Z')).upper() not in ('Z', 'X', 'DIAGONAL'):
+        problemas.append(tr("Desenho do Country desconhecido: {}").format(
+            getattr(spec, 'frente_country_desenho', '')))
     if getattr(spec, 'borda_aluminio', False):
         filete = float(getattr(spec, 'borda_aluminio_filete_mm', 4.0) or 0.0)
         if not 2.0 <= filete <= 8.0:

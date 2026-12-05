@@ -383,16 +383,34 @@ respostas do Leonardo, e a conversa de 2026-12-04.
 - [ ] Dobradiça 110°/165° do catálogo não alimenta o `curso_mm` da abertura
   (sempre 95°) — fora do escopo até aqui.
 
-## Galeria — 21 itens P3 pendentes
+## Galeria — 21 itens P3 — RESOLVIDOS (decisão nº 13, 2026-12-05 ~05:20 -03)
 
-- [ ] Tampos Côncavo e Côncavo Rec (2) — arco côncavo, geometria nova.
-- [ ] Componentes pedra/metal (2), Curvo, Côncavo, Gav Curvo, Gav Côncavo (6).
-- [ ] Frentes perfiladas (9): Almofada, Fresada, Fresada 02, Colonial,
-  Colonial 02, Colonial 03, Bicolor, Chanfrada, Country — estilos
-  registrados, relevo geométrico pendente. RESPONDIDO 2026-12-05 ~02:59:
-  ambos — parte técnica (dado de usinagem CNC) e parte visual (geometria).
-  Implementar em seguida.
-- [ ] Inferiores côncavo (1) + Superiores côncavos (3) — frentes em arco.
+Implementação: relevo na malha da folha + dado de usinagem CNC (`caffmob_draw/armario_v2/relevo.py`),
+índice 113/113. Verificação: `test_042_relevo` 26/26 puro; `blender_042_galeria_catalogo` OK no 5.2 e no 5.3
+(malha medida na cena + usinagem no BOM); vizinhos 042_overlay_selecao, 043, 044, 047 OK no 5.2 e no 5.3;
+check_api OK (693 arquivos); ruff limpo nos arquivos novos/alterados (3 erros pré-existentes em
+`panel.py` 145/241 e `models_core.py` 302, confirmados no HEAD limpo); suíte pura 1979 testes, 10 falhas
+pré-existentes (mesmas da linha de base). Hipóteses documentadas onde a tabela não dá número: fresa Ø12 mm,
+rebaixo 5 mm (tabela 4–6), quadro 60 mm (tabela 45–80), almofada/colonial 70 mm (tabela 50–90), arco 50 mm.
+
+- [x] Tampos Côncavo e Côncavo Rec (2) — arco côncavo R 600 mm no tampo em L (Rec: ombros retos de 100 mm);
+  geometria em `pecas_avulsas.py`, pico medido 80,38 mm (cheio) / 34,31 mm (Rec).
+- [x] Componentes pedra/metal (2) — Linear e Lateral com material PEDRA (cinza, rugosidade 0,4) ou METAL
+  (metálico, rugosidade 0,25), por extenso no operador; material `CHAPA` segue o padrão da peça.
+- [x] Componentes Curvo, Côncavo, Gav Curvo, Gav Côncavo (4) — faixa em arco (corda 600 mm, flecha 80 mm,
+  R 601,25 mm), 100 mm de altura (300 mm nas de gaveta); curvo projeta +Y, côncavo −Y.
+- [x] Frentes perfiladas (9) — Almofada, Fresada, Fresada 02, Colonial, Colonial 02, Colonial 03, Bicolor,
+  Chanfrada, Country. Visual: malha do relevo na própria folha (PORTA/FRENTE_GAVETA), pivô da animação
+  preservado — planos medidos na cena (ex.: Fresada −560/−555/−542 mm; volume 0,003221 m³ conferido).
+  Técnico: usinagem `FRESA_RELEVO` (fresa 12 mm, profundidade 5 mm, quadro e percurso) na peça;
+  Bicolor `CORTE_BICOLOR` + linha `MIOLO_BICOLOR` no BOM (miolo com material próprio, recuo 2 mm);
+  Country `APLICACAO_RELEVO` + linha `SARRAFO_COUNTRY` (desenho Z/X/DIAGONAL). Colonial 02 arco simples,
+  Colonial 03 arco "chapéu de gendarme" (dupla curva). Limitações registradas: relevo só em folha plana
+  fina em Y (porta lateral do L e porta oblíqua diagonal ficam planas); chapa da Bicolor conta a folha
+  inteira (o miolo é contado à parte); frente de gaveta com relevo não entra no BOM.
+- [x] Inferiores côncavo (1) + Superiores côncavos (3) — `inferiores_concavo_900` + `sup_baixo/medio/alto_concavo_600`
+  (alturas 400/700/1050 mm), carcaça com arco côncavo (raio 250 mm, travado em `min(largura, right_width) −
+  profundidade − 20`, mín. 50 mm) e porta curva em setor anular; porta medida na cena (y_max 0,250 m).
 
 ## Testes manuais — só o Leonardo pode fazer (headless não cobre)
 

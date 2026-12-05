@@ -414,13 +414,17 @@ def _malha_peca_avulsa(nome, peca):
     return build._malha(nome, peca['box'])
 
 
-def inserir_peca_avulsa(context, peca_id, comprimento=None, profundidade=None, espessura=None):
+def inserir_peca_avulsa(context, peca_id, comprimento=None, profundidade=None, espessura=None,
+                        material=None):
     """Insere a peça avulsa como objetos de malha soltos no cursor 3D; devolve [objetos].
 
     A peça avulsa não é um armário v2 (não tem construtor nem BOM de chapas): é o tampo ou o componente
-    solto do catálogo, com as medidas do registro ou as informadas aqui.
+    solto do catálogo, com as medidas do registro ou as informadas aqui. `material` ('PEDRA'/'METAL')
+    substitui o material padrão da peça; pedra e metal ganham material procedural (a biblioteca de
+    texturas ainda não tem granito/quartzo — o cinza é o substituto documentado).
     """
-    pecas = pecas_avulsas_mod.geometria(peca_id, comprimento, profundidade, espessura)
+    pecas = pecas_avulsas_mod.geometria(peca_id, comprimento, profundidade, espessura,
+                                        material=material)
     if not pecas:
         return []
     cursor = context.scene.cursor.location
@@ -429,6 +433,13 @@ def inserir_peca_avulsa(context, peca_id, comprimento=None, profundidade=None, e
         objeto = bpy.data.objects.new(peca['nome'], _malha_peca_avulsa(peca['nome'], peca))
         context.scene.collection.objects.link(objeto)
         objeto.location = (cursor.x, cursor.y, cursor.z)
+        material_peca = str(peca.get('material', 'CHAPA') or 'CHAPA').upper()
+        if material_peca == 'PEDRA':
+            objeto.data.materials.append(build._material('Pedra', (0.58, 0.57, 0.55, 1.0),
+                                                         roughness=0.4))
+        elif material_peca == 'METAL':
+            objeto.data.materials.append(build._material('Metal', (0.75, 0.76, 0.78, 1.0),
+                                                         roughness=0.25, metallic=1.0))
         criados.append(objeto)
     if getattr(context, 'view_layer', None) is not None:
         for obj in list(context.view_layer.objects.selected):
@@ -536,6 +547,11 @@ class BTM_OT_ArmarioV2PecaAvulsaInserir(bpy.types.Operator):
                                           min=0.0, max=3000.0)
     espessura: bpy.props.FloatProperty(name="Espessura (mm)", default=0.0,  # type: ignore
                                        min=0.0, max=100.0)
+    material: bpy.props.EnumProperty(name="Material", items=[('PADRAO', "Padrão da peça", ""),
+                                                             ('PEDRA', "Pedra", ""),
+                                                             ('METAL', "Metal", ""),
+                                                             ('CHAPA', "Chapa", "")],
+                                     default='PADRAO')  # type: ignore
 
     @classmethod
     def poll(cls, context):
@@ -547,7 +563,8 @@ class BTM_OT_ArmarioV2PecaAvulsaInserir(bpy.types.Operator):
             return {'CANCELLED'}
         criados = inserir_peca_avulsa(context, self.peca,
                                       self.comprimento or None, self.profundidade or None,
-                                      self.espessura or None)
+                                      self.espessura or None,
+                                      None if self.material == 'PADRAO' else self.material)
         if not criados:
             self.report({'WARNING'}, f"Peça avulsa não encontrada: {self.peca}")
             return {'CANCELLED'}

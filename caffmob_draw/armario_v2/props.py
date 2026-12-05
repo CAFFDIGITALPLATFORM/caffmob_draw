@@ -38,7 +38,7 @@ PUXADOR_ITEMS = [('NENHUM', "Sem puxador", ""), ('CAVA', "Cava usinada no MDF", 
 PUXADOR_ORIENTACAO_ITEMS = [('HORIZONTAL', "Horizontal", ""), ('VERTICAL', "Vertical", ""),
                             ('VERTICAL_2L', "Vertical nos 2 lados", "")]
 CORNER_KIND_ITEMS = [('NONE', "Reto", ""), ('L', "Em L", ""), ('OBLIQUE', "Oblíquo", ""),
-                     ('CR', "Canto reto", "")]
+                     ('CR', "Canto reto", ""), ('CONCAVO', "Côncavo", "")]
 CORNER_SIDE_ITEMS = [('ESQ', "Esquerda", ""), ('DIR', "Direita", "")]
 LAYOUT_FRENTES_ITEMS = [('IGUAIS', "Gavetas iguais", ""), ('GAVETAO_2', "2 gavetões", ""),
                         ('GAVETA_2_GAVETOES', "1 gaveta + 2 gavetões", ""),
@@ -328,10 +328,16 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                            default="IGUAIS")
     frente_montagem: bpy.props.EnumProperty(name="Montagem da frente", items=FRENTE_MONTAGEM_ITEMS,  # type: ignore
                                             default="SOBREPOSTA")
-    # Estilo da folha (032, Pacote E — Imagem 9): Reta e Lisa são diferentes; os perfilados ficam
-    # registrados e a folha nasce plana até o relevo geométrico existir (P3).
+    # Estilo da folha (032, Pacote E — Imagem 9): Reta e Lisa são diferentes; os perfilados nascem
+    # com o relevo na malha da folha e a operação CNC no dado de usinagem (`relevo.py`, decisão 13).
     frente_estilo: bpy.props.EnumProperty(name="Estilo da frente", items=FRENTE_ESTILO_ITEMS,  # type: ignore
                                           default="RETA")
+    frente_miolo_material: bpy.props.EnumProperty(name="Material do miolo bicolor", items=FINISH_ITEMS,
+                                                  default="BRANCO")  # type: ignore
+    frente_country_desenho: bpy.props.EnumProperty(name="Desenho das réguas do Country",
+                                                   items=[('Z', "Em Z", ""), ('X', "Em X", ""),
+                                                          ('DIAGONAL', "Diagonal", "")],
+                                                   default="Z")  # type: ignore
     folga_superior: bpy.props.FloatProperty(name="Folga superior (mm)", default=2.0, min=0.0, max=20.0)  # type: ignore
     folga_inferior: bpy.props.FloatProperty(name="Folga inferior (mm)", default=2.0, min=0.0, max=20.0)  # type: ignore
     folga_frentes: bpy.props.FloatProperty(name="Folga entre frentes (mm)", default=3.0, min=0.0, max=40.0)  # type: ignore
@@ -361,6 +367,8 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                             min=0.0, max=6000.0)
     testa_ajuste_mm: bpy.props.FloatProperty(name="Testa de ajuste (mm)", default=0.0,  # type: ignore
                                              min=0.0, max=60.0)
+    raio_concavo_mm: bpy.props.FloatProperty(name="Raio do côncavo (mm)", default=250.0,  # type: ignore
+                                             min=50.0, max=600.0)
     # Frentes especiais da galeria (032, Pacote E).
     bifold: bpy.props.BoolProperty(name="Porta bifold (articulada)", default=False)  # type: ignore
     basculante: bpy.props.BoolProperty(name="Porta basculante", default=False)  # type: ignore

@@ -24,6 +24,8 @@ import math
 # Chanfro do oblíquo por face e vão cego padrão do CR, em milímetros.
 CHANFRO_MM = 300.0
 CEGO_PADRAO_MM = 350.0
+# Raio padrão do arco côncavo (decisão 13): a tabela não dá número — 250 mm é a hipótese de trabalho.
+RAIO_CONCAVO_PADRAO_MM = 250.0
 
 
 def _area_com_sinal(pontos):
@@ -107,6 +109,32 @@ def pontos_obliquo(largura, profundidade, corte=CHANFRO_MM, lado='ESQ'):
     else:
         pontos = [(x0 + c, -d), (x1, -d), (x1, 0.0), (x0, 0.0), (x0, -d + c)]
     return _ccw(pontos)
+
+
+def pontos_concavo(largura, right_width, profundidade, raio, lado='ESQ'):
+    """Polígono (x, y) do footprint côncavo: o L com o canto interno reentrante substituído por um
+    arco côncavo de raio `raio`, tangente às duas faces do canto (o arco corta para dentro da região
+    vazia do canto, não para dentro do armário)."""
+    w, r, d, raio = float(largura), float(right_width), float(profundidade), float(raio)
+    x0, x1 = -w / 2.0, w / 2.0
+    if str(lado or 'ESQ').upper() == 'DIR':
+        cx, cy = x1 - d - raio, raio
+        arco = pontos_arco(cx, cy, raio, 270.0, 360.0, 8)
+        pontos = [(x1, -d), (x0, -d), (x0, 0.0)] + arco + [(x1 - d, r - d), (x1, r - d)]
+    else:
+        cx, cy = x0 + d + raio, raio
+        arco = list(reversed(pontos_arco(cx, cy, raio, 180.0, 270.0, 8)))
+        pontos = [(x0, -d), (x1, -d), (x1, 0.0)] + arco + [(x0 + d, r - d), (x0, r - d)]
+    return _ccw(pontos)
+
+
+def raio_concavo(spec):
+    """Raio do arco côncavo em milímetros: o do spec, limitado ao espaço livre do canto (mínimo 50 mm,
+    com 20 mm de margem para a perna não sumir no arco)."""
+    raio = float(getattr(spec, 'raio_concavo_mm', 0.0) or RAIO_CONCAVO_PADRAO_MM)
+    livre = min(float(spec.largura), float(getattr(spec, 'right_width_mm', 0.0) or 0.0)) \
+        - float(spec.profundidade) - 20.0
+    return max(50.0, min(raio, livre))
 
 
 def pontos_arco(cx, cy, raio, angulo0, angulo1, segmentos=8):
@@ -294,6 +322,74 @@ def carcassa_obliquo(spec, quadro):
                    (b[0] + esp_porta * nx, b[1] + esp_porta * ny),
                    (a[0] + esp_porta * nx, a[1] + esp_porta * ny)]
         pecas.append(_peca_prisma('PORTA', "Porta diagonal do canto oblíquo", losango, inf, altura - sup,
+                                  esp_porta, veio='VERTICAL', movel=True, curso=95.0, eixo='GIRO'))
+    return pecas
+
+
+def carcassa_concavo(spec, quadro):
+    """[peças] da carcaça côncava: laterais, bases em prisma com arco reentrante, fundos e porta curva.
+
+    É o L com o canto interno arredondado: as bases seguem o footprint côncavo, os fundos ficam
+    retangulares (longe do arco) e a porta da segunda perna é o setor anular do arco — a porta curva
+    fecha o canto. O pivô dessa porta sai da caixa envolvente (aproximado — o arco não tem canto reto
+    para a dobradiça).
+    """
+    largura = float(spec.largura)
+    profundidade = float(spec.profundidade)
+    perna = float(getattr(spec, 'right_width_mm', 0.0) or 0.0)
+    x0, x1 = quadro['x0'], quadro['x1']
+    y_frente = quadro['y_frente']
+    altura = quadro['altura']
+    esq, dir_ = quadro['esq'], quadro['dir_']
+    inf, sup = quadro['inf'], quadro['sup']
+    esp_porta = quadro['esp_porta']
+    t_fundo = float(spec.espessura_fundo)
+    recuo_fundo = float(spec.fundo_recuo)
+    lado = str(getattr(spec, 'corner_side', 'ESQ') or 'ESQ').upper()
+    raio = raio_concavo(spec)
+    y_perna = perna - profundidade
+    pontos = pontos_concavo(largura, perna, profundidade, raio, lado)
+    pecas = []
+    # Laterais: a do lado da perna e a oposta (que fecha o vão morto) vão até o fundo da segunda perna.
+    if quadro.get('lat_esq', True):
+        pecas.append(_peca('LATERAL', "Lateral esquerda",
+                           ((x0, y_frente, 0.0), (x0 + esq, y_perna, altura)), esq,
+                           veio='VERTICAL', fitas=(True, False, False, False)))
+    if quadro.get('lat_dir', True):
+        pecas.append(_peca('LATERAL', "Lateral direita",
+                           ((x1 - dir_, y_frente, 0.0), (x1, y_perna, altura)), dir_,
+                           veio='VERTICAL', fitas=(True, False, False, False)))
+    # Bases em prisma com o footprint côncavo.
+    if quadro.get('base_inf', True):
+        pecas.append(_peca_prisma('BASE_INF', "Base inferior", pontos, 0.0, inf, inf,
+                                  veio='HORIZONTAL', fitas=(True, False, False, False)))
+    if quadro.get('base_sup', True):
+        pecas.append(_peca_prisma('BASE_SUP', "Base superior", pontos, altura - sup, altura, sup,
+                                  veio='HORIZONTAL', fitas=(True, False, False, False)))
+    # Fundos retangulares: o da perna principal (que também fecha o vão morto) e o da segunda perna.
+    if quadro.get('fundo', True):
+        fy1 = -recuo_fundo
+        pecas.append(_peca('FUNDO', "Fundo", ((x0 + esq, fy1 - t_fundo, inf), (x1 - dir_, fy1, altura - sup)),
+                           t_fundo))
+        if lado == 'DIR':
+            pecas.append(_peca('FUNDO', "Fundo da segunda perna",
+                               ((x1 - profundidade, fy1 - t_fundo + y_perna, inf),
+                                (x1 - dir_, y_perna, altura - sup)), t_fundo))
+        else:
+            pecas.append(_peca('FUNDO', "Fundo da segunda perna",
+                               ((x0 + esq, fy1 - t_fundo + y_perna, inf),
+                                (x0 + profundidade, y_perna, altura - sup)), t_fundo))
+    # Porta curva: setor anular do arco — arco externo de raio R e interno de R - espessura da porta.
+    if quadro.get('porta', True):
+        if lado == 'DIR':
+            cx, cy = x1 - profundidade - raio, raio
+            a0, a1 = 270.0, 360.0
+        else:
+            cx, cy = x0 + profundidade + raio, raio
+            a0, a1 = 180.0, 270.0
+        setor = pontos_arco(cx, cy, raio, a0, a1, 8) \
+            + list(reversed(pontos_arco(cx, cy, raio - esp_porta, a0, a1, 8)))
+        pecas.append(_peca_prisma('PORTA', "Porta curva do canto côncavo", setor, inf, altura - sup,
                                   esp_porta, veio='VERTICAL', movel=True, curso=95.0, eixo='GIRO'))
     return pecas
 

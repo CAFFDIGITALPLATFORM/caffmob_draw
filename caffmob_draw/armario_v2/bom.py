@@ -83,6 +83,7 @@ def acessorios(spec, n_gavetas=0, area_gavetas_m2=0.0, metros_perfil_led=0.0):
     metros (`PERFIL_LED`), sem duplicar o kit.
     """
     from . import nicho as nicho_mod
+    from . import relevo as relevo_mod
 
     linhas = []
     if getattr(spec, 'acessorio_tapete', False) and area_gavetas_m2 > 0.0:
@@ -120,4 +121,8 @@ def acessorios(spec, n_gavetas=0, area_gavetas_m2=0.0, metros_perfil_led=0.0):
                        'name': (f"Perfil de alumínio nos 4 lados da porta "
                                 f"(filete {filete:g} mm, meia-esquadria 45°)"),
                        'quantity': round(perimetro, 2), 'unit': 'm'})
+    # Relevo das frentes perfiladas (032, decisão 13): o material extra do quadro/miolo — o miolo
+    # bicolor e as réguas do Country são chapas a mais, porque a folha conta a área inteira no plano
+    # de chapas.
+    linhas.extend(relevo_mod.linhas_bom(spec))
     return linhas

@@ -2,14 +2,16 @@
 
     blender --background --factory-startup --python tests/blender_042_galeria_catalogo.py
 
-O catálogo com 85 armários e as 9 abas (113 itens, 92 implementados); o preset traduz o modelo
+O catálogo com 89 armários e as 9 abas (113 itens, 113 implementados); o preset traduz o modelo
 (altura por modelo, deslizante, canto, misto, bifold, basculante, dupla-face, nicho vazado); cada
 entrada nova monta um módulo válido no construtor v2, com a geometria certa (vão cego, perna em L,
 porta diagonal, folhas deslizantes/bifold/basculante, portas traseiras, LED do vazado); os tampos e
 componentes entram como peças avulsas fora de armário; a gola vertical e a borda de alumínio passam
-pelas props até o BOM.
+pelas props até o BOM; o relevo das frentes perfiladas (decisão 13) nasce na malha da folha com a
+operação CNC no dado de usinagem.
 """
 
+import json
 import os
 import sys
 import traceback
@@ -83,12 +85,12 @@ def script():
 
     # Catálogo e índice das 9 abas.
     todos = galeria_v2.modelos('')
-    check("catálogo tem 85 armários", len(todos) == 85, f"{len(todos)} modelos")
+    check("catálogo tem 89 armários", len(todos) == 89, f"{len(todos)} modelos")
     grupos = galeria_v2.catalogo(ctx)
     total_coz = sum(len(itens) for itens in grupos.values())
-    check("linha COZ tem 78 modelos (15 antigos + 63 novos)", total_coz == 78, f"{total_coz} modelos")
-    check("índice das 9 abas: 113 itens, 92 implementados",
-          catalogo_galeria.total_itens() == 113 and catalogo_galeria.total_implementados() == 92,
+    check("linha COZ tem 82 modelos (15 antigos + 67 novos)", total_coz == 82, f"{total_coz} modelos")
+    check("índice das 9 abas: 113 itens, 113 implementados",
+          catalogo_galeria.total_itens() == 113 and catalogo_galeria.total_implementados() == 113,
           f"{catalogo_galeria.total_itens()}/{catalogo_galeria.total_implementados()}")
     rotulos = {modelo.id: modelo.label for modelo in todos}
     check("rótulos sem abreviações (CR/Ct/Sup por extenso)",
@@ -365,8 +367,87 @@ def script():
     balcao.btm_armario.frente_estilo = 'COLONIAL_02'
     gerou2, _avisos2 = ops.gerar_armario(balcao, ctx)
     spec = ops.spec_do_armario(balcao)
-    check("estilo perfilado (Colonial 02) é válido no spec — o relevo geométrico é P3",
-          gerou2 and spec.frente_estilo == 'COLONIAL_02', spec.frente_estilo)
+    check("estilo perfilado (Colonial 02) é válido no spec e nasce com o relevo na malha",
+          gerou2 and spec.frente_estilo == 'COLONIAL_02'
+          and any(len(obj.data.vertices) > 8 for obj in por_papel(balcao, 'PORTA')),
+          spec.frente_estilo)
+    # Decisão 13 — relevo das frentes perfiladas: geometria medida na malha + dado CNC na peça.
+    balcao.btm_armario.frente_estilo = 'FRESADA'
+    gerou2, _avisos2 = ops.gerar_armario(balcao, ctx)
+    portas_fresadas = por_papel(balcao, 'PORTA')
+    fresada_ok = volume_ok = usinagem_ok = False
+    volume_esperado = volume_medido = 0.0
+    if gerou2 and portas_fresadas:
+        porta = portas_fresadas[0]
+        planos_y = sorted({round(v.co.y, 4) for v in porta.data.vertices})
+        # Dois planos na frente: a face da moldura (y mínimo da folha) e o fundo do rebaixo (5 mm
+        # para dentro dela).
+        y_frente = caixa(porta)[0][1]
+        fresada_ok = (len(porta.data.vertices) > 8 and round(y_frente, 4) in planos_y
+                      and round(y_frente + 0.005, 4) in planos_y)
+        # Volume da folha com relevo: base (espessura − 5 mm) + moldura (5 mm) — prova o sentido
+        # das faces (malha com a normal invertida daria volume negativo no `calc_volume`).
+        (x0, y0, z0), (x1, y1, z1) = caixa(porta)
+        largura_folha = (x1 - x0) * 1000.0
+        altura_folha = (z1 - z0) * 1000.0
+        esp = (y1 - y0) * 1000.0
+        volume_esperado = (largura_folha * altura_folha * (esp - 5.0)
+                           + (largura_folha * altura_folha
+                              - (largura_folha - 120.0) * (altura_folha - 120.0)) * 5.0) / 1e9
+        volume_medido = 0.0
+        try:
+            import bmesh
+            malha = bmesh.new()
+            malha.from_mesh(porta.data)
+            volume_medido = malha.calc_volume()
+            malha.free()
+        except Exception:
+            volume_medido = 0.0
+        volume_ok = abs(volume_medido - volume_esperado) < volume_esperado * 0.01
+        usinagens = json.loads(porta.btm_armario_parte.usinagens or '[]')
+        usinagem_ok = any(u.get('tipo') == 'FRESA_RELEVO' and u.get('fresa_mm') == 12.0
+                          and u.get('profundidade_mm') == 5.0 for u in usinagens)
+    check("fresada: a porta nasce com o relevo na malha (moldura + rebaixo de 5 mm)",
+          gerou2 and fresada_ok, f"{len(portas_fresadas[0].data.vertices) if portas_fresadas else 0} vértices")
+    check("fresada: o volume da malha é o da folha com relevo (faces com o sentido certo)",
+          gerou2 and volume_ok, f"medido={volume_medido:.6f} esperado={volume_esperado:.6f}")
+    check("fresada: a operação CNC sai no dado de usinagem da peça (fresa Ø12, 5 mm)",
+          gerou2 and usinagem_ok, "")
+    # Bicolor e Country somam o material extra no BOM (miolo e réguas).
+    balcao.btm_armario.frente_estilo = 'BICOLOR'
+    gerou2, _avisos2 = ops.gerar_armario(balcao, ctx)
+    spec = ops.spec_do_armario(balcao)
+    linhas = bom_mod.acessorios(spec)
+    miolo = next((linha for linha in linhas if linha['code'] == 'MIOLO_BICOLOR'), None)
+    check("bicolor: o miolo vai para o BOM como chapa a mais",
+          gerou2 and miolo is not None and miolo['quantity'] > 0.0,
+          f"{miolo['quantity'] if miolo else '?'} m²")
+    balcao.btm_armario.frente_estilo = 'COUNTRY'
+    gerou2, _avisos2 = ops.gerar_armario(balcao, ctx)
+    spec = ops.spec_do_armario(balcao)
+    linhas = bom_mod.acessorios(spec)
+    sarrafo = next((linha for linha in linhas if linha['code'] == 'SARRAFO_COUNTRY'), None)
+    check("country: as réguas do relevo vão para o BOM como chapa a mais",
+          gerou2 and sarrafo is not None and sarrafo['quantity'] > 0.0,
+          f"{sarrafo['quantity'] if sarrafo else '?'} m²")
+    balcao.btm_armario.frente_estilo = 'RETA'
+    gerou2, _avisos2 = ops.gerar_armario(balcao, ctx)
+    # Canto côncavo (decisão 13): o preset monta com a porta curva no arco.
+    concavo, gerou, _avisos = galeria_v2.inserir(ctx, 'inferiores_concavo_900')
+    curvas = por_nome(concavo, "Porta curva") if concavo is not None else []
+    check("côncavo 900 monta gerado com a porta curva no arco",
+          concavo is not None and gerou and concavo.btm_armario.corner_kind == 'CONCAVO'
+          and len(curvas) == 1,
+          f"curvas={len(curvas)}")
+    if curvas:
+        (_cx0, _cy0, _cz0), (_cx1, cy1, _cz1) = caixa(curvas[0])
+        check("côncavo: a porta curva avança 250 mm para trás (raio do arco)",
+              abs(cy1 - 0.25) < 0.01, f"y_max={cy1:.3f}")
+    sup_concavo, gerou, _avisos = galeria_v2.inserir(ctx, 'sup_baixo_concavo_600')
+    check("superior baixo côncavo 600 monta com 400 mm de altura",
+          sup_concavo is not None and gerou and abs(sup_concavo.btm_armario.altura - 400.0) < 0.5
+          and sup_concavo.btm_armario.corner_kind == 'CONCAVO',
+          str(sup_concavo.btm_armario.altura if sup_concavo else '?'))
     # Pistão do basculante é Blum Aventos HK/HL (Leonardo, 2026-12-04).
     spec_basc = ops.spec_do_armario(basc)
     linhas_basc = bom_mod.acessorios(spec_basc)
@@ -441,6 +522,43 @@ def script():
           and abs(cant_curva.dimensions.y - 0.15) < 0.005
           and abs(cant_curva.dimensions.z - 0.1) < 0.005,
           f"{resultado} {tuple(round(v, 3) for v in cant_curva.dimensions) if cant_curva else '?'}")
+    # Tampos côncavos e componentes curvos/pedra-metal (decisão 13, Imagens 7 e 8).
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='tampos_concavo')
+    tampo_concavo = ctx.view_layer.objects.active
+    check("tampo côncavo nasce em 1 prisma 1200×900×18 (borda interna em arco)",
+          resultado == {'FINISHED'} and tampo_concavo is not None
+          and abs(tampo_concavo.dimensions.x - 1.2) < 0.005
+          and abs(tampo_concavo.dimensions.y - 0.9) < 0.005
+          and abs(tampo_concavo.dimensions.z - 0.018) < 0.002,
+          f"{resultado} {tuple(round(v, 3) for v in tampo_concavo.dimensions) if tampo_concavo else '?'}")
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='componentes_curvo')
+    comp_curvo = ctx.view_layer.objects.active
+    check("componente curvo nasce com 600 mm de corda, flecha 80 mm e 100 mm de altura",
+          resultado == {'FINISHED'} and comp_curvo is not None
+          and abs(comp_curvo.dimensions.x - 0.6) < 0.005
+          and abs(comp_curvo.dimensions.y - 0.0956) < 0.002
+          and abs(comp_curvo.dimensions.z - 0.1) < 0.005,
+          f"{resultado} {tuple(round(v, 4) for v in comp_curvo.dimensions) if comp_curvo else '?'}")
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='componentes_gav_concavo')
+    gav_concavo = ctx.view_layer.objects.active
+    check("componente frente de gaveta côncava nasce com 300 mm de altura",
+          resultado == {'FINISHED'} and gav_concavo is not None
+          and abs(gav_concavo.dimensions.x - 0.6) < 0.005
+          and abs(gav_concavo.dimensions.z - 0.3) < 0.005,
+          f"{resultado} {tuple(round(v, 3) for v in gav_concavo.dimensions) if gav_concavo else '?'}")
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='componentes_linear_pedra_metal')
+    comp_pedra = ctx.view_layer.objects.active
+    materiais_pedra = [m.name for m in comp_pedra.data.materials] if comp_pedra is not None else []
+    check("componente linear pedra/metal nasce com o material Pedra",
+          resultado == {'FINISHED'} and comp_pedra is not None and 'Pedra' in materiais_pedra,
+          f"{resultado} {materiais_pedra}")
+    resultado = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='componentes_linear_pedra_metal',
+                                                               material='METAL')
+    comp_metal = ctx.view_layer.objects.active
+    materiais_metal = [m.name for m in comp_metal.data.materials] if comp_metal is not None else []
+    check("componente linear pedra/metal com material Metal nasce com o material Metal",
+          resultado == {'FINISHED'} and comp_metal is not None and 'Metal' in materiais_metal,
+          f"{resultado} {materiais_metal}")
     antes = len(armarios(ctx))
     recusa = bpy.ops.caffmob.armario_v2_peca_avulsa_inserir(peca='nao_existe')
     check("peça avulsa desconhecida recusa sem criar nada",

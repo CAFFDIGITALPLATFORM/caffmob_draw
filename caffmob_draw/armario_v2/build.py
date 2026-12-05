@@ -43,6 +43,7 @@ from . import gavetas as gavetas_mod
 from . import misto as misto_mod
 from . import nicho as nicho_mod
 from . import portas as portas_mod
+from . import relevo as relevo_mod
 from . import spec as spec_mod
 from . import vaos as vaos_mod
 
@@ -149,6 +150,8 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
         itens.extend(cantos_mod.carcassa_l(spec, quadro))
     elif canto == 'OBLIQUE':
         itens.extend(cantos_mod.carcassa_obliquo(spec, quadro))
+    elif canto == 'CONCAVO':
+        itens.extend(cantos_mod.carcassa_concavo(spec, quadro))
     else:
         # Caixa (RN-04): laterais na altura da montagem; bases entre elas ou por cima, conforme a montagem.
         if spec.lateral_esq_ativa:
@@ -425,6 +428,17 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                _caixa(px, px + folha.largura, py1 - folha.espessura, py1, z_interno0, topo),
                                folha.espessura, veio='VERTICAL', fitas=SEM_FITA, material=material,
                                movel=True, curso=folha.largura * 0.8, eixo='X'))
+    # Relevo das frentes perfiladas (032, decisão 13): a folha nasce com a malha do relevo na própria
+    # peça — a caixa continua sendo a da folha plana (é ela que o corte e o BOM leem). Só vale para a
+    # folha fina em Y sem malha própria (a porta diagonal do oblíquo e a porta lateral do canto em L
+    # ficam sem relevo); a folha traseira da dupla-face recebe o relevo no seu lado visível.
+    for peca in itens:
+        if peca['papel'] in ('PORTA', 'FRENTE_GAVETA') and peca.get('vertices') is None:
+            malha = relevo_mod.malha_da_folha(getattr(spec, 'frente_estilo', 'RETA'), peca['box'],
+                                              peca['espessura'],
+                                              desenho_country=getattr(spec, 'frente_country_desenho', 'Z'))
+            if malha is not None:
+                peca['vertices'], peca['faces'] = malha
     # Usinagens CNC (spec 6): canal do fundo, furos da linha de 32, rebaixo da oculta e duplagem.
     alturas = [round((p['box'][0][2] + p['box'][1][2]) / 2.0, 1) for p in itens
                if p['papel'] == 'FRENTE_GAVETA']

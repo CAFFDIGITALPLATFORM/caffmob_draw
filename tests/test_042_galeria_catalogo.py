@@ -71,10 +71,10 @@ def _quadro(spec):
 
 
 class CatalogoTest(unittest.TestCase):
-    def test_catalogo_tem_85_armarios_sem_avisos(self):
+    def test_catalogo_tem_89_armarios_sem_avisos(self):
         cabs, _openings, warnings = mc.parse_all(mc.CATALOG.read_text(encoding='utf-8'))
         self.assertEqual(warnings, [])
-        self.assertEqual(len(cabs), 85)
+        self.assertEqual(len(cabs), 89)
 
     def test_altura_por_modelo_nos_sup(self):
         cabs, _avisos = mc.load_all_cabinets()
@@ -313,21 +313,21 @@ class MistoDobradicaTest(unittest.TestCase):
 
 
 class IndiceNoveAbasTest(unittest.TestCase):
-    def test_indice_fecha_113_itens_92_implementados(self):
+    def test_indice_fecha_113_itens_113_implementados(self):
         self.assertEqual(catalogo_galeria.total_itens(), 113)
-        self.assertEqual(catalogo_galeria.total_implementados(), 92)
+        self.assertEqual(catalogo_galeria.total_implementados(), 113)
         resumo = dict((aba, (feitos, total)) for aba, _rot, feitos, total in
                       catalogo_galeria.resumo_por_aba())
-        self.assertEqual(resumo['inferiores'], (14, 15))
+        self.assertEqual(resumo['inferiores'], (15, 15))
         self.assertEqual(resumo['altos'], (14, 14))
         self.assertEqual(resumo['ilhas'], (7, 7))
-        self.assertEqual(resumo['sup_baixos'], (10, 11))
-        self.assertEqual(resumo['sup_medios'], (10, 11))
-        self.assertEqual(resumo['sup_altos'], (10, 11))
-        self.assertEqual(resumo['tampos'], (15, 17))
-        self.assertEqual(resumo['componentes'], (4, 10))
-        self.assertEqual(resumo['frentes'], (8, 17))
-        self.assertEqual(len(catalogo_galeria.pendentes()), 21)
+        self.assertEqual(resumo['sup_baixos'], (11, 11))
+        self.assertEqual(resumo['sup_medios'], (11, 11))
+        self.assertEqual(resumo['sup_altos'], (11, 11))
+        self.assertEqual(resumo['tampos'], (17, 17))
+        self.assertEqual(resumo['componentes'], (10, 10))
+        self.assertEqual(resumo['frentes'], (17, 17))
+        self.assertEqual(len(catalogo_galeria.pendentes()), 0)
 
 
 class SpecCantoTest(unittest.TestCase):
@@ -438,13 +438,15 @@ class FrentesTest(unittest.TestCase):
         self.assertEqual(frentes_mod.PARAMETROS['BICOLOR']['materiais'], 2)
         self.assertEqual(frentes_mod.PARAMETROS['BICOLOR']['quadro_min_mm'], 45.0)
         self.assertEqual(frentes_mod.PARAMETROS['BICOLOR']['quadro_max_mm'], 80.0)
-        self.assertTrue(frentes_mod.geometria_pendente('BICOLOR'))
+        self.assertEqual(frentes_mod.PARAMETROS['BICOLOR']['quadro_mm'], 60.0)
+        self.assertFalse(frentes_mod.geometria_pendente('BICOLOR'))
 
-    def test_perfilados_tem_geometria_pendente_e_registro_no_spec(self):
+    def test_perfilados_tem_geometria_e_registro_no_spec(self):
         from caffmob_draw.armario_v2 import frentes as frentes_mod
         for estilo in ('ALMOFADA', 'FRESADA', 'FRESADA_02', 'COLONIAL', 'COLONIAL_02', 'COLONIAL_03',
-                       'CHANFRADA', 'COUNTRY'):
-            self.assertTrue(frentes_mod.geometria_pendente(estilo), estilo)
+                       'BICOLOR', 'CHANFRADA', 'COUNTRY'):
+            self.assertFalse(frentes_mod.geometria_pendente(estilo), estilo)
+            self.assertEqual(frentes_mod.estilo_por_id(estilo)[3], 'perfil', estilo)
             self.assertEqual(spec_mod.validate(_spec(frente_estilo=estilo)), [])
         self.assertEqual(len(frentes_mod.VALIDOS), 17)
 
@@ -571,7 +573,7 @@ class PecasAvulsasTest(unittest.TestCase):
 
     def test_peca_desconhecida_devolve_vazio(self):
         self.assertEqual(pecas_mod.geometria('nao_existe'), [])
-        self.assertEqual(len(pecas_mod.PECAS), 19)
+        self.assertEqual(len(pecas_mod.PECAS), 27)
 
     def test_tampo_linear_coluna_tem_recorte_em_degrau_no_canto(self):
         pecas = pecas_mod.geometria('tampos_linear_coluna')
