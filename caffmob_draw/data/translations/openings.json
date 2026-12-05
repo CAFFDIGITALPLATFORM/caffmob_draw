@@ -102,5 +102,9 @@
  "Não foi possível montar a porta ou janela real de: {}": {
   "pt_BR": "Não foi possível montar a porta ou janela real de: {}",
   "en_US": "Could not build the real door or window of: {}"
+ },
+ "A dobradiça vai para o lado escolhido e o arco do overlay acompanha": {
+  "en_US": "The hinge goes to the chosen side and the overlay arc follows",
+  "pt_BR": "A dobradiça vai para o lado escolhido e o arco do overlay acompanha"
  }
 }

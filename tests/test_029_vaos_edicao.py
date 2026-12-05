@@ -190,6 +190,38 @@ class DuplicarComDistanciaTest(unittest.TestCase):
         self.assertEqual(motivo, '')
         self.assertEqual(nova.posicao, 450.0)
 
+    def test_segunda_copia_vai_para_a_esquerda_quando_a_direita_esta_ocupada(self):
+        # Bug 043/005: a cópia nascia sempre à direita e, com a direita ocupada pela cópia anterior, o `_encaixar`
+        # a prendia exatamente sobre a vizinha (GEO-002, peça travada). Com a esquerda livre, ela nasce à esquerda.
+        s = fx.spec_armario()
+        divisoes = [fx.divisoria('a', 300.0)]
+        novas, primeira, motivo = vaos.duplicar(divisoes, 'a', s, distancia=0.0)
+        self.assertEqual(motivo, '')
+        self.assertEqual(primeira.posicao, 315.0)
+        novas, segunda, motivo = vaos.duplicar(novas, 'a', s, distancia=0.0)
+        self.assertEqual(motivo, '')
+        self.assertEqual(segunda.posicao, 285.0)
+        self.assertEqual(sorted(d.posicao for d in novas), [285.0, 300.0, 315.0])
+        self.assertEqual(len({d.uid for d in novas}), 3)
+
+    def test_terceira_copia_recusa_em_vez_de_sobrepor(self):
+        s = fx.spec_armario()
+        divisoes = [fx.divisoria('a', 300.0)]
+        novas, _primeira, _motivo = vaos.duplicar(divisoes, 'a', s, distancia=0.0)
+        novas, _segunda, _motivo = vaos.duplicar(novas, 'a', s, distancia=0.0)
+        antes = list(novas)
+        depois, terceira, motivo = vaos.duplicar(novas, 'a', s, distancia=0.0)
+        self.assertIsNone(terceira)
+        self.assertEqual(depois, antes)
+        self.assertIn('80', motivo)
+
+    def test_distancia_a_esquerda_respeita_a_folga_pedida(self):
+        s = fx.spec_armario()
+        divisoes = [fx.divisoria('a', 900.0)]
+        _novas, nova, motivo = vaos.duplicar(divisoes, 'a', s, distancia=50.0)
+        self.assertEqual(motivo, '')
+        self.assertEqual(nova.posicao, 900.0 - 50.0 - 15.0)
+
 
 if __name__ == '__main__':
     unittest.main()

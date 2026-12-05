@@ -58,7 +58,7 @@ MONTAGEM_DA_API = {'LATERAL': 'LATERAL_PASSANTE', 'BASE': 'BASE_PASSANTE'}
 CAMPOS_GAVETA = ('uid', 'vao', 'indice', 'altura', 'modelo', 'separador_colunas', 'separador_linhas',
                  'afastador_frente', 'afastador_tras', 'afastador_esq', 'afastador_dir', 'corredica_3d', 'interna')
 CAMPOS_INTERNO = ('uid', 'vao', 'tipo', 'altura')
-CAMPOS_AJUSTE = ('uid', 'nome', 'papel', 'dx', 'dy', 'dz', 'espelho_x', 'removida')
+CAMPOS_AJUSTE = ('uid', 'nome', 'papel', 'dx', 'dy', 'dz', 'espelho_x', 'removida', 'duplicada')
 
 
 # Spec e coleções -------------------------------------------------------------------------------------------------
@@ -209,8 +209,17 @@ def _regiao_do_vao(root, armario, vao):
 def gravar_divisoes(armario, divisoes):
     """Regrava a coleção de divisórias a partir das `vaos.Divisao` (Duplicar e Excluir do menu).
 
-    A espessura volta como texto do enum ("15"), não como float: o item do `EnumProperty` é textual.
+    A espessura volta como texto do enum ("15"), não como float: o item do `EnumProperty` é textual. Espessura fora
+    das chapas padrão (`props.THICKNESS_ITEMS`) levanta `ValueError` ANTES de repovoar, para a coleção nunca ficar
+    pela metade (bug 043: `fixar_largura`/`redimensionar` esticam a prateleira para 270 mm e o `setattr` do enum
+    quebrava o operador com `TypeError`).
     """
+    validas = {item[0] for item in props_mod.THICKNESS_ITEMS}
+    for divisao in divisoes:
+        texto = str(int(round(divisao.espessura)))
+        if texto not in validas:
+            raise ValueError(tr("A espessura de {} mm da peça {} não é uma chapa padrão ({} mm)").format(
+                f"{divisao.espessura:g}", divisao.uid, ", ".join(sorted(validas, key=float))))
     _repovoar(armario.divisoes, [
         {'uid': divisao.uid, 'eixo': divisao.eixo, 'vao': divisao.vao, 'posicao': divisao.posicao,
          'tipo': divisao.tipo, 'espessura': str(int(round(divisao.espessura)))} for divisao in divisoes])
@@ -350,6 +359,10 @@ def gerar_armario(root, context):
     if problemas:
         return False, tuple(problemas)
     armario = root.btm_armario
+    # Misto lado a lado: o `misto_lado` do painel espelha a divisória e troca as colunas (o spec
+    # manda, a estrutura gravada segue) — sem isso, trocar o lado no painel não moveria nada no Gerar.
+    from . import galeria_v2 as galeria_mod
+    galeria_mod.sincronizar_lado_misto(root, spec)
     divisoes = divisoes_do_armario(armario)
     lista_gavetas = gavetas_do_armario(armario)
     lista_internos = internos_do_armario(armario)
@@ -646,6 +659,54 @@ class BTM_OT_ArmarioV2CriarBlocoGavetas(_InserirOperator, bpy.types.Operator):
         return {'FINISHED'}
 
 
+class BTM_OT_ArmarioV2InserirGaveta(_InserirOperator, bpy.types.Operator):
+    """Insere uma gaveta avulsa no vão ativo, com a altura gravada no armário.
+
+    É o que "Adicionar gaveta" do editor faz: exatamente 1 gaveta + 1 frente. O bloco de gavetas continua existindo
+    (`caffmob.armario_v2_criar_bloco_gavetas`, "Criar bloco de gavetas") — o menu do editor é que apontava para o
+    operador errado. A gaveta nova empilha sobre as que já estão no vão (índice seguinte) e é recusada com aviso
+    quando a altura não cabe no vão livre.
+    """
+    bl_idname = "caffmob.armario_v2_inserir_gaveta"
+    bl_label = "Inserir gaveta"
+
+    def execute(self, context):
+        root = _raiz(context)
+        if root is None:
+            return {'CANCELLED'}
+        armario = root.btm_armario
+        vao = vao_ativo(armario)
+
+        def montar():
+            spec = spec_do_armario(root)
+            _largura, altura_vao = _regiao_do_vao(root, armario, vao)
+            altura = float(armario.gaveta_altura)
+            if altura <= 0.0:
+                raise ValueError(tr("Altura da gaveta inválida: {} mm").format(f"{altura:g}"))
+            lista = gavetas_do_armario(armario)
+            # Altura livre do vão: o que as gavetas que já estão lá ainda não consumiram. Cada uma consome
+            # altura + folga entre frentes, como build.pecas empilha; a oculta (interna) não consome nada.
+            folga_inf = float(getattr(spec, 'folga_inferior', gavetas_mod.FOLGA))
+            folga_entre = puxadores_mod.folga_entre(spec)
+            consumido = folga_inf + sum(gaveta.altura + folga_entre for gaveta in lista
+                                        if gaveta.vao == vao and not bool(getattr(gaveta, 'interna', False)))
+            livre = float(altura_vao) - consumido
+            if altura > livre + 1e-9:
+                raise ValueError(tr("Gaveta de {} mm não cabe no vão (restam {} mm)").format(
+                    f"{altura:g}", f"{max(0.0, livre):g}"))
+            novas = gavetas_mod.bloco(altura, 1, modelo=armario.bloco_modelo, vao=vao, layout='IGUAIS')
+            base = len([item for item in lista if item.vao == vao])
+            novas = [replace(item, indice=item.indice + base) for item in novas]
+            return lista + novas
+
+        resultado, erro = self._gravar(montar)
+        if erro is not None:
+            return {'CANCELLED'}
+        gravar_gavetas(armario, resultado)
+        self._regerar(context, root)
+        return {'FINISHED'}
+
+
 class BTM_OT_ArmarioV2InserirInterno(_InserirOperator, bpy.types.Operator):
     """Insere o interno do tipo gravado no armário, no vão ativo"""
     bl_idname = "caffmob.armario_v2_inserir_interno"
@@ -686,6 +747,27 @@ class BTM_OT_ArmarioV2Limpar(_ArmarioOperator, bpy.types.Operator):
         return {'FINISHED'}
 
 
+class BTM_OT_ArmarioV2LedAplicar(_ArmarioOperator, bpy.types.Operator):
+    """Aplica a intensidade e a temperatura do LED no sistema já gerado, sem refazer as chapas (032)"""
+
+    bl_idname = "caffmob.armario_v2_led_aplicar"
+    bl_label = "Aplicar intensidade do LED"
+
+    def execute(self, context):
+        root = _raiz(context)
+        if root is None:
+            return {'CANCELLED'}
+        from . import led as led_mod
+
+        armario = root.btm_armario
+        n_luzes, _energia = led_mod.atualizar_intensidade(root, float(armario.led_intensidade),
+                                                          int(armario.led_temperatura))
+        if not n_luzes:
+            self.report({'WARNING'}, tr("Sem sistema LED gerado: gere o nicho primeiro"))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 class BTM_OT_ArmarioV2AcabamentoTodos(bpy.types.Operator):
     """Aplica o acabamento em todos os armários v2 da cena e regenera (o branco é o padrão)"""
 
@@ -723,7 +805,8 @@ class BTM_OT_ArmarioV2AcabamentoTodos(bpy.types.Operator):
 classes = (BTM_OT_ArmarioV2Abrir, BTM_OT_ArmarioV2Gerar, BTM_OT_ArmarioV2Aplicar, BTM_OT_ArmarioV2Cancelar,
            BTM_OT_ArmarioV2MontarCaixa, BTM_OT_ArmarioV2SemearContrato, BTM_OT_ArmarioV2Limpar,
            BTM_OT_ArmarioV2InserirDivisoria, BTM_OT_ArmarioV2InserirPrateleira, BTM_OT_ArmarioV2InserirMatriz,
-           BTM_OT_ArmarioV2CriarBlocoGavetas, BTM_OT_ArmarioV2InserirInterno, BTM_OT_ArmarioV2AcabamentoTodos)
+           BTM_OT_ArmarioV2CriarBlocoGavetas, BTM_OT_ArmarioV2InserirGaveta, BTM_OT_ArmarioV2InserirInterno,
+           BTM_OT_ArmarioV2AcabamentoTodos, BTM_OT_ArmarioV2LedAplicar)
 
 
 def _outro_no_idname(idname):

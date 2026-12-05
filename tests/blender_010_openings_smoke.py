@@ -82,9 +82,12 @@ def main():
     check("porta: 4 malhas reais", len(meshes(door)) == 4, str([o.name for o in meshes(door)]))
     text = next(c for c in door.children if 'Text' in c.name)
     check("caixa em arame e sem o texto DOOR na vista", door.display_type == 'WIRE' and text.hide_viewport)
+    furo = oe.boolean_da_porta(wall, door)
     check("furo de 898 × 2159 mm cortando a parede",
           (round(geo.get_input('Dim X'), 3), round(geo.get_input('Dim Z'), 3)) == (0.898, 2.159)
-          and any(m.type == 'BOOLEAN' and m.object == door for m in wall.modifiers))
+          and furo is not None and furo.object is not None and furo.object.get('IS_WALL_CUTTER')
+          and furo.object.get('btm_opening') == door.name)
+    check("o furo atravessa a parede (não é bolso cego)", oe.vao_atravessa(wall, door))
     leaf_mesh = part(door, "Folha 1")
     lo, hi = box([leaf_mesh])
     check("folha de 800 mm", abs((hi - lo).length - (hi - lo).length) < 1e-9 and

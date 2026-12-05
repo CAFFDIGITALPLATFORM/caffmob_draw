@@ -76,8 +76,14 @@ def ferragens(n_gavetas=0, n_portas=0, n_prateleiras=0, oculta=False):
     return linhas
 
 
-def acessorios(spec, n_gavetas=0, area_gavetas_m2=0.0):
-    """[{code, name, quantity, unit}] dos acessorios internos opcionais (spec 7)."""
+def acessorios(spec, n_gavetas=0, area_gavetas_m2=0.0, metros_perfil_led=0.0):
+    """[{code, name, quantity, unit}] dos acessorios internos opcionais (spec 7).
+
+    O `KIT_LED` é o kit genérico com sensor do `acessorio_led` antigo; o perfil da fita do nicho entra à parte, em
+    metros (`PERFIL_LED`), sem duplicar o kit.
+    """
+    from . import nicho as nicho_mod
+
     linhas = []
     if getattr(spec, 'acessorio_tapete', False) and area_gavetas_m2 > 0.0:
         linhas.append({'code': 'TAPETE', 'name': 'Tapete antiderrapante (fundo das gavetas)',
@@ -87,6 +93,31 @@ def acessorios(spec, n_gavetas=0, area_gavetas_m2=0.0):
                        'quantity': int(n_gavetas), 'unit': 'un'})
     if getattr(spec, 'acessorio_led', False):
         linhas.append({'code': 'KIT_LED', 'name': 'Kit de iluminacao LED com sensor', 'quantity': 1, 'unit': 'kit'})
+    if getattr(spec, 'led_ativo', False):
+        linhas.extend(nicho_mod.linhas_bom(metros_perfil_led))
     if getattr(spec, 'acessorio_lixeira', False):
         linhas.append({'code': 'LIXEIRA', 'name': 'Lixeira embutida', 'quantity': 1, 'unit': 'un'})
+    # Frentes especiais da galeria (032, Pacote E).
+    if getattr(spec, 'pistao', False):
+        # Pistão da basculante: 2 unidades por folha. Modelo definido por Leonardo (2026-12-04):
+        # Blum Aventos HK/HL (item 3Gav+1B 800 mm, Imagem 2 dos Altos).
+        linhas.append({'code': 'PISTAO_BASCULANTE', 'name': 'Pistão Blum Aventos HK/HL para porta basculante',
+                       'quantity': 2, 'unit': 'un'})
+    if getattr(spec, 'bifold', False):
+        n_folhas = max(2, int(getattr(spec, 'porta_folhas', 2) or 2))
+        linhas.append({'code': 'DOBRADICA_BIFOLD', 'name': 'Dobradiça intermediária bifold',
+                       'quantity': n_folhas - 1, 'unit': 'un'})
+    if getattr(spec, 'borda_aluminio', False):
+        from . import spec as spec_mod
+
+        n_folhas = max(1, int(getattr(spec, 'porta_folhas', 1) or 1))
+        folha_largura = spec_mod.largura_interna(spec) / n_folhas
+        perimetro = 2.0 * (folha_largura + spec_mod.altura_interna(spec)) / 1000.0 * n_folhas
+        # Perfil de alumínio nos 4 LADOS da porta (proteção/acabamento, áreas úmidas), filete visível
+        # 2–8 mm, canto meia-esquadria 45° — não é só "moldura perimetral na frente".
+        filete = float(getattr(spec, 'borda_aluminio_filete_mm', 4.0) or 4.0)
+        linhas.append({'code': 'BORDA_ALUMINIO',
+                       'name': (f"Perfil de alumínio nos 4 lados da porta "
+                                f"(filete {filete:g} mm, meia-esquadria 45°)"),
+                       'quantity': round(perimetro, 2), 'unit': 'm'})
     return linhas

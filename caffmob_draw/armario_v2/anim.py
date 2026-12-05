@@ -12,6 +12,12 @@ O estado fica gravado em `btm_armario.aberto` do armário (o `§2` do `data-delt
 de menu é sempre o da ação oposta ao que a geometria mostra (`rotulo`). O "segundo toque" inverte a animação em curso
 a partir do ponto onde ela está, sem deixar passo de desfazer: o passo é empurrado só quando a animação termina.
 
+A inspeção ("Abrir Portas e Gavetas", 045) não usa a animação por timer: o tween dela já interpola, então `aplicar`
+põe a pose absoluta no progresso pedido (0 fechado .. 1 aberto, travado) e `confirmar` grava o estado e o passo de
+desfazer. O progresso exato do alvo — no meio da animação ou entre dois toques — vive em `_progresso_aplicado`
+(`progresso`): sem ele, o segundo toque derivava a referência fechada a partir de uma pose a meio caminho e a porta
+acumulava rotação a cada toque.
+
 Cada alvo tem o seu timer guardado no dicionário de módulo `_handles`, removido em todos os caminhos de saída: fim da
 animação, alvo apagado no meio do caminho, novo toque no mesmo alvo, `cancelar_tudo()` no `unregister()` e arquivo novo
 (`load_post`, porque o timer não é persistente). A matriz de referência é a do estado **fechado**, refeita a cada toque
@@ -29,6 +35,8 @@ from mathutils import Matrix, Vector  # type: ignore
 
 from ..data.i18n import tr
 from . import build
+from . import direcao as direcao_mod
+from . import misto as misto_mod
 from . import portas as portas_mod
 
 INTERVALO = 0.016        # segundos entre quadros (D-08)
@@ -44,6 +52,10 @@ _handles = {}
 # Estado de cada animação em curso: passo, progresso, destino, raiz e as matrizes fechadas dos objetos.
 _fechadas = {}   # nome -> matriz de mundo da peça fechada, referência do pivô da porta e da dobradiça
 _animacoes = {}
+# Último progresso aplicado a cada alvo (045): o do quadro do timer, do `aplicar` ou do destino ao concluir.
+# Sem ele, `_progresso_atual` só sabia 0/1 pela pose e o segundo toque derivava a referência fechada de uma pose
+# a meio caminho — a porta acumulava rotação a cada toque.
+_progresso_aplicado = {}
 
 
 # Alvo ------------------------------------------------------------------------------------------------------------
@@ -192,8 +204,16 @@ def _limites(obj, raiz=None):
 
 
 def _lado_da_dobradica(obj, raiz):
-    """Lado da dobradiça da folha de porta, conforme o armário (RN-10, alternada alterna por folha)."""
+    """Lado da dobradiça da folha de porta, conforme o armário (RN-10, alternada alterna por folha).
+
+    No misto, o pivô acompanha a dobradiça efetiva da porta (a gerada no `build`): com a opção em
+    EXTERNA/DIVISORIA a folha gira na borda escolhida, não na da `porta_dobradica`.
+    """
     escolha = raiz.btm_armario.porta_dobradica
+    if getattr(raiz.btm_armario, 'misto_lado_a_lado', False):
+        escolha = misto_mod.dobradica_efetiva(
+            getattr(raiz.btm_armario, 'misto_lado', 'DIREITA'),
+            getattr(raiz.btm_armario, 'misto_dobradica', 'PADRAO'), escolha)
     if escolha == portas_mod.ALTERNADA:
         return portas_mod.ESQUERDA if _indice_entre_irmaos(obj, 'PORTA') % 2 == 0 else portas_mod.DIREITA
     return escolha
@@ -230,9 +250,11 @@ def _deslocamento_de(obj, raiz):
             pivo = raiz.matrix_world @ pivo
         except (ReferenceError, AttributeError):
             pass
-        # Sentido da dobradiça igual ao de `portas.portas_de_abrir`: esquerda abre para −95°, direita para +95°.
-        sentido = -1.0 if esquerda else 1.0
-        return ('girar', pivo, sentido * math.radians(float(parte.curso_mm)))
+        # Sentido de abertura da porta (044, direção do armário): o `FORA` é o sentido normal da dobradiça
+        # (esquerda −95°, direita +95°) e o `DENTRO` inverte o sinal — a folha gira para dentro do armário.
+        lado = portas_mod.ESQUERDA if esquerda else portas_mod.DIREITA
+        sentido = str(getattr(getattr(raiz, 'btm_armario', None), 'porta_sentido', 'FORA') or 'FORA')
+        return ('girar', pivo, direcao_mod.sinal_de_giro(lado, sentido) * math.radians(float(parte.curso_mm)))
     curso = float(parte.curso_mm) * build.MM
     if getattr(parte, 'ferragem', 'NENHUMA') == 'GAIOLA':
         curso *= CURSO_GAIOLA
@@ -257,11 +279,18 @@ def _matriz(especificacao, progresso):
 
 
 def _progresso_atual(alvo):
-    """Progresso da animação do alvo: o do timer em curso, ou 1/0 conforme a peça esteja aberta ou fechada."""
+    """Progresso da animação do alvo: o do timer em curso, o último aplicado, ou 1/0 pela pose (045)."""
     animacao = _animacoes.get(alvo.name)
     if animacao is not None:
         return animacao['p']
+    if alvo.name in _progresso_aplicado:
+        return _progresso_aplicado[alvo.name]
     return 1.0 if _deslocado(alvo) else 0.0
+
+
+def progresso(alvo):
+    """Progresso atual do alvo (0 fechado .. 1 aberto), exato mesmo no meio da animação (045)."""
+    return _progresso_atual(alvo) if animavel(alvo) else 0.0
 
 
 # Timer -----------------------------------------------------------------------------------------------------------
@@ -285,6 +314,7 @@ def cancelar_tudo():
         cancelar(nome)
     _animacoes.clear()
     _fechadas.clear()
+    _progresso_aplicado.clear()
 
 
 def _concluir(nome, raiz):
@@ -293,6 +323,7 @@ def _concluir(nome, raiz):
     _handles.pop(nome, None)
     if animacao is None:
         return
+    _progresso_aplicado[nome] = 1.0 if animacao['abrir'] else 0.0
     armario = getattr(raiz, 'btm_armario', None)
     if armario is not None:
         armario.aberto = bool(animacao['abrir'])
@@ -321,6 +352,7 @@ def _quadro(nome):
                 return None
             objeto.matrix_world = _matriz(especificacao, progresso) @ fechada
         animacao['p'] = progresso
+        _progresso_aplicado[nome] = progresso
         if fracao >= 1.0:
             _concluir(nome, raiz)
             return None
@@ -378,12 +410,65 @@ def alternar(alvo):
     return abrir
 
 
-def definir(alvo, progresso):
-    """Leva o alvo a `progresso` (0 fechado .. 1 aberto) sem inverter o que está.
+def aplicar(alvo, progresso):
+    """Leva o alvo ao `progresso` (0 fechado .. 1 aberto, travado) sem animar, com a pose absoluta a partir do
+    repouso (045): o pivô e o ângulo vêm de `_deslocamento_de` e a matriz fechada de `_fechadas`, nunca da rotação
+    corrente — tocar de novo não soma nada sobre o toque anterior.
 
-    É o que a inspeção ("Abrir Portas e Gavetas", T076) precisa: ela pede um valor, não um toggle. Os destinos são os
-    extremos, então `progresso >= 0.5` abre e o resto fecha, sempre a partir do progresso atual (inverter no meio não
-    perde o ponto). Devolve `True` quando há movimento animável.
+    É o que a inspeção ("Abrir Portas e Gavetas") precisa: o tween dela já interpola, então cada quadro pede só a
+    pose. O timer em curso é cancelado antes, para não brigar com a pose direta. Devolve `True` quando há movimento
+    animável.
+    """
+    if not animavel(alvo):
+        return False
+    progresso = min(1.0, max(0.0, float(progresso)))
+    raiz = _raiz(alvo)
+    if raiz is None:
+        return False
+    atual = _progresso_atual(alvo)   # exato: timer em curso, último aplicado, ou 0/1 pela pose
+    cancelar(alvo.name)
+    grupo = _grupo(alvo)
+    if atual <= 1e-6:
+        for objeto in grupo:
+            _fechadas[objeto.name] = objeto.matrix_world.copy()
+    for objeto in grupo:
+        especificacao = _deslocamento_de(objeto, raiz)
+        if especificacao is None:
+            continue
+        fechada = _fechadas.get(objeto.name)
+        if fechada is None:
+            fechada = _matriz(especificacao, atual).inverted() @ objeto.matrix_world.copy()
+        objeto.matrix_world = _matriz(especificacao, progresso) @ fechada
+    _progresso_aplicado[alvo.name] = progresso
+    return True
+
+
+def confirmar(alvo, progresso):
+    """Pose final absoluta (`aplicar`) + estado gravado no armário + um passo de desfazer (045, RF-16).
+
+    É o `commit` da inspeção: o tween já deixou a peça no alvo, então não há animação — só a pose exata, o `aberto`
+    do armário e o passo de desfazer do toque. Devolve `True` quando há movimento animável.
+    """
+    if not animavel(alvo):
+        return False
+    progresso = min(1.0, max(0.0, float(progresso)))
+    if not aplicar(alvo, progresso):
+        return False
+    raiz = _raiz(alvo)
+    armario = getattr(raiz, 'btm_armario', None) if raiz is not None else None
+    if armario is not None:
+        armario.aberto = progresso >= 0.5
+    bpy.ops.ed.undo_push(message=tr("Abrir") if progresso >= 0.5 else tr("Fechar"))
+    return True
+
+
+def definir(alvo, progresso):
+    """Leva o alvo a `progresso` (0 fechado .. 1 aberto) sem inverter o que está, com animação.
+
+    Entrada animada (menu, "Abrir/Fechar tudo" da janela): os destinos são os extremos, então `progresso >= 0.5`
+    abre e o resto fecha, sempre a partir do progresso atual (inverter no meio não perde o ponto). A inspeção usa
+    `aplicar` (pose por quadro) e `confirmar` (pose final + estado), não esta. Devolve `True` quando há movimento
+    animável.
     """
     if not animavel(alvo):
         return False

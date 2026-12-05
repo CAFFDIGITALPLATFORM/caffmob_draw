@@ -18,8 +18,11 @@ Nada aqui lê ou escreve nas bibliotecas herdadas: a galeria v2 funciona com ela
 import bpy  # type: ignore
 
 from . import build
+from . import catalogo_galeria
 from . import gavetas as gavetas_mod
+from . import misto as misto_mod
 from . import ops
+from . import pecas_avulsas as pecas_avulsas_mod
 from . import spec as spec_mod
 from . import vaos as vaos_mod
 
@@ -56,6 +59,32 @@ def _layouts_do_catalogo():
     itens = list(dados.get('models') or []) + list(dados.get('presets') or [])
     return {str(item.get('id')): str(item['drawer_layout']).upper() for item in itens
             if isinstance(item, dict) and item.get('drawer_layout')}
+
+
+def _extras_do_catalogo():
+    """{id: extras} dos campos opcionais do catálogo que o `Model` não carrega (032, Pacote E).
+
+    `porta_abaixo` (misto empilhado: gavetas em cima, porta embaixo — hoje só o basculante),
+    `bloco_fracao` (fração da altura interna do bloco de gavetas empilhado), `misto_lado_a_lado`
+    (misto lado a lado: portas e gavetas em colunas — Leonardo, 2026-12-04), `misto_lado` (lado da
+    coluna de gavetas: 'DIREITA', padrão, ou 'ESQUERDA'), `misto_dobradica` (dobradiça da porta do
+    misto: 'PADRAO', padrão, 'EXTERNA' ou 'DIVISORIA'), `misto_fracao` (fração da largura interna
+    da coluna de gavetas do misto), `folhas` (nº de folhas do bifold), `pistao`, `dupla_face`,
+    `nicho`, `vazado`, `led_ativo`, `ilha`, `puxador`, `puxador_orientacao`, `borda_aluminio`,
+    `dobradica_angulo`.
+    """
+    import json
+    try:
+        from ..library_panel import models_core
+        dados = json.loads(models_core.CATALOG.read_text(encoding='utf-8'))
+    except (ImportError, OSError, ValueError, AttributeError):
+        return {}
+    itens = list(dados.get('models') or []) + list(dados.get('presets') or [])
+    chaves = ('porta_abaixo', 'bloco_fracao', 'misto_lado_a_lado', 'misto_lado', 'misto_dobradica',
+              'misto_fracao', 'folhas', 'pistao', 'dupla_face', 'nicho', 'vazado', 'led_ativo', 'ilha',
+              'puxador', 'puxador_orientacao', 'borda_aluminio', 'dobradica_angulo')
+    return {str(item.get('id')): {chave: item[chave] for chave in chaves if chave in item}
+            for item in itens if isinstance(item, dict) and item.get('id')}
 
 
 def layout_das_gavetas(modelo, quantidade):
@@ -105,19 +134,30 @@ def preset(context, modelo, linha=LINHA_PADRAO):
     tipo = modelo.cabinet_type
     padrao_largura, padrao_altura, padrao_z, padrao_profundidade = _padrao(context, linha, tipo)
     largura = float(modelo.width_mm) if getattr(modelo, 'width_mm', 0) else padrao_largura
+    # Altura por modelo (032, Pacote E): o `height_mm` do catálogo vence o Padrão de Dimensões.
+    altura = float(getattr(modelo, 'height_mm', 0) or 0) or padrao_altura
     # Profundidade do Padrão de Dimensões (por linha e tipo); a reserva só entra quando ele não responde.
     profundidade = padrao_profundidade if padrao_profundidade > 0.0 else PROFUNDIDADES.get(tipo, 560.0)
     gavetas = int(getattr(modelo, 'drawers', 0) or 0)
+    extras = _extras_do_catalogo().get(str(getattr(modelo, 'id', '')), {})
     abertura = (getattr(modelo, 'door_swing', '') or 'NONE').upper()
-    folhas = {'LEFT': 1, 'RIGHT': 1, 'DOUBLE': 2, 'FLIP': 1}.get(abertura, 0)
-    if gavetas:
+    deslizante = abertura == 'SLIDE'
+    bifold = abertura == 'BIFOLD'
+    basculante = abertura == 'FLIP'
+    folhas = {'LEFT': 1, 'RIGHT': 1, 'DOUBLE': 2, 'FLIP': 1,
+              'BIFOLD': int(extras.get('folhas') or 2)}.get(abertura, 0)
+    porta_abaixo = bool(extras.get('porta_abaixo', False))
+    misto = bool(extras.get('misto_lado_a_lado', False))
+    if gavetas and not (porta_abaixo or misto):
         folhas = 0                       # gaveteiro tem frente de gaveta, não porta
+    if deslizante:
+        folhas = 0                       # deslizante tem folhas próprias, não porta de abrir
     return {
         'id': modelo.id,
         'label': str(getattr(modelo, 'label', '') or modelo.id),
         'tipo': tipo,
         'largura': largura,
-        'altura': padrao_altura,
+        'altura': altura,
         'profundidade': profundidade,
         'z': padrao_z,
         'folhas': folhas,
@@ -126,6 +166,30 @@ def preset(context, modelo, linha=LINHA_PADRAO):
         'gavetas': gavetas,
         'layout': layout_das_gavetas(modelo, gavetas),
         'base': BASES.get(tipo, 'RODAPE'),
+        'deslizante': deslizante,
+        'deslizante_folhas': 2,
+        'bifold': bifold,
+        'basculante': basculante,
+        'pistao': bool(extras.get('pistao', False)),
+        'corner_kind': str(getattr(modelo, 'corner_kind', 'NONE') or 'NONE').upper(),
+        'corner_side': str(getattr(modelo, 'corner_side', 'ESQ') or 'ESQ').upper(),
+        'right_width': float(getattr(modelo, 'right_width_mm', 0) or 0),
+        'testa': float(getattr(modelo, 'testa_mm', 0) or 0),
+        'dupla_face': bool(extras.get('dupla_face', False)),
+        'nicho': bool(extras.get('nicho', False)),
+        'vazado': bool(extras.get('vazado', False)),
+        'led': bool(extras.get('led_ativo', False)),
+        'porta_abaixo': porta_abaixo,
+        'bloco_fracao': float(extras.get('bloco_fracao') or 0.0),
+        'misto_lado_a_lado': misto,
+        'misto_lado': misto_mod.normalizar_lado(extras.get('misto_lado')),
+        'misto_dobradica': misto_mod.normalizar_dobradica(extras.get('misto_dobradica')),
+        'misto_fracao': float(extras.get('misto_fracao') or 0.0),
+        'puxador': str(extras.get('puxador') or 'NENHUM').upper(),
+        'puxador_orientacao': str(extras.get('puxador_orientacao') or 'HORIZONTAL').upper(),
+        'borda_aluminio': bool(extras.get('borda_aluminio', False)),
+        'dobradica_angulo': int(extras.get('dobradica_angulo') or 0),
+        'ilha': bool(extras.get('ilha', False)),
     }
 
 
@@ -150,8 +214,12 @@ def catalogo(context, linha=None):
 
 
 # Montagem do armário -----------------------------------------------------------------------------------------------
-def _prateleiras(raiz, quantidade):
-    """Espalha `quantidade` prateleiras no vão inteiro, em faixas iguais (o vão raiz aceita posição absoluta)."""
+def _prateleiras(raiz, quantidade, vao=None):
+    """Espalha `quantidade` prateleiras no vão, em faixas iguais (o vão raiz aceita posição absoluta).
+
+    Sem `vao`, o vão raiz — as prateleiras ficam na primeira coluna, que herda o caminho dele. O misto
+    passa o vão da coluna das portas, para a prateleira não cruzar a coluna das gavetas.
+    """
     if quantidade <= 0:
         return
     armario = raiz.btm_armario
@@ -161,25 +229,74 @@ def _prateleiras(raiz, quantidade):
     for indice in range(quantidade):
         posicao = livre * (indice + 1) / (quantidade + 1)
         try:
-            divisoes, _nova = vaos_mod.inserir_horizontal(divisoes, spec, vaos_mod.RAIZ, VARIANTE_PRATELEIRA,
-                                                          posicao)
+            divisoes, _nova = vaos_mod.inserir_horizontal(divisoes, spec, vao or vaos_mod.RAIZ,
+                                                          VARIANTE_PRATELEIRA, posicao)
         except ValueError:                                      # prateleira que não cabe: fica com as de baixo
             break
     ops.gravar_divisoes(armario, divisoes)
 
 
-def _bloco_gavetas(raiz, quantidade, layout=LAYOUT_PADRAO_GAVETAS):
-    """Cria o bloco de gavetas ocupando a altura interna do armário (o gaveteiro do catálogo)."""
+def _bloco_gavetas(raiz, quantidade, layout=LAYOUT_PADRAO_GAVETAS, altura_bloco=None,
+                   vao=None):
+    """Cria o bloco de gavetas ocupando a altura interna do armário (o gaveteiro do catálogo).
+
+    Com `altura_bloco`, o bloco ocupa só essa altura (o misto empilhado: gavetas em cima, porta embaixo).
+    Com `vao`, o bloco nasce dentro desse vão (o misto lado a lado: gavetas na coluna do lado escolhido).
+    """
     if quantidade <= 0:
         return
     armario = raiz.btm_armario
     spec = ops.spec_do_armario(raiz)
+    altura = float(altura_bloco) if altura_bloco else spec_mod.altura_interna(spec)
     try:
-        lista = gavetas_mod.bloco(spec_mod.altura_interna(spec), quantidade, vao=vaos_mod.RAIZ,
-                                  layout=layout)
+        lista = gavetas_mod.bloco(altura, quantidade, vao=vao or vaos_mod.RAIZ, layout=layout)
     except ValueError:
         return
     ops.gravar_gavetas(armario, lista)
+
+
+def _coluna_gavetas_misto(raiz, dados):
+    """Vão da coluna de gavetas do misto lado a lado: parte o vão raiz com uma divisória fixa.
+
+    Portas numa coluna, gavetas na outra, em altura inteira; o lado das gavetas vem de `misto_lado`
+    ('DIREITA', padrão, ou 'ESQUERDA' — Leonardo, 2026-12-04, as duas opções existem e o usuário
+    escolhe). `misto_fracao` é a fração da largura interna da coluna de gavetas (0,55 nos presets).
+    Devolve o caminho do vão das gavetas: a primeira coluna herda o caminho do pai, a segunda ganha
+    o sufixo '.b' (vaos._varrer).
+    """
+    armario = raiz.btm_armario
+    spec = ops.spec_do_armario(raiz)
+    lado = misto_mod.normalizar_lado(dados.get('misto_lado'))
+    largura = spec_mod.largura_interna(spec)
+    divisoes = ops.divisoes_do_armario(armario)
+    posicao = misto_mod.posicao_montante(largura, dados.get('misto_fracao'), lado)
+    divisoes, _divisao = vaos_mod.inserir_vertical(divisoes, spec, vaos_mod.RAIZ, 'montante', posicao)
+    ops.gravar_divisoes(armario, divisoes)
+    return vaos_mod.RAIZ if lado == 'ESQUERDA' else vaos_mod.RAIZ + '.b'
+
+
+def sincronizar_lado_misto(raiz, spec):
+    """Espelha o misto no Gerar quando o `misto_lado` do painel mudou (o spec manda, a estrutura segue).
+
+    A divisória e o vão do bloco são dados gravados: trocar só o spec não moveria nada. No Gerar, a
+    estrutura é espelhada e regravada antes das chapas — a escolha sobrevive à regeneração e o editor
+    vê a mesma estrutura que foi gerada. Sem misto, sem gavetas ou com estrutura fora do catálogo,
+    não faz nada.
+    """
+    if not getattr(spec, 'misto_lado_a_lado', False):
+        return
+    armario = raiz.btm_armario
+    resultado = misto_mod.espelhar_misto(ops.divisoes_do_armario(armario),
+                                         ops.gavetas_do_armario(armario),
+                                         ops.internos_do_armario(armario),
+                                         spec_mod.largura_interna(spec),
+                                         str(getattr(spec, 'misto_lado', 'DIREITA') or 'DIREITA'))
+    if resultado is None:
+        return
+    divisoes, gavetas, internos = resultado
+    ops.gravar_divisoes(armario, divisoes)
+    ops.gravar_gavetas(armario, gavetas)
+    ops.gravar_internos(armario, internos)
 
 
 def montar(raiz, dados):
@@ -195,12 +312,56 @@ def montar(raiz, dados):
     armario.base_sup_ativa = True
     armario.fundo_ativo = True
     armario.base_tipo = dados['base']
-    armario.porta_ativa = dados['folhas'] > 0
+    # Frentes especiais (032, Pacote E): deslizante, bifold e basculante saem do `door_swing` do catálogo.
+    deslizante = bool(dados.get('deslizante', False))
+    armario.porta_ativa = dados['folhas'] > 0 and not deslizante
     armario.porta_folhas = max(1, dados['folhas'])
     armario.porta_dobradica = dados['dobradica']
+    armario.deslizante_ativa = deslizante
+    if deslizante:
+        armario.deslizante_folhas = max(2, int(dados.get('deslizante_folhas', 2) or 2))
+    armario.bifold = bool(dados.get('bifold', False))
+    armario.basculante = bool(dados.get('basculante', False))
+    armario.pistao = bool(dados.get('pistao', False))
+    # Cantos (032, Pacote E): tipo, lado, segunda perna/vão cego e testa de ajuste.
+    armario.corner_kind = dados.get('corner_kind', 'NONE')
+    armario.corner_side = dados.get('corner_side', 'ESQ')
+    armario.right_width_mm = float(dados.get('right_width', 0.0) or 0.0)
+    armario.testa_ajuste_mm = float(dados.get('testa', 0.0) or 0.0)
+    # Dupla-face e nicho vazado não têm fundo (o vazado é passante; o nicho comum mantém o dele).
+    armario.dupla_face = bool(dados.get('dupla_face', False))
+    armario.nicho = bool(dados.get('nicho', False))
+    armario.nicho_vazado = bool(dados.get('vazado', False))
+    armario.led_ativo = bool(dados.get('led', False))
+    if dados.get('led'):
+        armario.led_posicao = 'PRAT_FRENTE'
+    armario.fundo_ativo = not (dados.get('dupla_face', False) or dados.get('vazado', False))
+    armario.porta_abaixo_das_gavetas = bool(dados.get('porta_abaixo', False))
+    armario.misto_lado_a_lado = bool(dados.get('misto_lado_a_lado', False))
+    armario.misto_lado = misto_mod.normalizar_lado(dados.get('misto_lado'))
+    armario.misto_dobradica = misto_mod.normalizar_dobradica(dados.get('misto_dobradica'))
+    armario.puxador = dados.get('puxador', 'NENHUM')
+    armario.puxador_orientacao = dados.get('puxador_orientacao', 'HORIZONTAL')
+    armario.borda_aluminio = bool(dados.get('borda_aluminio', False))
+    if dados.get('dobradica_angulo'):
+        armario.dobradica_angulo = str(int(dados['dobradica_angulo']))
     armario.layout_frentes = dados['layout']
-    _prateleiras(raiz, dados['prateleiras'])
-    _bloco_gavetas(raiz, dados['gavetas'], dados['layout'])
+    if dados.get('misto_lado_a_lado', False) and dados['gavetas'] > 0:
+        # Misto lado a lado: divisória fixa separa as colunas; o bloco ocupa a altura inteira da
+        # coluna de gavetas, no lado escolhido. A fração é de largura, não de altura. As prateleiras
+        # vão para a coluna das portas, nunca para a das gavetas.
+        vao_gavetas = _coluna_gavetas_misto(raiz, dados)
+        _bloco_gavetas(raiz, dados['gavetas'], dados['layout'], vao=vao_gavetas)
+        vao_portas = vaos_mod.RAIZ if misto_mod.normalizar_lado(dados.get('misto_lado')) == 'DIREITA' \
+            else vaos_mod.RAIZ + '.b'
+        _prateleiras(raiz, dados['prateleiras'], vao=vao_portas)
+    else:
+        _prateleiras(raiz, dados['prateleiras'])
+        if float(dados.get('bloco_fracao') or 0.0) > 0.0 and dados['gavetas'] > 0:
+            altura_bloco = spec_mod.altura_interna(ops.spec_do_armario(raiz)) * float(dados['bloco_fracao'])
+            _bloco_gavetas(raiz, dados['gavetas'], dados['layout'], altura_bloco=altura_bloco)
+        else:
+            _bloco_gavetas(raiz, dados['gavetas'], dados['layout'])
 
 
 def inserir(context, modelo_id, linha=LINHA_PADRAO, largura=None, altura=None, profundidade=None, z=None):
@@ -229,6 +390,54 @@ def inserir(context, modelo_id, linha=LINHA_PADRAO, largura=None, altura=None, p
         raiz.select_set(True)
         context.view_layer.objects.active = raiz
     return raiz, gerou, tuple(avisos)
+
+
+# Peças avulsas -----------------------------------------------------------------------------------------------------
+def abas_catalogo():
+    """As 9 abas do catálogo integral (`catalogo_galeria.ABAS`)."""
+    return catalogo_galeria.ABAS
+
+
+def pecas_avulsas_catalogo():
+    """Peças avulsas do catálogo (tampos e componentes)."""
+    return list(pecas_avulsas_mod.PECAS)
+
+
+def _malha_peca_avulsa(nome, peca):
+    """Malha da peça avulsa em metros, no referencial do armário (X centrado, Y frente -D..0, Z 0..esp)."""
+    if peca.get('vertices') is not None:
+        malha = bpy.data.meshes.new(nome)
+        vertices = [(float(x) * 0.001, float(y) * 0.001, float(z) * 0.001) for x, y, z in peca['vertices']]
+        malha.from_pydata(vertices, [], [tuple(face) for face in peca['faces']])
+        malha.update()
+        return malha
+    return build._malha(nome, peca['box'])
+
+
+def inserir_peca_avulsa(context, peca_id, comprimento=None, profundidade=None, espessura=None):
+    """Insere a peça avulsa como objetos de malha soltos no cursor 3D; devolve [objetos].
+
+    A peça avulsa não é um armário v2 (não tem construtor nem BOM de chapas): é o tampo ou o componente
+    solto do catálogo, com as medidas do registro ou as informadas aqui.
+    """
+    pecas = pecas_avulsas_mod.geometria(peca_id, comprimento, profundidade, espessura)
+    if not pecas:
+        return []
+    cursor = context.scene.cursor.location
+    criados = []
+    for peca in pecas:
+        objeto = bpy.data.objects.new(peca['nome'], _malha_peca_avulsa(peca['nome'], peca))
+        context.scene.collection.objects.link(objeto)
+        objeto.location = (cursor.x, cursor.y, cursor.z)
+        criados.append(objeto)
+    if getattr(context, 'view_layer', None) is not None:
+        for obj in list(context.view_layer.objects.selected):
+            if obj is not None:
+                obj.select_set(False)
+        for objeto in criados:
+            objeto.select_set(True)
+        context.view_layer.objects.active = criados[0]
+    return criados
 
 
 # Operador ----------------------------------------------------------------------------------------------------------
@@ -313,7 +522,41 @@ class BTM_OT_ArmarioV2ModuloRapido(bpy.types.Operator):
         return {'FINISHED'}
 
 
-_CLASSES = (BTM_OT_ArmarioV2GaleriaInserir, BTM_OT_ArmarioV2ModuloRapido)
+class BTM_OT_ArmarioV2PecaAvulsaInserir(bpy.types.Operator):
+    """Insere um tampo ou componente avulso da galeria como objeto de malha solto"""
+
+    bl_idname = "caffmob.armario_v2_peca_avulsa_inserir"
+    bl_label = "Inserir peça avulsa"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    peca: bpy.props.StringProperty(name="Peça", default="")  # type: ignore
+    comprimento: bpy.props.FloatProperty(name="Comprimento (mm)", default=0.0,  # type: ignore
+                                         min=0.0, max=6000.0)
+    profundidade: bpy.props.FloatProperty(name="Profundidade (mm)", default=0.0,  # type: ignore
+                                          min=0.0, max=3000.0)
+    espessura: bpy.props.FloatProperty(name="Espessura (mm)", default=0.0,  # type: ignore
+                                       min=0.0, max=100.0)
+
+    @classmethod
+    def poll(cls, context):
+        return getattr(context, 'scene', None) is not None
+
+    def execute(self, context):
+        if not self.peca:
+            self.report({'WARNING'}, "Escolha uma peça avulsa da galeria")
+            return {'CANCELLED'}
+        criados = inserir_peca_avulsa(context, self.peca,
+                                      self.comprimento or None, self.profundidade or None,
+                                      self.espessura or None)
+        if not criados:
+            self.report({'WARNING'}, f"Peça avulsa não encontrada: {self.peca}")
+            return {'CANCELLED'}
+        self.report({'INFO'}, f"{criados[0].name} ({len(criados)} peça(s))")
+        return {'FINISHED'}
+
+
+_CLASSES = (BTM_OT_ArmarioV2GaleriaInserir, BTM_OT_ArmarioV2ModuloRapido,
+            BTM_OT_ArmarioV2PecaAvulsaInserir)
 
 
 def register():

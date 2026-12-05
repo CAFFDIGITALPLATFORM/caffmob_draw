@@ -12,6 +12,7 @@ import bpy  # type: ignore
 from bpy.app.handlers import persistent  # type: ignore
 
 from ..data.i18n import tr
+from ..operators.doors_windows import cut_wall, dims_do_vao
 from . import sync
 
 
@@ -75,6 +76,62 @@ class BTM_OT_DoorInvertHand(bpy.types.Operator):
 
 
 _CORTE_BUSY = [False]
+_CORTE_MUDOU = [False]        # o acompanhamento mexeu num cortador neste passe (mover, refazer ou remover)
+
+
+def consumir_corte_mudou():
+    """True (e zera) quando o acompanhamento mexeu num cortador desde a última leitura."""
+    mudou = _CORTE_MUDOU[0]
+    _CORTE_MUDOU[0] = False
+    return mudou
+
+
+def _remover_cortador_orfao(cortador):
+    """Remove o cortador sem abertura e os booleanos que o usam, para o vão fechar na parede."""
+    cena = bpy.context.scene
+    for parede in list(getattr(cena, 'objects', ())):
+        if not parede.get('IS_WALL_BP'):
+            continue
+        for mod in [m for m in parede.modifiers if m.type == 'BOOLEAN' and m.object is cortador]:
+            parede.modifiers.remove(mod)
+    bpy.data.objects.remove(cortador, do_unlink=True)
+
+
+def _abertura_do_cortador(cena, cortador):
+    """Abertura dona do cortador, pelo uid (renomear não quebra) ou pelo nome (cortador antigo).
+
+    O `btm_opening` guarda o nome, que muda quando a abertura é renomeada — procurar só por ele apagaria o
+    cortador de uma porta viva (regressão do door_transfer: renomear → órfão falso → recorte perdido). O uid
+    (`btm_opening_uid`, guardado na construção) é estável; o nome só vale para cortador de arquivo antigo, sem
+    a propriedade. Quando acha pelo uid e o nome mudou, sincroniza o nome para os caminhos que leem por nome.
+    """
+    uid = cortador.get('btm_opening_uid')
+    if uid:
+        for obj in getattr(cena, 'objects', ()):
+            if not (obj.get('IS_ENTRY_DOOR_BP') or obj.get('IS_WINDOW_BP')):
+                continue
+            try:
+                if obj.btm_opening_real.uid == uid:
+                    if cortador.get('btm_opening') != obj.name:
+                        cortador['btm_opening'] = obj.name
+                    return obj
+            except Exception:
+                continue
+        return None
+    nome = cortador.get('btm_opening')
+    return bpy.data.objects.get(nome) if nome else None
+
+
+def _parede_da_abertura(abertura):
+    """Parede que a abertura corta: o `host_wall` guardado no corte, ou a mãe dela quando é parede."""
+    try:
+        parede = abertura.btm_opening_real.host_wall
+    except Exception:
+        parede = None
+    if parede is not None:
+        return parede
+    mae = abertura.parent
+    return mae if mae is not None and mae.get('IS_WALL_BP') else None
 
 
 @persistent
@@ -93,17 +150,43 @@ def acompanhar_cortes(_scene=None, _depsgraph=None):
         return
     _CORTE_BUSY[0] = True
     try:
+        orfaos = []
         for objeto in cena.objects:
             if not objeto.get('IS_WALL_CUTTER'):
                 continue
-            nome = objeto.get('btm_opening')
-            abertura = bpy.data.objects.get(nome) if nome else None
+            abertura = _abertura_do_cortador(cena, objeto)
             if abertura is None:
+                # BUG-20261204-CORTE-ORFAO (T083): a abertura foi apagada e o cortador ficou — o vão não
+                # fechava e o revestimento não recompunha as tábuas. Cortador com `btm_opening`/`btm_opening_uid`
+                # é de porta ou janela (o nicho da ferramenta de corte não tem nenhum dos dois e fica onde está);
+                # coleta para remover depois do laço, sem mexer na coleção durante a iteração.
+                if objeto.get('btm_opening') or objeto.get('btm_opening_uid'):
+                    orfaos.append(objeto)
                 continue
             matriz = abertura.matrix_world
             atual = objeto.matrix_world
             if (atual.translation - matriz.translation).length > 1e-6:
                 objeto.matrix_world = matriz.copy()
+                # Escrever matrix_world direto não agenda reavaliação: sem o update_tag, o boolean da parede
+                # nunca reavaliava com o cortador na posição nova e nenhum handler (ex.: o do revestimento)
+                # via o vão se mover — T083 (mover janela não disparava sincronização).
+                objeto.update_tag()
+                _CORTE_MUDOU[0] = True
+            # BUG-20261204-CORTE-DIMS (T083): a abertura também muda de tamanho (ex.: 'Dim X' da caixa) e o
+            # cortador é a malha do vão — sem refazer o corte, o furo ficava com a medida antiga. Compara com
+            # as medidas guardadas na construção (`btm_cutter_dims`) e refaz o corte quando mudam; sem a
+            # propriedade (cortador de arquivo antigo), refaz uma vez para guardá-la.
+            medidas = dims_do_vao(abertura)
+            guardadas = objeto.get('btm_cutter_dims')
+            if guardadas is None or len(guardadas) != 3 or any(
+                    abs(float(a) - float(b)) > 1e-6 for a, b in zip(medidas, guardadas)):
+                parede = _parede_da_abertura(abertura)
+                if parede is not None:
+                    cut_wall(parede, abertura)
+                    _CORTE_MUDOU[0] = True
+        for orfao in orfaos:
+            _remover_cortador_orfao(orfao)
+            _CORTE_MUDOU[0] = True
     except Exception:
         pass
     finally:

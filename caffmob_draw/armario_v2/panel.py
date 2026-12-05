@@ -32,6 +32,7 @@ from . import build
 from . import chapas as chapas_mod
 from . import conferencia
 from . import corredica as corredica_mod
+from . import direcao as direcao_mod
 from . import dobradica as dobradica_mod
 from . import ops
 from . import ponte
@@ -300,16 +301,24 @@ def _estrutura(layout, context, raiz):
     caixa.label(text=tr("Frentes (layout e folgas)"), icon='MOD_LENGTH')
     caixa.prop(armario, 'layout_frentes')
     caixa.prop(armario, 'frente_montagem')
+    caixa.prop(armario, 'frente_estilo')
+    caixa.prop(armario, 'borda_aluminio')
+    caixa.prop(armario, 'borda_aluminio_filete_mm')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
     grade.prop(armario, 'folga_superior')
     grade.prop(armario, 'folga_inferior')
     grade.prop(armario, 'folga_frentes')
     grade.prop(armario, 'recuo_lateral_frente')
+    caixa.prop(armario, 'misto_lado_a_lado')
+    if armario.misto_lado_a_lado:
+        caixa.prop(armario, 'misto_lado')
+        caixa.prop(armario, 'misto_dobradica')
     caixa.prop(armario, 'porta_abaixo_das_gavetas')
 
     caixa = layout.box()
     caixa.label(text=tr("Puxadores"), icon='HAND')
     caixa.prop(armario, 'puxador')
+    caixa.prop(armario, 'puxador_orientacao')
     caixa.prop(armario, 'puxador_modelo')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
     grade.prop(armario, 'puxador_altura_perfil')
@@ -343,6 +352,7 @@ def _estrutura(layout, context, raiz):
     grade.prop(armario, 'acessorio_divisor')
     grade.prop(armario, 'acessorio_led')
     grade.prop(armario, 'acessorio_lixeira')
+    desenhar_led(layout, raiz)
     caixa = layout.box()
     caixa.label(text=tr("Exibição"), icon='HIDE_OFF')
     caixa.prop(armario, 'vista')
@@ -390,6 +400,41 @@ def _estrutura(layout, context, raiz):
         for item in usinagens:
             caixa.label(text='  ' + str(item.get('tipo', '')) + ' ' +                        ' '.join(f'{k} {v}' for k, v in item.items() if k != 'tipo'), icon='TOOL_SETTINGS')
 
+
+
+def desenhar_led(layout, raiz):
+    """Painel "Iluminação LED" do nicho (032), em PT-BR: só desenha, quem escreve é o operador.
+
+    O checkbox "Nicho" marca o módulo sem portas; com o LED ativo aparecem posição, temperatura e intensidade, a
+    informação automática do plano de corte e os problemas da validação. A intensidade vale no Gerar e no botão
+    "Aplicar intensidade", que atualiza a luz e o difusor sem refazer as chapas.
+    """
+    from . import nicho as nicho_mod
+
+    armario = raiz.btm_armario
+    caixa = layout.box()
+    caixa.label(text=tr("Iluminação LED"), icon='LIGHT')
+    caixa.prop(armario, 'nicho')
+    if not armario.nicho:
+        return
+    caixa.prop(armario, 'led_ativo')
+    if not armario.led_ativo:
+        return
+    caixa.prop(armario, 'led_posicao')
+    caixa.prop(armario, 'led_temperatura')
+    caixa.prop(armario, 'led_intensidade')
+    linha = caixa.row(align=True)
+    linha.operator("caffmob.armario_v2_led_aplicar", text=tr("Aplicar intensidade"), icon='LIGHT')
+    spec = ops.spec_do_armario(raiz)
+    n_prateleiras = sum(1 for item in armario.divisoes if item.eixo == 'HORIZONTAL')
+    metros = nicho_mod.metros_perfil(spec, spec.led_posicao, n_prateleiras)
+    caixa.label(text=tr("Usinagem de canaleta 17x8mm incluída + Perfil LED {} metros na Lista de Materiais").format(
+        f"{metros:g}"), icon='INFO')
+    if spec.led_posicao == nicho_mod.LATERAIS:
+        caixa.label(text=tr("LED lateral: recuo frontal mínimo de 35 mm nas prateleiras (aplicado no Gerar)"),
+                    icon='INFO')
+    for problema in nicho_mod.validar_nicho(spec, ops.divisoes_do_armario(armario)):
+        caixa.label(text=problema, icon='ERROR')
 
 
 def _divisoes(layout, _context, raiz):
@@ -505,6 +550,14 @@ def _portas(layout, _context, raiz):
         for problema in dobradica_mod.validar_dobradica(armario.dobradica_tipo, armario.dobradica_angulo,
                                                         tem_gaveta_interna, folga):
             caixa.label(text=problema, icon='ERROR')
+        # Direção de abertura (044): os quatro lados e a inversão, como nas portas de parede — a direção é do
+        # armário inteiro e sobrevive ao Gerar (porta_dobradica + porta_sentido).
+        direcao_atual = direcao_mod.ler(raiz)
+        caixa.label(text=tr("Direção de abertura: {}").format(
+            direcao_mod.rotulo_direcao(direcao_atual) if direcao_atual else tr("sem porta")), icon='ANIM')
+        linha_dir = caixa.row(align=True)
+        linha_dir.operator("caffmob.door_direcao", text="Escolher direção…", icon='ANIM')
+        linha_dir.operator("caffmob.door_inverter_lado", text="Inverter folha", icon='ARROW_LEFTRIGHT')
 
 
 def _deslizantes(layout, _context, raiz):

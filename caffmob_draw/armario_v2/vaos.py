@@ -207,6 +207,21 @@ def _folga_no_vao(divisoes, vao, eixo, posicao, espessura):
     return menor
 
 
+def _meio_livre(divisoes, vao, eixo, total):
+    """Meio do maior vão livre do eixo, em mm: onde a peça nasce sem `posicao` (RN-11).
+
+    Sem peças no vão é o meio do vão inteiro; com peças, é o meio do maior segmento livre — a mesma regra do
+    `duplicar`. Sem isso a segunda inserção sem posição caía exatamente sobre a primeira e o `_conferir_lugar`
+    (BUG-20261204-CHOC) a recusava: na UI real, o segundo clique em "Inserir prateleira" no mesmo vão era
+    CANCELLED. A checagem de folga continua valendo depois: sem espaço, a inserção recusa como antes.
+    """
+    faixas = _faixas(_ordenar(divisoes, vao, eixo), total)
+    if not faixas:
+        return total / 2.0
+    inicio, fim = max(faixas, key=lambda faixa: faixa[1] - faixa[0])
+    return (inicio + fim) / 2.0
+
+
 def _conferir_lugar(divisoes, vao, eixo, posicao, espessura, total, rotulo):
     """Recusa peça que passa do vão ou que encosta na vizinha (BUG-20261204-CHOC).
 
@@ -239,13 +254,13 @@ def depurar(divisoes):
 
 
 def inserir_vertical(divisoes, spec, vao, variante, posicao=None):
-    """(lista nova, divisão criada). Sem `posicao`, a divisória nasce no meio do vão."""
+    """(lista nova, divisão criada). Sem `posicao`, a divisória nasce no meio do maior vão livre."""
     dados = VARIANTES_VERTICAIS.get(variante)
     if dados is None:
         raise ValueError(f"Variante de divisória desconhecida: {variante}")
     largura, _altura = _regiao(divisoes, spec, vao)
     if posicao is None:
-        posicao = largura / 2.0
+        posicao = _meio_livre(divisoes, vao, VERTICAL, largura)
     if not 0.0 < posicao < largura:
         raise ValueError(f"Posição da divisória fora do vão de {largura:g} mm")
     espessura = dados['espessura'] if dados['espessura'] is not None else spec.espessura_divisoria
@@ -256,13 +271,13 @@ def inserir_vertical(divisoes, spec, vao, variante, posicao=None):
 
 
 def inserir_horizontal(divisoes, spec, vao, variante, posicao=None):
-    """(lista nova, prateleira criada). Sem `posicao`, a prateleira nasce no meio do vão."""
+    """(lista nova, prateleira criada). Sem `posicao`, a prateleira nasce no meio do maior vão livre."""
     dados = VARIANTES_HORIZONTAIS.get(variante)
     if dados is None:
         raise ValueError(f"Variante de prateleira desconhecida: {variante}")
     _largura, altura = _regiao(divisoes, spec, vao)
     if posicao is None:
-        posicao = altura / 2.0
+        posicao = _meio_livre(divisoes, vao, HORIZONTAL, altura)
     if not 0.0 < posicao < altura:
         raise ValueError(f"Posição da prateleira fora do vão de {altura:g} mm")
     _conferir_lugar(divisoes, vao, HORIZONTAL, posicao, float(spec.espessura_prateleira), altura, "Prateleira")
@@ -480,8 +495,9 @@ def duplicar(divisoes, uid, spec, distancia=None):
     """(lista, nova divisão ou None, motivo).
 
     Sem `distancia`, mantém o contrato da 017: a nova nasce no meio do maior vão livre do pai (RN-11). Com
-    `distancia`, a cópia nasce logo depois da original, com essa folga livre entre as duas, na grade de 5 mm
-    (RN-10); o espaço livre do lado escolhido precisa comportar `VAO_LIVRE_MINIMO` mais a espessura da peça.
+    `distancia`, a cópia nasce logo depois da original — ou logo antes, quando a direita está ocupada e a esquerda
+    tem espaço (bug 043/005) — com essa folga livre entre as duas, na grade de 5 mm (RN-10); o espaço livre do
+    lado escolhido precisa comportar `VAO_LIVRE_MINIMO` mais a espessura da peça.
     """
     alvo = _alvo(divisoes, uid)
     if alvo is None:
@@ -507,18 +523,30 @@ def duplicar(divisoes, uid, spec, distancia=None):
 
 
 def _duplicar_com_distancia(divisoes, spec, alvo, distancia):
-    """Cópia a `distancia` mm livres da original, presa ao espaço livre e à grade (RN-10)."""
+    """Cópia a `distancia` mm livres da original, presa ao espaço livre e à grade (RN-10).
+
+    O lado é o que tem espaço (bug 043/005): antes, a cópia sempre nascia à direita e, com a direita ocupada por
+    uma cópia anterior, o `_encaixar` a prendia exatamente sobre a vizinha — GEO-002, e a peça ensanduichada não
+    movia mais (`mover` recusa sem espaço). Com a direita cheia e a esquerda livre, a cópia nasce à esquerda da
+    original; sem espaço dos dois lados, recusa em vez de sobrepor.
+    """
     inicio, fim = _vizinhas(divisoes, spec, alvo)
     livre_esq = float(alvo.posicao) - inicio
     livre_dir = fim - (float(alvo.posicao) + float(alvo.espessura))
-    livre = max(livre_esq, livre_dir)
-    if livre < VAO_LIVRE_MINIMO + float(alvo.espessura) - 1e-9:
+    distancia = max(0.0, float(distancia))
+    minimo = VAO_LIVRE_MINIMO + float(alvo.espessura)
+    if livre_dir >= minimo - 1e-9:
+        seguinte = float(alvo.posicao) + float(alvo.espessura)
+        maximo = max(seguinte, fim - float(alvo.espessura))
+        posicao = _encaixar(seguinte + distancia, seguinte, maximo)
+    elif livre_esq >= minimo - 1e-9:
+        # À esquerda: a cópia termina a `distancia` da original, presa ao início livre.
+        posicao = _encaixar(float(alvo.posicao) - distancia - float(alvo.espessura),
+                            inicio, float(alvo.posicao) - float(alvo.espessura))
+    else:
         return list(divisoes), None, tr(
             "Vão livre insuficiente para duplicar: {} mm (mínimo {} mm mais a espessura)").format(
-            f"{livre:g}", f"{VAO_LIVRE_MINIMO:g}")
-    seguinte = float(alvo.posicao) + float(alvo.espessura)
-    maximo = max(seguinte, fim - float(alvo.espessura))
-    posicao = _encaixar(seguinte + max(0.0, distancia), seguinte, maximo)
+            f"{max(livre_esq, livre_dir):g}", f"{VAO_LIVRE_MINIMO:g}")
     nova = Divisao(_uid(), alvo.eixo, alvo.vao, posicao, alvo.tipo, alvo.espessura,
                    alvo.recuo_tras, alvo.recuo_frente)
     return list(divisoes) + [nova], nova, ''

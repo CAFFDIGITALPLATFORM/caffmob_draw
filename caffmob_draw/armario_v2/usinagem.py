@@ -61,6 +61,8 @@ def duplagem(spec):
 
 def aplicar(pecas, spec, alturas_das_frentes=()):
     """Anexa  a cada peca e devolve a mesma lista (o Gerar grava o campo na peca)."""
+    from . import nicho as nicho_mod
+
     canal_modulo = canal_do_fundo(spec)
     canal_gaveta = canal_do_fundo_gaveta(spec)
     recorte = rebaixo(spec)
@@ -69,6 +71,8 @@ def aplicar(pecas, spec, alturas_das_frentes=()):
     for peca in pecas:
         papel = peca.get('papel') or ''
         lista = []
+        # Nicho com LED (032): a canaleta 17x8 mm entra na usinagem da peça que recebe a fita.
+        lista.extend(nicho_mod.usinagens_da_peca(spec, papel))
         if papel == 'LATERAL':
             if canal_modulo is not None:
                 lista.append(dict(canal_modulo))

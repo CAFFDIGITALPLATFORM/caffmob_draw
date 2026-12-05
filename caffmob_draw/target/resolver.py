@@ -7,6 +7,7 @@ ele não vê: luz e câmera, revestimento, folha (`btm_aggregate.kind == 'LEAF'`
 objetos simulados nos testes; quem chama é o snapshot (`target/snapshot.py`), nunca um getter ou o draw.
 """
 
+import dataclasses
 from dataclasses import dataclass
 
 from ..data.i18n import N_
@@ -124,6 +125,11 @@ def _opening_type(obj, info):
         except ValueError:
             return 'WINDOW'
     opening = getattr(obj, 'btm_opening', None)
+    # Abertura da camada nova sem bandeira HB/MOBI (biblioteca e cortador da ferramenta de corte): o tipo
+    # gravado vale mais que o padrão de `opening_type` ('DOOR') — a janela da biblioteca nascia `detail='DOOR'`.
+    registrado = cls.recorded_opening_kind(obj)
+    if registrado is not None:
+        return registrado
     return getattr(opening, 'opening_type', 'WINDOW') if opening is not None else 'WINDOW'
 
 
@@ -212,7 +218,14 @@ def resolve(active, selected=(), cladding_controller=None):
     objects = ([active] if active is not None else []) + others
     if len(objects) == 1:
         return _single(objects[0], cladding_controller)
-    primary = _single(objects[0], cladding_controller)
+    singles = [_single(o, cladding_controller) for o in objects]
+    primary = singles[0]
+    if all(s.kind == primary.kind and s.uid == primary.uid for s in singles[1:]):
+        # A seleção por componente marca a subárvore inteira do componente (folha, marco e símbolo da porta):
+        # quando tudo resolve para o mesmo alvo, a seleção É esse componente, não uma seleção múltipla — o
+        # painel mostra as opções dele em vez de "Seleção múltipla" só com cotas.
+        uids = tuple(uid_of(o) for o in objects)
+        return dataclasses.replace(primary, selected_uids=uids, count=len(objects))
     uids = tuple(uid_of(o) for o in objects)
     return Target(uid=primary.uid, kind=MULTIPLE, name=primary.name, scope=SCOPE_MULTIPLE, selected_uids=uids,
                   count=len(objects), move_uid=primary.move_uid,

@@ -11,6 +11,7 @@ _known = [None]        # quantos objetos o arquivo tinha na última migração; 
 
 def migrate_door(cage):
     from .openings import sync
+    from .operators.doors_windows import boolean_da_abertura
     data = cage.btm_opening_real
     stable_id.ensure_uid(data)
     if data.host_wall is None:
@@ -19,11 +20,11 @@ def migrate_door(cage):
             data.host_wall = parent
         else:
             hosts = [o for o in bpy.data.objects if o.get('IS_WALL_BP')
-                     and any(m.type == 'BOOLEAN' and m.object == cage for m in o.modifiers)]
+                     and boolean_da_abertura(o, cage)]
             if len(hosts) == 1:
                 data.host_wall = hosts[0]
     wall = data.host_wall
-    matches = [m for m in wall.modifiers if m.type == 'BOOLEAN' and m.object == cage] if wall else []
+    matches = boolean_da_abertura(wall, cage) if wall else []
     data.link_missing = not bool(matches)
     for mod in matches:
         mod.name = 'Boolean_' + stable_id.short(data.uid)

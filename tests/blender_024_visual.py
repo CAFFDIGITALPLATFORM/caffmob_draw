@@ -64,7 +64,7 @@ def _montar(cena):
     malha = build._malha("Chapa 024", ((0.0, 0.0, 0.0), (600.0, 18.0, 720.0)))
     objeto = bpy.data.objects.new("Chapa 024", malha)
     cena.collection.objects.link(objeto)
-    mapa = build.materiais('MADEIRADO')
+    mapa = build.materiais('CLARO')  # o controle liso usa a base clara (mdf_core.gerar) e o teste checa tom bege
     malha.materials.append(mapa['CHAPA'])
 
     dados_camera = bpy.data.cameras.new("Cam 024")
@@ -224,7 +224,7 @@ def main():
     check("contorno ligado no modo de vista", bpy.context.scene.btm_view_lines
           and not any(s.overlay.show_wireframes for s in vistas))
     check("material da chapa é o da cena", len(objeto.data.materials) == 1 and objeto.data.materials[0] is chapa)
-    no = chapa.node_tree.nodes.get(textura_padrao.NOME_NO)
+    no = chapa.node_tree.nodes.get(textura_padrao.TONS['CLARO']['no'])
     check("imagem empacotada usada no render", bool(no and no.image and no.image.packed_file))
 
     for space in vistas:

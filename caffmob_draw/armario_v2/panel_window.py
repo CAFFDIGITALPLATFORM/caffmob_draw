@@ -18,6 +18,7 @@ from ..data.i18n import tr
 from . import assets_ferragens as assets_mod
 from . import build
 from . import corredica as corredica_mod
+from . import direcao as direcao_mod
 from . import dobradica as dobradica_mod
 from . import selecao
 from . import validar
@@ -180,6 +181,8 @@ class BTM_PT_ArmarioV2WindowToolbar(bpy.types.Panel):
         linha.operator("caffmob.armario_v2_window_pedido", text="Montar Caixa", icon="CUBE").acao = 'MONTAR_CAIXA'
         linha.operator("caffmob.armario_v2_window_pedido", text="Limpar", icon="TRASH").acao = 'LIMPAR'
         linha.operator("caffmob.armario_v2_window_abrir_tudo", text="Abrir/Fechar Tudo", icon="ARROW_LEFTRIGHT")
+        # Sincronização (046): relê a cena agora — o ao vivo é o timer do modal, esta é a releitura manual.
+        linha.operator("caffmob.armario_v2_window_sincronizar", text="Sincronizar", icon="FILE_REFRESH")
 
         s = win_mod.sessao()
         vista = getattr(s, 'vista', 'SPLIT') if s is not None else 'SPLIT'
@@ -195,15 +198,21 @@ class BTM_PT_ArmarioV2WindowToolbar(bpy.types.Panel):
         linha.operator("caffmob.armario_v2_window_zoom", text="", icon="HOME").acao = 'RESET'
 
         cotas = s.mostrar_cotas if s is not None else True
-        portas = s.mostrar_portas if s is not None else True
+        # O botão reflete a visibilidade efetiva (bug 043): o flag da sessão sozinho ficava "On" mesmo sem porta
+        # nenhuma no armário. Sem porta no spec, o botão fica desabilitado — Off oculta, On restaura a mesma
+        # porta, sem nunca destruí-la.
+        tem_porta = win_mod.portas_do_armario(raiz.btm_armario)
+        portas = bool(s.mostrar_portas and tem_porta) if s is not None else tem_porta
         layout.separator()
         linha = layout.row(align=True)
         linha.operator("caffmob.armario_v2_window_toggle",
                        text=tr("Cotas: {}").format("On" if cotas else "Off"),
                        icon="DRIVER_DISTANCE", depress=cotas).alvo = 'COTAS'
-        linha.operator("caffmob.armario_v2_window_toggle",
-                       text=tr("Portas: {}").format("On" if portas else "Off"),
-                       icon="MESH_PLANE", depress=portas).alvo = 'PORTAS'
+        celula = linha.row(align=True)
+        celula.enabled = tem_porta
+        celula.operator("caffmob.armario_v2_window_toggle",
+                        text=tr("Portas: {}").format("On" if portas else "Off"),
+                        icon="MESH_PLANE", depress=portas).alvo = 'PORTAS'
         linha.operator("caffmob.armario_v2_window_apenas_laterais", text="", icon="MOD_SOLIDIFY",
                        depress=getattr(s, 'apenas_laterais', False)).criar = False
 
@@ -270,6 +279,10 @@ class BTM_PT_ArmarioV2WindowEstrutura(_AbaPainel, bpy.types.Panel):
             col = box.column(align=True)
             col.prop(contrato, "comprimento_max")
             col.prop(contrato, "largura_max")
+
+        # Nicho com LED (032): o mesmo painel do N-Panel, desenhado na aba Estrutura da janela.
+        from . import panel as panel_mod
+        panel_mod.desenhar_led(layout, raiz)
 
 
 # Divisões ---------------------------------------------------------------------------------------------------------
@@ -343,6 +356,11 @@ class BTM_PT_ArmarioV2WindowGavetas(_AbaPainel, bpy.types.Panel):
         col.prop(armario, "bloco_modelo", text="Modelo")
         layout.operator("caffmob.armario_v2_window_pedido", text="Criar bloco de gavetas",
                         icon="OUTLINER_OB_EMPTY").acao = 'BLOCO_GAVETAS'
+        # Gaveta avulsa: 1 gaveta + 1 frente, na altura do campo (o menu "Adicionar gaveta" usa este operador).
+        col = layout.column(align=True)
+        col.prop(armario, "gaveta_altura", text="Altura da gaveta (mm)")
+        layout.operator("caffmob.armario_v2_window_pedido", text="Adicionar gaveta",
+                        icon="ADD").acao = 'GAVETA'
 
 
 # Internos ---------------------------------------------------------------------------------------------------------
@@ -420,6 +438,15 @@ class BTM_PT_ArmarioV2WindowPortas(_AbaPainel, bpy.types.Panel):
                     armario.dobradica_tipo, armario.dobradica_angulo, tem_gaveta_interna,
                     min(armario.folga_superior, armario.folga_inferior)):
                 layout.label(text=problema, icon='ERROR')
+            # Direção de abertura (044): os quatro lados e a inversão, como nas portas de parede — a direção é
+            # do armário inteiro e sobrevive ao Gerar (porta_dobradica + porta_sentido).
+            direcao_atual = direcao_mod.ler(raiz)
+            layout.label(text=tr("Direção de abertura: {}").format(
+                direcao_mod.rotulo_direcao(direcao_atual) if direcao_atual else tr("sem porta")),
+                icon='ANIM')
+            linha_dir = layout.row(align=True)
+            linha_dir.operator("caffmob.door_direcao", text="Escolher direção…", icon='ANIM')
+            linha_dir.operator("caffmob.door_inverter_lado", text="Inverter folha", icon='ARROW_LEFTRIGHT')
 
 
 # Deslizantes ------------------------------------------------------------------------------------------------------

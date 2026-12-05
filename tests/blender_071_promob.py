@@ -302,12 +302,12 @@ def corte_aberturas_e_cameras():
     cams = cameras.todas(bpy.context.scene)
     alvo = cameras.alvo_de(bpy.context.scene.camera)
     check([c.name for c in cams] == ['CAM 0001', 'Vista dinâmica'] and bpy.context.scene.camera.name == 'Vista dinâmica'
-          and abs(alvo.location.z + 0.328) < 1e-6 and abs(cams[0].data.clip_start - 0.05) < 1e-6,
+          and abs(alvo.z + 0.328) < 1e-6 and abs(cams[0].data.clip_start - 0.05) < 1e-6,
           "as câmeras do Promob entram, e a vista dinâmica é a ativa", str([c.name for c in cams]))
     estado = bpy.context.window_manager.btm_cameras
     estado.indice = 0
     estado.altura_do_alvo = 1.0
-    check(abs(cameras.alvo_de(cams[0]).location.z - 1.0) < 1e-6 and bpy.context.scene.camera == cams[0],
+    check(abs(cameras.alvo_de(cams[0]).z - 1.0) < 1e-6 and bpy.context.scene.camera == cams[0],
           "escolher na lista olha pela câmera, e a altura do alvo reaponta")
     bpy.ops.caffmob.camera_nova()
     n = len(cameras.todas(bpy.context.scene))

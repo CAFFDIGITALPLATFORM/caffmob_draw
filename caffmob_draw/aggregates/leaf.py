@@ -140,10 +140,15 @@ def _base(obj):
 
 
 def apply_fraction(obj, fraction):
-    """Só a pose (sem testar contato): usada na verificação de interferência e no salvar fechado."""
+    """Só a pose (sem testar contato): usada na verificação de interferência e no salvar fechado.
+
+    A fração é travada em [0, 1] (045): a pose já era travada em `swing_angle`/`pose_matrix`, mas a fração gravada
+    em `btm_open_fraction` não era — um valor acima de 1 fazia o próximo toque partir de um ângulo maior que o teto.
+    """
     pivot = pivot_of(obj)
     if pivot is None:
         return
+    fraction = max(0.0, min(1.0, float(fraction)))
     pivot.matrix_basis = front_frame(obj.btm_aggregate.parent_ref) @ pose_matrix(
         obj.btm_aggregate, _base(obj), fraction)
     pivot[OPEN_KEY] = float(fraction)
@@ -151,7 +156,9 @@ def apply_fraction(obj, fraction):
 
 def current_fraction(obj):
     pivot = pivot_of(obj)
-    return float(pivot.get(OPEN_KEY, 0.0)) if pivot is not None else 0.0
+    if pivot is None:
+        return 0.0
+    return max(0.0, min(1.0, float(pivot.get(OPEN_KEY, 0.0))))
 
 
 def rebuild_pivot(obj):
@@ -275,12 +282,23 @@ def update_open(obj, context):
         return
     tester = collision.Tester(obj)
     closing = target < current
+    contato_atual = tester.hit(current) if closing else None
+
+    def acertar(valor):
+        """Contato na abertura `valor` (na unidade da varredura), ignorando o obstáculo em que a folha já está
+        encostada ao fechar (045): a folha está saindo dele, não entrando — sem isso a varredura de fechar testava
+        o primeiro passo, achava contato e concluía que a porta não fechava nada (a folha do GEISE ficava presa a
+        ~90°). Só um objeto diferente no caminho para o repouso é que trava."""
+        contato = tester.hit(valor / scale)
+        if contato_atual is not None and contato is contato_atual:
+            return None
+        return contato
+
     if frame_of(obj) is None:
-        reached, contact = sweep.sweep(current * scale, target * scale, lambda v: tester.hit(v / scale), step,
-                                       tolerance)
+        reached, contact = sweep.sweep(current * scale, target * scale, acertar, step, tolerance)
     else:                                         # esquadria: batentes nos dois sentidos (RN-08, RN-09)
         floor, floor_contact = _close_floor(obj, scale)
-        reached, contact = sweep.sweep(current * scale, target * scale, lambda v: tester.hit(v / scale), step,
+        reached, contact = sweep.sweep(current * scale, target * scale, acertar, step,
                                        tolerance, close=True, floor=floor, floor_contact=floor_contact)
     fraction = reached / scale
     apply_fraction(obj, fraction)

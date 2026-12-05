@@ -137,7 +137,31 @@ def _resolve_root_and_target(scene, obj):
                 ),
             )
 
-        # 4. Módulo de armário CAFFMob
+        # 4. Armário v2 (construtor novo): a raiz traz `btm_armario_v2_root` e o spec em `btm_armario`
+        # (largura/altura/profundidade em mm). Sem este caso o "Substituir pelo selecionado" recusava todo
+        # armário v2 com "não é substituível", porque nenhum dos casos acima o reconhece.
+        if curr.get('btm_armario_v2_root'):
+            armario = curr.btm_armario
+            linha = 'COZ'
+            if scene is not None:
+                linha = str(getattr(scene, 'btm_galeria_linha', 'COZ') or 'COZ')
+            return (
+                f"v2mod:{curr.as_pointer()}",
+                curr,
+                replace_core.SelectionTarget(
+                    family='MODULE',
+                    width_mm=float(armario.largura),
+                    height_mm=float(armario.altura),
+                    depth_mm=float(armario.profundidade),
+                    sill_mm=0.0,
+                    wall_thickness_mm=0.0,
+                    right_width_mm=float(armario.right_width_mm or 0.0),
+                    corner_kind=str(armario.corner_kind or 'NONE'),
+                    line=linha,
+                ),
+            )
+
+        # 5. Módulo de armário CAFFMob (motor antigo)
         if getattr(curr, 'btm_plane', None) is not None and curr.btm_plane.object_kind == 'MODULE':
             cab = curr.btm_cabinet
             width, height, depth = _physical_dims(curr)
@@ -291,6 +315,46 @@ def _apply_module_replacement(context, root, plan):
     sync_preset_extras(root)
 
 
+def _apply_v2_replacement(context, root, plan, candidate):
+    """Substitui um armário v2 pelo modelo do plano, com as medidas do que está na cena.
+
+    O preset do catálogo traz as medidas do Padrão de Dimensões; elas são descartadas e substituídas pelas do
+    plano (que já preservam largura, altura, profundidade e segundo braço do armário selecionado). As divisórias,
+    gavetas e internos antigos são apagados antes de montar o novo modelo, e `gerar_armario` refaz as chapas
+    (o `limpar` interno remove as peças antigas). Em qualquer falha, o instantâneo volta e o armário antigo é
+    regenerado, como no `_restore_replacement` do motor antigo.
+    """
+    from ..armario_v2 import galeria_v2 as galeria_v2_mod
+    from ..armario_v2 import ops as ops_v2
+
+    model = replace_core.resolve_candidate_model(candidate)
+    if model is None:
+        raise ValueError(tr("Este modelo não pode substituir um armário v2"))
+    linha = galeria_v2_mod.linha_da_cena(context)
+    dados = galeria_v2_mod.preset(context, model, linha)
+    dados['largura'] = float(plan.width_mm)
+    dados['altura'] = float(plan.height_mm)
+    dados['profundidade'] = float(plan.depth_mm)
+    dados['right_width'] = float(plan.right_width_mm)
+
+    armario = root.btm_armario
+    foto = ops_v2.snapshot_de(root)
+    try:
+        ops_v2.gravar_divisoes(armario, ())
+        ops_v2.gravar_gavetas(armario, [])
+        ops_v2.gravar_internos(armario, [])
+        galeria_v2_mod.montar(root, dados)
+        ops_v2.semear_contrato(context.scene)
+        gerou, avisos = ops_v2.gerar_armario(root, context)
+        if not gerou:
+            raise ValueError("; ".join(avisos) if avisos else tr("O armário não pôde ser gerado"))
+    except Exception:
+        ops_v2.aplicar_snapshot(root, foto)
+        ops_v2.gerar_armario(root, context)
+        raise
+    root['btm_model_id'] = plan.model_id
+
+
 class BTM_OT_LibraryReplaceSelected(bpy.types.Operator):
     """Substitui a abertura ou o móvel selecionado na cena pelo modelo escolhido na Biblioteca CAFFMob"""
     bl_idname = "caffmob.library_replace_selected"
@@ -318,20 +382,7 @@ class BTM_OT_LibraryReplaceSelected(bpy.types.Operator):
         state = getattr(context.window_manager, 'btm_library', None) if context.window_manager else None
         active_mat = self.material or (getattr(state, 'opening_material', "") if state is not None else "")
 
-        std_width_mm = 800.0
-        if target.family == 'MODULE':
-            try:
-                from ..operators.cabinet_builder import standard_defaults
-                model = replace_core.resolve_candidate_model(candidate)
-                cab_type = model.cabinet_type if model is not None else 'BASE'
-                found, _def = standard_defaults(context, target.line or 'COZ', cab_type)
-                std_width_mm = round(float(found.width) * 1000.0, 3)
-            except Exception:
-                std_width_mm = 800.0
-
-        plan = replace_core.plan_replacement(
-            target, candidate, active_material=active_mat or None, standard_width_mm=std_width_mm
-        )
+        plan = replace_core.plan_replacement(target, candidate, active_material=active_mat or None)
 
         if plan.family in ('DOOR', 'WINDOW'):
             if root.get('caffmob_tipo') == 'abertura':
@@ -356,6 +407,12 @@ class BTM_OT_LibraryReplaceSelected(bpy.types.Operator):
                         except Exception:
                             pass
                 openings_sync.sync(context, root, force=True)
+        elif root.get('btm_armario_v2_root'):
+            try:
+                _apply_v2_replacement(context, root, plan, candidate)
+            except Exception as exc:
+                self.report({'WARNING'}, str(exc))
+                return {'CANCELLED'}
         else:
             saved = _replacement_state(root)
             try:

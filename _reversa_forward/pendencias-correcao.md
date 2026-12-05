@@ -1,0 +1,307 @@
+# Pendências de correção — CAFFMob Draw (integracao/031-032-correcoes)
+
+Nota deixada por Leonardo em 2026-12-04 ~21:25 -03: esta lista fica como
+**pendência de correção** até que tudo aqui — o que foi citado na conversa
+e o que já estava anotado — esteja corrigido. Não dar como resolvido
+nenhum item sem prova (teste ou verificação no Blender).
+
+Fonte das listas: auditoria da galeria, relatório do coordenador (9 pacotes),
+respostas do Leonardo, e a conversa de 2026-12-04.
+
+## Concluído (2026-12-04 ~21:48)
+
+- [x] Harness de teste simulando uma pessoa no editor de armário —
+  `tests/blender_047_editor_usuario_simulado.py`, 77 checagens PASS
+  (commit `1df9bc5`): modal real alimentado com eventos sintéticos,
+  fluxo ponta a ponta (clicar só a prateleira, arrastar, duplicar,
+  apagar, Portas off/on, Gerar, Cancelar). Vídeo da simulação em
+  `_reversa_forward/simulação-editor/simulacao-editor.mp4` (não versionado).
+  3 correções encontradas e aplicadas: ESC não regenerava; preview listava
+  peça apagada em lote; uid obsoleto resolvia para outra prateleira
+  (causa do menu preto sem Girar).
+- [x] Compatibilidade com o Blender 5.3.0 — auditado, nenhuma quebra só do
+  5.3 (commit `9d9ed9c`, teste `tests/blender_053_compat.py` verde no 5.3
+  e no 5.2; `blender_version_min` continua 5.2.0). Suíte Blender no 5.3:
+  205 PASS, 46 FAIL — os mesmos 46 falham no 5.2 com erro idêntico.
+
+## Ainda pendente (do que o harness/5.3 revelou)
+
+- [x] 46 falhas da suíte Blender (pré-existentes, iguais no 5.2 e no 5.3):
+  subgrupo Geometry Nodes `Left`/`Right` RESOLVIDO (commit `54d884b`,
+  2026-12-04 ~23:36): `_update_chain_miters` passava `'Left'`/`'Right'`
+  como nome de input, mas o grupo tem `'Left Angle'`/`'Right Angle'` —
+  9/13 arquivos passam agora nas duas versões (002, 7DHT, 7SNG, MMVI,
+  NQ2L, TLPN, YAVM, YIMY, identity). Restam 4 do mesmo grupo, por outro
+  motivo (ver próximo item). 3 aborts por falta de EGL headless;
+  `blender_024_migracao` (`VERSAO_ATUAL`); demais falhas funcionais
+  variadas.
+- [ ] Suíte Blender — lista atual (rodada completa 2026-12-05 ~02:36 -03,
+  Blender 5.2.0 headless, 255 arquivos): **238 PASS / 17 FAIL** (era
+  205/46 em 251 arquivos na auditoria 5.3). Logs em
+  `~/workspace/suite-run-52/logs-52/` (runner em
+  `~/workspace/suite-run-52/run_suite.sh`). **Ambiente, não corrigíveis
+  em código aqui (7):** EGL sem `libEGL.so.1` (3: `009_library_smoke`,
+  `012_groups_smoke`, `024_visual`); PIL ausente no Python do Blender
+  (`047_montar_video`); MOBI de ensaio em 127.0.0.1 ausente (2:
+  `065_ida_e_volta`, `ensaio_mobi`); timer que não dispara em background
+  (`065_enviar_v2`, "Timer não terminou" — timers nunca disparam
+  headless, já provado). **Funcionais (10):** `007_window_smoke` (vão
+  cortado e janela centrada na espessura); `012_cabinet_standard_smoke`
+  (categoria repetida recusada; modelo balcão 2 portas em Banheiro);
+  `017_reabrir_smoke` — RESOLVIDO 2026-12-05 ~02:42 -03 (commit
+  neste item): a causa era de produção, não do teste — o `839eb27`
+  adicionou a folga mínima de 20 mm (BUG-20261204-CHOC, correta) mas
+  manteve o padrão "meio do vão inteiro" em `vaos.inserir_*`; a 2ª
+  prateleira sem posição caía exatamente sobre a 1ª (1185 mm no vão
+  interno de 2370 mm) e era recusada com folga −15 mm — na UI real, o
+  2º clique em "Inserir prateleira" no mesmo vão era CANCELLED. O
+  padrão agora é o meio do maior vão livre (mesma regra do
+  `duplicar`, RN-11): 1ª em 1185, 2ª em 592,5, 3ª em 1785, folgas
+  577,5/585 mm; sem espaço, continua recusando. Teste puro novo com
+  as duas travas (distribuição + recusa em vão de 60 mm).
+  cursor 3D — pré-existente, igual no HEAD limpo); `026_dobradica_`
+  `lista_conversao_smoke` (dobradiça ~1–2 mm fora na aresta esquerda);
+  `026_parity` (`KeyError: 'cutlist'`, C02); `029_janela` — RESOLVIDO
+  2026-12-05 ~02:37 -03 (commit neste item; era regressão do `e6c7783`:
+  o teste esperava `criar_bloco_gavetas`, o menu traz
+  `inserir_gaveta`; só o idname nas 2 listas, o resto conferia);
+  `066_authored_library` (painel sem categoria de armários autorais —
+  pré-existente, igual no HEAD limpo); `071_promob` — RESOLVIDO
+  2026-12-05 ~02:51 -03 (commit neste item; só o teste: `alvo_de`
+  devolve um Vector, não um objeto — o teste lia `.location.z` em 2
+  lugares; o correto é `.z`, como o próprio `cameras.py` faz
+  (`alvo.z`) e como o `blender_cameras_colecao.py` trata o alvo
+  migrado; zero código de produção);
+  `080_medidas_reais` (substituir: gaveteiro mede 0,0 mm reais;
+  destino com escala; parâmetro = medida física). **Com o 029 verde,
+  restam 9 funcionais + 7 de ambiente (16 FAIL; suíte completa não
+  rodada de novo após este fix). Com o 017 verde, restam 8 funcionais
+  + 7 de ambiente (15 FAIL, derivado 16 − 1; suíte completa não rodada
+  de novo após este fix). Com o 071 verde, restam 7 funcionais
+  + 7 de ambiente (14 FAIL, derivado 15 − 1; suíte completa não rodada
+  de novo após este fix). Próximo item a escolher entre as 7
+  funcionais restantes.**
+- [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
+  agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
+  `blender_011_region_smoke`, `blender_066_door_transfer`,
+  `blender_011_component_smoke` — RESOLVIDO (commit `ad5f903`,
+  2026-12-04 ~23:50). Decisão: o comportamento certo é o do `cut_wall`
+  atual (booleano na caixa cortadora `Corte_*`, BUG-20261204-CORTE) e os
+  testes estavam desatualizados — prova: o furo é cortado de verdade e a
+  porta transfere (010/066 verdes com a checagem pelo cortador). Correções:
+  (1) coplanaridade (BUG-20261204-COPLANAR): a caixa tinha o teto exato na
+  face de trás da parede e o boolean EXACT deixava o vão cego na face de
+  trás — agora a caixa passa 10 mm de cada lado; travado por
+  `vao_atravessa` em `_openings_env.py`. (2) novo helper
+  `boolean_da_abertura` em `doors_windows.py` (casa por objeto, nome da
+  caixa/modificador ou `btm_opening`), usado por `cut_wall` (reaponta
+  boolean antigo), transferência, apagar agregado/instalar, migração e
+  apagar abertura; cortador órfão removido junto (BUG-20261204-ORFAO).
+  (3) `normalized()` do 011_component chamava `on_depsgraph_update`, que
+  só agenda timer (nunca dispara em segundo plano) — agora chama
+  `normalize` direto. (4) as 3 checagens de seleção do 011_component
+  esperavam só a raiz, mas o comportamento pedido pelo cliente (ef37579)
+  é selecionar o vão inteiro — expectativas atualizadas; e
+  `component.partes` passou a excluir o texto "DOOR"/"WINDOW" escondido
+  na vista (não entra na seleção nem no overlay). Os 4 passam no 5.2 e
+  no 5.3; vizinhos (037, 038, 039, 040, 041, 042, 043, 044, 045, 046,
+  MMVI, YIMY, 7DHT, NQ2L, TU4V, 066_authored_adopt, 066_composite_leaf)
+  verdes; suíte pura com as mesmas 8 falhas + 3 erros pré-existentes
+  (confirmado no HEAD limpo via git stash). Novo achado pré-existente
+  fora do escopo: `blender_066_cladding_transfer` falha no HEAD limpo
+  ("mover janela dispara sincronização") — fica pendente abaixo.
+- [x] `blender_066_cladding_transfer` (T083) — RESOLVIDO 2026-12-05 ~00:50 -03 (causa raiz tripla, provada
+  por sondas 17–45): (1) a caixa de corte tinha a face inferior com normal para dentro (não-variedade) e o
+  boolean EXACT colapsava a parede ao mover a janela; (2) o handler `acompanhar_cortes` movia o cortador na
+  fase pós-avaliação, mas a malha avaliada da parede que o `on_update` lia era da fase de avaliação (vão
+  antigo) — e nada feito na fase de handler agenda outro passe no headless; forçar a avaliação pelo depsgraph
+  do contexto dentro do `on_update` derruba o Blender durante mudança estrutural (transferência/criação).
+  Correções: face inferior `(0, 3, 2, 1)` + `update_tag` no cortador; assinatura do revestimento inclui pose
+  e medidas atuais das aberturas (`prepare`); `acompanhar_cortes` refaz o corte quando a abertura muda de
+  tamanho (guarda `btm_cutter_dims`) e remove o cortador órfão quando a abertura é apagada (busca por uid
+  `btm_opening_uid`, à prova de renomear — a busca só por nome quebrava o `door_transfer`); `_caixa_de_corte`
+  calcula a matriz pelas propriedades atuais (`mãe.matrix_world @ matrix_parent_inverse @ matrix_basis`,
+  pois `matrix_world` está velha logo após trocar pai/posição) e guarda o uid no cortador; handler tardio
+  `on_update_refresh` (só leitura, só quando o corte mexeu) força a reavaliação da parede para o passe
+  seguinte. `dims_do_vao` virou pública (era `_dims_do_vao`, uso único). Verificado: T083 OK no 5.2 e no 5.3
+  (6 checks); vizinhos 066 (parede, textura, slope, broken_link, authored_adopt, composite_leaf,
+  door_transfer) e aberturas 037–046 verdes; suíte pura 1902 testes com as mesmas 8 falhas + 3 erros
+  pré-existentes. `blender_066_cladding_ui` e `066_guard_translate` pulam no headless (precisam de janela);
+  `066_authored_library` falha no HEAD limpo também (pré-existente, confirmado via git stash);
+  `066_cladding_bench` (T086) e `066_resize_rules` passam com e sem as correções. ruff indisponível nesta
+  máquina (`command not found`) — conferido só o limite de 120 colunas nas linhas tocadas.
+- [x] Peça apagada fora do editor continua sendo recriada pelo Gerar
+  — RESOLVIDO (commit deste item, 2026-12-05): a sincronização adota a remoção. Divisão (prateleira/divisória)
+  sai do spec; peça estrutural (lateral, base, fundo, porta) ganha `ajuste.removida` (uid + papel + nome do
+  spec). Só adota o que o editor já viu na cena (assinatura anterior) e nunca a peça rodada. Cancelar preserva
+  a remoção adotada e reverte só o que o editor fez. Verificado: 046 (2 ensaios novos) + 047 item 4 reescrito
+  + 043, no 5.2 e no 5.3; check_api OK; ruff OK; suíte pura relevante 139 testes OK. Limitação conhecida: peça
+  apagada ANTES de abrir o editor não é adotada na abertura (sem linha de base) — o Gerar a recria e o usuário
+  apaga de novo dentro do editor. Buraco pré-existente, provado por sonda e NÃO corrigido aqui: apagar as DUAS
+  prateleiras pelo caminho de dentro do editor deixa 1 de volta após o Gerar — o Blender reutiliza o nome
+  livre ("Prateleira") e o ajuste da segunda (nome "Prateleira.001") não casa; mudar `_ajuste_da_peca` para
+  uid+papel sem nome faria a cópia apagada apagar a original, então o nome é estrutural. Ver
+  `blender_046_editor_sync.py` (`ensaio_remocao_adotada`, `ensaio_remocao_peca_estrutural`).
+- [x] Movimento fora do vão: o Gerar clampa o objeto, mas o ajuste continua
+  0,3 m (não corrige o ajuste) — RESOLVIDO (commit deste item, 2026-12-05):
+  decisão com prova — o Gerar corrige o ajuste ao clampar (o clamp é o único
+  ponto onde o deslocamento real muda, e o Gerar roda em todos os caminhos:
+  modal, painel, ESC, Cancelar); a sincronização também zera o ajuste velho
+  quando o objeto voltou ao lugar (o caso que o docstring já prometia).
+  Reproduzido antes: objeto em 0, ajuste em 0,3, e a sincronização seguinte
+  não corrigia (`posicoes_adotadas = 0`) — a adoção só escrevia quando o
+  objeto estava deslocado de zero. Verificado: repro + 046 (ensaio novo
+  `ensaio_clamp_corrige_ajuste`: Z clampado, idempotente, volta a zero fora
+  zera o ajuste) + 047 item 2 reescrito + 043, no 5.2 e no 5.3; check_api OK;
+  ruff OK; suíte pura 1902 testes com as mesmas 8 falhas + 3 erros
+  pré-existentes (confirmado com `git stash`). Limitação conhecida: o ajuste
+  absurdo da rede de segurança `_fora_do_armario` (valor legado em mm, peça
+  a metros do armário) continua sem correção no Gerar — o objeto volta ao
+  cofre, mas o ajuste inválido fica; apagar o ajuste ali seria descartar dado
+  do usuário, então ficou fora do escopo.
+- [ ] Só testável na UI real por uma pessoa: popup do menu preto (trava o
+  Blender headless com segfault), desenho GPU do preview, contorno laranja
+  de seleção, hover/clique/long-press de verdade. O vídeo em Cycles não
+  substitui a visão do Workbench na UI.
+
+## Editor de armário — inconsistências conhecidas (não provadas na UI real)
+
+- [x] Editor testado simulando uma pessoa: harness 047 com eventos
+  sintéticos no modal real, 77 checagens PASS (commit `1df9bc5`). O teste
+  com pessoa real na UI continua na seção de testes manuais.
+- [x] Cancelar reverte edições feitas fora do editor ao estado de abertura — RESOLVIDO pelo trabalho de adoção (1ee0d56, provado em teste): a adoção atualiza o instantâneo, então o Cancelar preserva a remoção adotada e reverte só o que o editor fez. O que continua revertendo são só as edições sem evidência para adotar (apagada antes de abrir, duplicata sem espaço) — que é o contrato do Cancelar (volta ao estado de abertura + adotadas).
+- [x] Peça apagada fora do editor é recriada pelo Gerar (não adotada como remoção) — RESOLVIDO, ver o item
+  marcado acima (mesma correção; duplicata desta lista).
+- [x] Movimento que não cabe no vão é devolvido para dentro pelo Gerar — RESOLVIDO, ver o item
+  marcado acima (mesma correção; duplicata desta lista).
+- [x] Duplicata de divisão sem espaço não é adotada (some no próximo Gerar) — RESOLVIDO: a recusa foi mantida
+  (adotar sem espaço criaria spec inválido — sobreposição proibida por `vaos._conferir_lugar`; o Gerar
+  reconstrói do spec e o Cancelar não conhece a cópia), mas agora é visível antes do Gerar: a sincronização
+  devolve as cópias recusadas (`duplicatas_descartadas`, com nomes), o operador manual avisa (WARNING) e o
+  preview marca a cópia (contorno vermelho + "sem espaço"). Mover a cópia para onde cabe faz a próxima
+  sincronização adotá-la (provado no ensaio 046). De quebra, a principal da correspondência passou a ser a de
+  nome mais curto — a cópia renomeada não vira mais a principal nem grava ajuste fantasma.
+- [x] Preview ignorava ajustes `removida` — corrigido em `1df9bc5` (peças
+  com `ajuste.removida` não entram mais no preview).
+- [x] "Adicionar gaveta" usa o operador de bloco de gavetas, não uma gaveta avulsa — RESOLVIDO
+  (commit desta tarefa): não existia operador de gaveta avulsa — o menu (vazio e da peça) apontava para o
+  operador de bloco (`bloco_quantidade` padrão 4), provado no Blender: 1 clique criava 4 gavetas + 4 frentes.
+  Novo operador `caffmob.armario_v2_inserir_gaveta` (1 gaveta + 1 frente, altura do campo novo `gaveta_altura`,
+  padrão 200 mm, empilha sobre as do vão, recusa com aviso quando não cabe no vão livre); o menu aponta para
+  ele nos dois lugares e a aba Gavetas da janela ganhou o botão "Adicionar gaveta" + campo de altura; o bloco
+  continua onde pertence ("Criar bloco de gavetas", painel e aba). Provado: 043/046/047 no 5.2 e no 5.3,
+  seção 7 do 047 reescrita (1 clique → 1 gaveta + 1 frente, 2 cliques → 2, recusa sem caber). Ressalva:
+  headless, o despacho do operador limpa o objeto ativo — o 2º clique no menu precisa da raiz ativa de novo
+  (comportamento idêntico no operador de bloco antigo, pré-existente; o Gerar em si preserva o ativo). Falta
+  confirmar na UI real se o 2º clique no menu funciona sem re-selecionar a raiz — ver Testes manuais abaixo.
+- [x] Menu preto às vezes sem Girar — causa encontrada e corrigida em
+  `1df9bc5` (uid obsoleto resolvia para outra prateleira pelo mapa por nome).
+- [x] Edição de propriedade sem callback só é pega pelo check periódico (~1s) — RESOLVIDO
+  (commit desta tarefa): a sonda provou que a atribuição via API não gera NENHUMA atualização no
+  depsgraph (lista de updates vazia mesmo após `view_layer.update()`), então só o check periódico podia
+  vê-la — e ele rodava a cada 10 tiques (~1 s). A assinatura custa 0,2 ms (armário pequeno) a 1,0 ms
+  (67 objetos) por chamada, ou seja 2–10 ms/s a 10 Hz: o check passou a rodar a cada tique do timer
+  (0,1 s, `TIQUES_PARA_VERIFICAR = 1`). Descartado: callbacks `update=` nas ~187 propriedades (só 1 tem
+  hoje) — superfície grande, dispara em toda escrita programática (Gerar, desfazer, carregar). Anti-loop
+  intacto: o check só compara; só há escrita quando a assinatura difere. Provado: teste novo
+  `ensaio_propriedade_sem_callback` no 046 (6 checagens) + item 1 do 047 reescrito (1º tique, não 10º);
+  043/046/047 no 5.2 e no 5.3, check_api OK, ruff limpo, suíte pura 1902 com as mesmas 8 falhas + 3 erros
+  pré-existentes.
+
+## Bugs pré-existentes (fora do escopo até aqui, 3× reportados)
+
+- [x] `NameError: VERSAO_ATUAL` em `armario_v2/exibicao.py:96` no `load_post`
+  ao abrir qualquer .blend — RESOLVIDO (2026-12-05): a constante nunca tinha sido definida — usada
+  desde a criação do arquivo (1b07683) sem declaração em lugar nenhum do repo. Definida
+  `VERSAO_ATUAL = 1` em `exibicao.py` (valor que o docstring, a 024_migracao e a 024_visual
+  esperam; a 024_visual também lê `exibicao.VERSAO_ATUAL`). Verificado: 024_migracao 10/10 no 5.2
+  e no 5.3; sonda de load_post real (salvar .blend com versão 0 e reabrir) 7/7 no 5.2 e no 5.3 —
+  a raiz migra para 1 na abertura e é idempotente na segunda; 024_prefs 0 falhas; check_api OK;
+  ruff limpo; suíte pura 1902 com as mesmas 8 falhas + 4 erros pré-existentes (o 4º erro,
+  `test_zip_tem_manifesto_na_raiz`, falha igual no HEAD limpo via stash — build.py sai 1 neste
+  ambiente). Restam pré-existentes na 024: 024_exibicao "operador desligou o cursor 3D" (igual no
+  HEAD limpo) e 024_visual sem EGL headless (igual no HEAD limpo).
+- [x] Janela da biblioteca resolve `detail='DOOR'` enquanto `kind='WINDOW'` — RESOLVIDO (2026-12-05):
+  a abertura da biblioteca gravava o tipo só em `btm_opening_real.kind` (correto) e os dois resolvedores liam
+  outros campos: o `classify` marcava toda abertura `OPENING` como WINDOW (a porta da biblioteca também
+  classificava como janela) e o `resolver._opening_type` lia `btm_opening.opening_type`, que o popover nunca
+  gravava e fica no padrão 'DOOR' — o painel mostrava "Porta" para a janela. Correção na fonte, em 3 pontos:
+  novo `selection/classify.recorded_opening_kind` (tipo real quando gravado, senão o `opening_type` do
+  cortador da ferramenta de corte), usado pelo `classify` e pelo `_opening_type`; e o popover passa a gravar
+  `btm_opening.opening_type` na inserção, para o campo "Tipo de Abertura" do painel nascer certo. Verificado:
+  sonda reproduziu antes (janela: kind WINDOW + detail DOOR + seção "Porta"); teste novo
+  `blender_067_biblioteca_aberturas` 13/13 no 5.2 e no 5.3; puro `test_target_resolver` 7/7 (o teste novo
+  falha 2× sem a correção, provado via stash); vizinhos 036/041/066_door_transfer/078 OK no 5.2,
+  067_onda1_selecao OK no xvfb; check_api OK; ruff limpo; suíte pura 1903 com as mesmas 8 falhas + 4 erros
+  pré-existentes. Ressalva: arquivo salvo antes da correção BUG-20261204-KIND (tipo real 'NONE') continua
+  caindo no `opening_type` padrão 'DOOR' — sem dado para distinguir; e trocar "Tipo de Abertura" no painel de
+  uma abertura da biblioteca não muda o tipo resolvido (ele vem do modelo gravado).
+- [x] `blender_024_textura` (`AttributeError: textura_padrao` sem `NOME_NO`) — RESOLVIDO (2026-12-05,
+  commit deste item): o teste estava desatualizado, não o módulo. Em `2e435c1` havia um só tom (MDF claro),
+  constantes planas `NOME_*` e textura para todos os acabamentos; o `839eb27` ("branco padrão", sincronizado
+  com a extensão instalada) refez o módulo para tons por acabamento (`TONS`: BRANCO padrão + CLARO) e só
+  aplica textura ao acabamento com tom próprio — o MADEIRADO nasce com cor chapada, por desenho (o grão
+  branco substituiria a cor madeirada no Base Color). O teste continuava pedindo `NOME_NO`/`NOME_IMAGEM`
+  com `materiais('MADEIRADO')` (que nem recebe textura). Correção no teste: acabamento padrão
+  (`textura_padrao.PADRAO`) + nomes por tom (`TONS[PADRAO]`), e checagem nova travando que o MADEIRADO
+  continua sem textura. O `blender_024_visual.py` tinha a mesma referência obsoleta (`:67` e `:227`): usa
+  CLARO (o controle liso é gerado da base clara e o teste checa "tom bege") + `TONS['CLARO']['no']`;
+  não roda headless (EGL), então a correção dele foi provada por sonda (nó CLARO com imagem empacotada
+  512²), não pelo teste inteiro. Verificado: 024_textura 10/10 no 5.2 e no 5.3; vizinhos 024_migracao,
+  024_prefs, 024_uv, 066_cladding_texture OK no 5.2; 024_exibicao com a mesma 1 falha pré-existente
+  ("operador desligou o cursor 3D"); check_api OK; ruff limpo; suíte pura 1903 com as mesmas 8 falhas
+  + 4 erros pré-existentes.
+
+## Decisões pendentes com o Leonardo
+
+- [ ] Espessura como `FloatProperty` (libera Fixar largura/Redimensionar
+  para chapas fora do padrão) — decisão de compatibilidade de .blend.
+- [ ] Girar/Rotacionar: move a peça e zera a espessura — é por desenho ou
+  deve preservar posição/espessura?
+- [ ] LED: manter `hide_viewport=True` (só aparece no render) ou só
+  `hide_select=True` (ver a fita acesa modelando)? LED de topo/base a 30mm
+  da frente — confirmar 30mm?
+- [ ] Portas traseiras da ilha dupla-face: recebem/espelham o
+  `porta_sentido` da frente?
+- [ ] Com `misto_dobradica` em Borda externa/Junto à divisória, o
+  CTRL+SHIFT+I não move mais a porta do misto (a escolha relativa vence
+  a global) — comportamento aceito ou deve inverter junto?
+- [ ] Push/PR das branches `integracao/031-032-correcoes` e
+  `feat/031-catalogo-ferragens` — nada enviado até agora.
+
+## Ferragens (031)
+
+- [ ] RN01: limite de contagem de dobradiças — repo usa 2000mm, elicitação
+  dizia 2100mm.
+- [ ] RN02: regra −15mm pode encurtar gavetas existentes em um passo nominal
+  (ex.: 510mm úteis → 500→450mm).
+- [ ] Blum bloqueado (3 modelos: CLIP top BLUMOTION 110°, TANDEM/MOVENTO 450,
+  LEGRABOX pure 450) — precisa do login do Leonardo em e-services.blum.com.
+- [ ] Dobradiça genérica .skp: conversão precisa de exportação no SketchUp
+  ou importador na máquina dele.
+- [ ] Copiar as malhas convertidas para `caffmob_draw/assets/` e apontar o
+  `ferragens.json` — decisão dele (licença CC BY-ND, uso local).
+- [ ] Dobradiça 110°/165° do catálogo não alimenta o `curso_mm` da abertura
+  (sempre 95°) — fora do escopo até aqui.
+
+## Galeria — 21 itens P3 pendentes
+
+- [ ] Tampos Côncavo e Côncavo Rec (2) — arco côncavo, geometria nova.
+- [ ] Componentes pedra/metal (2), Curvo, Côncavo, Gav Curvo, Gav Côncavo (6).
+- [ ] Frentes perfiladas (9): Almofada, Fresada, Fresada 02, Colonial,
+  Colonial 02, Colonial 03, Bicolor, Chanfrada, Country — estilos
+  registrados, relevo geométrico pendente (decisão aberta: fresa como
+  usinagem CNC ou como geometria).
+- [ ] Inferiores côncavo (1) + Superiores côncavos (3) — frentes em arco.
+
+## Testes manuais — só o Leonardo pode fazer (headless não cobre)
+
+- [ ] Ctrl+Shift+I real (aberturas + armário).
+- [ ] Mouse real: hover/clique no overlay.
+- [ ] Diálogo "Escolher direção…" na UI.
+- [ ] LED no Eevee Next/Cycles.
+- [ ] Sincronização do editor via timer modal na UI real (~1s).
+- [ ] Comportamento real de tocar a porta.
+- [ ] "Adicionar gaveta" 2 cliques seguidos no menu, sem re-selecionar a raiz (o poll do operador exige a
+  raiz ativa; headless o ativo é limpo pelo despacho do operador — igual no bloco antigo — e o ensaio reativa
+  a raiz; confirmar se na UI real o 2º clique funciona direto).

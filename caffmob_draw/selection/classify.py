@@ -42,6 +42,25 @@ FRONT_ROLES = frozenset({'DOOR', 'DRAWER_FRONT', 'PULLOUT_FRONT', 'TILT_OUT', 'F
                          'CLOSET_DOOR_FRONT', 'CLOSET_DRAWER_FRONT'})
 
 
+def recorded_opening_kind(obj):
+    """'DOOR' ou 'WINDOW' pelo tipo gravado na abertura da camada nova, ou None sem registro.
+
+    A abertura da biblioteca grava o tipo em `btm_opening_real.kind` (o popover) e o cortador da ferramenta
+    de corte em `btm_opening.opening_type` (o opening_builder); o padrão de `opening_type` é 'DOOR', então
+    ele só vale quando o tipo real não foi gravado — sem esta precedência a janela da biblioteca resolvia
+    `detail='DOOR'` (e a porta da biblioteca, `kind='WINDOW'`).
+    """
+    real = getattr(obj, 'btm_opening_real', None)
+    kind = getattr(real, 'kind', 'NONE') if real is not None else 'NONE'
+    if kind == 'WINDOW':
+        return 'WINDOW'
+    if kind in ('DOOR', 'DOUBLE_DOOR', 'OPEN_DOOR'):
+        return 'DOOR'
+    opening = getattr(obj, 'btm_opening', None)
+    tipo = getattr(opening, 'opening_type', '') if opening is not None else ''
+    return tipo if tipo in ('DOOR', 'WINDOW') else None
+
+
 def btm_kind(obj):
     """Tipo da camada nova (`btm_plane.object_kind`) só quando foi gravado de propósito; senão "".
 
@@ -101,11 +120,46 @@ def _mobi_door(node):
         return False
 
 
+def opening_of_cutter(obj, objects=None):
+    """Abertura dona do cortador de parede (`Corte_<uid>`), ou None.
+
+    O cortador é um objeto de mundo (sem pai, para não fechar o ciclo parede → boolean → cortador → abertura →
+    parede) e guarda de quem ele é em `btm_opening` (`operators/doors_windows._caixa_de_corte`). `objects` é o
+    mapa nome → objeto (por padrão `bpy.data.objects`); sem a abertura (apagada ou nome órfão), None.
+    """
+    if obj is None or not obj.get('IS_WALL_CUTTER'):
+        return None
+    nome = obj.get('btm_opening')
+    if not nome or nome == getattr(obj, 'name', None):
+        return None
+    if objects is None:
+        try:
+            import bpy  # type: ignore
+            objects = bpy.data.objects
+        except (ImportError, AttributeError):
+            return None
+    try:
+        abertura = objects.get(nome)
+    except (AttributeError, ReferenceError, TypeError):
+        return None
+    if abertura is None:
+        return None
+    from . import component
+    return abertura if component.is_opening_root(abertura) else None
+
+
 def classify(obj):
     if obj is None:
         return None
     if obj.get('IS_2D_ANNOTATION'):
-        return Classified(ANNOTATION, obj, obj, 'HB')
+        # O símbolo de giro e os textos da porta são peças do vão (a seleção por componente marca o vão inteiro):
+        # a anotação filha da abertura resolve para a abertura; a cota solta continua sendo anotação.
+        from . import component
+        for node in _ancestors(obj):
+            if node is not obj and component.is_opening_root(node):
+                break
+        else:
+            return Classified(ANNOTATION, obj, obj, 'HB')
 
     # Feature 021 (T018; RF-11, RN-10): proxy de parede rebaixada (<parede>_Rebaixada) resolve para a parede original.
     from . import lowered_wall_core
@@ -129,6 +183,12 @@ def classify(obj):
         return Classified(PART, obj, root, library)
 
     for node in _ancestors(obj):
+        # O cortador de parede (`Corte_<uid>`) é o que o clique na porta atinge primeiro: a caixa de mundo envolve
+        # o vão e passa da face da parede. Ele guarda a abertura em `btm_opening`, então resolve para ela — sem
+        # isso o clique selecionava só o cortador e o painel mostrava um objeto solto.
+        abertura = opening_of_cutter(node)
+        if abertura is not None:
+            return classify(abertura)
         # 067 onda 8 (RN-17, D-41): parede e abertura vindas do documento do CAFF MOBI. A peça (`abertura_peca`)
         # sobe até a raiz da abertura por este laço.
         mobi = node.get('caffmob_tipo')
@@ -142,7 +202,8 @@ def classify(obj):
             return Classified(WINDOW, node, node, 'HB')
         kind = _btm_kind(node)
         if kind == 'OPENING':
-            return Classified(WINDOW, node, node, 'BTM')
+            registrado = recorded_opening_kind(node)
+            return Classified(ROOM_DOOR if registrado == 'DOOR' else WINDOW, node, node, 'BTM')
         if kind == 'GEOMETRY':
             return Classified(GEOMETRY, node, node, 'BTM')
         if node.get('IS_OBSTACLE') or node.get('IS_SOFFIT_BP'):

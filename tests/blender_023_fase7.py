@@ -67,7 +67,7 @@ alvo = pecas(root)[0]
 window.definir_selecao(s, [{"nome": alvo.name, "vista": "FRONTAL"}])
 x_antes = alvo.location.x
 window.aplicar_lote(root, s, "MOVER_DIR", 10.0)
-check("lote: mover desloca 10 mm", abs(alvo.location.x - (x_antes + 10.0)) < 1e-6,
+check("lote: mover desloca 10 mm", abs(alvo.location.x - (x_antes + 0.01)) < 1e-6,
       f"{x_antes} -> {alvo.location.x}")
 window.aplicar_lote(root, s, "MOVER_ESQ", 10.0)
 check("lote: mover de volta", abs(alvo.location.x - x_antes) < 1e-6, alvo.location.x)
@@ -119,7 +119,7 @@ root.select_set(True)
 bpy.ops.caffmob.armario_v2_gerar()
 recriada = bpy.data.objects.get(nome_restante)
 check("Gerar devolve a peça ajustada", recriada is not None, nome_restante)
-check("Gerar reaplica o mover", recriada is not None and abs(recriada.location.x - 10.0) < 1e-6,
+check("Gerar reaplica o mover", recriada is not None and abs(recriada.location.x - 0.01) < 1e-6,
       None if recriada is None else recriada.location.x)
 check("Gerar reaplica o espelhar", recriada is not None and recriada.scale.x == -1.0,
       None if recriada is None else recriada.scale.x)

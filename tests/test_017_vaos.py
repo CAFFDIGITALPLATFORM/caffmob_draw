@@ -127,6 +127,32 @@ class VaosTest(unittest.TestCase):
         mais, _ = vaos.inserir_vertical(novas, s, 's0.b', 'movel_s_recuo')
         self.assertEqual([v.caminho for v in vaos.arvore(mais, s)], ['s0', 's0.b', 's0.b.b'])
 
+    def test_insercao_sem_posicao_nasce_no_meio_do_maior_vao_livre(self):
+        """A segunda prateleira sem posição não cai sobre a primeira (017_reabrir_smoke).
+
+        Antes do 839eb27 o padrão era o meio do vão inteiro e não havia checagem de folga; depois dele, a segunda
+        inserção sem posição tentava o mesmo lugar e era recusada (BUG-20261204-CHOC). O padrão agora é o meio do
+        maior segmento livre — a mesma regra do `duplicar` — e a recusa sem espaço continua valendo.
+        """
+        s = _spec()
+        com_divisoria, _ = vaos.inserir_vertical([], s, 's0', 'movel_s_recuo')
+        uma, primeira = vaos.inserir_horizontal(com_divisoria, s, 's0.b', 'prat_fixa')
+        self.assertEqual(primeira.posicao, 985.0)                    # meio do vão de 1970 mm
+        duas, segunda = vaos.inserir_horizontal(uma, s, 's0.b', 'prat_fixa')
+        self.assertEqual(segunda.posicao, 492.5)                     # meio do maior livre [0, 985]
+        tres, terceira = vaos.inserir_horizontal(duas, s, 's0.b', 'prat_fixa')
+        self.assertEqual(terceira.posicao, 1485.0)                   # meio do maior livre [1000, 1970]
+        posicoes = sorted(d.posicao for d in tres if d.eixo == 'HORIZONTAL')
+        folgas = [posicoes[i + 1] - (posicoes[i] + 15.0) for i in range(len(posicoes) - 1)]
+        self.assertTrue(all(folga >= vaos.FOLGA_MINIMA for folga in folgas), folgas)
+
+    def test_insercao_sem_posicao_recusa_quando_nao_ha_espaco(self):
+        s = _spec(altura=90.0)                                       # vão interno de 60 mm
+        uma, _ = vaos.inserir_horizontal([], s, 's0', 'prat_fixa')
+        self.assertEqual(len(uma), 1)
+        with self.assertRaises(ValueError):
+            vaos.inserir_horizontal(uma, s, 's0', 'prat_fixa')
+
     def test_divisoria_e_prateleira_no_mesmo_vao_nao_colidem(self):
         s = _spec()
         com_divisoria, _ = vaos.inserir_vertical([], s, 's0', 'movel_s_recuo')
