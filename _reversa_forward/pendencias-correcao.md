@@ -135,8 +135,17 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   `029_janela` — RESOLVIDO 2026-12-05 ~02:37 -03 (commit neste item; era regressão do `e6c7783`:
   o teste esperava `criar_bloco_gavetas`, o menu traz
   `inserir_gaveta`; só o idname nas 2 listas, o resto conferia);
-  `066_authored_library` (painel sem categoria de armários autorais —
-  pré-existente, igual no HEAD limpo); `071_promob` — RESOLVIDO
+  `066_authored_library` — RESOLVIDO 2026-12-05 ~06:45 -03 (commit neste item; só o teste:
+  o painel lista por `sidebar_categories()` (`draw.py:119/339`), que inclui a fixa "Armários
+  autorais" — o teste checava `categories.load()[0]`, que só traz as do usuário e nunca contém a
+  fixa (a pasta é ignorada por `merge_folders` como conhecida-fixa e o `parse` a recusaria como
+  repetida; `load()` já tinha essa semântica na base `2e435c1`). A checagem agora usa o
+  `sidebar_categories()` + trava que a categoria é fixa e que `load()` só traz as do usuário.
+  Verde em 5.2 e 5.3 (54 OK + reabrir em outra sessão); vizinhos 012/042 OK nos dois;
+  `check_api` OK; ruff com os mesmos 4 W293 pré-existentes do arquivo. Achado: sem Xvfb o teste
+  aborta no render da miniatura (libEGL ausente — mesma classe dos 3 EGL de ambiente); sob
+  `xvfb-run` passa inteiro, e o `009_library_smoke` também passa sob xvfb — o runner da suíte
+  poderia rodar sob xvfb para destravar a classe EGL); `071_promob` — RESOLVIDO
   2026-12-05 ~02:51 -03 (commit neste item; só o teste: `alvo_de`
   devolve um Vector, não um objeto — o teste lia `.location.z` em 2
   lugares; o correto é `.z`, como o próprio `cameras.py` faz
@@ -155,8 +164,9 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   restam 3 funcionais + 7 de ambiente (10 FAIL, derivado; suíte
   completa não rodada de novo após este fix). Com o 026 verde, restam 2 funcionais
   + 7 de ambiente (9 FAIL, derivado; suíte completa não rodada de novo após este fix).
-  Próximo item a escolher entre as 2 funcionais restantes (`066_authored_library`,
-  `080_medidas_reais`).**
+  Com o 066 verde, resta 1 funcional + 7 de ambiente (8 FAIL, derivado; suíte completa não
+  rodada de novo após este fix).
+  Próximo item: a última funcional restante (`080_medidas_reais`).**
 - [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
   agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
   `blender_011_region_smoke`, `blender_066_door_transfer`,
