@@ -13,10 +13,40 @@ from . import vaos as vaos_mod
 LADO_PADRAO = 'DIREITA'
 LADOS = ('DIREITA', 'ESQUERDA')
 
+# Dobradiça da porta do misto (Leonardo, 2026-12-04): o projetista escolhe de que lado da coluna das
+# portas fica a dobradiça — PADRAO segue `porta_dobradica` (comportamento atual), EXTERNA é a borda
+# externa do armário e DIVISORIA é a borda junto à divisória fixa.
+DOBRADICA_PADRAO = 'PADRAO'
+DOBRADICA_OPCOES = ('PADRAO', 'EXTERNA', 'DIVISORIA')
+
 
 def normalizar_lado(lado):
     """'ESQUERDA' ou 'DIREITA' (qualquer outro valor volta ao padrão, as gavetas à direita)."""
     return 'ESQUERDA' if str(lado or '').upper() == 'ESQUERDA' else LADO_PADRAO
+
+
+def normalizar_dobradica(valor):
+    """'PADRAO', 'EXTERNA' ou 'DIVISORIA' (qualquer outro valor volta ao padrão)."""
+    texto = str(valor or '').upper()
+    return texto if texto in DOBRADICA_OPCOES else DOBRADICA_PADRAO
+
+
+def dobradica_efetiva(misto_lado, misto_dobradica, porta_dobradica):
+    """Lado (`ESQUERDA`/`DIREITA`/`ALTERNADA`) da dobradiça da porta do misto, para `portas_de_abrir`.
+
+    `PADRAO` (padrão) devolve `porta_dobradica` como hoje; `EXTERNA`/`DIVISORIA` resolvem o lado
+    relativo à coluna das portas — a coluna fica à esquerda quando as gavetas estão à direita e à
+    direita quando estão à esquerda. Vale para 1P e 2P: o lado é o mesmo para todas as folhas, como
+    `porta_dobradica` faz hoje (quem quiser as folhas alternadas deixa em `PADRAO` e usa `ALTERNADA`
+    na dobradiça do armário).
+    """
+    opcao = normalizar_dobradica(misto_dobradica)
+    if opcao == DOBRADICA_PADRAO:
+        return porta_dobradica
+    coluna_a_esquerda = normalizar_lado(misto_lado) == 'DIREITA'
+    if opcao == 'EXTERNA':
+        return 'ESQUERDA' if coluna_a_esquerda else 'DIREITA'
+    return 'DIREITA' if coluna_a_esquerda else 'ESQUERDA'
 
 
 def posicao_montante(largura_interna, fracao, lado):

@@ -36,6 +36,7 @@ from mathutils import Matrix, Vector  # type: ignore
 from ..data.i18n import tr
 from . import build
 from . import direcao as direcao_mod
+from . import misto as misto_mod
 from . import portas as portas_mod
 
 INTERVALO = 0.016        # segundos entre quadros (D-08)
@@ -203,8 +204,16 @@ def _limites(obj, raiz=None):
 
 
 def _lado_da_dobradica(obj, raiz):
-    """Lado da dobradiça da folha de porta, conforme o armário (RN-10, alternada alterna por folha)."""
+    """Lado da dobradiça da folha de porta, conforme o armário (RN-10, alternada alterna por folha).
+
+    No misto, o pivô acompanha a dobradiça efetiva da porta (a gerada no `build`): com a opção em
+    EXTERNA/DIVISORIA a folha gira na borda escolhida, não na da `porta_dobradica`.
+    """
     escolha = raiz.btm_armario.porta_dobradica
+    if getattr(raiz.btm_armario, 'misto_lado_a_lado', False):
+        escolha = misto_mod.dobradica_efetiva(
+            getattr(raiz.btm_armario, 'misto_lado', 'DIREITA'),
+            getattr(raiz.btm_armario, 'misto_dobradica', 'PADRAO'), escolha)
     if escolha == portas_mod.ALTERNADA:
         return portas_mod.ESQUERDA if _indice_entre_irmaos(obj, 'PORTA') % 2 == 0 else portas_mod.DIREITA
     return escolha

@@ -58,6 +58,20 @@ def caixa(obj):
     return (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
 
 
+def caixa_mundo(obj):
+    """(mínimo, máximo) da malha em metros no referencial do mundo.
+
+    A ferragem importada (dobradiça) não tem os vértices assados: a malha fica na origem local e o
+    objeto carrega a posição no `location` — o `bound_box` sozinho diria sempre (0, 0, 0).
+    """
+    from mathutils import Vector
+    cantos = [obj.matrix_world @ Vector(canto) for canto in obj.bound_box]
+    xs = [canto.x for canto in cantos]
+    ys = [canto.y for canto in cantos]
+    zs = [canto.z for canto in cantos]
+    return (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
+
+
 def armarios(context):
     return [obj for obj in context.scene.objects if obj.get('btm_armario_v2_root')]
 
@@ -253,6 +267,47 @@ def script():
         check("misto: o lado escolhido fica gravado no armário",
               misto.btm_armario.misto_lado == 'ESQUERDA',
               str(misto.btm_armario.misto_lado))
+
+    # P2 — Misto: a dobradiça da porta é uma opção (Leonardo, 2026-12-04) — o padrão segue a
+    # dobradiça do armário e a escolha entre borda externa e divisória vale nos dois lados. Aqui o
+    # misto está virado (gavetas à esquerda, porta à direita): no padrão a dobradiça fica na borda
+    # da divisória, como hoje. A ferragem usa `caixa_mundo` (a malha importada carrega a posição no
+    # `location`, não nos vértices).
+    if misto is not None:
+        ctx.view_layer.update()
+        (dx0, _dy0, _dz0), (dx1, _dy1, _dz1) = caixa(por_papel(misto, 'PORTA')[0])
+        dobs = por_nome(misto, "Dobradiça")
+        check("misto: o preset traz a dobradiça padrão (segue a do armário)",
+              galeria_v2.preset(ctx, galeria_v2.modelo_por_id('aereo_misto_1p_4g_400'))['misto_dobradica']
+              == 'PADRAO' and misto.btm_armario.misto_dobradica == 'PADRAO',
+              str(misto.btm_armario.misto_dobradica))
+        check("misto: no padrão, a dobradiça fica na borda da divisória (como hoje)",
+              len(dobs) >= 1 and all(abs(caixa_mundo(d)[0][0] - dx0) < 0.05 for d in dobs),
+              f"{len(dobs)} dobradiças")
+        misto.btm_armario.misto_dobradica = 'EXTERNA'
+        gerou, _avisos = ops.gerar_armario(misto, ctx)
+        ctx.view_layer.update()
+        (dx0, _dy0, _dz0), (dx1, _dy1, _dz1) = caixa(por_papel(misto, 'PORTA')[0])
+        dobs = por_nome(misto, "Dobradiça")
+        check("misto: com a dobradiça na borda externa, ela fica na borda externa da porta",
+              gerou and len(dobs) >= 1 and all(abs(caixa_mundo(d)[1][0] - dx1) < 0.05 for d in dobs),
+              f"{len(dobs)} dobradiças")
+        misto.btm_armario.misto_dobradica = 'DIVISORIA'
+        gerou, _avisos = ops.gerar_armario(misto, ctx)
+        ctx.view_layer.update()
+        (dx0, _dy0, _dz0), (dx1, _dy1, _dz1) = caixa(por_papel(misto, 'PORTA')[0])
+        dobs = por_nome(misto, "Dobradiça")
+        check("misto: com a dobradiça junto à divisória, ela volta para a borda da divisória",
+              gerou and len(dobs) >= 1 and all(abs(caixa_mundo(d)[0][0] - dx0) < 0.05 for d in dobs),
+              f"{len(dobs)} dobradiças")
+        misto.btm_armario.misto_dobradica = 'PADRAO'
+        gerou, _avisos = ops.gerar_armario(misto, ctx)
+        ctx.view_layer.update()
+        (dx0, _dy0, _dz0), (dx1, _dy1, _dz1) = caixa(por_papel(misto, 'PORTA')[0])
+        dobs = por_nome(misto, "Dobradiça")
+        check("misto: de volta ao padrão, a dobradiça fica como hoje (dobradiça do armário)",
+              gerou and len(dobs) >= 1 and all(abs(caixa_mundo(d)[0][0] - dx0) < 0.05 for d in dobs),
+              f"{len(dobs)} dobradiças")
 
     # P2 — Ilha dupla-face 4P: 2 portas na frente e 2 atrás, sem fundo.
     dupla, gerou, _avisos = galeria_v2.inserir(ctx, 'ilha_4p_dupla_face_800')

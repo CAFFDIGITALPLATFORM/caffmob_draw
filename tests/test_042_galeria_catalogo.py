@@ -42,6 +42,7 @@ from caffmob_draw.armario_v2 import bom as bom_mod  # noqa: E402
 from caffmob_draw.armario_v2 import build as build_mod  # noqa: E402
 from caffmob_draw.armario_v2 import cantos as cantos_mod  # noqa: E402
 from caffmob_draw.armario_v2 import catalogo_galeria  # noqa: E402
+from caffmob_draw.armario_v2 import dobradica as dobradica_mod  # noqa: E402
 from caffmob_draw.armario_v2 import gavetas as gavetas_mod  # noqa: E402
 from caffmob_draw.armario_v2 import misto as misto_mod  # noqa: E402
 from caffmob_draw.armario_v2 import pecas_avulsas as pecas_mod  # noqa: E402
@@ -235,6 +236,80 @@ class MistoLadoTest(unittest.TestCase):
                              right_width_mm=350)
         self.assertEqual(len(cr['doors']), 2)
         self.assertLess(cr['doors'][0][2], cr['doors'][1][2])
+
+
+class MistoDobradicaTest(unittest.TestCase):
+    """Dobradiça da porta do misto (Leonardo, 2026-12-04): o projetista escolhe o lado da dobradiça."""
+
+    def test_spec_traz_padrao_como_padrao_e_valida_a_opcao(self):
+        self.assertEqual(spec_mod.Spec().misto_dobradica, 'PADRAO')
+        for opcao in ('PADRAO', 'EXTERNA', 'DIVISORIA'):
+            self.assertEqual(
+                spec_mod.validate(_spec(misto_lado_a_lado=True, misto_dobradica=opcao)), [])
+        problemas = spec_mod.validate(_spec(misto_lado_a_lado=True, misto_dobradica='MEIO'))
+        self.assertTrue(any('Dobradiça do misto' in problema for problema in problemas))
+
+    def test_dobradica_efetiva_resolve_o_lado_relativo_a_coluna(self):
+        # PADRÃO segue a dobradiça do armário, nos dois lados do misto (nada muda sem tocar na opção).
+        for lado in ('DIREITA', 'ESQUERDA'):
+            for dobradica in ('ESQUERDA', 'DIREITA', 'ALTERNADA'):
+                self.assertEqual(misto_mod.dobradica_efetiva(lado, 'PADRAO', dobradica), dobradica)
+        # EXTERNA: borda externa — coluna das portas à esquerda (gavetas à direita) ou à direita.
+        self.assertEqual(misto_mod.dobradica_efetiva('DIREITA', 'EXTERNA', 'ESQUERDA'), 'ESQUERDA')
+        self.assertEqual(misto_mod.dobradica_efetiva('ESQUERDA', 'EXTERNA', 'ESQUERDA'), 'DIREITA')
+        # DIVISORIA: borda junto à divisória fixa.
+        self.assertEqual(misto_mod.dobradica_efetiva('DIREITA', 'DIVISORIA', 'ESQUERDA'), 'DIREITA')
+        self.assertEqual(misto_mod.dobradica_efetiva('ESQUERDA', 'DIVISORIA', 'ESQUERDA'), 'ESQUERDA')
+        # Valor desconhecido volta ao padrão.
+        self.assertEqual(misto_mod.dobradica_efetiva('DIREITA', 'LADO', 'DIREITA'), 'DIREITA')
+        self.assertEqual(misto_mod.normalizar_dobradica('externa'), 'EXTERNA')
+        self.assertEqual(misto_mod.normalizar_dobradica(''), 'PADRAO')
+
+    def _dobradicas_e_porta(self, lado, opcao, folhas=1, porta_dobradica='ESQUERDA'):
+        """(portas, [dobradiças]) do misto gerado em `build.pecas`."""
+        spec = _spec(misto_lado_a_lado=True, misto_lado=lado, porta_folhas=folhas,
+                     porta_dobradica=porta_dobradica, misto_dobradica=opcao)
+        posicao = misto_mod.posicao_montante(920.0, 0.55, lado)
+        vao_gavetas = 's0.b' if lado == 'DIREITA' else 's0'
+        divisoes = [vaos_mod.Divisao('m1', vaos_mod.VERTICAL, vaos_mod.RAIZ, posicao,
+                                     vaos_mod.FIXA, 15.0)]
+        gavetas = [gavetas_mod.Gaveta('g0', vao_gavetas, 0, 200.0, 's_cf_reta'),
+                   gavetas_mod.Gaveta('g1', vao_gavetas, 1, 200.0, 's_cf_reta')]
+        itens = build_mod.pecas(spec, divisoes, gavetas)
+        portas = [i for i in itens if i['papel'] == 'PORTA']
+        dobradicas = [i for i in itens if i.get('ferragem') == dobradica_mod.DOBRADICA]
+        return portas, dobradicas
+
+    def test_pecas_da_dobradica_seguem_a_opcao_nos_dois_lados(self):
+        """A ferragem nasce na borda escolhida da coluna das portas, nos dois lados do misto."""
+        casos = (
+            # (lado do misto, opção, lado esperado da dobradiça)
+            ('DIREITA', 'PADRAO', 'ESQUERDA'),      # padrão: como hoje, borda externa
+            ('DIREITA', 'EXTERNA', 'ESQUERDA'),     # borda externa, coluna à esquerda
+            ('DIREITA', 'DIVISORIA', 'DIREITA'),    # borda junto à divisória, coluna à esquerda
+            ('ESQUERDA', 'PADRAO', 'ESQUERDA'),     # padrão: como hoje, junto à divisória
+            ('ESQUERDA', 'EXTERNA', 'DIREITA'),     # borda externa, coluna à direita
+            ('ESQUERDA', 'DIVISORIA', 'ESQUERDA'),  # borda junto à divisória, coluna à direita
+        )
+        for lado, opcao, esperado in casos:
+            with self.subTest(lado=lado, opcao=opcao):
+                portas, dobradicas = self._dobradicas_e_porta(lado, opcao)
+                self.assertEqual(len(portas), 1, (lado, opcao))
+                self.assertTrue(dobradicas, (lado, opcao))
+                self.assertTrue(all(d['lado'] == esperado for d in dobradicas), (lado, opcao))
+                px0, px1 = portas[0]['box'][0][0], portas[0]['box'][1][0]
+                for dobradica in dobradicas:
+                    dx0, dx1 = dobradica['box'][0][0], dobradica['box'][1][0]
+                    if esperado == 'ESQUERDA':
+                        self.assertLess(abs(dx0 - px0), 50.0, (lado, opcao))
+                    else:
+                        self.assertLess(abs(dx1 - px1), 50.0, (lado, opcao))
+
+    def test_misto_2p_tem_as_duas_folhas_no_mesmo_lado_escolhido(self):
+        portas, dobradicas = self._dobradicas_e_porta('ESQUERDA', 'EXTERNA', folhas=2)
+        self.assertEqual(len(portas), 2)
+        self.assertTrue(dobradicas)
+        self.assertTrue(all(d['lado'] == 'DIREITA' for d in dobradicas))
 
 
 class IndiceNoveAbasTest(unittest.TestCase):

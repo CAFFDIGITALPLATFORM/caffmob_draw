@@ -312,6 +312,7 @@ def _estrutura(layout, context, raiz):
     caixa.prop(armario, 'misto_lado_a_lado')
     if armario.misto_lado_a_lado:
         caixa.prop(armario, 'misto_lado')
+        caixa.prop(armario, 'misto_dobradica')
     caixa.prop(armario, 'porta_abaixo_das_gavetas')
 
     caixa = layout.box()

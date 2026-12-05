@@ -40,6 +40,7 @@ from . import exibicao as exibicao_mod
 from . import cantos as cantos_mod
 from . import dobradica as dobradica_mod
 from . import gavetas as gavetas_mod
+from . import misto as misto_mod
 from . import nicho as nicho_mod
 from . import portas as portas_mod
 from . import spec as spec_mod
@@ -329,6 +330,14 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             x_porta1 = x_porta0 + celula_portas[2]
             painel_cego = None
     comprimento_frente = x_porta1 - x_porta0
+    # Dobradiça da porta do misto (Leonardo, 2026-12-04): com a opção em PADRAO (padrão) vale a
+    # dobradiça do armário; EXTERNA/DIVISORIA resolvem o lado relativo à coluna das portas. Fora do
+    # misto nada muda.
+    dobradica_porta = spec.porta_dobradica
+    if misto and lista_gavetas:
+        dobradica_porta = misto_mod.dobradica_efetiva(
+            getattr(spec, 'misto_lado', 'DIREITA'), getattr(spec, 'misto_dobradica', 'PADRAO'),
+            spec.porta_dobradica)
     if painel_cego is not None:
         itens.append(_peca('PORTA', "Porta cega (fixa)", painel_cego, spec.espessura_porta,
                            veio='VERTICAL', fitas=SEM_FITA, movel=False))
@@ -360,7 +369,7 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                veio='VERTICAL', fitas=SEM_FITA, movel=True, curso=-110.0, eixo='GIRO'))
         else:
             folhas = portas_mod.portas_de_abrir(comprimento_frente, spec.porta_folhas,
-                                                dobradica=spec.porta_dobradica,
+                                                dobradica=dobradica_porta,
                                                 espessura=spec.espessura_porta, material='MDF',
                                                 sentido=getattr(spec, 'porta_sentido', 'FORA'))
             cursor = x_porta0
@@ -382,7 +391,7 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
         if getattr(spec, 'dupla_face', False) and not getattr(spec, 'bifold', False) \
                 and not getattr(spec, 'basculante', False):
             folhas_tras = portas_mod.portas_de_abrir(comprimento_frente, spec.porta_folhas,
-                                                     dobradica=spec.porta_dobradica,
+                                                     dobradica=dobradica_porta,
                                                      espessura=spec.espessura_porta, material='MDF')
             cursor = x_porta0
             for folha in folhas_tras:

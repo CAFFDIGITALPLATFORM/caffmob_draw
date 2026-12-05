@@ -134,6 +134,13 @@ MISTO_LADO_ITEMS = [
     ('DIREITA', "Gavetas à direita", "Portas na coluna da esquerda, gavetas na da direita"),
     ('ESQUERDA', "Gavetas à esquerda", "Portas na coluna da direita, gavetas na da esquerda"),
 ]
+# Dobradiça da porta do misto lado a lado (Leonardo, 2026-12-04): o padrão segue a dobradiça do
+# armário; externa é a borda externa, divisória é a borda junto à divisória fixa.
+MISTO_DOBRADICA_ITEMS = [
+    ('PADRAO', "Padrão (dobradiça do armário)", "Segue a dobradiça do armário, como hoje"),
+    ('EXTERNA', "Borda externa", "Dobradiça na borda externa do armário"),
+    ('DIVISORIA', "Junto à divisória", "Dobradiça na borda junto à divisória fixa do misto"),
+]
 SLIDING_MATERIAL_ITEMS = [
     ('MDF', "MDF", ""),
     ('VIDRO', "Vidro", ""),
@@ -376,6 +383,9 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     # Lado do misto: a coluna de gavetas fica à direita (padrão) ou à esquerda.
     misto_lado: bpy.props.EnumProperty(name="Lado das gavetas (misto)", items=MISTO_LADO_ITEMS,
                                        default='DIREITA')  # type: ignore
+    # Dobradiça da porta do misto: o padrão preserva o comportamento atual.
+    misto_dobradica: bpy.props.EnumProperty(name="Dobradiça da porta (misto)", items=MISTO_DOBRADICA_ITEMS,
+                                            default='PADRAO')  # type: ignore
     # Modulo misto empilhado (spec 3.1): portas abaixo do bloco de gavetas (basculante).
     porta_abaixo_das_gavetas: bpy.props.BoolProperty(name="Portas abaixo das gavetas", default=False)  # type: ignore
 

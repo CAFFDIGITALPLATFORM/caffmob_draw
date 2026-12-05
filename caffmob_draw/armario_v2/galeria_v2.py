@@ -67,7 +67,8 @@ def _extras_do_catalogo():
     `porta_abaixo` (misto empilhado: gavetas em cima, porta embaixo — hoje só o basculante),
     `bloco_fracao` (fração da altura interna do bloco de gavetas empilhado), `misto_lado_a_lado`
     (misto lado a lado: portas e gavetas em colunas — Leonardo, 2026-12-04), `misto_lado` (lado da
-    coluna de gavetas: 'DIREITA', padrão, ou 'ESQUERDA'), `misto_fracao` (fração da largura interna
+    coluna de gavetas: 'DIREITA', padrão, ou 'ESQUERDA'), `misto_dobradica` (dobradiça da porta do
+    misto: 'PADRAO', padrão, 'EXTERNA' ou 'DIVISORIA'), `misto_fracao` (fração da largura interna
     da coluna de gavetas do misto), `folhas` (nº de folhas do bifold), `pistao`, `dupla_face`,
     `nicho`, `vazado`, `led_ativo`, `ilha`, `puxador`, `puxador_orientacao`, `borda_aluminio`,
     `dobradica_angulo`.
@@ -79,9 +80,9 @@ def _extras_do_catalogo():
     except (ImportError, OSError, ValueError, AttributeError):
         return {}
     itens = list(dados.get('models') or []) + list(dados.get('presets') or [])
-    chaves = ('porta_abaixo', 'bloco_fracao', 'misto_lado_a_lado', 'misto_lado', 'misto_fracao',
-              'folhas', 'pistao', 'dupla_face', 'nicho', 'vazado', 'led_ativo', 'ilha', 'puxador',
-              'puxador_orientacao', 'borda_aluminio', 'dobradica_angulo')
+    chaves = ('porta_abaixo', 'bloco_fracao', 'misto_lado_a_lado', 'misto_lado', 'misto_dobradica',
+              'misto_fracao', 'folhas', 'pistao', 'dupla_face', 'nicho', 'vazado', 'led_ativo', 'ilha',
+              'puxador', 'puxador_orientacao', 'borda_aluminio', 'dobradica_angulo')
     return {str(item.get('id')): {chave: item[chave] for chave in chaves if chave in item}
             for item in itens if isinstance(item, dict) and item.get('id')}
 
@@ -182,6 +183,7 @@ def preset(context, modelo, linha=LINHA_PADRAO):
         'bloco_fracao': float(extras.get('bloco_fracao') or 0.0),
         'misto_lado_a_lado': misto,
         'misto_lado': misto_mod.normalizar_lado(extras.get('misto_lado')),
+        'misto_dobradica': misto_mod.normalizar_dobradica(extras.get('misto_dobradica')),
         'misto_fracao': float(extras.get('misto_fracao') or 0.0),
         'puxador': str(extras.get('puxador') or 'NENHUM').upper(),
         'puxador_orientacao': str(extras.get('puxador_orientacao') or 'HORIZONTAL').upper(),
@@ -337,6 +339,7 @@ def montar(raiz, dados):
     armario.porta_abaixo_das_gavetas = bool(dados.get('porta_abaixo', False))
     armario.misto_lado_a_lado = bool(dados.get('misto_lado_a_lado', False))
     armario.misto_lado = misto_mod.normalizar_lado(dados.get('misto_lado'))
+    armario.misto_dobradica = misto_mod.normalizar_dobradica(dados.get('misto_dobradica'))
     armario.puxador = dados.get('puxador', 'NENHUM')
     armario.puxador_orientacao = dados.get('puxador_orientacao', 'HORIZONTAL')
     armario.borda_aluminio = bool(dados.get('borda_aluminio', False))

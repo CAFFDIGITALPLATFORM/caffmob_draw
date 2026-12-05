@@ -197,6 +197,10 @@ class Spec:
     # Lado do misto lado a lado: a coluna de gavetas fica à DIREITA (padrão) ou à ESQUERDA; as portas
     # ficam na outra coluna. A escolha sobrevive ao Gerar (o spec manda, a estrutura segue).
     misto_lado: str = 'DIREITA'
+    # Dobradiça da porta do misto lado a lado (Leonardo, 2026-12-04): PADRAO segue `porta_dobradica`
+    # (comportamento atual); EXTERNA é a borda externa do armário, DIVISORIA é a borda junto à
+    # divisória fixa. A escolha sobrevive ao Gerar, como `misto_lado`.
+    misto_dobradica: str = 'PADRAO'
     # Modulo misto empilhado (spec 3.1): portas de abrir abaixo do bloco de gavetas.
     porta_abaixo_das_gavetas: bool = False
     vista: str = 'MONTADA'         # MONTADA ou RAIO_X (spec 8.2)
@@ -268,6 +272,9 @@ def validate(spec):
         problemas.append(tr("Sentido de abertura da porta desconhecido: {}").format(spec.porta_sentido))
     if spec.misto_lado_a_lado and str(getattr(spec, 'misto_lado', 'DIREITA')).upper() not in ('DIREITA', 'ESQUERDA'):
         problemas.append(tr("Lado do misto desconhecido: {}").format(spec.misto_lado))
+    if spec.misto_lado_a_lado and str(getattr(spec, 'misto_dobradica', 'PADRAO')).upper() not in (
+            'PADRAO', 'EXTERNA', 'DIVISORIA'):
+        problemas.append(tr("Dobradiça do misto desconhecida: {}").format(spec.misto_dobradica))
     # Catálogo de ferragens v2 (031, RF03): corrediça fora da RN02 e dobradiça fora do catálogo.
     from . import corredica as corredica_mod
     from . import dobradica as dobradica_mod
