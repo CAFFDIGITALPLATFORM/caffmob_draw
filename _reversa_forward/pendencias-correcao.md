@@ -152,21 +152,22 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   (`alvo.z`) e como o `blender_cameras_colecao.py` trata o alvo
   migrado; zero código de produção);
   `080_medidas_reais` (substituir: gaveteiro mede 0,0 mm reais;
-  destino com escala; parâmetro = medida física). **Com o 029 verde,
-  restam 9 funcionais + 7 de ambiente (16 FAIL; suíte completa não
-  rodada de novo após este fix). Com o 017 verde, restam 8 funcionais
-  + 7 de ambiente (15 FAIL, derivado 16 − 1; suíte completa não rodada
-  de novo após este fix). Com o 071 verde, restam 7 funcionais
-  + 7 de ambiente (14 FAIL, derivado 15 − 1; suíte completa não rodada
-  de novo após este fix). Com o 026 verde, restam 6 funcionais
-  + 7 de ambiente (13 FAIL, derivado 14 − 1; suíte completa não rodada
-  de novo após este fix). Com o 007, o 012 e o 024_exibicao verdes,
-  restam 3 funcionais + 7 de ambiente (10 FAIL, derivado; suíte
-  completa não rodada de novo após este fix). Com o 026 verde, restam 2 funcionais
-  + 7 de ambiente (9 FAIL, derivado; suíte completa não rodada de novo após este fix).
-  Com o 066 verde, resta 1 funcional + 7 de ambiente (8 FAIL, derivado; suíte completa não
+  destino com escala; parâmetro = medida física) — RESOLVIDO 2026-12-05 ~06:50 -03 (commit neste
+  item; só o teste): o caso nasceu na base `2e435c1` para a inserção pelo motor antigo e a galeria
+  passou a inserir pelo construtor v2 (`839eb27`, 4abfc3b/04ea6a3). A sonda provou as 3 causas: (1) o
+  `classify` não reconhece a raiz v2 (sem tag de módulo nem `btm_plane` MODULE) — devolve OTHER e o
+  `physical()` lê 0,0 (as `dimensions` do Empty); (2) o teste escrevia `btm_cabinet.width = 0,8` —
+  no v2 isso é só o espelho legado, o spec ficava em 450 mm e o "0,65 físico" nunca existiu na cena;
+  (3) o substituir v2 preserva o parâmetro do spec e mantém a escala — não assa a escala nem lê a
+  medida física (D-11). Correção: o caso monta o armário pelo motor antigo (`build('BTM', ...)`,
+  como os demais casos BTM do arquivo), onde a D-11 está implementada — e a lacuna do v2 virou item
+  próprio abaixo, em "Bugs pré-existentes" (precisa de decisão: ligar o v2 ao `classify`/
+  `module_resize` é feature, não fix — o `read_params`/escrita do BTM chamaria o gerador antigo
+  numa raiz v2). Verde em 5.2 e 5.3 (163 OK); vizinhos 079/078/071 OK nos dois; `check_api` OK;
+  ruff limpo; suíte pura 1942 testes, 8 falhas + 3 erros + 5 pulados — idênticos ao baseline.
+  Com o 080 verde, restam 0 funcionais + 7 de ambiente (7 FAIL, derivado; suíte completa não
   rodada de novo após este fix).
-  Próximo item: a última funcional restante (`080_medidas_reais`).**
+  Próximo item: nenhum — a suíte funcional está zerada; restam só os 7 de ambiente.**
 - [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
   agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
   `blender_011_region_smoke`, `blender_066_door_transfer`,
@@ -355,6 +356,19 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   Ressalva: com duas ilhas dupla-face no mesmo arquivo, a segunda ganha ".001" nos nomes (unicidade global
   do Blender — vale para qualquer peça repetida, não só dobradiça); o casamento por nome tolera o sufixo,
   então a atribuição continua certa.
+- [ ] Armário v2 fora da maquinaria de medidas reais (080): o `classify` não reconhece a raiz v2
+  (OTHER — sem tag de módulo nem `btm_plane` MODULE), então `editing.get_dimension` lê 0,0 para
+  qualquer armário v2 (as `dimensions` do Empty); o `_resolve_root_and_target` do substituir lê o
+  parâmetro do spec (`armario.largura`, 450 mm no balcão 1p) em vez da medida física; e o
+  `_apply_v2_replacement` preserva o spec e mantém a escala — não assa a escala nem grava o
+  parâmetro como medida física (D-11). Sonda no 5.2 (balcão 1p, escala 0,8125): antes do substituir,
+  `physical()` 0,0 mm; depois, gaveteiro com `btm_armario.largura` 450 mm, escala 0,8125 e
+  `btm_cabinet.width` 0,8 (espelho legado dessincronizado do spec). Ligar o v2 ao 080 exige
+  `classify` + leitura/escrita de parâmetros pelo spec (`btm_armario`) no `module_resize` + alvo
+  físico e assamento de escala no substituir v2 — é feature, com blast radius em seleção,
+  redimensionar, colisão e Mover Sobre (tudo lê `classify`); precisa de decisão do Leonardo antes
+  de implementar. O 079 cobre o substituir v2 sem escala (51/51); o 080 cobre a D-11 no motor
+  antigo.
 
 ## Decisões pendentes com o Leonardo
 

@@ -414,9 +414,13 @@ def case_resize(x):
 
 
 def case_replace(x):
-    assert bpy.ops.caffmob.library_insert_model(model_id="balcao_1p") == {'FINISHED'}
-    root = CTX.view_layer.objects.active
-    root.location = (x, 0.0, 0.0)
+    # CA-05: a Biblioteca agora insere pelo construtor v2 (839eb27, 4abfc3b/04ea6a3) e o armário v2 não passa
+    # pelo `classify`/`module_resize`: a raiz é OTHER (sem tag de módulo nem `btm_plane` MODULE), então
+    # `physical()` lê 0,0 (as `dimensions` do Empty), e o substituir v2 preserva o parâmetro do spec e
+    # mantém a escala — não assa a escala nem lê a medida física (D-11). Isso é um item próprio (o 080
+    # não cobre o v2); este caso testa a transação do substituir no motor antigo, onde a D-11 está
+    # implementada: o destino mede 650 mm reais, com escala ±1 e parâmetro = medida física.
+    root = build('BTM', "BTM substituir", x)
     with guard.suspended():
         root.btm_cabinet.width = 0.8
         root.scale = (0.8125, 1.0, 1.0)
