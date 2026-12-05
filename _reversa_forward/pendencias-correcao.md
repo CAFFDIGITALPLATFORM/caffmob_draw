@@ -191,9 +191,10 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   tinha PIL 10.2.0, mas o runner roda o teste dentro do Blender — o erro era no Python
   embutido); nota em `~/workspace/blender-test/PIL-INSTALADO.md`. `047_montar_video` verde
   isolado no 5.2 e no 5.3 (exit=0, 27 frames legendados, vídeo montado, página escrita).
-  Placar esperado 253/3 — a confirmar na próxima rodada completa do runner. Restam só
-  ambiente: timer que não dispara headless (`065_enviar_v2`), MOBI de ensaio ausente (2:
-  `065_ida_e_volta`, `ensaio_mobi`) — o `024_visual` e o `047_montar_video` saíram da lista.
+  Placar CONFIRMADO 254/2 na rodada completa de 2026-12-05 ~09:35 -03 (Blender 5.2.0, sob
+  xvfb-run, 256 arquivos, ~16 min, logs em `~/workspace/suite-run-52/logs-52-xvfb-3/`): só os
+  2 MOBI falham (import, sem CAFFMOB_BASE) — o `065_enviar_v2` também saiu da lista. Restam só
+  ambiente: MOBI de ensaio ausente (2: `065_ida_e_volta`, `ensaio_mobi`).
   Investigação MOBI 2026-12-05 ~09:12 -03: o "MOBI de ensaio" NÃO é um mock deste repo — é o
   backend real do caff-mobi (TypeScript, `apps/caff-mobi` no `caff_systems`) com MySQL 8.4
   descartável em 127.0.0.1:33364, ligado pelo harness `scripts/mobi/servidor-de-ensaio-064.sh`
@@ -236,9 +237,11 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   Verde no 5.2 e no 5.3 (exit=0, status ok, 43/43 checagens); vizinhos
   `065_baixar_v2` e `065_cena_v2` OK nos dois; `check_api` OK (693 arquivos);
   ruff sem erros novos (8 pré-existentes no arquivo, 9 no HEAD limpo via stash —
-  o fix removeu um E701 da versão antiga do `drain()`). Placar esperado 254/2
-  (só os 2 MOBI, sem backend nesta máquina) — a confirmar na próxima rodada
-  completa do runner.
+  o fix removeu um E701 da versão antiga do `drain()`). Placar CONFIRMADO 254/2 na rodada
+  completa de 2026-12-05 ~09:35 -03 (Blender 5.2.0, sob xvfb-run, 256 arquivos, ~16 min,
+  logs em `~/workspace/suite-run-52/logs-52-xvfb-3/`): só os 2 MOBI falham no import
+  (AssertionError, sem CAFFMOB_BASE — backend real ausente); nenhum outro FAIL, nenhuma
+  regressão, nenhum flaky nesta rodada (o 067 passou).
 - [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
   agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
   `blender_011_region_smoke`, `blender_066_door_transfer`,
