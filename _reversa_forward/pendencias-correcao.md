@@ -614,6 +614,32 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   as medidas verificadas do Blum (caneco Ø34,5, placa 57×22×3,2, 45,10×80,73×57,00 mm), com os
   pinos estimados, não medidos; (c) pedir aprovação ao autor (Jony Flaer) para redistribuir; (d)
   manter a genérica no fallback procedural rígido.
+  **DECISÃO 2026-12-05 ~12:34 (Leonardo, app Android): opção (b) — articular PROCEDURAL em 3 partes.**
+- [x] Dobradiça articulada procedural em 3 partes (opção 2, decisão 12:34) — IMPLEMENTADO 2026-12-05
+  ~13:14: só o caminho procedural (entradas `null` do registro: RETA_95, RETA_155 e a genérica) vira
+  3 partes — placa parada na lateral (curso 0), copo girando com a folha, braço articulando entre os
+  dois pinos (nível 2 do desenho: braço rígido fixo no pino da placa, apontando para o pino do copo).
+  As malhas Hettich (Sensys/Quadro) continuam rígidas (1 objeto), sem tocar nos arquivos de malha do
+  repo; nenhum arquivo do modelo Blum foi copiado para o repo (licença). Medidas: copo Ø34,5 × 13,5 mm
+  de profundidade, placa 57×22×3,2 mm, braço 9,25×12 mm, do fundo do copo ao pino da placa (69,73 mm).
+  **Pinos ESTIMADOS (não medidos — documentado em `dobradica.py`):** pino do copo a 5,25 mm da borda
+  da folha (22,5 − 17,25), na boca do copo; pino da placa no centro da placa. A distância entre os
+  pinos varia ao abrir (o pivô da folha fica na face da frente dela e o pino do copo gira num círculo
+  de ~16 mm em torno dele): 56,35 mm fechada, 78,8 mm a 95° no pior sentido (ESQUERDA/FORA; 69,4 mm
+  no outro) — por isso o braço entra até o fundo do copo e o erro fica todo na junta do copo: ~3,5 mm
+  a 47,5° (dentro do copo) e ~9 mm a 95° (documentado, < 10 mm). Verificado: puro
+  `test_031_dobradica_articulada` 9/9 + `test_031_catalogo_ferragens` + `test_031_malhas_usuario` +
+  `test_044_direcao_armario` (73 testes, OK); `blender_031_dobradica_articulada` 52 checks OK no 5.2
+  e no 5.3 (placa parada, copo com a folha, ponta da placa do braço imóvel < 1 mm, traseira espelhada,
+  Hettich rígido, BOM 1 por dobradiça); regressão `blender_044` OK no 5.2 e no 5.3 (3 checks da
+  traseira procedural atualizados para as 3 partes), `blender_026_parity`, `blender_045`,
+  `blender_026_dobradica_lista_conversao_smoke`, `blender_031_malhas_usuario`, `blender_017_reabrir_smoke`,
+  `blender_042_galeria_catalogo` OK nas duas versões; `check_api.py` OK (693 arquivos, 0 desconhecidos);
+  ruff limpo nos arquivos alterados (28 erros pré-existentes no resto do pacote, confirmados no HEAD
+  limpo); suíte pura 1951 testes, 8 falhas + 3 erros pré-existentes (mesmos do HEAD limpo: 3 módulos
+  Blender-only sem `bpy` + 8 em bug_EI4W/door_core/i18n/library_categories/packaging/smoke_021).
+  Pendente: teste na UI real (decisão 14 — cabe ao Leonardo); o ângulo do catálogo (110°/165°) continua
+  sem alimentar o `curso_mm` (95°, item aberto conhecido).
 - [x] Copiar as malhas convertidas para `caffmob_draw/assets/` e apontar o
   `ferragens.json` — RESPONDIDO 2026-12-05 ~02:59: entram no repo, com certeza. RESOLVIDO neste commit
   (assets/ferragens/ + NOTICE CC BY-ND 4.0; Quadro por lado, par OBJ+GLB junto).

@@ -127,14 +127,16 @@ def _armario_v2_hinges(scene):
     A dobradiça é peça de ferragem do armário (`papel` vazio e `ferragem = 'DOBRADICA'`), e o armário v2 é um vazio,
     fora de `iter_modules`: por isso a coleta é própria, pela raiz do armário, como no adaptador de corte. A
     configuração padrão (reta 110° soft-close Ø35 click) mantém o código genérico `DOBRADICA`; só a configuração
-    diferente ganha código próprio (`DOBRADICA_RETA_155`, ...), para não quebrar a paridade 026.
+    diferente ganha código próprio (`DOBRADICA_RETA_155`, ...), para não quebrar a paridade 026. Na articulada
+    procedural (031, opção 2) cada dobradiça é 3 peças — conta só o copo, 1 por dobradiça.
     """
     from .part_sources import UID_PROP, _armario_root, _visible
     from ..armario_v2 import dobradica as dobradica_mod
     items = []
     for obj in scene.objects:
         parte = getattr(obj, 'btm_armario_parte', None)
-        if parte is None or str(parte.ferragem or '') != 'DOBRADICA' or not _visible(obj):
+        if (parte is None or str(parte.ferragem or '') not in ('DOBRADICA', dobradica_mod.DOBRADICA_COPO)
+                or not _visible(obj)):
             continue
         raiz = _armario_root(obj)
         if raiz is not None and not _visible(raiz):

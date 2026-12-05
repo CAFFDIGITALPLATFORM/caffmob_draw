@@ -225,6 +225,9 @@ FERRAGEM_ITEMS = [
     ('TRILHO_INT', "Trilho interno", ""),
     ('GAIOLA', "Gaiola", ""),
     ('DOBRADICA', "Dobradiça", ""),
+    ('DOBRADICA_PLACA', "Placa da dobradiça", ""),
+    ('DOBRADICA_COPO', "Copo da dobradiça", ""),
+    ('DOBRADICA_BRACO', "Braço da dobradiça", ""),
     ('CORREDICA_QUADRO', "Corrediça Quadro V6", ""),
 ]
 

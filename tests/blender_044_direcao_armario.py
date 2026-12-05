@@ -467,30 +467,31 @@ def script():
           and abs(math.degrees(espec_dob8[2]) - 95.0) < 0.5,
           str(None if espec_dob8 is None else (espec_dob8[0], round(math.degrees(espec_dob8[2]), 1))))
 
-    # Caminho sem malha Hettich (RETA 155°): a traseira também nasce com dobradiça, com a malha virada.
+    # Caminho sem malha Hettich (RETA 155°): a traseira também nasce com dobradiça — agora em 3 partes
+    # (placa, copo, braço), com as medidas verificadas do Blum, e a malha vira em Y.
     raiz9 = montar_armario(largura=800.0, altura=2100.0, profundidade=560.0, folhas=2,
                            dobradica='ESQUERDA', sentido='FORA', dupla_face=True,
                            dobradica_angulo='155')
     frente9, tras9 = folhas_dupla_face(raiz9)
     dobs_tras9 = [anim11._dobradicas_da_porta(f) for f in tras9]
-    check("dobradiça traseira procedural: cada folha de trás tem 4 dobradiças (antes: 0)",
-          all(len(d) == 4 for d in dobs_tras9), str([len(d) for d in dobs_tras9]))
-    check("dobradiça traseira procedural: a caixa vai de −72,8 a 15,0 mm (braço para dentro)",
-          all(caixa_y_perto(raiz9, d, (-72.8, 15.0)) for grupo in dobs_tras9 for d in grupo),
-          str([caixa_y_mm(raiz9, d) for grupo in dobs_tras9 for d in grupo][:2]))
+    check("dobradiça traseira procedural: cada folha de trás tem 4 dobradiças × 3 partes = 12 objetos",
+          all(len(d) == 12 for d in dobs_tras9), str([len(d) for d in dobs_tras9]))
+    esperados_y = {'Placa': (-67.23, -45.23), 'Copo': (0.0, 13.5), 'Braço': (-56.23, 13.5)}
+    check("dobradiça traseira procedural: cada parte tem a sua caixa em Y (braço para dentro)",
+          all(caixa_y_perto(raiz9, d, esperados_y[d.name.split(' ')[0]])
+              for grupo in dobs_tras9 for d in grupo),
+          str([caixa_y_mm(raiz9, d) for grupo in dobs_tras9 for d in grupo][:3]))
 
-    def centroide_y_relativo(raiz, obj):
-        """Deslocamento do centroide dos vértices em Y, relativo ao centro da caixa (mm)."""
-        inversa = raiz.matrix_world.inverted()
-        ys = [((inversa @ obj.matrix_world @ v.co).y * 1000.0) for v in obj.data.vertices]
-        return round(sum(ys) / len(ys) - (min(ys) + max(ys)) / 2.0, 2)
+    def centro_y(raiz, obj):
+        """Centro em Y da caixa do objeto no referencial do armário, em mm."""
+        y_min, y_max = caixa_y_mm(raiz, obj)
+        return (y_min + y_max) / 2.0
 
-    dob_frente9 = anim11._dobradicas_da_porta(frente9[0])[0]
-    dob_tras9 = dobs_tras9[0][0]
-    check("dobradiça traseira procedural: a malha vira em Y (centroide +0,96 na frente, −0,96 atrás)",
-          abs(centroide_y_relativo(raiz9, dob_frente9) - 0.96) < 0.05
-          and abs(centroide_y_relativo(raiz9, dob_tras9) + 0.96) < 0.05,
-          f"{centroide_y_relativo(raiz9, dob_frente9)} / {centroide_y_relativo(raiz9, dob_tras9)}")
+    dob_frente9 = [d for d in anim11._dobradicas_da_porta(frente9[0]) if d.name.startswith('Copo ')][0]
+    dob_tras9 = [d for d in dobs_tras9[0] if d.name.startswith('Copo ')][0]
+    check("dobradiça traseira procedural: o copo de trás espelha o da frente em Y (meio da profundidade)",
+          abs((centro_y(raiz9, dob_tras9) + centro_y(raiz9, dob_frente9)) + 560.0) < 0.3,
+          f"{centro_y(raiz9, dob_frente9)} / {centro_y(raiz9, dob_tras9)}")
 
     # 8. Regressão compacta: a abertura de parede continua funcionando.
     from caffmob_draw import hb_types

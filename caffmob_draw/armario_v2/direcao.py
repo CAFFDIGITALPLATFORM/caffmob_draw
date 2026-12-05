@@ -190,7 +190,8 @@ def folha_da_porta(obj):
     folha = None
     if getattr(parte, 'papel', '') == 'PORTA':
         folha = obj
-    elif getattr(parte, 'ferragem', 'NENHUMA') == 'DOBRADICA':
+    elif getattr(parte, 'ferragem', 'NENHUMA') in ('DOBRADICA', 'DOBRADICA_PLACA', 'DOBRADICA_COPO',
+                                                 'DOBRADICA_BRACO'):
         from . import anim as anim_mod
         folha = anim_mod._porta_da_dobradica(obj)
     if folha is None:
