@@ -90,6 +90,7 @@ class JanelaSessao:
         self.precisa_sincronizar = False
         self.sincronizando = False  # guarda de reentrância da sincronização
         self.tiques_desde_sync = 0  # tiques do timer do modal desde a última verificação
+        self.duplicatas_descartadas = set()  # nomes das cópias recusadas na última sincronização (sem espaço)
 
     @property
     def armario_root(self):
@@ -306,8 +307,9 @@ def _adotar_copia_divisao(divisoes, spec, alvo, posicao):
     """(lista, adotou): a cópia vira uma divisão nova no spec.
 
     Na posição da cópia quando cabe (sem sobrepor a vizinha e dentro do vão, na grade de 5 mm); senão, no maior
-    vão livre — a mesma regra do Duplicar do editor (`vaos.duplicar`). Sem lugar nos dois, não adota: a cópia
-    continua visível no preview, mas o Gerar seguinte não tem onde recriá-la (o mesmo que o editor recusar).
+    vão livre — a mesma regra do Duplicar do editor (`vaos.duplicar`). Sem lugar nos dois, não adota: quem chama
+    conta a recusa (`_adotar_edicoes_externas` devolve os nomes) e o preview marca a cópia como descartada no
+    Gerar — sem isso ela sumia em silêncio.
     """
     from . import vaos as vaos_mod
 
@@ -417,7 +419,8 @@ def _vistos_na_assinatura(assinatura):
 def _adotar_edicoes_externas(root, vistos=frozenset()):
     """Adota no spec/`ajustes` o movimento, a duplicata e a remoção feitos fora do editor.
 
-    Devolve (posições, duplicatas, remoções, restaurações). Só a peça principal de cada peça do spec é
+    Devolve (posições, duplicatas, remoções, restaurações, recusadas), onde recusadas são os nomes das cópias
+    que não couberam em lugar nenhum. Só a peça principal de cada peça do spec é
     adotada — a cópia extra nunca ganha ajuste próprio (o Gerar não a acharia pelo nome e o ajuste viraria
     lixo). As peças aqui são as do spec puro (`build.pecas`): a lista mesclada do preview traz as cópias
     como peças e inverteria principal e extra. O valor é absoluto: o ajuste passa a ser o deslocamento atual
@@ -425,7 +428,10 @@ def _adotar_edicoes_externas(root, vistos=frozenset()):
 
     A duplicata de divisória/prateleira vira uma divisão nova no spec (a cópia ao lado não cabe: a prateleira
     tem a largura cheia do vão); a das outras peças usa o `registrar_duplicata` de sempre, que o Gerar recria
-    ao lado da original.
+    ao lado da original. A duplicata sem espaço não é adotada — nem na posição da cópia nem no maior vão
+    livre — e volta na lista de recusadas: o Gerar seguinte apaga a cópia, mas o usuário já foi avisado (o
+    preview a marca e o operador manual avisa). Adotar sem espaço criaria spec inválido (sobreposição, que
+    `vaos._conferir_lugar` proíbe) — o mesmo caso que o Duplicar do editor recusa com mensagem.
 
     A remoção é o simétrico da duplicata: a peça do spec sem objeto na cena, que o editor já viu na cena
     (`vistos`, da assinatura anterior), foi apagada fora — a divisão sai do spec (a prateleira some da lista
@@ -442,12 +448,13 @@ def _adotar_edicoes_externas(root, vistos=frozenset()):
 
     armario = root.btm_armario
     if not armario.gerado:
-        return 0, 0, 0, 0
+        return 0, 0, 0, 0, []
     spec = ops.spec_do_armario(root)
     divisoes = ops.divisoes_do_armario(armario)
     pecas = build.pecas(spec, divisoes, ops.gavetas_do_armario(armario), ops.internos_do_armario(armario))
     pares, _orfaos = preview_mod.correspondencias_da_cena(root, pecas)
     posicoes = duplicatas = remocoes = restauradas = 0
+    descartadas = []
     divisoes_novas = None
     divisoes_mudaram = False
     for indice, (_peca, principal, extras) in enumerate(pares):
@@ -525,6 +532,10 @@ def _adotar_edicoes_externas(root, vistos=frozenset()):
                         divisoes_novas = novas
                         divisoes_mudaram = True
                         duplicatas += 1
+                    else:
+                        # Sem lugar nem na posição da cópia nem no maior vão livre: a cópia não entra no
+                        # spec e o Gerar seguinte a apaga — quem chama conta a recusa para avisar antes.
+                        descartadas.append(extra.name)
             else:
                 ajuste = _ajuste_de(root, principal)
                 if ajuste is not None and not ajuste.duplicada:
@@ -534,7 +545,7 @@ def _adotar_edicoes_externas(root, vistos=frozenset()):
         # Escreve pela bandeira, e não pelo tamanho: adotar uma duplicata (+1) e uma remoção (−1) na mesma
         # leitura deixa o tamanho igual, mas o conteúdo mudou.
         ops.gravar_divisoes(armario, divisoes_novas)
-    return posicoes, duplicatas, remocoes, restauradas
+    return posicoes, duplicatas, remocoes, restauradas, descartadas
 
 
 def sincronizar(s, forcar=False):
@@ -544,6 +555,7 @@ def sincronizar(s, forcar=False):
     (a rede de segurança para a atualização que o handler não viu). Com um gesto de edição ativo, adia: devolve
     `(False, {'adiado': True})` sem tocar em nada. A adoção escreve `ajustes` e, quando escreve, refaz o
     instantâneo do Cancelar para o ponto de retorno acompanhar a cena (ver o cabeçalho desta seção).
+    O `info` traz também `duplicatas_descartadas` (quantas cópias sem espaço foram recusadas) e os nomes delas.
     """
     if s is None:
         return False, {}
@@ -567,8 +579,11 @@ def sincronizar(s, forcar=False):
         return False, {'adiado': True, 'secoes': mudancas}
     s.sincronizando = True
     try:
-        posicoes, duplicatas, remocoes, restauradas = _adotar_edicoes_externas(
+        posicoes, duplicatas, remocoes, restauradas, descartadas = _adotar_edicoes_externas(
             root, _vistos_na_assinatura(s.assinatura))
+        # As recusadas são trocadas a cada leitura (e não acumuladas): a cópia que ganhou lugar some da lista
+        # na sincronização seguinte, e a apagada pelo Gerar também. O preview lê este conjunto para marcar.
+        s.duplicatas_descartadas = set(descartadas)
         podadas = _podar_selecao(s, root)
         if posicoes or duplicatas or remocoes or restauradas:
             # A adoção escreveu: o ponto de retorno do Cancelar passa a incluir a edição externa, para o fechar
@@ -585,6 +600,8 @@ def sincronizar(s, forcar=False):
     _redesenhar()
     return True, {'secoes': mudancas, 'posicoes_adotadas': posicoes, 'duplicatas_adotadas': duplicatas,
                   'remocoes_adotadas': remocoes, 'remocoes_restauradas': restauradas,
+                  'duplicatas_descartadas': len(descartadas),
+                  'duplicatas_descartadas_nomes': sorted(descartadas),
                   'selecao_podada': podadas}
 
 

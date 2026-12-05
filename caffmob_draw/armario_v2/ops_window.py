@@ -1128,8 +1128,16 @@ class BTM_OT_ArmarioV2WindowSincronizar(_WindowOperator, bpy.types.Operator):
         if info.get('adiado'):
             self.report({'INFO'}, "Edição em andamento: a sincronização fica para quando ela terminar")
             return {'FINISHED'}
+        recusadas = sorted(getattr(s, 'duplicatas_descartadas', ()) or ())
         if not mudou:
-            self.report({'INFO'}, "Editor já sincronizado com a cena")
+            if recusadas:
+                # A recusa continua valendo mesmo sem mudança nova: a cópia ainda está na cena, marcada no
+                # preview, e o Gerar seguinte a apaga — o aviso não pode sumir até ela sair dali.
+                self.report({'WARNING'}, tr(
+                    "{} cópia(s) sem espaço no vão serão descartadas no Gerar: {}. "
+                    "Mova a cópia para onde cabe ou apague-a.").format(len(recusadas), ", ".join(recusadas)))
+            else:
+                self.report({'INFO'}, "Editor já sincronizado com a cena")
             return {'FINISHED'}
         partes = []
         if info.get('posicoes_adotadas'):
@@ -1143,6 +1151,13 @@ class BTM_OT_ArmarioV2WindowSincronizar(_WindowOperator, bpy.types.Operator):
         if info.get('selecao_podada'):
             partes.append(tr("{} peça(s) podada(s) da seleção").format(info['selecao_podada']))
         detalhe = "; ".join(partes) if partes else tr("seções: {}").format(", ".join(info.get('secoes', ())))
+        if info.get('duplicatas_descartadas'):
+            nomes = ", ".join(info.get('duplicatas_descartadas_nomes', ()))
+            self.report({'WARNING'}, tr(
+                "Editor sincronizado: {}. {} cópia(s) sem espaço no vão serão descartadas no Gerar: {}. "
+                "Mova a cópia para onde cabe ou apague-a.").format(
+                detalhe, info['duplicatas_descartadas'], nomes))
+            return {'FINISHED'}
         self.report({'INFO'}, tr("Editor sincronizado: {}").format(detalhe))
         return {'FINISHED'}
 

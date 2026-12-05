@@ -462,6 +462,68 @@ def ensaio_edicao_dentro(raiz, sessao):
           str(prat2['box']))
 
 
+def ensaio_duplicata_sem_espaco(raiz, sessao):
+    """A duplicata sem espaço é recusada com aviso — e não some em silêncio no Gerar.
+
+    Vão cheio (prateleira a cada 100 mm): o maior vão livre tem 85 mm e duplicar exige 80 mm livres de cada
+    lado do meio (VAO_LIVRE_MINIMO) mais a espessura. A cópia recusada continua na cena e no preview, marcada
+    como descartada; o Gerar a apaga, mas avisado. A cópia renomeada não vira a principal: sem o nome mais
+    curto primeiro, a sincronização gravava o deslocamento da cópia como ajuste da original.
+    """
+    window.sincronizar(sessao, forcar=True)
+    check('o vão cheio tem 7 divisões', len(ops.divisoes_do_armario(raiz.btm_armario)) == 7)
+    original = objeto_por_origem(raiz, 'prat-4')
+    copia = original.copy()
+    copia.data = original.data.copy()
+    bpy.context.scene.collection.objects.link(copia)
+    copia.parent = raiz
+    copia.location.x += 0.200
+    bpy.context.view_layer.update()
+    mudou, info = window.sincronizar(sessao, forcar=True)
+    check('a cópia sem espaço não é adotada', info.get('duplicatas_adotadas') in (0, None)
+          and len(ops.divisoes_do_armario(raiz.btm_armario)) == 7, str(info))
+    check('a sincronização conta 1 cópia descartada, com o nome',
+          info.get('duplicatas_descartadas') == 1
+          and info.get('duplicatas_descartadas_nomes') == [copia.name], str(info))
+    check('a cópia recusada não grava ajuste fantasma',
+          info.get('posicoes_adotadas') in (0, None) and len(raiz.btm_armario.ajustes) == 0,
+          f'{str(info)} / {len(raiz.btm_armario.ajustes)}')
+    _spec, pecas = preview_mod.estado_da_raiz(raiz)
+    preview_mod.marcar_descartadas(pecas, sessao.duplicatas_descartadas)
+    copia_no_preview = [p for p in pecas if p.get('nome') == copia.name]
+    check('o preview marca a cópia recusada como descartada no Gerar',
+          len(copia_no_preview) == 1 and copia_no_preview[0].get('descartada_no_gerar') is True,
+          f'{[p.get("nome") for p in pecas if p.get("extra_cena")]}')
+
+    # A cópia renomeada (nome que ordena antes da original) continua recusada — e não vira a principal.
+    copia.name = 'Prateleira (cópia sem espaço)'
+    bpy.context.view_layer.update()
+    mudou, info = window.sincronizar(sessao, forcar=True)
+    check('a cópia renomeada continua recusada', info.get('duplicatas_descartadas') == 1, str(info))
+    check('a cópia renomeada não vira a principal (nenhum ajuste de posição)',
+          info.get('posicoes_adotadas') in (0, None) and len(raiz.btm_armario.ajustes) == 0, str(info))
+
+    # A saída: apagar outra prateleira fora e levar a cópia para o vão livre — a próxima leitura adota.
+    prat2 = objeto_por_origem(raiz, 'prat-2')
+    bpy.data.objects.remove(prat2, do_unlink=True)
+    copia.location.z = -0.200      # a caixa da cópia (400–415 mm) vai para 200–215 mm, o vão da prat-2
+    bpy.context.view_layer.update()
+    mudou, info = window.sincronizar(sessao, forcar=True)
+    check('a remoção libera o vão e a cópia é adotada',
+          info.get('remocoes_adotadas') == 1 and info.get('duplicatas_adotadas') == 1, str(info))
+    divisoes = ops.divisoes_do_armario(raiz.btm_armario)
+    check('a cópia adotada vira divisão no lugar livre (200 mm)',
+          len(divisoes) == 7 and any(abs(d.posicao - 200.0) < 1e-6 for d in divisoes),
+          str([d.posicao for d in divisoes]))
+    gerou, avisos = ops.gerar_armario(raiz, bpy.context)
+    check('o Gerar depois da adoção funciona', gerou, '; '.join(avisos))
+    _spec, pecas = preview_mod.estado_da_raiz(raiz)
+    prateleiras = [p for p in pecas if p.get('papel') == 'PRATELEIRA']
+    check('o Gerar mantém a cópia adotada no lugar livre',
+          len(prateleiras) == 7 and any(caixa_xz(p)[2] == 215.0 for p in prateleiras),
+          f'{[caixa_xz(p) for p in prateleiras]}')
+
+
 def main():
     try:
         divisoes = [vaos.Divisao('prat-1', vaos.HORIZONTAL, 's0', 250.0, vaos.MOVEL, 15.0),
@@ -487,6 +549,10 @@ def main():
         ensaio_edicao_dentro(raiz, sessao)
         raiz, sessao = montar_armario(divisoes=divisoes)
         ensaio_clamp_corrige_ajuste(raiz, sessao)
+        divisoes_cheias = [vaos.Divisao(f'prat-{i}', vaos.HORIZONTAL, 's0', float(100 * i), vaos.MOVEL, 15.0)
+                           for i in range(1, 8)]
+        raiz, sessao = montar_armario(divisoes=divisoes_cheias)
+        ensaio_duplicata_sem_espaco(raiz, sessao)
     except Exception:
         traceback.print_exc()
         FALHAS.append('exceção não tratada no ensaio')

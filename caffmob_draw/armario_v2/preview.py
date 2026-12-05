@@ -29,6 +29,7 @@ COR_TEXTO = (0.122, 0.149, 0.188, 1.0)      # #1f2630
 COR_MUTED = (0.373, 0.420, 0.478, 1.0)      # #5f6b7a
 COR_FERRAGEM = (0.612, 0.639, 0.686, 1.0)   # #9ca3af
 COR_SELECAO = (0.984, 0.749, 0.141, 1.0)    # #fbbf24
+COR_AVISO = (0.839, 0.161, 0.161, 1.0)      # #d62929 — cópia recusada na sincronização (sem espaço no vão)
 
 # Tema do preview (o chrome nativo do Blender não é repintado por add-on; o mockup Light/Dark vale para a área
 # desenhada, que é o preview). O Light é o padrão do pacote da Biblioteca e do mockup do construtor.
@@ -48,11 +49,12 @@ PALETAS = {
         'COR_MUTED': (0.659, 0.635, 0.620, 1.0),       # #a8a29e
         'COR_FERRAGEM': (0.400, 0.400, 0.400, 1.0),
         'COR_SELECAO': (0.984, 0.749, 0.141, 1.0),
+        'COR_AVISO': (0.957, 0.361, 0.361, 1.0),
     },
 }
 PALETAS['LIGHT'] = {nome: globals()[nome] for nome in (
     'COR_BG', 'COR_SURFACE', 'COR_ACCENT', 'COR_WOOD_FILL', 'COR_WOOD_STROKE', 'COR_WOOD_DARK', 'COR_FRONT_FILL',
-    'COR_BACK_FILL', 'COR_GRID_LINE', 'COR_TEXTO', 'COR_MUTED', 'COR_FERRAGEM', 'COR_SELECAO')}
+    'COR_BACK_FILL', 'COR_GRID_LINE', 'COR_TEXTO', 'COR_MUTED', 'COR_FERRAGEM', 'COR_SELECAO', 'COR_AVISO')}
 
 
 def aplicar_tema(tema):
@@ -198,7 +200,11 @@ def correspondencias_da_cena(raiz, pecas):
         if not candidatos:
             pares.append((peca, None, []))
             continue
-        candidatos.sort(key=lambda obj: obj.name)
+        # A principal é a peça que o Gerar batizou: nome exato do spec, ou o nome mais curto quando nenhum
+        # casa — a cópia ganha sempre nome mais longo (o Blender acrescenta sufixo, ou o usuário renomeia).
+        # Ordenar só por nome invertia principal e cópia quando a cópia renomeada vinha antes, e a
+        # sincronização gravava o deslocamento da cópia como ajuste da original (com o nome dela).
+        candidatos.sort(key=lambda obj: (len(obj.name), obj.name))
         principal = next((obj for obj in candidatos if obj.name == peca['nome']), candidatos[0])
         extras = [obj for obj in candidatos if obj.name != principal.name]
         usados.add(principal.name)
@@ -268,6 +274,22 @@ def _aplicar_estado_da_cena(raiz, pecas):
                       'material': 'CHAPA', 'movel': False, 'curso': 0.0, 'eixo': parte.eixo or 'Y',
                       'origem_uid': getattr(parte, 'origem', '') or '', 'extra_cena': True})
     return saida
+
+
+def marcar_descartadas(pecas, nomes):
+    """Marca as cópias recusadas na sincronização (`descartada_no_gerar`).
+
+    `nomes` são os objetos que a sincronização recusou por falta de espaço no vão: a cópia continua na cena
+    e no preview, mas o Gerar seguinte não tem onde recriá-la. O desenho pinta a peça de aviso para o usuário
+    ver ANTES do Gerar — sem isso ela sumia em silêncio. Devolve a mesma lista, com as peças marcadas.
+    """
+    recusadas = set(nomes or ())
+    if not recusadas:
+        return pecas
+    for peca in pecas:
+        if peca.get('extra_cena') and peca.get('nome') in recusadas:
+            peca['descartada_no_gerar'] = True
+    return pecas
 
 
 def tem_estrutura(spec):
@@ -366,6 +388,10 @@ def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), e
         # as duas quando só uma estava escolhida.
         escolhida = (peca.get('origem_uid') or peca['nome'], vista) in chaves
         _contorno(shader, px0, py0, px1, py1, COR_WOOD_STROKE)
+        if peca.get('descartada_no_gerar'):
+            # Cópia recusada na sincronização: contorno de aviso e rótulo, para o usuário ver antes do Gerar.
+            _contorno(shader, px0, py0, px1, py1, COR_AVISO)
+            _rotulo(tr('sem espaço'), px0, py1 + 4.0, COR_AVISO, 10)
         if escolhida:
             selecionados.append((px0, py0, px1, py1))
         if entra_no_clique(peca, vista):
@@ -451,6 +477,10 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
     tema = aplicar_tema(getattr(sessao, 'tema', 'LIGHT'))
     if sessao is not None:
         sessao.tema = tema
+    if sessao is not None:
+        # A cópia recusada por falta de espaço é marcada antes de desenhar: sem isso ela sumia no Gerar
+        # sem o usuário saber que a sincronização a tinha recusado.
+        marcar_descartadas(pecas, getattr(sessao, 'duplicatas_descartadas', ()) or ())
     if sessao is not None and not sessao.mostrar_portas:
         pecas = [p for p in pecas if p['papel'] not in PAPEIS_PORTA]
     if sessao is not None and getattr(sessao, 'apenas_laterais', False):

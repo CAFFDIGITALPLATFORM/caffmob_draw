@@ -128,7 +128,13 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   marcado acima (mesma correção; duplicata desta lista).
 - [x] Movimento que não cabe no vão é devolvido para dentro pelo Gerar — RESOLVIDO, ver o item
   marcado acima (mesma correção; duplicata desta lista).
-- [ ] Duplicata de divisão sem espaço não é adotada (some no próximo Gerar).
+- [x] Duplicata de divisão sem espaço não é adotada (some no próximo Gerar) — RESOLVIDO: a recusa foi mantida
+  (adotar sem espaço criaria spec inválido — sobreposição proibida por `vaos._conferir_lugar`; o Gerar
+  reconstrói do spec e o Cancelar não conhece a cópia), mas agora é visível antes do Gerar: a sincronização
+  devolve as cópias recusadas (`duplicatas_descartadas`, com nomes), o operador manual avisa (WARNING) e o
+  preview marca a cópia (contorno vermelho + "sem espaço"). Mover a cópia para onde cabe faz a próxima
+  sincronização adotá-la (provado no ensaio 046). De quebra, a principal da correspondência passou a ser a de
+  nome mais curto — a cópia renomeada não vira mais a principal nem grava ajuste fantasma.
 - [x] Preview ignorava ajustes `removida` — corrigido em `1df9bc5` (peças
   com `ajuste.removida` não entram mais no preview).
 - [ ] "Adicionar gaveta" usa o operador de bloco de gavetas, não uma gaveta avulsa.
