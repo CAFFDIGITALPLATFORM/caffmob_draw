@@ -26,11 +26,22 @@ respostas do Leonardo, e a conversa de 2026-12-04.
 
 ## Ainda pendente (do que o harness/5.3 revelou)
 
-- [ ] 46 falhas da suíte Blender (pré-existentes, iguais no 5.2 e no 5.3):
-  13 arquivos `ValueError: Input 'Right' não encontrado no Geometry Nodes`
-  (grupo de nós da parede sem os inputs `Left`/`Right`); 3 aborts por falta
-  de EGL headless; `blender_024_migracao` (`VERSAO_ATUAL`); demais falhas
-  funcionais variadas.
+- [x] 46 falhas da suíte Blender (pré-existentes, iguais no 5.2 e no 5.3):
+  subgrupo Geometry Nodes `Left`/`Right` RESOLVIDO (commit `54d884b`,
+  2026-12-04 ~23:36): `_update_chain_miters` passava `'Left'`/`'Right'`
+  como nome de input, mas o grupo tem `'Left Angle'`/`'Right Angle'` —
+  9/13 arquivos passam agora nas duas versões (002, 7DHT, 7SNG, MMVI,
+  NQ2L, TLPN, YAVM, YIMY, identity). Restam 4 do mesmo grupo, por outro
+  motivo (ver próximo item). 3 aborts por falta de EGL headless;
+  `blender_024_migracao` (`VERSAO_ATUAL`); demais falhas funcionais
+  variadas.
+- [ ] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
+  agora falham por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
+  `blender_011_region_smoke`, `blender_066_door_transfer`,
+  `blender_011_component_smoke` — o booleano aponta para a caixa cortadora
+  `Corte_*` (mudança BUG-20261204-CORTE), e os testes ainda esperam a
+  própria porta (`m.object == door` / `booleans(door)` vazio). **Em
+  andamento (2026-12-04 ~23:36).**
 - [ ] Peça apagada fora do editor continua sendo recriada pelo Gerar
   (limitação confirmada pelo harness, não corrigida).
 - [ ] Movimento fora do vão: o Gerar clampa o objeto, mas o ajuste continua
@@ -42,15 +53,18 @@ respostas do Leonardo, e a conversa de 2026-12-04.
 
 ## Editor de armário — inconsistências conhecidas (não provadas na UI real)
 
-- [ ] Editor nunca foi testado simulando uma pessoa de verdade: sem clique
-  real, sem loop modal vivo, sem timer disparando de verdade, sem long-press.
+- [x] Editor testado simulando uma pessoa: harness 047 com eventos
+  sintéticos no modal real, 77 checagens PASS (commit `1df9bc5`). O teste
+  com pessoa real na UI continua na seção de testes manuais.
 - [ ] Cancelar reverte edições feitas fora do editor ao estado de abertura.
 - [ ] Peça apagada fora do editor é recriada pelo Gerar (não adotada como remoção).
 - [ ] Movimento que não cabe no vão é devolvido para dentro pelo Gerar.
 - [ ] Duplicata de divisão sem espaço não é adotada (some no próximo Gerar).
-- [ ] Preview ignora ajustes `removida`.
+- [x] Preview ignorava ajustes `removida` — corrigido em `1df9bc5` (peças
+  com `ajuste.removida` não entram mais no preview).
 - [ ] "Adicionar gaveta" usa o operador de bloco de gavetas, não uma gaveta avulsa.
-- [ ] Menu preto às vezes sem Girar (uid vazio — causa não explicada).
+- [x] Menu preto às vezes sem Girar — causa encontrada e corrigida em
+  `1df9bc5` (uid obsoleto resolvia para outra prateleira pelo mapa por nome).
 - [ ] Edição de propriedade sem callback só é pega pelo check periódico (~1s).
 
 ## Bugs pré-existentes (fora do escopo até aqui, 3× reportados)
