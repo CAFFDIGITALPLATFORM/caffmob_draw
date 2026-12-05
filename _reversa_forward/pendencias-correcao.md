@@ -367,7 +367,24 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   nos dois; check_api OK; ruff limpo exceto o F401 pré-existente em `ops_replace.py:15` (falha igual no
   HEAD limpo via stash); suíte pura 1910 com as mesmas 8 falhas + 4 erros pré-existentes. Ressalva: o
   caso vizinho reto estreito → canto reto (CR) tem recusa própria (vão cego 350 mm >= largura 300 mm) —
-  fora desta decisão, fica como item próprio.
+  fora desta decisão, fica como item próprio. IMPLEMENTADO 2026-12-05 ~06:07: novo
+  `replace_core.ajustar_vao_cego_cr` — o vão cego do modelo (350 mm) só é usado quando cabe
+  (`0 < cego < largura`, regra do spec); senão encolhe sozinho para `largura - 300 mm`, então a zona aberta
+  fica com 300 mm (a largura do armário de 1 porta mais estreito do catálogo, `aereo_1p_300`) e a folha
+  continua uma porta de verdade. O plano registra o cego original em `segunda_perna_original_mm` e o
+  operador avisa por 5 s na barra de status (`save_feedback.show`, timer de limpeza) + relatório WARNING,
+  com texto próprio do CR. Sem ajuste possível (largura <= 300 mm) a recusa fica como hoje ("Vão cego fora
+  da faixa: 350 mm", CANCELLED, armário intacto). Números provados no 5.2: reto 340×560 → CR vira cego
+  40 mm (folha 270 mm medida na cena, painel cego 40 mm); reto 300×560 → recusa; o caso que cabia
+  (400 mm: 350 < 400, e 920 mm) continua com o cego 350 mm, sem ajuste. Verificado: teste puro novo em
+  `test_078_replace_core` (6 casos) + seções 8 e 9 no 079 (51 checagens) OK no 5.2 e no 5.3; 078 e 042 OK
+  nos dois; check_api OK; ruff limpo exceto o F401 pré-existente em `ops_replace.py:15` (falha igual no
+  HEAD limpo via stash); suíte pura 1942 com as mesmas 8 falhas + 4 erros pré-existentes (lista idêntica
+  ao HEAD limpo via stash). Ressalvas: na faixa ajustada (301–350 mm) o vão cego fica com 1–50 mm — um
+  filete, mas a porta é real e o spec valida (a alternativa seria alargar o armário, o que quebraria a
+  largura preservada do substituir); o ajuste só dispara quando o spec recusaria — com 351–650 mm o cego
+  350 mm continua e a folha sai estreita (ex.: 400 mm → folha 20 mm, que não comporta o caneco Ø35),
+  comportamento pré-existente, não mexido aqui.
 - [x] Push/PR das branches `integracao/031-032-correcoes` e
   `feat/031-catalogo-ferragens` — RESPONDIDO 2026-12-05 ~02:59: sim, enviar; só dar o link.
   FEITO: PRs #49/#50 abertas.

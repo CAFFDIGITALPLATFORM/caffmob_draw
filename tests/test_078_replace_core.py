@@ -172,6 +172,60 @@ class ReplaceCore078Test(unittest.TestCase):
         self.assertEqual(plan_quebrado.right_width_mm, 900.0)
         self.assertEqual(plan_quebrado.segunda_perna_original_mm, 400.0)
 
+    def test_ajuste_automatico_do_vao_cego_no_canto_reto(self):
+        # Vizinho da decisão 10: reto estreito -> canto reto ajusta sozinho, em vez de recusar
+        # (o vão cego do modelo, 350 mm, precisa ser menor que a largura). A zona aberta fica com
+        # 300 mm — a largura do armário de 1 porta mais estreito do catálogo (`aereo_1p_300`) — e a
+        # original fica registrada no plano. O ajuste só dispara quando o spec recusaria (cego >= largura):
+        # com 400 mm o vão cego de 350 mm já cabe e fica como está.
+        canto_cr = mc.find_any("canto_cr_esq_950")  # vão cego do modelo: 350 mm
+        estreito = rc.SelectionTarget(
+            family='MODULE', width_mm=340, height_mm=870, depth_mm=560,
+            right_width_mm=0, corner_kind='NONE', line='COZ'
+        )
+        plan = rc.plan_replacement(estreito, canto_cr)
+        self.assertEqual(plan.corner_kind, 'CR')
+        self.assertEqual(plan.width_mm, 340.0)
+        self.assertEqual(plan.right_width_mm, 40.0)  # zona aberta: 340 - 40 = 300 mm
+        self.assertEqual(plan.segunda_perna_original_mm, 350.0)
+
+        # No limite (largura == vão cego do modelo) também ajusta: a regra é estrita (cego < largura).
+        limite = rc.SelectionTarget(
+            family='MODULE', width_mm=350, height_mm=870, depth_mm=560,
+            right_width_mm=0, corner_kind='NONE', line='COZ'
+        )
+        plan_limite = rc.plan_replacement(limite, canto_cr)
+        self.assertEqual(plan_limite.right_width_mm, 50.0)
+        self.assertEqual(plan_limite.segunda_perna_original_mm, 350.0)
+
+        # Sem ajuste possível (largura <= 300 mm): o plano mantém o vão cego do modelo e a recusa
+        # fica no Gerar, como hoje — não há zona aberta de 300 mm sem alargar o armário.
+        impossivel = rc.SelectionTarget(
+            family='MODULE', width_mm=300, height_mm=870, depth_mm=560,
+            right_width_mm=0, corner_kind='NONE', line='COZ'
+        )
+        plan_impossivel = rc.plan_replacement(impossivel, canto_cr)
+        self.assertEqual(plan_impossivel.right_width_mm, 350.0)
+        self.assertEqual(plan_impossivel.segunda_perna_original_mm, 0.0)
+
+        # O caso que já cabia continua igual, sem ajuste registrado (400 mm: 350 < 400).
+        cabe = rc.SelectionTarget(
+            family='MODULE', width_mm=400, height_mm=870, depth_mm=560,
+            right_width_mm=0, corner_kind='NONE', line='COZ'
+        )
+        plan_cabe = rc.plan_replacement(cabe, canto_cr)
+        self.assertEqual(plan_cabe.right_width_mm, 350.0)
+        self.assertEqual(plan_cabe.segunda_perna_original_mm, 0.0)
+
+        # Canto reto -> canto reto preservado e válido: nada muda.
+        valido = rc.SelectionTarget(
+            family='MODULE', width_mm=920, height_mm=720, depth_mm=560,
+            right_width_mm=200, corner_kind='CR', line='COZ'
+        )
+        plan_valido = rc.plan_replacement(valido, canto_cr)
+        self.assertEqual(plan_valido.right_width_mm, 200.0)
+        self.assertEqual(plan_valido.segunda_perna_original_mm, 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

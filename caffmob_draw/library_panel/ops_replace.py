@@ -434,10 +434,17 @@ class BTM_OT_LibraryReplaceSelected(bpy.types.Operator):
             # Decisão 10: o ajuste é avisado por 5 segundos na barra de status (e no relatório do operador,
             # que fica no histórico) — o aviso vem depois do INFO para a barra mostrar o aviso, não o sucesso.
             from ..ui import save_feedback
-            aviso = tr("Segunda perna do canto em L ajustada de {} mm para {} mm "
-                       "(precisa passar da profundidade de {} mm)").format(
-                f"{float(plan.segunda_perna_original_mm):g}", f"{float(plan.right_width_mm):g}",
-                f"{float(plan.depth_mm):g}")
+            if plan.corner_kind == 'CR':
+                # Vizinho da decisão 10: o vão cego encolhe e a zona aberta fica com 300 mm.
+                aviso = tr("Vão cego do canto reto ajustado de {} mm para {} mm "
+                           "(a zona aberta fica com {} mm)").format(
+                    f"{float(plan.segunda_perna_original_mm):g}", f"{float(plan.right_width_mm):g}",
+                    f"{float(plan.width_mm - plan.right_width_mm):g}")
+            else:
+                aviso = tr("Segunda perna do canto em L ajustada de {} mm para {} mm "
+                           "(precisa passar da profundidade de {} mm)").format(
+                    f"{float(plan.segunda_perna_original_mm):g}", f"{float(plan.right_width_mm):g}",
+                    f"{float(plan.depth_mm):g}")
             self.report({'WARNING'}, aviso)
             save_feedback.show(aviso, seconds=AVISO_AJUSTE_SEGUNDOS)
         return {'FINISHED'}

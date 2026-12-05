@@ -8,6 +8,10 @@ canto reto usa o vão cego do modelo (350 mm), e canto -> reto zera o segundo br
 
 Decisão 10 (Leonardo, 2026-12-05): reto estreito -> canto L ajusta sozinho em vez de recusar — a segunda
 perna vira a do modelo (900 mm) quando cabe, senão profundidade + largura — com aviso de 5 segundos.
+
+Vizinho da decisão 10: reto estreito -> canto reto (CR) ajusta sozinho em vez de recusar — o vão cego
+vira `largura - 300 mm` (zona aberta de 300 mm, a largura do armário de 1 porta mais estreito do
+catálogo), com aviso de 5 segundos; sem ajuste possível (largura <= 300 mm) a recusa fica.
 """
 
 import os
@@ -48,6 +52,11 @@ def _selecionar_unico(obj):
     if obj is not None:
         obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
+
+
+def _largura_x_mm(obj):
+    xs = [c[0] for c in obj.bound_box]
+    return (max(xs) - min(xs)) * 1000.0
 
 
 # Armário v2 fora do padrão: 920 × 870 × 560 mm
@@ -142,6 +151,52 @@ check("reto fundo vira canto L", raiz3.btm_armario.corner_kind == "L",
 check("segunda perna ajustada para profundidade + largura",
       abs(float(raiz3.btm_armario.right_width_mm or 0.0) - 1400.0) < 1e-4,
       raiz3.btm_armario.right_width_mm)
+
+# 8. Vizinho da decisão 10: reto estreito 340 × 560 -> canto reto ajusta sozinho (não recusa): o vão
+# cego vira 40 mm (zona aberta de 300 mm, a largura do armário de 1 porta mais estreito do catálogo) e
+# o aviso de 5 s é armado na barra de status. A folha é uma porta de verdade (270 mm).
+raiz4, gerou4, _avisos4 = galeria_v2.inserir(
+    bpy.context, "balcao_1p", linha="COZ", largura=340.0, altura=870.0, profundidade=560.0)
+check("insere reto estreito 340 mm", raiz4 is not None and gerou4, str(gerou4))
+_selecionar_unico(raiz4)
+res = bpy.ops.caffmob.library_replace_selected(model_id="canto_cr_esq_950")
+check("substituir reto estreito por canto reto executa", res == {"FINISHED"}, str(res))
+check("reto estreito vira canto reto", raiz4.btm_armario.corner_kind == "CR",
+      raiz4.btm_armario.corner_kind)
+check("reto estreito mantém a largura", abs(raiz4.btm_armario.largura - 340.0) < 1e-6,
+      raiz4.btm_armario.largura)
+check("vão cego ajustado para 40 mm",
+      abs(float(raiz4.btm_armario.right_width_mm or 0.0) - 40.0) < 1e-4,
+      raiz4.btm_armario.right_width_mm)
+check("limpeza do aviso armada no timer",
+      bpy.app.timers.is_registered(save_feedback._clear))
+porta1 = next((o for o in raiz4.children_recursive if o.type == "MESH"
+               and o.name.startswith("Porta 1")), None)
+check("folha da porta existe", porta1 is not None)
+if porta1 is not None:
+    check("folha é uma porta de verdade (270 mm)",
+          abs(_largura_x_mm(porta1) - 270.0) < 0.5, _largura_x_mm(porta1))
+cega = next((o for o in raiz4.children_recursive if o.type == "MESH"
+             and o.name.startswith("Porta cega")), None)
+check("painel cego existe", cega is not None)
+if cega is not None:
+    check("painel cego tem a largura do vão cego ajustado",
+          abs(_largura_x_mm(cega) - 40.0) < 0.5, _largura_x_mm(cega))
+
+# 9. Sem ajuste possível (300 mm): o substituir continua recusando e o armário fica intacto.
+raiz5, gerou5, _avisos5 = galeria_v2.inserir(
+    bpy.context, "balcao_1p", linha="COZ", largura=300.0, altura=870.0, profundidade=560.0)
+check("insere reto estreito 300 mm", raiz5 is not None and gerou5, str(gerou5))
+_selecionar_unico(raiz5)
+res = bpy.ops.caffmob.library_replace_selected(model_id="canto_cr_esq_950")
+check("substituir reto 300 por canto reto recusa", res == {"CANCELLED"}, str(res))
+check("reto 300 continua reto", raiz5.btm_armario.corner_kind == "NONE",
+      raiz5.btm_armario.corner_kind)
+check("reto 300 mantém a largura", abs(raiz5.btm_armario.largura - 300.0) < 1e-6,
+      raiz5.btm_armario.largura)
+check("reto 300 mantém o segundo braço zerado",
+      abs(float(raiz5.btm_armario.right_width_mm or 0.0)) < 1e-4,
+      raiz5.btm_armario.right_width_mm)
 
 print("blender_079_substituir_v2: " + ("OK" if not FALHAS else "FALHAS: " + ", ".join(FALHAS)), flush=True)
 os._exit(1 if FALHAS else 0)

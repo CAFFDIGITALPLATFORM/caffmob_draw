@@ -13,6 +13,11 @@ Regras:
     o segundo braço é ajustado sozinho — primeiro para a segunda perna do próprio modelo do catálogo, se couber,
     senão para `profundidade + largura` (a extensão vira a largura da cena e sempre cabe) — e o plano registra
     a largura original em `segunda_perna_original_mm` para o operador avisar por 5 segundos.
+  - Canto reto estreito (vizinho da decisão 10): quando o vão cego do modelo (350 mm) não cabe na largura
+    da cena, ele é ajustado sozinho — a zona aberta fica com 300 mm (a largura do armário de 1 porta mais
+    estreito do catálogo, `aereo_1p_300`), então a folha continua uma porta de verdade — e o plano registra
+    o vão cego original em `segunda_perna_original_mm` para o operador avisar por 5 segundos. Quando a
+    largura é <= 300 mm nem isso cabe (o cego ficaria <= 0) e a recusa fica como hoje.
 """
 
 from collections import namedtuple
@@ -55,6 +60,28 @@ def ajustar_segunda_perna_l(candidata_mm, largura_mm, profundidade_mm, modelo_ri
     if modelo > profundidade:
         return modelo, candidata
     return profundidade + float(largura_mm), candidata
+
+
+def ajustar_vao_cego_cr(candidata_mm, largura_mm):
+    """Ajuste automático do vão cego do canto reto (`CR`), vizinho da decisão 10.
+
+    O vão cego precisa ser menor que a largura (`spec.py`: `0 < vão cego < largura`), senão o `CR` não tem
+    zona aberta — a porta não cabe e o Gerar recusava ("Vão cego fora da faixa").
+    Devolve `(cego_mm, original_mm)`: `original_mm` é 0.0 quando não houve ajuste.
+    Ordem: (1) a candidata (vão cego do modelo, 350 mm), quando cabe; (2) `largura - 300 mm` — a zona
+    aberta fica com 300 mm, a largura do armário de 1 porta mais estreito do catálogo (`aereo_1p_300`),
+    então a folha continua uma porta de verdade; (3) quando a largura é <= 300 mm nem isso cabe
+    (o cego ficaria <= 0) e não há ajuste possível sem alargar o armário — a recusa fica como hoje
+    (devolve a candidata sem ajuste e o Gerar recusa com a mensagem do spec).
+    """
+    candidata = float(candidata_mm)
+    largura = float(largura_mm)
+    if 0.0 < candidata < largura:
+        return candidata, 0.0
+    ajustado = largura - 300.0
+    if ajustado > 0.0:
+        return ajustado, candidata
+    return candidata, 0.0
 
 # Limites dimensionais seguros em milímetros
 LIMITS_MM = {
@@ -227,6 +254,12 @@ def plan_replacement(target, candidate, *, active_material=None):
             right_width_mm, segunda_perna_original_mm = ajustar_segunda_perna_l(
                 right_width_mm, float(target.width_mm), float(target.depth_mm),
                 float(model.right_width_mm or 0.0))
+        elif corner_kind == 'CR':
+            # Vizinho da decisão 10: o vão cego do modelo (350 mm) pode ser maior que a largura da cena
+            # e o Gerar recusava; ajusta sozinho (zona aberta com 300 mm) e registra a original para o
+            # aviso. Sem ajuste possível (largura <= 300 mm) a recusa fica como hoje.
+            right_width_mm, segunda_perna_original_mm = ajustar_vao_cego_cr(
+                right_width_mm, float(target.width_mm))
         return ReplacementPlan(
             family='MODULE',
             model_id=model.id,
