@@ -43,9 +43,11 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   em código aqui (7):** EGL sem `libEGL.so.1` (3: `009_library_smoke`,
   `012_groups_smoke`, `024_visual`); PIL ausente no Python do Blender
   (`047_montar_video`); MOBI de ensaio em 127.0.0.1 ausente (2:
-  `065_ida_e_volta`, `ensaio_mobi`); timer que não dispara em background
-  (`065_enviar_v2`, "Timer não terminou" — timers nunca disparam
-  headless, já provado). **Funcionais (10):** `007_window_smoke` (vão
+  `065_ida_e_volta`, `ensaio_mobi`); timer (`065_enviar_v2`, "Timer não
+  terminou" — a premissa da triagem estava errada: não era timer que não
+  dispara headless, e sim o `drain()` mockado do teste girando em laço
+  fechado sem deixar o tempo passar; RESOLVIDO 2026-12-05 ~09:20 -03, ver
+  o fim da seção). **Funcionais (10):** `007_window_smoke` (vão
   cortado e janela centrada na espessura) — RESOLVIDO 2026-12-05 ~06:22 -03 (commit neste
   item): só o teste, desatualizado desde o `3211df7` (BUG-20261204-CORTE) — o teste, nunca tocado
   desde a base `2e435c1` (onde passava, provado em arquivo extraído), esperava o boolean com
@@ -215,6 +217,28 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   e passou na 2ª rodada (p95 22,83 ms) e sozinho com e sem xvfb (p95 23,43/25,24 ms): pico
   transitório de latência, não lentidão do xvfb (a mediana é a mesma, ~20,5 ms, nas 4 medições).
   Próximo item: nenhum — a suíte funcional está zerada; restam só os 3 de ambiente.**
+  `065_enviar_v2` RESOLVIDO 2026-12-05 ~09:20 -03 (commit neste item): só o teste
+  (`tests/blender_065_enviar_v2.py`, +14/−1). Correção de premissa da triagem: o
+  timer DISPARA — a sonda provou que o callback travado é o `_entregar_verificacao`
+  do updater (não do MOBI), chamado 1000 vezes pelo `drain()` mockado, sempre com
+  retorno 0.5 s. Ele é um timer de sondagem legítimo: volta 0.5 s até a thread de
+  fundo concluir a verificação do startup (medido: `pacote` sai de None em ~1 s,
+  `disponivel=False`, rede indisponível; TIMEOUT 3,0 s em `updater/index.py`). Em
+  `drain()` o tempo não passava — 1000 invocações em milissegundos, sem fatia para
+  a thread — então o callback nunca via o `pacote` e o `drain()` caía em "Timer não
+  terminou" no `sucesso(recibo, replay=True)` (linha 250), o primeiro `drain()` após
+  o `open_mainfile` — que dispara o `_updater_load_post` e agenda o timer. Em
+  produção o comportamento está certo (o timer dispara a cada 0,5 s e termina
+  quando a thread conclui); nada foi mexido em `caffmob_draw/`. Correção: o
+  `drain()` agora dorme `min(ret, 0,05)` quando o callback pede reagendamento —
+  o laço virou uma bomba com tempo real, como o loop de eventos — e o log prova:
+  o callback voltou 0.5 s por ~17 voltas (~0,85 s) e retornou None na volta 19.
+  Verde no 5.2 e no 5.3 (exit=0, status ok, 43/43 checagens); vizinhos
+  `065_baixar_v2` e `065_cena_v2` OK nos dois; `check_api` OK (693 arquivos);
+  ruff sem erros novos (8 pré-existentes no arquivo, 9 no HEAD limpo via stash —
+  o fix removeu um E701 da versão antiga do `drain()`). Placar esperado 254/2
+  (só os 2 MOBI, sem backend nesta máquina) — a confirmar na próxima rodada
+  completa do runner.
 - [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
   agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
   `blender_011_region_smoke`, `blender_066_door_transfer`,
