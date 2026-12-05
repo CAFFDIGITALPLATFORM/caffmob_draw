@@ -168,15 +168,25 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   Com o 080 verde, restam 0 funcionais + 7 de ambiente — e a classe EGL foi destravada com
   `xvfb-run` (2026-12-05 ~08:07 -03, commit neste item). Verificação: `009_library_smoke` e
   `012_groups_smoke` passam sob xvfb no 5.2 e no 5.3 (antes abortavam sem `libEGL.so.1`);
-  `024_visual` NÃO passa: o 1º render completa (~66 s no 5.2, ~122 s no 5.3), mas o 2º render
-  (material liso, mesmo 256×256 e 1024 amostras TAA) não termina nem em 900 s sob llvmpipe —
-  não é EGL, é lentidão do render em software; segue FAIL por timeout (exit=124). O runner
-  `~/workspace/suite-run-52/run_suite.sh` agora usa `xvfb-run -a` quando disponível, com
-  fallback para sem X virtual (timeout continua 300 s). Suíte completa sob o runner atualizado
+  `024_visual` RESOLVIDO (2026-12-05 ~09:05 -03, commit neste item): a causa NÃO era o
+  material liso em si nem o `gerar()` (0,3 s) — sondas com tempo de CPU provaram que o
+  Principled de cor CONSTANTE custa ~15x mais por amostra TAA que o mesmo material com
+  textura ligada ao Base Color (104,0 s de CPU contra 7,1 s a 64 amostras no render
+  amplo, sob EEVEE/llvmpipe) e que o close-up custa ~12x o render amplo na mesma
+  amostragem (110,7 s de CPU contra 9,3 s a 64 amostras — a chapa ocupa o quadro
+  inteiro). Correção só no teste: `_material_liso()` agora leva a cor média numa
+  IMAGEM CHAPADA sRGB ligada ao Base Color (pixels iguais aos da cor constante:
+  média difere 0,0005, limite 0,01; rugosidade do liso 0,00005, razão 67x) e
+  `taa_render_samples` caiu de 1024 para 32 (a 1024, só os dois close-ups dariam
+  ~40 min; a 32 o ruído de TAA segue ~67x abaixo do grão). Verde nos dois:
+  20/20 em 5.2 (2m22s) e 20/20 em 5.3 (2m57s), dentro dos 300 s do runner;
+  vizinhos 024 (migracao/textura/exibicao/prefs/uv) OK nos dois; `check_api` OK;
+  ruff limpo; puros 024 12/12. Suíte completa sob o runner atualizado
   (Blender 5.2.0, 256 arquivos, logs em `~/workspace/suite-run-52/logs-52-xvfb-2/`): **251 PASS /
-  5 FAIL** (era 238/17 em 255 arquivos na triagem). Restam só ambiente: `024_visual` (timeout
-  no 2º render), PIL ausente (`047_montar_video`), timer que não dispara headless
-  (`065_enviar_v2`), MOBI de ensaio ausente (2: `065_ida_e_volta`, `ensaio_mobi`). Ressalva:
+  5 FAIL** (era 238/17 em 255 arquivos na triagem). Restam só ambiente: PIL ausente
+  (`047_montar_video`), timer que não dispara headless
+  (`065_enviar_v2`), MOBI de ensaio ausente (2: `065_ida_e_volta`, `ensaio_mobi`) —
+  o `024_visual` saiu da lista. Ressalva:
   na 1ª rodada sob xvfb o placar foi 250/6 — o `067_proto_snapshot` falhou (p95 69,75 ms > 50 ms)
   e passou na 2ª rodada (p95 22,83 ms) e sozinho com e sem xvfb (p95 23,43/25,24 ms): pico
   transitório de latência, não lentidão do xvfb (a mediana é a mesma, ~20,5 ms, nas 4 medições).
