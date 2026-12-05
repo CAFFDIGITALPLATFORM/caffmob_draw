@@ -551,6 +551,9 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   (ex.: 510mm úteis → 500→450mm) — RESPONDIDO 2026-12-05 ~02:59: aceito. Registrado.
 - [ ] Blum bloqueado (3 modelos: CLIP top BLUMOTION 110°, TANDEM/MOVENTO 450,
   LEGRABOX pure 450) — precisa do login do Leonardo em e-services.blum.com.
+  ATUALIZAÇÃO 2026-12-05 ~10:04: Leonardo fez login no Blum E-SERVICES via Google (e-mail do
+  Google 10:04 confirmando o acesso) — os 3 downloads oficiais podem estar destravados agora;
+  ao baixar, conferir a licença dos arquivos antes de entrar no repo.
 - [ ] Dobradiça genérica .skp: conversão via conversor online no navegador dele — CONVERTIDA 2026-12-05
   ~03:39 (Innerscene, OBJ+GLB, 11.607 tris; reescalada ×0.1 para 88,6×52,7×27,4 mm), MAS BLOQUEADA para
   entrar no repo: a verificação no Blender 5.2 (2026-12-05 ~06:15) mediu o caneco em **Ø21,3 mm** (cilindro
@@ -562,6 +565,55 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   seções). Falta: outro modelo genérico Ø35 com caneco real (ou aceitar que a genérica fica no procedural;
   a RETA 110° já tem a Sensys 8645i no repo). Arquivos convertidos em
   `~/workspace/ferragens-downloads/convertidos/dobradica_generica_35.obj` + `.glb` (fora do repo).
+- [ ] Dobradiça Blum CLIP top BLUMOTION 110° insert (Jony Flaer, 3D Warehouse) — VERIFICADA 2026-12-05
+  ~12:30, **PASS no caneco: Ø34,4–34,8 mm** (tolerância ±1 mm de Ø35) — modelo realista, variante embutida.
+  Arquivos em `~/workspace/ferragens-downloads/convertidos/blum_clip_top_110_insert.obj` (2.897.899 bytes,
+  após corrigir a linha `mtllib` para o nome limpo)
+  + `.mtl` + `.glb` (857.296 bytes); `.skp` original em
+  `~/workspace/ferragens-downloads/sketchup/blum_clip_top_110_insert_jony_flaer.skp` (449.198 bytes).
+  Escala CORRETA: 45,10 × 80,73 × 57,00 mm medidos no Blender 5.2.0 (importação headless), conferem com a
+  página (81×45×57 mm, eixos permutados) — sem o erro 10× do modelo anterior. Caneco medido pelo mesmo
+  método do bloqueado (RANSAC por seções): 10 seções Z=-11..-2 → Ø34,37–34,65 (média ~34,5); ajuste 3D do
+  cilindro com eixo livre → Ø34,43 (resíduo mediano 0,15 mm, p90 0,34); arco oposto ao braço → Ø34,74–35,19.
+  Copo modelado maciço (sem parede interna — não é oco); profundidade ~13,5 mm (boca Z≈0, fundo Z≈-15,2).
+  **Eixo do copo inclinado ~12° em relação ao Z do modelo** (centro deriva de X=-3,4 a X=-0,9 entre Z=-11 e
+  -2; ajuste 3D com eixo livre bem melhor que eixo fixo em Z: p90 0,34 vs 1,01) — a implementação precisa
+  alinhar pelo eixo medido do copo, não pelo Z do arquivo. Partes NÃO separadas no exportado: OBJ tem 1
+  grupo de malha (`mesh-0`, 7.992 tris) + 1 grupo de linhas (3.760 segmentos); GLB igual (2 meshes) — o
+  visualizador dizia "3 partes", mas não há 3 objetos no arquivo; após weld, 457 fragmentos (as 3 massas são
+  identificáveis: copo ~570+478 faces, braço ~928 faces, placa ~506 faces), e separar por partes soltas não
+  dá 3 objetos limpos — exige separação manual/heuística no Blender, como previsto no desenho da articulada.
+  Triângulos 7.992 — ACIMA do teto de 3.000 (como o par Quadro V6, 8.318); precisa dizimar antes de entrar
+  no repo. Não é watertight. Outros cilindros: furos de parafuso da placa Ø3,8 (2×, Y=±22,7 mm, 45,4 mm
+  entre si, Z=-14); cilindro Ø~13,1 em (X=-19,75, Y=-1,19) — provável amortecedor BLUMOTION; bosses Ø~8–10
+  e Ø19,1 no braço. **Pinos (pino do copo / pino da placa) NÃO medidos** — não foi possível extrair do
+  arquivo: malha única fundida, pinos internos ao mecanismo, e a busca RANSAC não achou cilindros pequenos
+  com eixo perpendicular ao do copo na junção (só há cilindros de eixo Z); falta medir na separação manual
+  das partes. Âncora do caneco não mensurável no modelo sozinho (não há porta — o addon posiciona o copo a
+  22,5 mm da borda por construção); dados para a implementação: centro do copo em (X≈-2,2, Y≈-0,3) a
+  meia-profundidade (Z≈-6, coords do OBJ), eixo inclinado ~12° de Z em direção a +X; placa 57×22×3,2 mm em
+  Z -16..-12,8. Falta para entrar no repo: dizimar para ≤3.000 tris, separar copo/braço/placa, medir os
+  pinos, alinhar a origem no centro do copo com o eixo corrigido, registrar em `ferragens.json`. NADA
+  copiado para `caffmob_draw/assets/` nesta verificação.
+  **LICENÇA — BLOQUEADO 2026-12-05 ~12:35 (não entra no repo):** o modelo é regido pela Trimble
+  3D Warehouse General Model License (ToS §7; a página do modelo é JS e não devolveu o campo de
+  licença por texto, então vale a licença-padrão — nenhuma licença por modelo foi inventada). A
+  licença concede uso limitado, mundial, sem royalties, **não transferível e sem direito de
+  sublicenciar**; usos autorizados: criar obras derivadas (dizimar/dividir ✓), incorporar a uma
+  obra maior com conteúdo adicional substancial (o addon ✓) e distribuir Modelos/Obras/Derivadas a
+  terceiros para fins comerciais. **Mas** o FAQ oficial (help.sketchup.com, atualizado
+  2026-08-21) proíbe a transferência como item avulso: "As long as the models you downloaded
+  from 3D Warehouse are not transferred or sold as stand-alone items" e classifica como
+  "impermissible aggregation" incorporar os modelos num site/publicação para uso de terceiros
+  ("You need the approval of each developer"). Entrar no repo publicaria os `.obj`/`.glb` como
+  arquivos avulsos, baixáveis sozinhos, num repo GPL-3.0 — transferência avulsa + sublicenciamento
+  GPL, ambos fora da licença. **Fase 1 PARADA por instrução da tarefa; nada dizimado/dividido
+  para o repo; os arquivos ficam fora do repo em `~/workspace/ferragens-downloads/convertidos/`.**
+  Opções para o Leonardo: (a) articular sobre a Sensys 8645i RETA 110° (já no repo, CC BY-ND
+  4.0 — dividir a malha fundida e medir os pinos nela); (b) articular procedural em 3 partes com
+  as medidas verificadas do Blum (caneco Ø34,5, placa 57×22×3,2, 45,10×80,73×57,00 mm), com os
+  pinos estimados, não medidos; (c) pedir aprovação ao autor (Jony Flaer) para redistribuir; (d)
+  manter a genérica no fallback procedural rígido.
 - [x] Copiar as malhas convertidas para `caffmob_draw/assets/` e apontar o
   `ferragens.json` — RESPONDIDO 2026-12-05 ~02:59: entram no repo, com certeza. RESOLVIDO neste commit
   (assets/ferragens/ + NOTICE CC BY-ND 4.0; Quadro por lado, par OBJ+GLB junto).
