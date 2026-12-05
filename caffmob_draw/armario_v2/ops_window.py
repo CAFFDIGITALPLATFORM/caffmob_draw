@@ -206,6 +206,7 @@ PEDIDOS = {
     'DIVISORIA': 'caffmob.armario_v2_inserir_divisoria',
     'PRATELEIRA': 'caffmob.armario_v2_inserir_prateleira',
     'BLOCO_GAVETAS': 'caffmob.armario_v2_criar_bloco_gavetas',
+    'GAVETA': 'caffmob.armario_v2_inserir_gaveta',
     'INTERNO': 'caffmob.armario_v2_inserir_interno',
     'PLANO_CORTE': 'caffmob.opcut_generate',
 }
@@ -221,7 +222,8 @@ class BTM_OT_ArmarioV2WindowPedido(bpy.types.Operator):
         name="Pedido",
         items=[('MONTAR_CAIXA', "Montar Caixa", ""), ('LIMPAR', "Limpar", ""),
                ('DIVISORIA', "Inserir divisória", ""), ('PRATELEIRA', "Inserir prateleira", ""),
-               ('BLOCO_GAVETAS', "Criar bloco de gavetas", ""), ('INTERNO', "Inserir interno", ""),
+               ('BLOCO_GAVETAS', "Criar bloco de gavetas", ""), ('GAVETA', "Inserir gaveta", ""),
+               ('INTERNO', "Inserir interno", ""),
                ('PLANO_CORTE', "Gerar plano de corte", "")],
         default='MONTAR_CAIXA')  # type: ignore
 
@@ -840,7 +842,7 @@ class BTM_MT_ArmarioV2WindowContext(bpy.types.Menu):
             layout.operator("caffmob.armario_v2_inserir_divisoria", text="Adicionar divisória",
                             icon='MESH_CUBE')
             layout.operator("caffmob.armario_v2_inserir_matriz", text="Adicionar matriz", icon='MESH_GRID')
-            layout.operator("caffmob.armario_v2_criar_bloco_gavetas", text="Adicionar gaveta",
+            layout.operator("caffmob.armario_v2_inserir_gaveta", text="Adicionar gaveta",
                             icon='MOD_ARRAY')
             return
         # Peca escolhida: o menu e o DA PECA. Prateleira e divisoria levam o giro (spec 3.1).
@@ -864,7 +866,7 @@ class BTM_MT_ArmarioV2WindowContext(bpy.types.Menu):
         layout.separator()
         layout.operator("caffmob.armario_v2_inserir_prateleira", text="Adicionar prateleira",
                         icon='MESH_PLANE')
-        layout.operator("caffmob.armario_v2_criar_bloco_gavetas", text="Adicionar gaveta",
+        layout.operator("caffmob.armario_v2_inserir_gaveta", text="Adicionar gaveta",
                         icon='MOD_ARRAY')
 
 

@@ -668,22 +668,55 @@ def ensaio_limites_sincronizacao():
     fotografar('apagar-lote-preview', 'Apagar em lote: a peça some da cena e do preview', raiz)
     window.encerrar_sessao()
 
-    # 7. "Adicionar gaveta" usa o operador de bloco de gavetas, não uma gaveta avulsa.
+    # 7. "Adicionar gaveta" adiciona UMA gaveta avulsa (não um bloco).
     raiz, sessao, modal = abrir_editor(divisoes=divisoes)
     window.definir_selecao(sessao, [])
     itens = desenhar_menu(sessao)
-    check("'Adicionar gaveta' do menu do vazio é o operador de bloco",
-          'caffmob.armario_v2_criar_bloco_gavetas' in itens, str(itens))
+    check("'Adicionar gaveta' do menu do vazio é o operador de gaveta avulsa",
+          'caffmob.armario_v2_inserir_gaveta' in itens, str(itens))
+    check('o bloco antigo não é mais acionado pelo menu do vazio',
+          'caffmob.armario_v2_criar_bloco_gavetas' not in itens, str(itens))
+    # O menu da peça também aponta para a avulsa, não para o bloco.
+    window.definir_selecao(sessao, [{'nome': 'Prateleira', 'papel': 'PRATELEIRA', 'vista': 'FRONTAL',
+                                     'origem_uid': 'prat-1'}])
+    itens_peca = desenhar_menu(sessao)
+    check("'Adicionar gaveta' do menu da peça é a avulsa",
+          'caffmob.armario_v2_inserir_gaveta' in itens_peca, str(itens_peca))
+    check('o bloco antigo não é mais acionado pelo menu da peça',
+          'caffmob.armario_v2_criar_bloco_gavetas' not in itens_peca, str(itens_peca))
+    window.encerrar_sessao()
+    # Os cliques rodam num armário sem prateleiras: o vão 's0' tem ~770 mm e duas gavetas de 200 mm cabem;
+    # no vão de 250 mm entre as prateleiras, a 2ª gaveta seria recusada com razão (não cabe no vão livre).
+    raiz, sessao, modal = abrir_editor()
     antes = len(ops.gavetas_do_armario(raiz.btm_armario))
     bpy.context.view_layer.objects.active = raiz
-    resultado = bpy.ops.caffmob.armario_v2_criar_bloco_gavetas()
+    resultado = bpy.ops.caffmob.armario_v2_inserir_gaveta()
     depois = ops.gavetas_do_armario(raiz.btm_armario)
-    check('Adicionar gaveta cria um BLOCO (4 gavetas), não uma avulsa',
-          resultado == {'FINISHED'} and len(depois) - antes == 4, f'{resultado} {len(depois) - antes}')
+    check('1 clique em Adicionar gaveta cria exatamente 1 gaveta',
+          resultado == {'FINISHED'} and len(depois) - antes == 1, f'{resultado} {len(depois) - antes}')
+    check('a gaveta avulsa tem a altura do painel (vão de 200 mm, caixa de 194 mm)',
+          len(depois) == 1 and depois[0].altura == 194.0, str([g.altura for g in depois]))
     frentes = [o for o in raiz.children if getattr(o, 'btm_armario_parte', None) is not None
                and o.btm_armario_parte.papel == 'FRENTE_GAVETA']
-    check('o bloco gera 4 frentes na cena', len(frentes) == 4, f'{len(frentes)}')
-    fotografar('adicionar-gaveta-bloco', 'Adicionar gaveta: nasce um bloco de 4 gavetas, não uma avulsa', raiz)
+    check('1 clique gera 1 frente na cena', len(frentes) == 1, f'{len(frentes)}')
+    # O despacho do operador limpa o ativo headless (igual no operador de bloco antigo): o ensaio reativa
+    # a raiz antes de cada chamada, como as outras seções fazem.
+    bpy.context.view_layer.objects.active = raiz
+    resultado = bpy.ops.caffmob.armario_v2_inserir_gaveta()
+    depois2 = ops.gavetas_do_armario(raiz.btm_armario)
+    check('2 cliques criam 2 gavetas, empilhadas no vão',
+          resultado == {'FINISHED'} and len(depois2) == 2, f'{resultado} {len(depois2)}')
+    frentes2 = [o for o in raiz.children if getattr(o, 'btm_armario_parte', None) is not None
+                and o.btm_armario_parte.papel == 'FRENTE_GAVETA']
+    check('2 cliques geram 2 frentes na cena', len(frentes2) == 2, f'{len(frentes2)}')
+    # Gaveta que não cabe no vão livre é recusada com aviso, sem criar nada.
+    raiz.btm_armario.gaveta_altura = 5000.0
+    bpy.context.view_layer.objects.active = raiz
+    resultado = bpy.ops.caffmob.armario_v2_inserir_gaveta()
+    check('gaveta maior que o vão livre é recusada',
+          resultado == {'CANCELLED'}
+          and len(ops.gavetas_do_armario(raiz.btm_armario)) == 2, str(resultado))
+    fotografar('adicionar-gaveta-avulsa', 'Adicionar gaveta: nasce 1 gaveta avulsa, não um bloco', raiz)
     window.encerrar_sessao()
 
     # 8. Menu preto sem Girar: a seleção obsoleta tem uid vazio (047) — e não resolve para outra prateleira.

@@ -659,6 +659,54 @@ class BTM_OT_ArmarioV2CriarBlocoGavetas(_InserirOperator, bpy.types.Operator):
         return {'FINISHED'}
 
 
+class BTM_OT_ArmarioV2InserirGaveta(_InserirOperator, bpy.types.Operator):
+    """Insere uma gaveta avulsa no vão ativo, com a altura gravada no armário.
+
+    É o que "Adicionar gaveta" do editor faz: exatamente 1 gaveta + 1 frente. O bloco de gavetas continua existindo
+    (`caffmob.armario_v2_criar_bloco_gavetas`, "Criar bloco de gavetas") — o menu do editor é que apontava para o
+    operador errado. A gaveta nova empilha sobre as que já estão no vão (índice seguinte) e é recusada com aviso
+    quando a altura não cabe no vão livre.
+    """
+    bl_idname = "caffmob.armario_v2_inserir_gaveta"
+    bl_label = "Inserir gaveta"
+
+    def execute(self, context):
+        root = _raiz(context)
+        if root is None:
+            return {'CANCELLED'}
+        armario = root.btm_armario
+        vao = vao_ativo(armario)
+
+        def montar():
+            spec = spec_do_armario(root)
+            _largura, altura_vao = _regiao_do_vao(root, armario, vao)
+            altura = float(armario.gaveta_altura)
+            if altura <= 0.0:
+                raise ValueError(tr("Altura da gaveta inválida: {} mm").format(f"{altura:g}"))
+            lista = gavetas_do_armario(armario)
+            # Altura livre do vão: o que as gavetas que já estão lá ainda não consumiram. Cada uma consome
+            # altura + folga entre frentes, como build.pecas empilha; a oculta (interna) não consome nada.
+            folga_inf = float(getattr(spec, 'folga_inferior', gavetas_mod.FOLGA))
+            folga_entre = puxadores_mod.folga_entre(spec)
+            consumido = folga_inf + sum(gaveta.altura + folga_entre for gaveta in lista
+                                        if gaveta.vao == vao and not bool(getattr(gaveta, 'interna', False)))
+            livre = float(altura_vao) - consumido
+            if altura > livre + 1e-9:
+                raise ValueError(tr("Gaveta de {} mm não cabe no vão (restam {} mm)").format(
+                    f"{altura:g}", f"{max(0.0, livre):g}"))
+            novas = gavetas_mod.bloco(altura, 1, modelo=armario.bloco_modelo, vao=vao, layout='IGUAIS')
+            base = len([item for item in lista if item.vao == vao])
+            novas = [replace(item, indice=item.indice + base) for item in novas]
+            return lista + novas
+
+        resultado, erro = self._gravar(montar)
+        if erro is not None:
+            return {'CANCELLED'}
+        gravar_gavetas(armario, resultado)
+        self._regerar(context, root)
+        return {'FINISHED'}
+
+
 class BTM_OT_ArmarioV2InserirInterno(_InserirOperator, bpy.types.Operator):
     """Insere o interno do tipo gravado no armário, no vão ativo"""
     bl_idname = "caffmob.armario_v2_inserir_interno"
@@ -757,8 +805,8 @@ class BTM_OT_ArmarioV2AcabamentoTodos(bpy.types.Operator):
 classes = (BTM_OT_ArmarioV2Abrir, BTM_OT_ArmarioV2Gerar, BTM_OT_ArmarioV2Aplicar, BTM_OT_ArmarioV2Cancelar,
            BTM_OT_ArmarioV2MontarCaixa, BTM_OT_ArmarioV2SemearContrato, BTM_OT_ArmarioV2Limpar,
            BTM_OT_ArmarioV2InserirDivisoria, BTM_OT_ArmarioV2InserirPrateleira, BTM_OT_ArmarioV2InserirMatriz,
-           BTM_OT_ArmarioV2CriarBlocoGavetas, BTM_OT_ArmarioV2InserirInterno, BTM_OT_ArmarioV2AcabamentoTodos,
-           BTM_OT_ArmarioV2LedAplicar)
+           BTM_OT_ArmarioV2CriarBlocoGavetas, BTM_OT_ArmarioV2InserirGaveta, BTM_OT_ArmarioV2InserirInterno,
+           BTM_OT_ArmarioV2AcabamentoTodos, BTM_OT_ArmarioV2LedAplicar)
 
 
 def _outro_no_idname(idname):

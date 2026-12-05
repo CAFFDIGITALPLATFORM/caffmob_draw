@@ -186,7 +186,7 @@ def ensaio_menu_unico(sessao):
                  'caffmob.armario_v2_window_rotacionar', 'caffmob.armario_v2_window_redimensionar',
                  'caffmob.armario_v2_window_fixar_largura', 'caffmob.armario_v2_window_lote',
                  'caffmob.armario_v2_window_lote', 'caffmob.armario_v2_inserir_prateleira',
-                 'caffmob.armario_v2_criar_bloco_gavetas']
+                 'caffmob.armario_v2_inserir_gaveta']
     check('o menu da peça traz as 11 opções na ordem', falso.operadores == esperados, str(falso.operadores))
     window.definir_selecao(sessao, [])
     falso = _LayoutFalso()
@@ -195,7 +195,7 @@ def ensaio_menu_unico(sessao):
           falso.operadores == ['caffmob.armario_v2_inserir_prateleira',
                                'caffmob.armario_v2_inserir_divisoria',
                                'caffmob.armario_v2_inserir_matriz',
-                               'caffmob.armario_v2_criar_bloco_gavetas'], str(falso.operadores))
+                               'caffmob.armario_v2_inserir_gaveta'], str(falso.operadores))
 
 
 def ensaio_menu_operadores(raiz, sessao):
@@ -232,8 +232,8 @@ def ensaio_menu_operadores(raiz, sessao):
           and len(ops.divisoes_do_armario(raiz.btm_armario)) == antes + 1, str(resultado))
     resultado = bpy.ops.caffmob.armario_v2_window_lote(acao='ESPELHAR')
     check('Espelhar executa', resultado == {'FINISHED'}, str(resultado))
-    # O bloco de gavetas ocupa o vão: vem depois do inserir, senão o inserir recusa por falta de folga.
-    resultado = bpy.ops.caffmob.armario_v2_criar_bloco_gavetas()
+    # A gaveta avulsa é o que o menu "Adicionar gaveta" chama: vem depois do inserir, no mesmo fluxo.
+    resultado = bpy.ops.caffmob.armario_v2_inserir_gaveta()
     check('Adicionar gaveta responde sem erro', resultado in ({'FINISHED'}, {'CANCELLED'}), str(resultado))
     resultado = bpy.ops.caffmob.armario_v2_window_lote(acao='APAGAR')
     check('Apagar executa', resultado == {'FINISHED'}, str(resultado))

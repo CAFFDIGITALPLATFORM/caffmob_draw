@@ -137,7 +137,17 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   nome mais curto — a cópia renomeada não vira mais a principal nem grava ajuste fantasma.
 - [x] Preview ignorava ajustes `removida` — corrigido em `1df9bc5` (peças
   com `ajuste.removida` não entram mais no preview).
-- [ ] "Adicionar gaveta" usa o operador de bloco de gavetas, não uma gaveta avulsa.
+- [x] "Adicionar gaveta" usa o operador de bloco de gavetas, não uma gaveta avulsa — RESOLVIDO
+  (commit desta tarefa): não existia operador de gaveta avulsa — o menu (vazio e da peça) apontava para o
+  operador de bloco (`bloco_quantidade` padrão 4), provado no Blender: 1 clique criava 4 gavetas + 4 frentes.
+  Novo operador `caffmob.armario_v2_inserir_gaveta` (1 gaveta + 1 frente, altura do campo novo `gaveta_altura`,
+  padrão 200 mm, empilha sobre as do vão, recusa com aviso quando não cabe no vão livre); o menu aponta para
+  ele nos dois lugares e a aba Gavetas da janela ganhou o botão "Adicionar gaveta" + campo de altura; o bloco
+  continua onde pertence ("Criar bloco de gavetas", painel e aba). Provado: 043/046/047 no 5.2 e no 5.3,
+  seção 7 do 047 reescrita (1 clique → 1 gaveta + 1 frente, 2 cliques → 2, recusa sem caber). Ressalva:
+  headless, o despacho do operador limpa o objeto ativo — o 2º clique no menu precisa da raiz ativa de novo
+  (comportamento idêntico no operador de bloco antigo, pré-existente; o Gerar em si preserva o ativo). Falta
+  confirmar na UI real se o 2º clique no menu funciona sem re-selecionar a raiz — ver Testes manuais abaixo.
 - [x] Menu preto às vezes sem Girar — causa encontrada e corrigida em
   `1df9bc5` (uid obsoleto resolvia para outra prateleira pelo mapa por nome).
 - [ ] Edição de propriedade sem callback só é pega pelo check periódico (~1s).
@@ -198,3 +208,6 @@ respostas do Leonardo, e a conversa de 2026-12-04.
 - [ ] LED no Eevee Next/Cycles.
 - [ ] Sincronização do editor via timer modal na UI real (~1s).
 - [ ] Comportamento real de tocar a porta.
+- [ ] "Adicionar gaveta" 2 cliques seguidos no menu, sem re-selecionar a raiz (o poll do operador exige a
+  raiz ativa; headless o ativo é limpo pelo despacho do operador — igual no bloco antigo — e o ensaio reativa
+  a raiz; confirmar se na UI real o 2º clique funciona direto).

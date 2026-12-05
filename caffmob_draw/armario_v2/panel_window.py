@@ -356,6 +356,11 @@ class BTM_PT_ArmarioV2WindowGavetas(_AbaPainel, bpy.types.Panel):
         col.prop(armario, "bloco_modelo", text="Modelo")
         layout.operator("caffmob.armario_v2_window_pedido", text="Criar bloco de gavetas",
                         icon="OUTLINER_OB_EMPTY").acao = 'BLOCO_GAVETAS'
+        # Gaveta avulsa: 1 gaveta + 1 frente, na altura do campo (o menu "Adicionar gaveta" usa este operador).
+        col = layout.column(align=True)
+        col.prop(armario, "gaveta_altura", text="Altura da gaveta (mm)")
+        layout.operator("caffmob.armario_v2_window_pedido", text="Adicionar gaveta",
+                        icon="ADD").acao = 'GAVETA'
 
 
 # Internos ---------------------------------------------------------------------------------------------------------

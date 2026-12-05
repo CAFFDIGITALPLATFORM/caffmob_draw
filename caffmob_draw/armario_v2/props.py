@@ -457,6 +457,10 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     # 0 = ocupar o vão inteiro (padrão). Um valor fixo menor deixava uma faixa sem frente no topo do bloco.
     bloco_altura: bpy.props.FloatProperty(default=0.0, min=0.0, max=3000.0)  # type: ignore
     bloco_modelo: bpy.props.EnumProperty(items=DRAWER_MODEL_ITEMS, default='s_cf_reta')  # type: ignore
+    # Altura da gaveta avulsa (D-21): o campo que "Adicionar gaveta" lê; 200 mm é a gaveta padrão da marcenaria.
+    # O mínimo (70 mm) deixa a caixa com 64 mm — abaixo disso a frente (mínimo 60 mm) passaria da caixa.
+    gaveta_altura: bpy.props.FloatProperty(name="Altura da gaveta (mm)", default=200.0, min=70.0,
+                                           max=3000.0)  # type: ignore
 
     aberto: bpy.props.BoolProperty(default=False)  # type: ignore
     gerado: bpy.props.BoolProperty(default=False)  # type: ignore
