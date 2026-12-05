@@ -183,14 +183,19 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   vizinhos 024 (migracao/textura/exibicao/prefs/uv) OK nos dois; `check_api` OK;
   ruff limpo; puros 024 12/12. Suíte completa sob o runner atualizado
   (Blender 5.2.0, 256 arquivos, logs em `~/workspace/suite-run-52/logs-52-xvfb-2/`): **251 PASS /
-  5 FAIL** (era 238/17 em 255 arquivos na triagem). Restam só ambiente: PIL ausente
-  (`047_montar_video`), timer que não dispara headless
-  (`065_enviar_v2`), MOBI de ensaio ausente (2: `065_ida_e_volta`, `ensaio_mobi`) —
-  o `024_visual` saiu da lista. Ressalva:
+  5 FAIL** (era 238/17 em 255 arquivos na triagem). PIL instalado (2026-12-05 ~09:15 -03, commit
+  neste item): Pillow 13.0.0 no Python embutido dos dois Blenders de teste
+  (`5.2/python/bin/python3.13 -m pip install pillow` e o mesmo no 5.3; o Python do sistema já
+  tinha PIL 10.2.0, mas o runner roda o teste dentro do Blender — o erro era no Python
+  embutido); nota em `~/workspace/blender-test/PIL-INSTALADO.md`. `047_montar_video` verde
+  isolado no 5.2 e no 5.3 (exit=0, 27 frames legendados, vídeo montado, página escrita).
+  Placar esperado 253/3 — a confirmar na próxima rodada completa do runner. Restam só
+  ambiente: timer que não dispara headless (`065_enviar_v2`), MOBI de ensaio ausente (2:
+  `065_ida_e_volta`, `ensaio_mobi`) — o `024_visual` e o `047_montar_video` saíram da lista. Ressalva:
   na 1ª rodada sob xvfb o placar foi 250/6 — o `067_proto_snapshot` falhou (p95 69,75 ms > 50 ms)
   e passou na 2ª rodada (p95 22,83 ms) e sozinho com e sem xvfb (p95 23,43/25,24 ms): pico
   transitório de latência, não lentidão do xvfb (a mediana é a mesma, ~20,5 ms, nas 4 medições).
-  Próximo item: nenhum — a suíte funcional está zerada; restam só os 5 de ambiente.**
+  Próximo item: nenhum — a suíte funcional está zerada; restam só os 3 de ambiente.**
 - [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
   agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
   `blender_011_region_smoke`, `blender_066_door_transfer`,
