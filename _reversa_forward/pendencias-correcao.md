@@ -46,7 +46,18 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   `065_ida_e_volta`, `ensaio_mobi`); timer que não dispara em background
   (`065_enviar_v2`, "Timer não terminou" — timers nunca disparam
   headless, já provado). **Funcionais (10):** `007_window_smoke` (vão
-  cortado e janela centrada na espessura); `012_cabinet_standard_smoke`
+  cortado e janela centrada na espessura) — RESOLVIDO 2026-12-05 ~06:22 -03 (commit neste
+  item): só o teste, desatualizado desde o `3211df7` (BUG-20261204-CORTE) — o teste, nunca tocado
+  desde a base `2e435c1` (onde passava, provado em arquivo extraído), esperava o boolean com
+  `m.object == cage`, mas o desenho mudou de propósito: a malha da `GeoNodeCage` não corta e o
+  boolean passou a apontar para a caixa de malha `Corte_<uid8>` (docstring de
+  `boolean_da_abertura`). A sonda provou que o resto conferia (centro Y 0,0750000048, z 1,0) e
+  só o `cut` vinha vazio. Correção: a checagem usa a busca canônica `boolean_da_abertura` +
+  2 travas novas do desenho atual (o corte é a caixa `Corte_*` com `IS_WALL_CUTTER`,
+  `DIFFERENCE`/`EXACT`, e atravessa a espessura: Y −0,160..0,160 na parede de 0..0,150).
+  Verde em 5.2 e 5.3 (27 checagens); vizinhos 010/011/066 OK nos dois; `check_api` OK; ruff
+  limpo; puros `test_aggregate_limits` + `test_window_core` 11/11; `012` segue com as 2
+  falhas dele, sem regressão; `012_cabinet_standard_smoke`
   (categoria repetida recusada; modelo balcão 2 portas em Banheiro);
   `017_reabrir_smoke` — RESOLVIDO 2026-12-05 ~02:42 -03 (commit
   neste item): a causa era de produção, não do teste — o `839eb27`
