@@ -23,7 +23,7 @@ class BTM_PG_InspectionState(bpy.types.PropertyGroup):
         default=True)  # type: ignore
     default_angle: bpy.props.EnumProperty(
         name="Ângulo de abertura",
-        description="Ângulo usado pelo clique no modo de inspeção e por \"Abrir tudo\"",
+        description="Ângulo usado por \"Abrir tudo\" (o clique no modo de inspeção abre até o ângulo da dobradiça)",
         items=[('90', "90°", "Abre as portas até 90°"), ('45', "45°", "Abre as portas até 45°")],
         default='90')  # type: ignore
     interferences: bpy.props.CollectionProperty(type=BTM_PG_Interference)  # type: ignore

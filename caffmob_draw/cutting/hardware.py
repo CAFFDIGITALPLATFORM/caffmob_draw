@@ -127,14 +127,16 @@ def _armario_v2_hinges(scene):
     A dobradiça é peça de ferragem do armário (`papel` vazio e `ferragem = 'DOBRADICA'`), e o armário v2 é um vazio,
     fora de `iter_modules`: por isso a coleta é própria, pela raiz do armário, como no adaptador de corte. A
     configuração padrão (reta 110° soft-close Ø35 click) mantém o código genérico `DOBRADICA`; só a configuração
-    diferente ganha código próprio (`DOBRADICA_RETA_155`, ...), para não quebrar a paridade 026.
+    diferente ganha código próprio (`DOBRADICA_RETA_155`, ...), para não quebrar a paridade 026. Na articulada
+    procedural (031, opção 2) cada dobradiça é 3 peças — conta só o copo, 1 por dobradiça.
     """
     from .part_sources import UID_PROP, _armario_root, _visible
     from ..armario_v2 import dobradica as dobradica_mod
     items = []
     for obj in scene.objects:
         parte = getattr(obj, 'btm_armario_parte', None)
-        if parte is None or str(parte.ferragem or '') != 'DOBRADICA' or not _visible(obj):
+        if (parte is None or str(parte.ferragem or '') not in ('DOBRADICA', dobradica_mod.DOBRADICA_COPO)
+                or not _visible(obj)):
             continue
         raiz = _armario_root(obj)
         if raiz is not None and not _visible(raiz):
@@ -150,6 +152,15 @@ def _armario_v2_hinges(scene):
                                                   getattr(armario, 'dobradica_fixacao', 'CLICK'))
         items.append((codigo, str(raiz.get(UID_PROP) or raiz.name) if raiz is not None else None))
     return items
+
+
+def _metros_perfil_led(spec, n_prateleiras):
+    """Metros de perfil LED do nicho (032): 0 sem LED ativo; as prateleiras são as peças geradas."""
+    from ..armario_v2 import nicho as nicho_mod
+
+    if not getattr(spec, 'led_ativo', False):
+        return 0.0
+    return nicho_mod.metros_perfil(spec, getattr(spec, 'led_posicao', nicho_mod.PRAT_FRENTE), n_prateleiras)
 
 
 def bom_v2_rows(scene):
@@ -170,7 +181,10 @@ def bom_v2_rows(scene):
         dados = {}
         for campo in spec_mod.Spec.__dataclass_fields__:
             if hasattr(armario, campo):
-                dados[campo] = getattr(armario, campo)
+                # As espessuras são floats em mm nos campos `_mm` (decisão 11); o enum legado não é lido.
+                valor = getattr(armario, campo + '_mm', getattr(armario, campo)) \
+                    if campo in spec_mod.THICKNESS_FIELDS else getattr(armario, campo)
+                dados[campo] = float(valor) if campo in spec_mod.THICKNESS_FIELDS else valor
         spec = spec_mod.Spec(**dados)
         partes = []
         gavetas = 0
@@ -208,7 +222,7 @@ def bom_v2_rows(scene):
                 continue  # 031: substituida pela linha por modelo de _armario_v2_slide_rows
             linha["module_uid"] = obj.name
             rows.append(linha)
-        for linha in bom_mod.acessorios(spec, gavetas, area_gavetas):
+        for linha in bom_mod.acessorios(spec, gavetas, area_gavetas, _metros_perfil_led(spec, prateleiras)):
             linha["module_uid"] = obj.name
             rows.append(linha)
     return rows
@@ -228,7 +242,10 @@ def base_rows(scene):
         dados = {}
         for campo in spec_mod.Spec.__dataclass_fields__:
             if hasattr(armario, campo):
-                dados[campo] = getattr(armario, campo)
+                # As espessuras são floats em mm nos campos `_mm` (decisão 11); o enum legado não é lido.
+                valor = getattr(armario, campo + '_mm', getattr(armario, campo)) \
+                    if campo in spec_mod.THICKNESS_FIELDS else getattr(armario, campo)
+                dados[campo] = float(valor) if campo in spec_mod.THICKNESS_FIELDS else valor
         for item in base_mod.itens(spec_mod.Spec(**dados)):
             rows.append({"code": item["code"], "name": item["name"], "quantity": item["quantity"],
                          "module_uid": obj.name, "unit": item.get("unit", "un")})
@@ -247,7 +264,7 @@ def _armario_v2_slide_rows(scene):
         armario = getattr(obj, "btm_armario", None)
         if armario is None or not len(armario.gavetas):
             continue
-        disponivel = float(armario.profundidade) - float(armario.espessura_porta)
+        disponivel = float(armario.profundidade) - float(armario.espessura_porta_mm)
         comprimento = float(getattr(armario, 'corredica_comprimento', 0.0) or 0.0) \
             or corredica_mod.comprimento_nominal(armario.corredica, disponivel)
         codigo = corredica_mod.codigo_bom(armario.corredica, comprimento)

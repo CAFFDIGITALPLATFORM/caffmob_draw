@@ -6,11 +6,20 @@ gravado em `btm_armario_parte.curso_mm` e `eixo` por `build.pecas`, então a ani
 - gaveta (`eixo='Y'`) anda `72%` da profundidade para a frente, e a gaiola da corrediça (`ferragem = 'GAIOLA'`)
   anda `50%` do curso da gaveta;
 - folha deslizante (`eixo='X'`) corre `80%` da própria largura, com sentidos opostos entre folhas vizinhas;
-- porta de abrir (`eixo='GIRO'`) gira `95°` em torno da dobradiça, no sentido do lado escolhido.
+- porta de abrir (`eixo='GIRO'`) gira `95°` em torno da dobradiça, no sentido do lado escolhido. Na articulada
+  procedural (031, opção 2) a dobradiça é 3 peças: a placa fica parada (`curso=0`), o copo gira com a folha e o
+  braço gira em torno do pino da placa apontando para o pino do copo, que gira com a folha — o erro de
+  comprimento do braço rígido fica na junta do copo (ver `dobradica.py`).
 
 O estado fica gravado em `btm_armario.aberto` do armário (o `§2` do `data-delta` não tem estado por peça) e o rótulo
 de menu é sempre o da ação oposta ao que a geometria mostra (`rotulo`). O "segundo toque" inverte a animação em curso
 a partir do ponto onde ela está, sem deixar passo de desfazer: o passo é empurrado só quando a animação termina.
+
+A inspeção ("Abrir Portas e Gavetas", 045) não usa a animação por timer: o tween dela já interpola, então `aplicar`
+põe a pose absoluta no progresso pedido (0 fechado .. 1 aberto, travado) e `confirmar` grava o estado e o passo de
+desfazer. O progresso exato do alvo — no meio da animação ou entre dois toques — vive em `_progresso_aplicado`
+(`progresso`): sem ele, o segundo toque derivava a referência fechada a partir de uma pose a meio caminho e a porta
+acumulava rotação a cada toque.
 
 Cada alvo tem o seu timer guardado no dicionário de módulo `_handles`, removido em todos os caminhos de saída: fim da
 animação, alvo apagado no meio do caminho, novo toque no mesmo alvo, `cancelar_tudo()` no `unregister()` e arquivo novo
@@ -29,6 +38,9 @@ from mathutils import Matrix, Vector  # type: ignore
 
 from ..data.i18n import tr
 from . import build
+from . import direcao as direcao_mod
+from . import dobradica as dobradica_mod
+from . import misto as misto_mod
 from . import portas as portas_mod
 
 INTERVALO = 0.016        # segundos entre quadros (D-08)
@@ -44,6 +56,10 @@ _handles = {}
 # Estado de cada animação em curso: passo, progresso, destino, raiz e as matrizes fechadas dos objetos.
 _fechadas = {}   # nome -> matriz de mundo da peça fechada, referência do pivô da porta e da dobradiça
 _animacoes = {}
+# Último progresso aplicado a cada alvo (045): o do quadro do timer, do `aplicar` ou do destino ao concluir.
+# Sem ele, `_progresso_atual` só sabia 0/1 pela pose e o segundo toque derivava a referência fechada de uma pose
+# a meio caminho — a porta acumulava rotação a cada toque.
+_progresso_aplicado = {}
 
 
 # Alvo ------------------------------------------------------------------------------------------------------------
@@ -117,15 +133,21 @@ def _indice_da_porta(porta):
 
 
 def _dobradicas_da_porta(porta):
-    """As dobradiças da folha: irmãs com `ferragem = 'DOBRADICA'` e o mesmo número no nome (026)."""
+    """As dobradiças da folha: irmãs com `ferragem = 'DOBRADICA'` e o mesmo número no nome (026).
+
+    Na articulada procedural (031, opção 2) cada dobradiça é 3 peças — placa, copo e braço — com os códigos
+    próprios, e as 3 entram no grupo; a placa é inerte (`curso=0`) e o braço articula (`_deslocamento_de`).
+    """
     indice = _indice_da_porta(porta)
     if indice is None or porta.parent is None:
         return ()
     sufixo = f"{SEPARADOR_PORTA}{indice}"
+    codigos = ('DOBRADICA', dobradica_mod.DOBRADICA_PLACA, dobradica_mod.DOBRADICA_COPO,
+               dobradica_mod.DOBRADICA_BRACO)
     achadas = []
     for irmao in porta.parent.children:
         parte = getattr(irmao, 'btm_armario_parte', None)
-        if parte is None or parte.ferragem != 'DOBRADICA':
+        if parte is None or parte.ferragem not in codigos:
             continue
         if irmao.name.endswith(sufixo) or f"{sufixo}." in irmao.name:
             achadas.append(irmao)
@@ -151,7 +173,8 @@ def _grupo(alvo):
 
     A corrediça 3D entra na animação como irmã da frente, com o nome marcado pelo mesmo sufixo de gaveta: assim o
     trilho interno anda o curso inteiro e a gaiola (`ferragem = 'GAIOLA'`) anda `CURSO_GAIOLA` dele. As dobradiças
-    entram como irmãs da folha pelo sufixo de porta (026) e giram no mesmo pivô dela. Objeto filho da frente anda com
+    entram como irmãs da folha pelo sufixo de porta (026) e giram no mesmo pivô dela — na articulada procedural são
+    3 peças por dobradiça (placa parada, copo com a folha, braço articulado). Objeto filho da frente anda com
     ela, sem conta própria.
     """
     grupo = [alvo]
@@ -192,8 +215,16 @@ def _limites(obj, raiz=None):
 
 
 def _lado_da_dobradica(obj, raiz):
-    """Lado da dobradiça da folha de porta, conforme o armário (RN-10, alternada alterna por folha)."""
+    """Lado da dobradiça da folha de porta, conforme o armário (RN-10, alternada alterna por folha).
+
+    No misto, o pivô acompanha a dobradiça efetiva da porta (a gerada no `build`): com a opção em
+    EXTERNA/DIVISORIA a folha gira na borda escolhida, não na da `porta_dobradica`.
+    """
     escolha = raiz.btm_armario.porta_dobradica
+    if getattr(raiz.btm_armario, 'misto_lado_a_lado', False):
+        escolha = misto_mod.dobradica_efetiva(
+            getattr(raiz.btm_armario, 'misto_lado', 'DIREITA'),
+            getattr(raiz.btm_armario, 'misto_dobradica', 'PADRAO'), escolha)
     if escolha == portas_mod.ALTERNADA:
         return portas_mod.ESQUERDA if _indice_entre_irmaos(obj, 'PORTA') % 2 == 0 else portas_mod.DIREITA
     return escolha
@@ -207,32 +238,134 @@ def _no_mundo(raiz, vetor):
         return vetor
 
 
+def _caixa_malha(obj, raiz):
+    """(x_min, x_max, y_min, y_max, z_min, z_max) da malha na pose fechada, no referencial do armário (m).
+
+    Como `_limites`, vale a pose fechada (`_fechadas`): com a peça já aberta, o `matrix_world` está girado e
+    os pinos da articulada sairiam do lugar.
+    """
+    if obj.type != 'MESH':
+        return None
+    matriz = _fechadas.get(obj.name, obj.matrix_world)
+    if raiz is not None:
+        try:
+            matriz = raiz.matrix_world.inverted() @ matriz
+        except (ValueError, ReferenceError):
+            pass
+    pontos = [matriz @ vertice.co for vertice in obj.data.vertices]
+    if not pontos:
+        return None
+    return (min(p.x for p in pontos), max(p.x for p in pontos),
+            min(p.y for p in pontos), max(p.y for p in pontos),
+            min(p.z for p in pontos), max(p.z for p in pontos))
+
+
+def _irmaos_da_dobradica(braco):
+    """(placa, copo) irmãs do braço da articulada, pelo sufixo 'da dobradiça N da porta M' no nome."""
+    if braco.parent is None:
+        return None, None
+    marca = ' da dobradiça '
+    if marca not in braco.name:
+        return None, None
+    sufixo = braco.name[braco.name.index(marca) + 1:]
+    placa = copo = None
+    for irmao in braco.parent.children:
+        if irmao is braco:
+            continue
+        parte = getattr(irmao, 'btm_armario_parte', None)
+        if parte is None:
+            continue
+        if parte.ferragem == dobradica_mod.DOBRADICA_PLACA and (
+                irmao.name == f"Placa {sufixo}" or irmao.name.startswith(f"Placa {sufixo}.")):
+            placa = irmao
+        elif parte.ferragem == dobradica_mod.DOBRADICA_COPO and (
+                irmao.name == f"Copo {sufixo}" or irmao.name.startswith(f"Copo {sufixo}.")):
+            copo = irmao
+    return placa, copo
+
+
+def _pinos_articulados(braco, raiz):
+    """(pino da placa, pino do copo) da articulada, no mundo, na pose fechada — ou `None`.
+
+    Os pinos são derivados das malhas das irmãs (opção (a), mínima, sem mudar props): o da placa é o centro
+    da bbox dela; o do copo é a borda do copo do lado da dobradiça, na boca do copo — o extremo em Y do copo
+    mais próximo da face correspondente da folha (a boca fica rente à face da folha voltada para dentro).
+    Os valores conferem com os pinos estimados gravados em `dobradica.py`.
+    """
+    placa, copo = _irmaos_da_dobradica(braco)
+    folha = _porta_da_dobradica(braco)
+    if placa is None or copo is None or folha is None:
+        return None
+    caixa_placa = _caixa_malha(placa, raiz)
+    caixa_copo = _caixa_malha(copo, raiz)
+    caixa_folha = _caixa_malha(folha, raiz)
+    if caixa_placa is None or caixa_copo is None or caixa_folha is None:
+        return None
+    pino_placa = Vector(((caixa_placa[0] + caixa_placa[1]) / 2.0,
+                         (caixa_placa[2] + caixa_placa[3]) / 2.0,
+                         (caixa_placa[4] + caixa_placa[5]) / 2.0))
+    esquerda = _lado_da_dobradica(folha, raiz) == portas_mod.ESQUERDA
+    x_pino = caixa_copo[0] if esquerda else caixa_copo[1]
+    if abs(caixa_copo[3] - caixa_folha[3]) <= abs(caixa_copo[2] - caixa_folha[2]):
+        y_pino = caixa_copo[3]
+    else:
+        y_pino = caixa_copo[2]
+    pino_copo = Vector((x_pino, y_pino, (caixa_copo[4] + caixa_copo[5]) / 2.0))
+    try:
+        pino_placa = raiz.matrix_world @ pino_placa
+        pino_copo = raiz.matrix_world @ pino_copo
+    except (ReferenceError, AttributeError):
+        pass
+    return pino_placa, pino_copo
+
+
+def _pivo_e_angulo(obj, raiz, graus):
+    """(pivô no mundo, ângulo total) da folha dona da dobradiça, ou `(None, None)`.
+
+    O pivô é a aresta da dobradiça na face da frente da folha (`_limites` da folha fechada); o sentido vem da
+    direção do armário (044): `FORA` é o normal (esquerda −95°, direita +95°) e `DENTRO` inverte — na ilha
+    dupla-face a traseira espelha o sentido da frente.
+    """
+    folha = _porta_da_dobradica(obj) or obj
+    limites = _limites(folha, raiz)
+    if limites is None:
+        return None, None
+    x_min, x_max, y_min = limites
+    esquerda = _lado_da_dobradica(folha, raiz) == portas_mod.ESQUERDA
+    pivo = Vector((x_min if esquerda else x_max, y_min, 0.0))
+    try:                                     # pivo do referencial do movel para o mundo
+        pivo = raiz.matrix_world @ pivo
+    except (ReferenceError, AttributeError):
+        pass
+    lado = portas_mod.ESQUERDA if esquerda else portas_mod.DIREITA
+    sentido = str(getattr(getattr(raiz, 'btm_armario', None), 'porta_sentido', 'FORA') or 'FORA')
+    sentido = direcao_mod.sentido_efetivo(y_min * 1000.0, sentido)
+    return pivo, direcao_mod.sinal_de_giro(lado, sentido) * math.radians(float(graus))
+
+
 def _deslocamento_de(obj, raiz):
     """Especificação do movimento do objeto do estado fechado para o aberto, ou `None` se ele não se mexe.
 
-    ('mover', vetor) desloca em metros na direção do vetor; ('girar', pivô, ângulo) gira em torno da vertical no pivô.
+    ('mover', vetor) desloca em metros na direção do vetor; ('girar', pivô, ângulo) gira em torno da vertical no pivô;
+    ('articulado', pino da placa, pino do copo fechado, pivô da folha, ângulo) gira o braço da articulada em torno
+    da vertical no pino da placa, apontando para o pino do copo que gira com a folha.
     """
     parte = getattr(obj, 'btm_armario_parte', None)
     if parte is None or float(parte.curso_mm) <= 0.0:
         return None
     if parte.eixo == 'GIRO':
-        # A dobradiça gira no pivô da folha dona dela, não no próprio canto (026).
-        referencia = obj
-        if getattr(parte, 'ferragem', 'NENHUMA') == 'DOBRADICA':
-            referencia = _porta_da_dobradica(obj) or obj
-        limites = _limites(referencia, raiz)
-        if limites is None:
+        # A dobradiça gira no pivô da folha dona dela, não no próprio canto (026); o copo da articulada
+        # procedural gira junto com a folha, e o braço articula entre os dois pinos (031, opção 2).
+        if getattr(parte, 'ferragem', 'NENHUMA') == dobradica_mod.DOBRADICA_BRACO:
+            pinos = _pinos_articulados(obj, raiz)
+            pivo, angulo = _pivo_e_angulo(obj, raiz, float(parte.curso_mm))
+            if pinos is None or pivo is None:
+                return None
+            return ('articulado', pinos[0], pinos[1], pivo, angulo)
+        pivo, angulo = _pivo_e_angulo(obj, raiz, float(parte.curso_mm))
+        if pivo is None:
             return None
-        x_min, x_max, y_min = limites
-        esquerda = _lado_da_dobradica(referencia, raiz) == portas_mod.ESQUERDA
-        pivo = Vector((x_min if esquerda else x_max, y_min, 0.0))
-        try:                                     # pivo do referencial do movel para o mundo
-            pivo = raiz.matrix_world @ pivo
-        except (ReferenceError, AttributeError):
-            pass
-        # Sentido da dobradiça igual ao de `portas.portas_de_abrir`: esquerda abre para −95°, direita para +95°.
-        sentido = -1.0 if esquerda else 1.0
-        return ('girar', pivo, sentido * math.radians(float(parte.curso_mm)))
+        return ('girar', pivo, angulo)
     curso = float(parte.curso_mm) * build.MM
     if getattr(parte, 'ferragem', 'NENHUMA') == 'GAIOLA':
         curso *= CURSO_GAIOLA
@@ -251,17 +384,38 @@ def _matriz(especificacao, progresso):
     suave = p * p * (3.0 - 2.0 * p)
     if especificacao[0] == 'mover':
         return Matrix.Translation(especificacao[1] * suave)
+    if especificacao[0] == 'articulado':
+        # O braço gira em torno da vertical no pino da placa e aponta para o pino do copo, que gira com a folha
+        # em torno do pivô dela: o giro do braço é a variação do rumo placa → pino do copo (nível 2 do desenho).
+        _, pino_placa, pino_copo, pivo, angulo = especificacao
+        pino_girado = (Matrix.Translation(pivo) @ Matrix.Rotation(angulo * suave, 4, 'Z')
+                       @ Matrix.Translation(-pivo)) @ pino_copo
+
+        def _rumo(ponto):
+            vetor = ponto - pino_placa
+            return math.atan2(vetor.y, vetor.x)
+
+        giro = _rumo(pino_girado) - _rumo(pino_copo)
+        return (Matrix.Translation(pino_placa) @ Matrix.Rotation(giro, 4, 'Z')
+                @ Matrix.Translation(-pino_placa))
     pivo, angulo = especificacao[1], especificacao[2]
     return (Matrix.Translation(pivo) @ Matrix.Rotation(angulo * suave, 4, 'Z')
             @ Matrix.Translation(-pivo))
 
 
 def _progresso_atual(alvo):
-    """Progresso da animação do alvo: o do timer em curso, ou 1/0 conforme a peça esteja aberta ou fechada."""
+    """Progresso da animação do alvo: o do timer em curso, o último aplicado, ou 1/0 pela pose (045)."""
     animacao = _animacoes.get(alvo.name)
     if animacao is not None:
         return animacao['p']
+    if alvo.name in _progresso_aplicado:
+        return _progresso_aplicado[alvo.name]
     return 1.0 if _deslocado(alvo) else 0.0
+
+
+def progresso(alvo):
+    """Progresso atual do alvo (0 fechado .. 1 aberto), exato mesmo no meio da animação (045)."""
+    return _progresso_atual(alvo) if animavel(alvo) else 0.0
 
 
 # Timer -----------------------------------------------------------------------------------------------------------
@@ -285,6 +439,7 @@ def cancelar_tudo():
         cancelar(nome)
     _animacoes.clear()
     _fechadas.clear()
+    _progresso_aplicado.clear()
 
 
 def _concluir(nome, raiz):
@@ -293,6 +448,7 @@ def _concluir(nome, raiz):
     _handles.pop(nome, None)
     if animacao is None:
         return
+    _progresso_aplicado[nome] = 1.0 if animacao['abrir'] else 0.0
     armario = getattr(raiz, 'btm_armario', None)
     if armario is not None:
         armario.aberto = bool(animacao['abrir'])
@@ -321,6 +477,7 @@ def _quadro(nome):
                 return None
             objeto.matrix_world = _matriz(especificacao, progresso) @ fechada
         animacao['p'] = progresso
+        _progresso_aplicado[nome] = progresso
         if fracao >= 1.0:
             _concluir(nome, raiz)
             return None
@@ -378,12 +535,65 @@ def alternar(alvo):
     return abrir
 
 
-def definir(alvo, progresso):
-    """Leva o alvo a `progresso` (0 fechado .. 1 aberto) sem inverter o que está.
+def aplicar(alvo, progresso):
+    """Leva o alvo ao `progresso` (0 fechado .. 1 aberto, travado) sem animar, com a pose absoluta a partir do
+    repouso (045): o pivô e o ângulo vêm de `_deslocamento_de` e a matriz fechada de `_fechadas`, nunca da rotação
+    corrente — tocar de novo não soma nada sobre o toque anterior.
 
-    É o que a inspeção ("Abrir Portas e Gavetas", T076) precisa: ela pede um valor, não um toggle. Os destinos são os
-    extremos, então `progresso >= 0.5` abre e o resto fecha, sempre a partir do progresso atual (inverter no meio não
-    perde o ponto). Devolve `True` quando há movimento animável.
+    É o que a inspeção ("Abrir Portas e Gavetas") precisa: o tween dela já interpola, então cada quadro pede só a
+    pose. O timer em curso é cancelado antes, para não brigar com a pose direta. Devolve `True` quando há movimento
+    animável.
+    """
+    if not animavel(alvo):
+        return False
+    progresso = min(1.0, max(0.0, float(progresso)))
+    raiz = _raiz(alvo)
+    if raiz is None:
+        return False
+    atual = _progresso_atual(alvo)   # exato: timer em curso, último aplicado, ou 0/1 pela pose
+    cancelar(alvo.name)
+    grupo = _grupo(alvo)
+    if atual <= 1e-6:
+        for objeto in grupo:
+            _fechadas[objeto.name] = objeto.matrix_world.copy()
+    for objeto in grupo:
+        especificacao = _deslocamento_de(objeto, raiz)
+        if especificacao is None:
+            continue
+        fechada = _fechadas.get(objeto.name)
+        if fechada is None:
+            fechada = _matriz(especificacao, atual).inverted() @ objeto.matrix_world.copy()
+        objeto.matrix_world = _matriz(especificacao, progresso) @ fechada
+    _progresso_aplicado[alvo.name] = progresso
+    return True
+
+
+def confirmar(alvo, progresso):
+    """Pose final absoluta (`aplicar`) + estado gravado no armário + um passo de desfazer (045, RF-16).
+
+    É o `commit` da inspeção: o tween já deixou a peça no alvo, então não há animação — só a pose exata, o `aberto`
+    do armário e o passo de desfazer do toque. Devolve `True` quando há movimento animável.
+    """
+    if not animavel(alvo):
+        return False
+    progresso = min(1.0, max(0.0, float(progresso)))
+    if not aplicar(alvo, progresso):
+        return False
+    raiz = _raiz(alvo)
+    armario = getattr(raiz, 'btm_armario', None) if raiz is not None else None
+    if armario is not None:
+        armario.aberto = progresso >= 0.5
+    bpy.ops.ed.undo_push(message=tr("Abrir") if progresso >= 0.5 else tr("Fechar"))
+    return True
+
+
+def definir(alvo, progresso):
+    """Leva o alvo a `progresso` (0 fechado .. 1 aberto) sem inverter o que está, com animação.
+
+    Entrada animada (menu, "Abrir/Fechar tudo" da janela): os destinos são os extremos, então `progresso >= 0.5`
+    abre e o resto fecha, sempre a partir do progresso atual (inverter no meio não perde o ponto). A inspeção usa
+    `aplicar` (pose por quadro) e `confirmar` (pose final + estado), não esta. Devolve `True` quando há movimento
+    animável.
     """
     if not animavel(alvo):
         return False

@@ -13,6 +13,8 @@ license = [
     "SPDX:GPL-3.0-or-later",
     # 073: as texturas de pbr/ são CC0 do ambientCG (pbr/manifest.json e LICENSES/CC0-1.0.txt)
     "SPDX:CC0-1.0",
+    # 031: as malhas Hettich de assets/ferragens/ são CC BY-ND 4.0 (NOTICE.md na pasta e LICENSES/CC-BY-ND-4.0.txt)
+    "SPDX:CC-BY-ND-4.0",
 ]
 # Metadata for online extensions directory, categorizing the add-on
 tags = ["3D View", "Add Mesh", "Modeling", "Scene"]

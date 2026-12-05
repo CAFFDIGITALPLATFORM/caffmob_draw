@@ -3,6 +3,7 @@ import copy
 import importlib.util
 import json
 import math
+import time
 from pathlib import Path
 import sys
 from unittest.mock import patch
@@ -56,10 +57,22 @@ def cliente(context, job):
 
 
 def drain():
+    """Bombeia os timers mockados até a fila esvaziar.
+
+    Quando um callback pede reagendamento (retorna o atraso em segundos), o
+    drain dorme uma fração dele: sem tempo real passando, a thread de fundo
+    nunca conclui e um timer de sondagem legítimo — o `_entregar_verificacao`
+    do updater, que volta 0.5 s até a verificação do startup terminar (~1 s
+    de rede) — giraria 1000 vezes e cairia em "Timer não terminou". O sono é
+    limitado a 0,05 s por volta para o teste não ficar lento.
+    """
     for _ in range(1000):
         if not queue: return
         cb = queue.pop(0)
-        if cb() is not None: queue.append(cb)
+        ret = cb()
+        if ret is not None:
+            queue.append(cb)
+            time.sleep(min(ret, 0.05))
     raise AssertionError('Timer não terminou')
 
 

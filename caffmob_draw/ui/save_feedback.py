@@ -24,7 +24,7 @@ def _clear():
     return None
 
 
-def _show(text):
+def _show(text, seconds=SHOW_SECONDS):
     try:
         windows = bpy.context.window_manager.windows
     except AttributeError:
@@ -36,14 +36,14 @@ def _show(text):
             pass
     if bpy.app.timers.is_registered(_clear):
         bpy.app.timers.unregister(_clear)
-    bpy.app.timers.register(_clear, first_interval=SHOW_SECONDS)
+    bpy.app.timers.register(_clear, first_interval=seconds)
 
 
-def show(text):
+def show(text, seconds=SHOW_SECONDS):
     """Mostra um aviso na barra de status por alguns segundos (usado também pelos handlers da feature 004, que não
-    podem chamar `self.report`) e o registra no console."""
+    podem chamar `self.report`) e o registra no console. `seconds` muda a duração (o padrão é `SHOW_SECONDS`)."""
     print(f"CAFFMob Draw: {text}")
-    _show(text)
+    _show(text, seconds)
 
 
 @persistent

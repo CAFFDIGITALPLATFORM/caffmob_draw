@@ -29,7 +29,7 @@ FERRAGENS = (TRILHO_EXT, TRILHO_INT, GAIOLA)
 ESQUERDA, DIREITA = 'ESQUERDA', 'DIREITA'
 LADOS = (ESQUERDA, DIREITA)
 
-# Corrediça oculta Hettich Quadro V6 (031, malha do usuário, CC BY-ND 4.0 — nunca entra no repo):
+# Corrediça oculta Hettich Quadro V6 (031, malha medida, CC BY-ND 4.0 — no pacote desde 2026-12-05, assets/ferragens/):
 # a malha é o par dividido por lado (`quadro_v6_oculta_<nominal>_<lado>.obj`, 3 sólidos por lado).
 CORREDICA_QUADRO = 'CORREDICA_QUADRO'
 # Largura de um lado do conjunto e altura do conjunto, em mm (medidos na malha dividida).
@@ -38,7 +38,7 @@ QUADRO_ALTURA_MM = 44.5
 # Âncora local da malha, em mm, no referencial da malha (origem no centro da face frontal do par):
 # face externa do lado, face frontal (Y 0) e topo do conjunto (Z +22,25) — medidos na divisão.
 QUADRO_ANCORA_LOCAL = {'ESQUERDA': (-120.5, 0.0, 22.25), 'DIREITA': (120.5, 0.0, 22.25)}
-# Nominais com malha medida do usuário (os demais nominais usam o fallback procedural).
+# Nominais com malha medida no pacote (os demais nominais usam o fallback procedural).
 QUADRO_NOMINAIS_COM_MALHA = (250.0, 450.0)
 
 # Medidas do conjunto ST48 do anexo, em milímetros: curso, altura e espessura de cada parte.
@@ -89,7 +89,7 @@ MODELOS = {
                     'comprimentos': (250.0, 300.0, 350.0, 400.0, 450.0, 500.0, 550.0),
                     'fundo_subida': 12.0, 'laterais_mdf': True, 'carga_kg': 30.0,
                     'referencia': "Hettich Quadro V6: 30 kg (a confirmar no catálogo Hettich); "
-                                  "250 mm existe (art. 9135981) e 250/450 têm malha medida do usuário"},
+                                  "250 mm existe (art. 9135981) e 250/450 têm malha medida no pacote"},
     OCULTA_TOQUE: {'nome': "Oculta push-to-open", 'folga': 12.0,
                    'comprimentos': (300.0, 350.0, 400.0, 450.0, 500.0, 550.0),
                    'fundo_subida': 15.0, 'laterais_mdf': True, 'carga_kg': 50.0, 'toque': True,
@@ -256,7 +256,7 @@ def pecas_quadro(caixa, comprimento_nominal, curso=0.0, indice=1, fundo_subida=1
     """[dict] da corrediça oculta Quadro V6 de uma gaveta, um item por lado, em milímetros.
 
     `caixa` é a caixa da gaveta no referencial do armário; `comprimento_nominal` é o nominal do modelo
-    (só 250 e 450 têm malha medida do usuário — os demais usam o fallback procedural, com a mesma caixa).
+    (só 250 e 450 têm malha medida no pacote — os demais usam o fallback procedural, com a mesma caixa).
     O topo do conjunto encosta no fundo da gaveta (`z0 + fundo_subida`, 12 mm para a Quadro).
 
     O item leva `ferragem='CORREDICA_QUADRO'`, `lado`, `ancora` (face externa do lado + face frontal

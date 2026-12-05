@@ -36,11 +36,14 @@ def partes(root):
 
     Clicar na folha, nas ferragens, no marco, no símbolo de giro ou num texto de cota seleciona o vão inteiro (o
     cliente pediu: "ao tocar em uma porta, vãos, porta e tudo relacionado devem ser selecionados"). O cortador de
-    parede (`IS_WALL_CUTTER`) fica de fora — é ajudante de mundo e quem o move é o acompanhamento do corte.
+    parede (`IS_WALL_CUTTER`) fica de fora — é ajudante de mundo e quem o move é o acompanhamento do corte. O
+    texto "DOOR"/"WINDOW" também fica de fora: o `sync` o esconde na vista e objeto escondido não entra na
+    seleção (nem no contorno do overlay).
     """
     if root is None or not is_opening_root(root):
         return []
-    return [node for node in getattr(root, 'children_recursive', []) if not node.get('IS_WALL_CUTTER')]
+    return [node for node in getattr(root, 'children_recursive', [])
+            if not node.get('IS_WALL_CUTTER') and not getattr(node, 'hide_viewport', False)]
 
 
 def _is_stuck(node):
@@ -96,6 +99,11 @@ def component_root(obj, modes=None):
     if obj is None:
         return None
     chain = list(classify._ancestors(obj))
+    # O cortador de parede resolve para a abertura que ele corta (o clique na porta atinge ele primeiro).
+    for node in chain:
+        abertura = classify.opening_of_cutter(node)
+        if abertura is not None:
+            return abertura
     for node in chain:
         if is_opening_root(node):
             return node

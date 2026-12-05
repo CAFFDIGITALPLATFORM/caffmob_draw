@@ -1,19 +1,17 @@
-"""Verificação 031 no Blender headless: malhas Hettich do usuário (dobradiça + Quadro V6).
+"""Verificação 031 no Blender headless: malhas Hettich medidas no pacote (dobradiça + Quadro V6).
 
     blender --background --factory-startup --python-exit-code 1 --python tests/blender_031_malhas_usuario.py
 
-Com as malhas (padrão): copia os 7 OBJs convertidos de
-`~/workspace/ferragens-downloads/convertidos/` (ou `CAFFMOB_031_CONVERTIDOS`) para a pasta de
-usuário da extensão (`ferragens/`) e gera um armário v2 com dobradiça reta 110° (Hettich 9071205)
-e corrediça Quadro V6 450 mm. Verifica que os objetos usam as malhas medidas (2900 tris na
-dobradiça, 4122/4196 tris na Quadro por lado) e que a posição delas é a da âncora (caneco a
-22,5 mm da borda da folha; Quadro pela face externa + frente + topo).
+As malhas estão no pacote (`caffmob_draw/assets/ferragens/`, CC BY-ND 4.0): gera um armário v2
+com dobradiça reta 110° (Hettich 9071205) e corrediça Quadro V6 450 mm e verifica que os objetos
+usam as malhas medidas (2900 tris na dobradiça, 4122/4196 tris na Quadro por lado) e que a posição
+delas é a da âncora (caneco a 22,5 mm da borda da folha; Quadro pela face externa + frente + topo).
 
-Sem as malhas (`CAFFMOB_031_MALHAS=0`): gera o mesmo armário e verifica o fallback — dobradiça
-do pacote antigo e caixas procedurais da Quadro — sem erro.
+Com `CAFFMOB_031_USUARIO=1`: copia os 7 OBJs do pacote para a pasta de usuário da extensão
+(`ferragens/`) e verifica que a pasta do usuário vence na resolução (origem 'usuario').
 
-O teste é pulado (exit 0) quando as malhas convertidas não existem na máquina: os testes do repo
-não podem depender das malhas do usuário (CC BY-ND 4.0, fora do repo por licença).
+O fallback procedural (sem arquivo) é coberto pelos testes puros, com modelos sem malha
+(RETA_155, Quadro 300): no Blender, RETA_110 e Quadro 450 sempre resolvem do pacote.
 """
 
 import os
@@ -25,11 +23,10 @@ import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _blender_env as env  # noqa: E402
-from caffmob_draw.armario_v2 import build  # noqa: E402
+from caffmob_draw.armario_v2 import assets_ferragens, build  # noqa: E402
 
-CONVERTIDOS = Path(os.environ.get(
-    'CAFFMOB_031_CONVERTIDOS', os.path.expanduser('~/workspace/ferragens-downloads/convertidos')))
-COM_MALHAS = os.environ.get('CAFFMOB_031_MALHAS', '1') != '0'
+PACOTE = Path(__file__).resolve().parent.parent / 'caffmob_draw' / 'assets' / 'ferragens'
+USUARIO = os.environ.get('CAFFMOB_031_USUARIO', '0') == '1'
 ARQUIVOS = ('sensys_8645i_reta_110.obj', 'sensys_8645i_curva_110.obj',
             'sensys_8657i_165_abertura_zero.obj',
             'quadro_v6_oculta_450_esquerda.obj', 'quadro_v6_oculta_450_direita.obj',
@@ -77,15 +74,24 @@ def raiz_v2():
 
 
 def main():
-    if COM_MALHAS:
-        faltando = [nome for nome in ARQUIVOS if not (CONVERTIDOS / nome).exists()]
-        if faltando:
-            print(f"PULADO: sem malhas convertidas em {CONVERTIDOS}: {faltando}", flush=True)
-            return
+    if USUARIO:
         pasta = bpy.utils.extension_path_user('caffmob_draw', path='ferragens', create=True)
         for nome in ARQUIVOS:
-            shutil.copy2(str(CONVERTIDOS / nome), os.path.join(pasta, nome))
+            shutil.copy2(str(PACOTE / nome), os.path.join(pasta, nome))
         print(f"malhas copiadas para {pasta}", flush=True)
+        check("dobradiça RETA_110: pasta do usuário vence o pacote",
+              assets_ferragens.origem_da_dobradica('RETA', 110, pasta_usuario=pasta)
+              == ('usuario', 'Hettich Sensys 8645i 9071205'))
+        check("Quadro 450 ESQUERDA: pasta do usuário vence o pacote",
+              assets_ferragens.origem_da_corredica_quadro(450, 'ESQUERDA', pasta_usuario=pasta)
+              == ('usuario', 'Hettich Quadro V6 72175 (450 mm)'))
+    else:
+        check("dobradiça RETA_110: resolve do pacote",
+              assets_ferragens.origem_da_dobradica('RETA', 110)
+              == ('repo', 'Hettich Sensys 8645i 9071205'))
+        check("Quadro 450 ESQUERDA: resolve do pacote",
+              assets_ferragens.origem_da_corredica_quadro(450, 'ESQUERDA')
+              == ('repo', 'Hettich Quadro V6 72175 (450 mm)'))
 
     env.clean_scene()
     resultado = bpy.ops.caffmob.cabinet_editor()
@@ -118,7 +124,7 @@ def main():
     quadros = por_ferragem(root, 'CORREDICA_QUADRO')
     check("2 lados da Quadro V6", len(quadros) == 2, f"{len(quadros)} lado(s)")
 
-    if COM_MALHAS and folhas and dobradicas:
+    if folhas and dobradicas:
         folha_min, folha_max = bbox_malha(folhas[0].data)
         for dobradica in dobradicas:
             malha = dobradica.data
@@ -141,7 +147,7 @@ def main():
                   f"{dobradica.location.z / MM:.2f}) mm; folha X {folha_min[0] / MM:.2f}.."
                   f"{folha_max[0] / MM:.2f}, Y {folha_min[1] / MM:.2f}..{folha_max[1] / MM:.2f} mm")
 
-    if COM_MALHAS and len(quadros) == 2:
+    if len(quadros) == 2:
         laterais = por_papel(root, 'GAV_LATERAL')
         fundos = por_papel(root, 'GAV_FUNDO')
         # A ordem dos filhos não é a da lista: identifica cada lateral pelo nome.
@@ -177,24 +183,6 @@ def main():
         else:
             check("laterais e fundo da gaveta para conferir a âncora da Quadro", False,
                   f"{len(laterais)} lateral(is), {len(fundos)} fundo(s)")
-
-    if not COM_MALHAS and dobradicas and len(quadros) == 2:
-        for dobradica in dobradicas:
-            check(f"dobradiça {dobradica.name}: sem malha do usuário, não é a Hettich",
-                  len(dobradica.data.polygons) != 2900, f"{len(dobradica.data.polygons)} polígonos")
-        for quadro in quadros:
-            malha = quadro.data
-            minimo, maximo = bbox_malha(malha)
-            check(f"Quadro {quadro.name}: fallback procedural (caixa de 8 vértices)",
-                  len(malha.vertices) == 8
-                  and perto(quadro.location.x, 0.0) and perto(quadro.location.y, 0.0)
-                  and perto(quadro.location.z, 0.0)
-                  and perto(maximo[0] - minimo[0], 35.5 * MM)
-                  and perto(maximo[1] - minimo[1], 450.0 * MM)
-                  and perto(maximo[2] - minimo[2], 44.5 * MM),
-                  f"{len(malha.vertices)} vértices, "
-                  f"{(maximo[0] - minimo[0]) / MM:.1f}×{(maximo[1] - minimo[1]) / MM:.1f}×"
-                  f"{(maximo[2] - minimo[2]) / MM:.1f} mm")
 
     print(f"RESULTADO: {len(FALHAS)} falha(s)", flush=True)
     if FALHAS:

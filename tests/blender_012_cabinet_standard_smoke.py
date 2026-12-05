@@ -91,7 +91,9 @@ def main():
     # Categoria do usuário e modelo pronto.
     reason = categories.create("Lavanderia", 'DOR')
     check("criar categoria Lavanderia (DOR)", reason is None, str(reason))
-    check("categoria repetida recusada", categories.create("cozinha", 'COZ') is not None)
+    check("categoria repetida recusada",
+          categories.create("lavanderia", 'DOR') is not None
+          and categories.create("Armários", 'COZ') is not None)
     assert bpy.ops.caffmob.library_create_cabinet(cabinet_type='BASE', width=0.5, line='DOR',
                                                   open_editor=False) == {'FINISHED'}
     check("armário em DOR tem chapas de DOR", close(last_module().btm_cabinet.thickness,

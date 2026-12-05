@@ -32,6 +32,7 @@ from . import build
 from . import chapas as chapas_mod
 from . import conferencia
 from . import corredica as corredica_mod
+from . import direcao as direcao_mod
 from . import dobradica as dobradica_mod
 from . import ops
 from . import ponte
@@ -225,7 +226,7 @@ def _estrutura(layout, context, raiz):
     linha.prop(contrato, 'largura_max')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
     for papel in chapas_mod.PAPEIS:
-        grade.prop(contrato, papel)
+        grade.prop(contrato, papel + '_mm')
     if not contrato.configurado:
         caixa.operator("caffmob.armario_v2_semear_contrato", text=tr("Semear do Padrão de Dimensões"),
                        icon='IMPORT')
@@ -238,7 +239,7 @@ def _estrutura(layout, context, raiz):
     caixa.label(text=tr("Espessuras do armário"), icon='MOD_SOLIDIFY')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
     for campo in spec_mod.THICKNESS_FIELDS:
-        grade.prop(armario, campo)
+        grade.prop(armario, campo + '_mm')
     caixa.prop(armario, 'bloquear_chapa', text=tr("Bloquear peça fora da chapa"))
 
     caixa = layout.box()
@@ -275,22 +276,24 @@ def _estrutura(layout, context, raiz):
     if len(armario.gavetas):
         caixa.prop(armario, 'corredica')
         caixa.prop(armario, 'corredica_comprimento', text=tr("Comprimento nominal (0 = automático)"))
-        disponivel = armario.profundidade - float(armario.espessura_porta)
+        disponivel = armario.profundidade - float(armario.espessura_porta_mm)
         folga = corredica_mod.folga_lateral(armario.corredica)
         nominal = corredica_mod.comprimento_nominal(armario.corredica, disponivel)
         caixa.label(text=tr("Desconto na largura: {} mm · comprimento automático: {} mm").format(
             f"{folga:g}", f"{nominal:g}"), icon='INFO')
         manual = float(armario.corredica_comprimento or 0.0) or None
-        # Malha da Quadro V6 (031): de onde sai o modelo 3D do nominal efetivo — pasta do usuário ou fallback.
+        # Malha da Quadro V6 (031): de onde sai o modelo 3D do nominal efetivo — pasta do usuário, pacote ou fallback.
         if str(armario.corredica or '').upper() == corredica_mod.OCULTA_QUADRO:
             origem, artigo = assets_mod.origem_da_corredica_quadro(
                 manual or nominal, 'ESQUERDA', pasta_usuario=assets_mod.pasta_usuario_ferragens())
             if origem == 'usuario':
                 caixa.label(text=tr("Malha da corrediça: {} (pasta do usuário)").format(artigo), icon='INFO')
+            elif origem == 'repo':
+                caixa.label(text=tr("Malha da corrediça: {} (modelo do pacote)").format(artigo), icon='INFO')
             else:
                 caixa.label(text=tr("Malha da corrediça: fallback procedural (sem arquivo)"), icon='INFO')
-        largura_vao = armario.largura - (float(armario.espessura_lateral) if armario.lateral_esq_ativa else 0.0) \
-            - (float(armario.espessura_lateral) if armario.lateral_dir_ativa else 0.0)
+        largura_vao = armario.largura - (float(armario.espessura_lateral_mm) if armario.lateral_esq_ativa else 0.0) \
+            - (float(armario.espessura_lateral_mm) if armario.lateral_dir_ativa else 0.0)
         for problema in corredica_mod.validar_corredica(armario.corredica, disponivel, manual, largura_vao):
             caixa.label(text=problema, icon='ERROR')
     else:
@@ -300,16 +303,28 @@ def _estrutura(layout, context, raiz):
     caixa.label(text=tr("Frentes (layout e folgas)"), icon='MOD_LENGTH')
     caixa.prop(armario, 'layout_frentes')
     caixa.prop(armario, 'frente_montagem')
+    caixa.prop(armario, 'frente_estilo')
+    if armario.frente_estilo == 'BICOLOR':
+        caixa.prop(armario, 'frente_miolo_material')
+    if armario.frente_estilo == 'COUNTRY':
+        caixa.prop(armario, 'frente_country_desenho')
+    caixa.prop(armario, 'borda_aluminio')
+    caixa.prop(armario, 'borda_aluminio_filete_mm')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
     grade.prop(armario, 'folga_superior')
     grade.prop(armario, 'folga_inferior')
     grade.prop(armario, 'folga_frentes')
     grade.prop(armario, 'recuo_lateral_frente')
+    caixa.prop(armario, 'misto_lado_a_lado')
+    if armario.misto_lado_a_lado:
+        caixa.prop(armario, 'misto_lado')
+        caixa.prop(armario, 'misto_dobradica')
     caixa.prop(armario, 'porta_abaixo_das_gavetas')
 
     caixa = layout.box()
     caixa.label(text=tr("Puxadores"), icon='HAND')
     caixa.prop(armario, 'puxador')
+    caixa.prop(armario, 'puxador_orientacao')
     caixa.prop(armario, 'puxador_modelo')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
     grade.prop(armario, 'puxador_altura_perfil')
@@ -343,6 +358,7 @@ def _estrutura(layout, context, raiz):
     grade.prop(armario, 'acessorio_divisor')
     grade.prop(armario, 'acessorio_led')
     grade.prop(armario, 'acessorio_lixeira')
+    desenhar_led(layout, raiz)
     caixa = layout.box()
     caixa.label(text=tr("Exibição"), icon='HIDE_OFF')
     caixa.prop(armario, 'vista')
@@ -354,8 +370,14 @@ def _estrutura(layout, context, raiz):
     while raiz is not None and getattr(raiz, 'btm_armario', None) is None:
         raiz = raiz.parent
     if raiz is not None:
-        dados = {campo: getattr(armario, campo) for campo in spec_mod.Spec.__dataclass_fields__
-                 if hasattr(armario, campo)}
+        dados = {}
+        for campo in spec_mod.Spec.__dataclass_fields__:
+            if not hasattr(armario, campo):
+                continue
+            # As espessuras são floats em mm nos campos `_mm` (decisão 11); o enum legado não é lido.
+            valor = getattr(armario, campo + '_mm', getattr(armario, campo)) \
+                if campo in spec_mod.THICKNESS_FIELDS else getattr(armario, campo)
+            dados[campo] = float(valor) if campo in spec_mod.THICKNESS_FIELDS else valor
         larguras = [o.dimensions.x * 1000.0 for o in raiz.children_recursive
                     if getattr(o, 'btm_armario_parte', None) is not None
                     and o.btm_armario_parte.papel == 'FRENTE_GAVETA']
@@ -377,7 +399,7 @@ def _estrutura(layout, context, raiz):
         caixa.label(text=tr('Clique numa peça do armário.'), icon='INFO')
     else:
         caixa.label(text=f"{parte.papel or '-'}  {parte.ferragem if parte.ferragem != 'NENHUMA' else ''}")
-        caixa.label(text=f"{parte.comprimento_mm:.0f} x {parte.largura_mm:.0f} x {parte.espessura_mm:.0f} mm")
+        caixa.label(text=f"{parte.comprimento_mm:.0f} x {parte.largura_mm:.0f} x {parte.espessura_mm:g} mm")
         caixa.label(text=f"{parte.material or '-'}  |  veio {parte.veio}")
         fitas = [nome for nome, ativa in (('C1', parte.fita_l1), ('C2', parte.fita_l2),
                                           ('L1', parte.fita_w1), ('L2', parte.fita_w2)) if ativa]
@@ -390,6 +412,41 @@ def _estrutura(layout, context, raiz):
         for item in usinagens:
             caixa.label(text='  ' + str(item.get('tipo', '')) + ' ' +                        ' '.join(f'{k} {v}' for k, v in item.items() if k != 'tipo'), icon='TOOL_SETTINGS')
 
+
+
+def desenhar_led(layout, raiz):
+    """Painel "Iluminação LED" do nicho (032), em PT-BR: só desenha, quem escreve é o operador.
+
+    O checkbox "Nicho" marca o módulo sem portas; com o LED ativo aparecem posição, temperatura e intensidade, a
+    informação automática do plano de corte e os problemas da validação. A intensidade vale no Gerar e no botão
+    "Aplicar intensidade", que atualiza a luz e o difusor sem refazer as chapas.
+    """
+    from . import nicho as nicho_mod
+
+    armario = raiz.btm_armario
+    caixa = layout.box()
+    caixa.label(text=tr("Iluminação LED"), icon='LIGHT')
+    caixa.prop(armario, 'nicho')
+    if not armario.nicho:
+        return
+    caixa.prop(armario, 'led_ativo')
+    if not armario.led_ativo:
+        return
+    caixa.prop(armario, 'led_posicao')
+    caixa.prop(armario, 'led_temperatura')
+    caixa.prop(armario, 'led_intensidade')
+    linha = caixa.row(align=True)
+    linha.operator("caffmob.armario_v2_led_aplicar", text=tr("Aplicar intensidade"), icon='LIGHT')
+    spec = ops.spec_do_armario(raiz)
+    n_prateleiras = sum(1 for item in armario.divisoes if item.eixo == 'HORIZONTAL')
+    metros = nicho_mod.metros_perfil(spec, spec.led_posicao, n_prateleiras)
+    caixa.label(text=tr("Usinagem de canaleta 17x8mm incluída + Perfil LED {} metros na Lista de Materiais").format(
+        f"{metros:g}"), icon='INFO')
+    if spec.led_posicao == nicho_mod.LATERAIS:
+        caixa.label(text=tr("LED lateral: recuo frontal mínimo de 35 mm nas prateleiras (aplicado no Gerar)"),
+                    icon='INFO')
+    for problema in nicho_mod.validar_nicho(spec, ops.divisoes_do_armario(armario)):
+        caixa.label(text=problema, icon='ERROR')
 
 
 def _divisoes(layout, _context, raiz):
@@ -420,7 +477,7 @@ def _divisoes(layout, _context, raiz):
         linha.prop(item, 'posicao')
         linha = caixa.row(align=True)
         linha.prop(item, 'tipo')
-        linha.prop(item, 'espessura')
+        linha.prop(item, 'espessura_mm')
 
 
 def _gavetas(layout, _context, raiz):
@@ -486,8 +543,8 @@ def _portas(layout, _context, raiz):
         caixa.prop(armario, 'dobradica_caneco')
         caixa.prop(armario, 'dobradica_fixacao')
         altura_porta = armario.altura \
-            - (float(armario.espessura_base_inferior) if armario.base_inf_ativa else 0.0) \
-            - (float(armario.espessura_base_superior) if armario.base_sup_ativa else 0.0)
+            - (float(armario.espessura_base_inferior_mm) if armario.base_inf_ativa else 0.0) \
+            - (float(armario.espessura_base_superior_mm) if armario.base_sup_ativa else 0.0)
         caixa.label(text=tr("Dobradiças por folha (altura {} mm): {}").format(
             f"{altura_porta:g}", dobradica_mod.quantidade(altura_porta)), icon='INFO')
         # Malha da dobradiça (031): de onde sai o modelo 3D — pasta do usuário, pacote ou fallback.
@@ -497,7 +554,10 @@ def _portas(layout, _context, raiz):
         if origem == 'usuario':
             caixa.label(text=tr("Malha da dobradiça: {} (pasta do usuário)").format(artigo), icon='INFO')
         elif origem == 'repo':
-            caixa.label(text=tr("Malha da dobradiça: modelo do pacote (sem malha medida)"), icon='INFO')
+            if artigo:
+                caixa.label(text=tr("Malha da dobradiça: {} (modelo do pacote)").format(artigo), icon='INFO')
+            else:
+                caixa.label(text=tr("Malha da dobradiça: modelo do pacote (sem malha medida)"), icon='INFO')
         else:
             caixa.label(text=tr("Malha da dobradiça: fallback procedural (sem arquivo)"), icon='INFO')
         tem_gaveta_interna = any(item.modelo.startswith('s_cf_') for item in armario.gavetas)
@@ -505,6 +565,14 @@ def _portas(layout, _context, raiz):
         for problema in dobradica_mod.validar_dobradica(armario.dobradica_tipo, armario.dobradica_angulo,
                                                         tem_gaveta_interna, folga):
             caixa.label(text=problema, icon='ERROR')
+        # Direção de abertura (044): os quatro lados e a inversão, como nas portas de parede — a direção é do
+        # armário inteiro e sobrevive ao Gerar (porta_dobradica + porta_sentido).
+        direcao_atual = direcao_mod.ler(raiz)
+        caixa.label(text=tr("Direção de abertura: {}").format(
+            direcao_mod.rotulo_direcao(direcao_atual) if direcao_atual else tr("sem porta")), icon='ANIM')
+        linha_dir = caixa.row(align=True)
+        linha_dir.operator("caffmob.door_direcao", text="Escolher direção…", icon='ANIM')
+        linha_dir.operator("caffmob.door_inverter_lado", text="Inverter folha", icon='ARROW_LEFTRIGHT')
 
 
 def _deslizantes(layout, _context, raiz):

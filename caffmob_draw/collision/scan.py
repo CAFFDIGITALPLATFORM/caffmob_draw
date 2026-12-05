@@ -22,7 +22,7 @@ from mathutils.bvhtree import BVHTree  # type: ignore
 from ..selection import classify
 from . import obb, rules
 
-_SKIP_TAGS = ('IS_CUTTING_OBJ', 'IS_2D_ANNOTATION', 'IS_DIMENSION', 'IS_SNAP_LINE', 'obj_x')
+_SKIP_TAGS = ('IS_CUTTING_OBJ', 'IS_2D_ANNOTATION', 'IS_DIMENSION', 'IS_SNAP_LINE', 'obj_x', 'IS_LED_SYSTEM')
 BODY_TYPES = {'MESH', 'CURVE', 'FONT', 'META'}
 _FINE_KINDS = {rules.WALL, rules.OBSTACLE}
 

@@ -29,6 +29,7 @@ COR_TEXTO = (0.122, 0.149, 0.188, 1.0)      # #1f2630
 COR_MUTED = (0.373, 0.420, 0.478, 1.0)      # #5f6b7a
 COR_FERRAGEM = (0.612, 0.639, 0.686, 1.0)   # #9ca3af
 COR_SELECAO = (0.984, 0.749, 0.141, 1.0)    # #fbbf24
+COR_AVISO = (0.839, 0.161, 0.161, 1.0)      # #d62929 — cópia recusada na sincronização (sem espaço no vão)
 
 # Tema do preview (o chrome nativo do Blender não é repintado por add-on; o mockup Light/Dark vale para a área
 # desenhada, que é o preview). O Light é o padrão do pacote da Biblioteca e do mockup do construtor.
@@ -48,11 +49,12 @@ PALETAS = {
         'COR_MUTED': (0.659, 0.635, 0.620, 1.0),       # #a8a29e
         'COR_FERRAGEM': (0.400, 0.400, 0.400, 1.0),
         'COR_SELECAO': (0.984, 0.749, 0.141, 1.0),
+        'COR_AVISO': (0.957, 0.361, 0.361, 1.0),
     },
 }
 PALETAS['LIGHT'] = {nome: globals()[nome] for nome in (
     'COR_BG', 'COR_SURFACE', 'COR_ACCENT', 'COR_WOOD_FILL', 'COR_WOOD_STROKE', 'COR_WOOD_DARK', 'COR_FRONT_FILL',
-    'COR_BACK_FILL', 'COR_GRID_LINE', 'COR_TEXTO', 'COR_MUTED', 'COR_FERRAGEM', 'COR_SELECAO')}
+    'COR_BACK_FILL', 'COR_GRID_LINE', 'COR_TEXTO', 'COR_MUTED', 'COR_FERRAGEM', 'COR_SELECAO', 'COR_AVISO')}
 
 
 def aplicar_tema(tema):
@@ -90,7 +92,12 @@ PRIORIDADE = {'FUNDO': 0, 'PECA_TRAS': 1, 'LATERAL': 2, 'BASE_INF': 2, 'BASE_SUP
 
 
 def estado_da_raiz(raiz):
-    """(spec, peças) do armário da raiz; `(None, [])` sem raiz ou sem o grupo do armário."""
+    """(spec, peças) do armário da raiz; `(None, [])` sem raiz ou sem o grupo do armário.
+
+    As peças saem do spec, mas a caixa desenhada é a da cena (`_aplicar_estado_da_cena`): a prateleira movida na
+    viewport aparece movida aqui, e a cópia feita fora aparece como peça a mais — o preview era puramente
+    paramétrico e não mostrava nenhuma das duas (046).
+    """
     if raiz is None or getattr(raiz, 'btm_armario', None) is None:
         return None, []
     from . import build
@@ -100,7 +107,189 @@ def estado_da_raiz(raiz):
     spec = ops.spec_do_armario(raiz)
     pecas = build.pecas(spec, ops.divisoes_do_armario(armario), ops.gavetas_do_armario(armario),
                         ops.internos_do_armario(armario))
-    return spec, pecas
+    return spec, _aplicar_estado_da_cena(raiz, pecas)
+
+
+def _posicao_legivel(obj):
+    """O deslocamento do objeto serve para transpor a caixa do spec? Peça rodada não tem caixa alinhada."""
+    if obj.type != 'MESH' or obj.data is None:
+        return False
+    rotacao = obj.rotation_euler
+    return abs(rotacao.x) <= 1e-6 and abs(rotacao.y) <= 1e-6 and abs(rotacao.z) <= 1e-6
+
+
+def _transpor_caixa(box, obj):
+    """Caixa do spec na posição real do objeto (location + espelho do scale), em mm; None sem leitura.
+
+    A malha é a caixa do spec **na hora da geração**: se a largura mudou sem Gerar, a malha está velha e a caixa
+    dela mostraria a medida antiga. O deslocamento é a `location` (a chapa nasce com ela em zero e o Gerar só
+    soma o ajuste), então transpõe-se a caixa atual do spec — a medida nova aparece e o movimento também.
+    """
+    if not _posicao_legivel(obj):
+        return None
+    (x0, y0, z0), (x1, y1, z1) = box
+    loc, esc = obj.location, obj.scale
+    return ((loc.x * 1000.0 + min(esc.x * x0, esc.x * x1), loc.y * 1000.0 + min(esc.y * y0, esc.y * y1),
+             loc.z * 1000.0 + min(esc.z * z0, esc.z * z1)),
+            (loc.x * 1000.0 + max(esc.x * x0, esc.x * x1), loc.y * 1000.0 + max(esc.y * y0, esc.y * y1),
+             loc.z * 1000.0 + max(esc.z * z0, esc.z * z1)))
+
+
+def _caixa_da_cena(obj):
+    """Box em mm da peça onde ela está na cena (bound_box + location/escala), ou None.
+
+    Só serve para o órfão, que não tem peça no spec para transpor: a caixa dele é a malha que existe. Peça
+    rodada não tem caixa alinhada aos eixos e volta None.
+    """
+    if not _posicao_legivel(obj):
+        return None
+    try:
+        cantos = obj.bound_box
+    except (AttributeError, ReferenceError):
+        return None
+    loc, esc = obj.location, obj.scale
+    xs = [(loc.x + esc.x * cx) * 1000.0 for cx, _cy, _cz in cantos]
+    ys = [(loc.y + esc.y * cy) * 1000.0 for _cx, cy, _cz in cantos]
+    zs = [(loc.z + esc.z * cz) * 1000.0 for _cx, _cy, cz in cantos]
+    return ((min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs)))
+
+
+def _chapas_da_cena(raiz):
+    """({origem_uid: [objetos]}, {uid estrutural: [objetos]}) das chapas simples da cena.
+
+    Só entram as chapas de verdade (`btm_armario_parte`, sem ferragem, com posição legível): são elas que o Gerar
+    recria do spec e que o usuário move/duplica na viewport. A cópia feita fora herda `origem` e `uid` da
+    original — por isso o valor é a lista, não um objeto só.
+    """
+    por_origem, por_uid = {}, {}
+    for filho in raiz.children:
+        parte = getattr(filho, 'btm_armario_parte', None)
+        if parte is None or filho.type != 'MESH':
+            continue
+        if (parte.ferragem or '') not in ('', 'NENHUMA'):
+            continue
+        if not _posicao_legivel(filho):
+            continue
+        if getattr(parte, 'origem', ''):
+            por_origem.setdefault(parte.origem, []).append(filho)
+        if getattr(parte, 'uid', ''):
+            por_uid.setdefault(parte.uid, []).append(filho)
+    return por_origem, por_uid
+
+
+def correspondencias_da_cena(raiz, pecas):
+    """([(peça, principal, extras)], [órfãos]) ligando as peças do spec aos objetos da cena.
+
+    A principal é o objeto com o nome da peça (a cópia feita fora ganha sufixo `.001`); os extras são as cópias
+    do mesmo `origem_uid`/`uid`. O órfão é a chapa da cena sem peça no spec (a cópia cuja divisão sumiu). A
+    sincronização (`window.sincronizar`) usa a mesma correspondência para adotar o movimento e a duplicata — um
+    só critério nos dois lugares.
+    """
+    por_origem, por_uid = _chapas_da_cena(raiz)
+    pares = []
+    usados = set()
+    for indice, peca in enumerate(pecas):
+        if (peca.get('ferragem') or '') not in ('', 'NENHUMA'):
+            pares.append((peca, None, []))
+            continue
+        origem = peca.get('origem_uid') or ''
+        candidatos = list(por_origem.get(origem, ())) if origem else []
+        if not candidatos:
+            esperado = f"{raiz.name}/{(peca.get('ferragem') or peca['papel'])}/{indice}"
+            candidatos = list(por_uid.get(esperado, ()))
+        if not candidatos:
+            pares.append((peca, None, []))
+            continue
+        # A principal é a peça que o Gerar batizou: nome exato do spec, ou o nome mais curto quando nenhum
+        # casa — a cópia ganha sempre nome mais longo (o Blender acrescenta sufixo, ou o usuário renomeia).
+        # Ordenar só por nome invertia principal e cópia quando a cópia renomeada vinha antes, e a
+        # sincronização gravava o deslocamento da cópia como ajuste da original (com o nome dela).
+        candidatos.sort(key=lambda obj: (len(obj.name), obj.name))
+        principal = next((obj for obj in candidatos if obj.name == peca['nome']), candidatos[0])
+        extras = [obj for obj in candidatos if obj.name != principal.name]
+        usados.add(principal.name)
+        usados.update(obj.name for obj in extras)
+        pares.append((peca, principal, extras))
+    orfaos = []
+    for mapa in (por_origem, por_uid):
+        for objetos in mapa.values():
+            for obj in objetos:
+                if obj.name not in usados:
+                    usados.add(obj.name)
+                    orfaos.append(obj)
+    return pares, orfaos
+
+
+def _removida(raiz, peca, indice):
+    """A peça foi apagada em lote (`ajuste.removida`): o Gerar não a recria e o preview não a desenha (047).
+
+    O ajuste casa por uid estrutural + papel, o mesmo critério posicional de `build.gerar` (`raiz/PAPEL/índice`):
+    o nome não entra porque o ajuste guarda o nome do objeto na cena ("Prateleira.001") e a peça do spec se chama
+    "Prateleira" — é o que fazia o filtro não casar. Sem o filtro, a peça apagada continuava desenhada e clicável
+    no preview mesmo depois do Gerar — que, certo, não a recriava. A peça apagada fora do editor também some daqui:
+    a sincronização adota a remoção (a divisão sai do spec, ou o ajuste é criado) antes do próximo desenho.
+    """
+    armario = getattr(raiz, 'btm_armario', None)
+    if armario is None:
+        return False
+    uid = f"{raiz.name}/{(peca.get('ferragem') or peca['papel'])}/{indice}"
+    for ajuste in armario.ajustes:
+        if ajuste.uid == uid and ajuste.papel == peca['papel']:
+            return bool(ajuste.removida)
+    return False
+
+
+def _aplicar_estado_da_cena(raiz, pecas):
+    """Peças do spec com a caixa real da cena, mais as cópias e os órfãos feitos fora do editor.
+
+    Sem isso o preview era só o spec: a prateleira arrastada na viewport continuava desenhada no lugar antigo e
+    a duplicata nem aparecia — e o Gerar seguinte apagava as duas mudanças. A principal transpõe a caixa atual
+    do spec para a posição do objeto (a malha velha não serve: a medida nova do spec tem de aparecer); cada extra
+    vira uma peça a mais com o nome do objeto (`extra_cena`); o órfão entra com o papel e a espessura gravados
+    na peça. Ferragem e peça rodada ficam no box do spec.
+    """
+    pares, orfaos = correspondencias_da_cena(raiz, pecas)
+    saida = []
+    for indice, (peca, principal, extras) in enumerate(pares):
+        if _removida(raiz, peca, indice):
+            continue
+        if principal is None:
+            saida.append(peca)
+            continue
+        caixa = _transpor_caixa(peca['box'], principal)
+        saida.append(dict(peca, box=caixa) if caixa is not None else peca)
+        for extra in extras:
+            caixa_extra = _transpor_caixa(peca['box'], extra)
+            if caixa_extra is None:
+                continue
+            saida.append(dict(peca, box=caixa_extra, nome=extra.name, extra_cena=True))
+    for obj in orfaos:
+        caixa = _caixa_da_cena(obj)
+        if caixa is None:
+            continue
+        parte = obj.btm_armario_parte
+        saida.append({'papel': parte.papel or '', 'componente': parte.componente or 'ESP', 'nome': obj.name,
+                      'box': caixa, 'espessura': float(getattr(parte, 'espessura_mm', 0.0) or 0.0),
+                      'veio': parte.veio or 'NONE', 'fitas': (False, False, False, False),
+                      'material': 'CHAPA', 'movel': False, 'curso': 0.0, 'eixo': parte.eixo or 'Y',
+                      'origem_uid': getattr(parte, 'origem', '') or '', 'extra_cena': True})
+    return saida
+
+
+def marcar_descartadas(pecas, nomes):
+    """Marca as cópias recusadas na sincronização (`descartada_no_gerar`).
+
+    `nomes` são os objetos que a sincronização recusou por falta de espaço no vão: a cópia continua na cena
+    e no preview, mas o Gerar seguinte não tem onde recriá-la. O desenho pinta a peça de aviso para o usuário
+    ver ANTES do Gerar — sem isso ela sumia em silêncio. Devolve a mesma lista, com as peças marcadas.
+    """
+    recusadas = set(nomes or ())
+    if not recusadas:
+        return pecas
+    for peca in pecas:
+        if peca.get('extra_cena') and peca.get('nome') in recusadas:
+            peca['descartada_no_gerar'] = True
+    return pecas
 
 
 def tem_estrutura(spec):
@@ -195,14 +384,23 @@ def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), e
         if espelhar:
             px0, px1 = x0 + largura - (px1 - x0), x0 + largura - (px0 - x0)
         _retangulo(shader, px0, py0, px1, py1, cor)
-        escolhida = (peca['nome'], vista) in chaves
+        # A chave é a origem da peça quando há (bug 043): duas prateleiras têm o mesmo nome e o contorno marcava
+        # as duas quando só uma estava escolhida.
+        escolhida = (peca.get('origem_uid') or peca['nome'], vista) in chaves
         _contorno(shader, px0, py0, px1, py1, COR_WOOD_STROKE)
+        if peca.get('descartada_no_gerar'):
+            # Cópia recusada na sincronização: contorno de aviso e rótulo, para o usuário ver antes do Gerar.
+            _contorno(shader, px0, py0, px1, py1, COR_AVISO)
+            _rotulo(tr('sem espaço'), px0, py1 + 4.0, COR_AVISO, 10)
         if escolhida:
             selecionados.append((px0, py0, px1, py1))
         if entra_no_clique(peca, vista):
             hits.append({'nome': peca['nome'], 'papel': peca['papel'],
                          'ferragem': bool(peca.get('ferragem')), 'vista': vista,
-                         'componente': peca.get('componente', ''), 'rect': (px0, py0, px1, py1)})
+                         'componente': peca.get('componente', ''), 'rect': (px0, py0, px1, py1),
+                         # A `origem_uid` da divisão que gerou a peça (bug 043): duas prateleiras têm o mesmo nome
+                         # no preview e só a origem distingue a clicada da outra.
+                         'origem_uid': peca.get('origem_uid', '')})
     # O contorno da seleção é uma segunda passada: desenhado junto da peça, ele era coberto pelas peças
     # seguintes (porta sobre prateleira), e o usuário via só a raiz selecionada.
     for px0, py0, px1, py1 in selecionados:
@@ -279,6 +477,10 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
     tema = aplicar_tema(getattr(sessao, 'tema', 'LIGHT'))
     if sessao is not None:
         sessao.tema = tema
+    if sessao is not None:
+        # A cópia recusada por falta de espaço é marcada antes de desenhar: sem isso ela sumia no Gerar
+        # sem o usuário saber que a sincronização a tinha recusado.
+        marcar_descartadas(pecas, getattr(sessao, 'duplicatas_descartadas', ()) or ())
     if sessao is not None and not sessao.mostrar_portas:
         pecas = [p for p in pecas if p['papel'] not in PAPEIS_PORTA]
     if sessao is not None and getattr(sessao, 'apenas_laterais', False):
@@ -301,10 +503,10 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
     if len(caixas) != len(vistas):
         return
     selecionados = getattr(sessao, 'selecionados', ()) or ()
-    chaves = {(item.get('nome'), item.get('vista')) for item in selecionados}
+    chaves = {(item.get('origem_uid') or item.get('nome'), item.get('vista')) for item in selecionados}
     if not chaves:
         unico = getattr(sessao, 'selecionado', None)
-        chaves = {(unico.get('nome'), unico.get('vista'))} if unico else set()
+        chaves = {(unico.get('origem_uid') or unico.get('nome'), unico.get('vista'))} if unico else set()
 
     hits = []
     rects = []

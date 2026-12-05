@@ -148,7 +148,65 @@ class Spec:
     acessorio_led: bool = False
     acessorio_lixeira: bool = False
 
-    # Modulo misto (spec 3.1): portas de abrir abaixo do bloco de gavetas.
+    # Nicho com LED (032): modulo sem portas; a caixaria é a do armário, as prateleiras são as divisórias
+    # horizontais e o LED usa os campos abaixo (`nicho.py`/`led.py`).
+    nicho: bool = False
+    led_ativo: bool = False
+    led_posicao: str = 'PRAT_FRENTE'
+    led_temperatura: int = 3000
+    led_intensidade: float = 80.0
+
+    # Cantos da galeria (032, Pacote E): 'NONE' reto, 'L' duas pernas, 'OBLIQUE' quina cortada a 45°,
+    # 'CR' canto reto (confirmado por Leonardo, 2026-12-04; o vão sem uso ao lado do canto é o vão cego),
+    # 'CONCAVO' canto com arco reentrante (raio padrão 250 mm, decisão 13).
+    # `right_width_mm` é a segunda perna (L/obliquo/côncavo) ou a largura do vão cego (CR);
+    # `testa_ajuste_mm` é a testa lateral de 15–60 mm do oblíquo com ajuste.
+    corner_kind: str = 'NONE'
+    corner_side: str = 'ESQ'
+    right_width_mm: float = 0.0
+    testa_ajuste_mm: float = 0.0
+    raio_concavo_mm: float = 250.0
+
+    # Frentes especiais da galeria (032, Pacote E): bifold (folhas articuladas), basculante (folha de eixo
+    # no topo, com pistão no BOM), dupla-face (portas na frente e atrás, sem fundo) e nicho vazado (nicho
+    # passante, sem fundo, com LED — reutiliza `nicho.py`/`led.py` do Pacote D).
+    bifold: bool = False
+    basculante: bool = False
+    pistao: bool = False
+    dupla_face: bool = False
+    nicho_vazado: bool = False
+
+    # Puxadores (032, Pacote E): orientação do sistema (a gola e a cava nascem horizontais; a vertical é o
+    # perfil na lateral; VERTICAL_2L é o perfil nos DOIS lados verticais, simétrico) e borda de alumínio
+    # nos 4 LADOS da porta (perfil de proteção/acabamento, filete visível 2–8 mm, canto meia-esquadria
+    # 45°; item de BOM, não puxador). `frente_estilo` é o estilo da folha (Imagem 9): Reta e Lisa são
+    # diferentes (plana com fita 0,45–2 mm vs. minimalista laqueada, sem relevos); os estilos perfilados
+    # (Almofada/Fresada/Colonial/Chanfrada/Country/Bicolor) nascem com o relevo na malha da folha e a
+    # operação CNC no dado de usinagem (`relevo.py`, decisão 13). `frente_miolo_material` é o material do
+    # miolo bicolor e `frente_country_desenho` é o desenho das réguas do Country (Z, X ou DIAGONAL).
+    puxador_orientacao: str = 'HORIZONTAL'
+    borda_aluminio: bool = False
+    borda_aluminio_filete_mm: float = 4.0
+    frente_estilo: str = 'RETA'
+    frente_miolo_material: str = 'BRANCO'
+    frente_country_desenho: str = 'Z'
+
+    # Espessura do rodapé avulso/componente (032, Pacote E): 15 mm é o padrão do módulo; a spec do catálogo
+    # pede 18 mm para a peça avulsa 18×100×2100 — a espessura é parametrizada, não hardcodada.
+    rodape_espessura: float = 15.0
+
+    # Módulo misto lado a lado (Leonardo, 2026-12-04): portas e gavetas em colunas, em altura inteira.
+    # O `porta_abaixo_das_gavetas` abaixo é o outro misto, o empilhado (gavetas em cima, porta embaixo),
+    # hoje só no basculante de 3 gavetas.
+    misto_lado_a_lado: bool = False
+    # Lado do misto lado a lado: a coluna de gavetas fica à DIREITA (padrão) ou à ESQUERDA; as portas
+    # ficam na outra coluna. A escolha sobrevive ao Gerar (o spec manda, a estrutura segue).
+    misto_lado: str = 'DIREITA'
+    # Dobradiça da porta do misto lado a lado (Leonardo, 2026-12-04): PADRAO segue `porta_dobradica`
+    # (comportamento atual); EXTERNA é a borda externa do armário, DIVISORIA é a borda junto à
+    # divisória fixa. A escolha sobrevive ao Gerar, como `misto_lado`.
+    misto_dobradica: str = 'PADRAO'
+    # Modulo misto empilhado (spec 3.1): portas de abrir abaixo do bloco de gavetas.
     porta_abaixo_das_gavetas: bool = False
     vista: str = 'MONTADA'         # MONTADA ou RAIO_X (spec 8.2)
     bloquear_chapa: bool = True
@@ -166,6 +224,9 @@ class Spec:
     porta_ativa: bool = False
     porta_folhas: int = 1
     porta_dobradica: str = 'ESQUERDA'
+    # Sentido de abertura da porta de giro (044, direção do armário): FORA (para o ambiente, padrão) ou DENTRO
+    # (para dentro do armário, com o sinal do giro invertido). Junto com `porta_dobradica` dá os quatro lados.
+    porta_sentido: str = 'FORA'
     # Dobradiça do catálogo v2 (031): tipo, ângulo, tecnologia, caneco e fixação; o padrão é o comportamento anterior.
     dobradica_tipo: str = 'RETA'
     dobradica_angulo: int = 110
@@ -188,8 +249,21 @@ class Spec:
 
 
 def thickness_ok(value):
-    """A espessura é uma das quatro aceitas (6, 15, 18 ou 25 mm, RN-05)?"""
-    return value in THICKNESSES
+    """A espessura está na faixa aceita (6–25 mm, decisão 11)? Decimal vale: 15,5 mm é chapa de verdade."""
+    try:
+        valor = float(value)
+    except (TypeError, ValueError):
+        return False
+    return 6.0 - 1e-9 <= valor <= 25.0 + 1e-9
+
+
+def espessura_item(valor):
+    """Item do enum legado mais próximo da espessura (6, 15, 18 ou 25 mm, como texto).
+
+    O enum é só o armazenamento legado (decisão 11): quem grava o spec no armário mantém o enum sincronizado
+    com o float, para o arquivo seguir legível pela versão antiga do addon.
+    """
+    return str(min(THICKNESSES, key=lambda item: abs(item - float(valor))))
 
 
 def _fmt(value):
@@ -208,10 +282,17 @@ def validate(spec):
     for campo in THICKNESS_FIELDS:
         valor = getattr(spec, campo)
         if not thickness_ok(valor):
-            problemas.append(tr("{} fora das espessuras aceitas: {} mm (use 6, 15, 18 ou 25 mm)").format(
+            problemas.append(tr("{} fora das espessuras aceitas: {} mm (use 6–25 mm)").format(
                 tr(THICKNESS_LABELS[campo]), _fmt(valor)))
     if spec.porta_ativa and spec.deslizante_ativa:
         problemas.append(tr("Porta de abrir e porta deslizante não podem estar ativas ao mesmo tempo"))
+    if spec.porta_ativa and str(getattr(spec, 'porta_sentido', 'FORA')).upper() not in ('FORA', 'DENTRO'):
+        problemas.append(tr("Sentido de abertura da porta desconhecido: {}").format(spec.porta_sentido))
+    if spec.misto_lado_a_lado and str(getattr(spec, 'misto_lado', 'DIREITA')).upper() not in ('DIREITA', 'ESQUERDA'):
+        problemas.append(tr("Lado do misto desconhecido: {}").format(spec.misto_lado))
+    if spec.misto_lado_a_lado and str(getattr(spec, 'misto_dobradica', 'PADRAO')).upper() not in (
+            'PADRAO', 'EXTERNA', 'DIVISORIA'):
+        problemas.append(tr("Dobradiça do misto desconhecida: {}").format(spec.misto_dobradica))
     # Catálogo de ferragens v2 (031, RF03): corrediça fora da RN02 e dobradiça fora do catálogo.
     from . import corredica as corredica_mod
     from . import dobradica as dobradica_mod
@@ -230,6 +311,75 @@ def validate(spec):
         problemas.append(tr("Ângulo da dobradiça fora do catálogo: {}°").format(spec.dobradica_angulo))
     if dados_dobradica['tipo'] == 'SUPERCURVA' and min(spec.folga_superior, spec.folga_inferior) < 2.0:
         problemas.append(tr("Dobradiça supercurva (embutida) exige folga perimetral de 2 a 3 mm"))
+    # Cantos e frentes da galeria (032, Pacote E).
+    if spec.corner_kind not in ('NONE', 'L', 'OBLIQUE', 'CR', 'CONCAVO'):
+        problemas.append(tr("Tipo de canto desconhecido: {}").format(spec.corner_kind))
+    if spec.corner_kind == 'CONCAVO':
+        segunda = float(getattr(spec, 'right_width_mm', 0.0) or 0.0)
+        if segunda <= float(spec.profundidade):
+            problemas.append(tr("Segunda perna do côncavo precisa passar da profundidade: {} mm").format(
+                f"{segunda:g}"))
+        raio = float(getattr(spec, 'raio_concavo_mm', 250.0) or 0.0)
+        if not 50.0 <= raio <= 600.0:
+            problemas.append(tr("Raio do côncavo fora da faixa: {} mm (use 50–600 mm)").format(f"{raio:g}"))
+        livre = min(float(spec.largura), segunda) - float(spec.profundidade)
+        if livre < 70.0:
+            problemas.append(tr("Côncavo precisa de 70 mm livres no canto (tem {} mm)").format(f"{livre:g}"))
+    if str(getattr(spec, 'corner_side', 'ESQ')).upper() not in ('ESQ', 'DIR'):
+        problemas.append(tr("Lado do canto desconhecido: {}").format(getattr(spec, 'corner_side', '')))
+    testa = float(getattr(spec, 'testa_ajuste_mm', 0.0) or 0.0)
+    if testa and not 15.0 <= testa <= 60.0:
+        problemas.append(tr("Testa de ajuste fora da faixa: {} mm (use 15–60 mm)").format(f"{testa:g}"))
+    if spec.corner_kind == 'CR':
+        segunda = float(getattr(spec, 'right_width_mm', 0.0) or 0.0)
+        if segunda <= 0.0 or segunda >= float(spec.largura):
+            problemas.append(tr("Vão cego fora da faixa: {} mm").format(f"{segunda:g}"))
+    elif spec.corner_kind in ('L', 'OBLIQUE'):
+        segunda = float(getattr(spec, 'right_width_mm', 0.0) or 0.0)
+        if segunda <= 0.0:
+            problemas.append(tr("Segunda perna do canto fora da faixa: {} mm").format(f"{segunda:g}"))
+    if spec.corner_kind == 'L' and float(getattr(spec, 'right_width_mm', 0.0) or 0.0) <= float(spec.profundidade):
+        problemas.append(tr("Segunda perna do L precisa passar da profundidade: {} mm").format(
+            f"{float(getattr(spec, 'right_width_mm', 0.0) or 0.0):g}"))
+    if spec.corner_kind == 'CR' and spec.deslizante_ativa:
+        problemas.append(tr("Canto cego não tem porta deslizante"))
+    if getattr(spec, 'basculante', False) and not spec.porta_ativa:
+        problemas.append(tr("Basculante precisa da porta de abrir ativa"))
+    if getattr(spec, 'bifold', False) and (not spec.porta_ativa or spec.deslizante_ativa):
+        problemas.append(tr("Bifold precisa da porta de abrir ativa, sem deslizante"))
+    if getattr(spec, 'dupla_face', False) and (not spec.porta_ativa or spec.deslizante_ativa):
+        problemas.append(tr("Dupla-face precisa da porta de abrir ativa, sem deslizante"))
+    if getattr(spec, 'dupla_face', False) and spec.fundo_ativo:
+        problemas.append(tr("Dupla-face não tem fundo: desligue o fundo"))
+    if getattr(spec, 'nicho_vazado', False) and (not getattr(spec, 'nicho', False)
+                                                or spec.porta_ativa or spec.deslizante_ativa
+                                                or spec.fundo_ativo):
+        problemas.append(tr("Nicho vazado é nicho passante: sem portas e sem fundo"))
+    if str(getattr(spec, 'puxador_orientacao', 'HORIZONTAL')).upper() not in ('HORIZONTAL', 'VERTICAL',
+                                                                              'VERTICAL_2L'):
+        problemas.append(tr("Orientação do puxador desconhecida: {}").format(
+            getattr(spec, 'puxador_orientacao', '')))
+    from . import frentes as frentes_mod
+    if str(getattr(spec, 'frente_estilo', 'RETA')).upper() not in frentes_mod.VALIDOS:
+        problemas.append(tr("Estilo de frente desconhecido: {}").format(getattr(spec, 'frente_estilo', '')))
+    if str(getattr(spec, 'frente_miolo_material', 'BRANCO')).upper() not in ('BRANCO', 'MADEIRADO',
+                                                                              'CINZA', 'PRETO'):
+        problemas.append(tr("Material do miolo bicolor desconhecido: {}").format(
+            getattr(spec, 'frente_miolo_material', '')))
+    if str(getattr(spec, 'frente_country_desenho', 'Z')).upper() not in ('Z', 'X', 'DIAGONAL'):
+        problemas.append(tr("Desenho do Country desconhecido: {}").format(
+            getattr(spec, 'frente_country_desenho', '')))
+    if getattr(spec, 'borda_aluminio', False):
+        filete = float(getattr(spec, 'borda_aluminio_filete_mm', 4.0) or 0.0)
+        if not 2.0 <= filete <= 8.0:
+            problemas.append(tr("Filete visível da borda de alumínio fora da faixa: {} mm (use 2–8 mm)").format(
+                f"{filete:g}"))
+    if not thickness_ok(float(getattr(spec, 'rodape_espessura', 15.0) or 0.0)):
+        problemas.append(tr("Espessura do rodapé fora das aceitas: {} mm (use 6–25 mm)").format(
+            f"{float(getattr(spec, 'rodape_espessura', 15.0) or 0.0):g}"))
+    # Nicho com LED (032): sem portas, temperatura e intensidade dentro do catálogo (sem as divisórias aqui).
+    from . import nicho as nicho_mod
+    problemas.extend(nicho_mod.validar_nicho(spec))
     return problemas
 
 

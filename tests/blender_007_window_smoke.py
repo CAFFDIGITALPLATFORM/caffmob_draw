@@ -27,6 +27,7 @@ import _blender_env as env  # noqa: E402
 from caffmob_draw import hb_types  # noqa: E402
 from caffmob_draw.aggregates import group, install, leaf, ops_group, ops_import, ops_install  # noqa: E402
 from caffmob_draw.cutting import part_extractor  # noqa: E402
+from caffmob_draw.operators.doors_windows import boolean_da_abertura  # noqa: E402
 
 OBJ = Path(__file__).resolve().parents[1] / "_reversa_forward/007-janela-obj-folhas-colisao/inputs/janela_preta_1400mm.obj"
 FAILURES = []
@@ -111,10 +112,24 @@ def run():
     ctx.view_layer.objects.active = frame
     check("Instalar na parede", bpy.ops.caffmob.window_install('EXEC_DEFAULT') == {'FINISHED'})
     cage = install.cage_of(frame)
-    cut = [m for m in wall.obj.modifiers if m.type == 'BOOLEAN' and m.object == cage]
+    # BUG-20261204-CORTE: o objeto do boolean é a caixa de malha `Corte_<uid8>`, não a jaula — a malha que a
+    # `GeoNodeCage` gera não corta. A busca canônica é `boolean_da_abertura` (a checagem antiga, `m.object == cage`,
+    # era do desenho anterior e falhava desde o 3211df7).
+    cut = boolean_da_abertura(wall.obj, cage)
+    cortador = cut[0].object if cut else None
     flo, fhi = group.group_box(frame, wall.obj.matrix_world)
-    check("vão cortado e janela centrada na espessura", bool(cut) and abs((flo.y + fhi.y) / 2 - 0.075) < 1e-4
-          and abs(flo.z - 1.0) < 1e-4, f"y {flo.y:.3f}..{fhi.y:.3f} z {flo.z:.3f}")
+    check("vão cortado e janela centrada na espessura", len(cut) == 1
+          and abs((flo.y + fhi.y) / 2 - 0.075) < 1e-4 and abs(flo.z - 1.0) < 1e-4,
+          f"y {flo.y:.3f}..{fhi.y:.3f} z {flo.z:.3f}")
+    check("o corte é a caixa Corte_* da abertura", cortador is not None and cortador.name.startswith("Corte_")
+          and cortador.get('IS_WALL_CUTTER') and cortador.get('btm_opening') == cage.name
+          and cut[0].operation == 'DIFFERENCE' and cut[0].solver == 'EXACT',
+          cortador.name if cortador is not None else "sem cortador")
+    # A caixa atravessa a parede inteira (BUG-20261204-COPLANAR/ATOLADA): 10 mm de folga além de cada face.
+    pts = [cortador.matrix_world @ Vector(c) for c in cortador.bound_box] if cortador is not None else []
+    cy0 = min((p[1] for p in pts), default=0.0)
+    cy1 = max((p[1] for p in pts), default=0.0)
+    check("cortador atravessa a espessura", bool(pts) and cy0 < -0.005 and cy1 > 0.155, f"y {cy0:.3f}..{cy1:.3f}")
     hb_types.GeoNodeCage(cage).set_input('Dim Y', 0.25)           # o que o editor de paredes faz (apply.py)
     env.settle()
     flo, fhi = group.group_box(frame, wall.obj.matrix_world)

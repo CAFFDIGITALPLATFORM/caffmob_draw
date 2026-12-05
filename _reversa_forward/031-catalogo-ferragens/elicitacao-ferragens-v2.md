@@ -85,10 +85,9 @@ como "a confirmar" no código-fonte do modelo (`referencia`).
 
 - **RN01 — Quantidade de dobradiças por altura da porta.** Elicitação v1:
   2 até 900 mm, 3 até 1600 mm, **4 até 2100 mm**, 5 acima de 2100 mm.
-  **DIVERGÊNCIA:** o repositório usa **4 até 2000 mm e 5 acima de 2000 mm**
-  (`dobradica.quantidade`, testado pela paridade 026). A v2 **mantém o limiar do
-  repo (2000 mm)**; nenhum teste existente prova o 2100 mm. Leonardo decide se
-  muda a regra — a divergência fica registrada aqui e no docstring.
+  **RESOLVIDO (Leonardo, 2026-12-05):** vale a elicitação, 2100 mm. O repositório
+  usava 4 até 2000 mm e 5 acima de 2000 mm (`dobradica.quantidade`); o limiar foi
+  mudado para 2100 mm e o teste `test_031_catalogo_ferragens` atualizado.
 - **RN02 — Comprimento da corrediça.** O addon escolhe a maior corrediça padrão
   com `C ≤ P_interna − 15 mm` (folga traseira de segurança).
   **DIVERGÊNCIA:** o `comprimento_nominal()` anterior não aplicava os 15 mm
@@ -124,7 +123,7 @@ como "a confirmar" no código-fonte do modelo (`referencia`).
 - `caffmob_draw/armario_v2/corredica.py` — modelos expandidos, RN02 (−15 mm),
   `validar_corredica()`, `codigo_bom()`.
 - `caffmob_draw/armario_v2/dobradica.py` — tipo/ângulo/tecnologia/caneco/fixação,
-  `codigo_bom()`, `validar_dobradica()`; `quantidade()` mantém o limiar 2000 mm.
+  `codigo_bom()`, `validar_dobradica()`; `quantidade()` segue a RN01 (limiar 2100 mm).
 - `caffmob_draw/armario_v2/spec.py` + `props.py` — campos novos da dobradiça.
 - `caffmob_draw/armario_v2/panel.py` + `panel_window.py` — seletores contextuais.
 - `caffmob_draw/cutting/drilling.py` — caneco Ø35/Ø26 e linha 32 mm.

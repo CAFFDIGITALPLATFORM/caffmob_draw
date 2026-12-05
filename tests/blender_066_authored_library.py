@@ -44,8 +44,16 @@ def main():
     a.select([panel])
     check(BTM_OT_ModuleSave.poll(bpy.context), 'poll aceita membro AUTHORED')
     from caffmob_draw.library_panel import categories
-    check(any(c.name == library_io.AUTHORED_CATEGORY for c in categories.load()[0]),
+    # O painel lista por sidebar_categories() (draw.py), que inclui as fixas; load()[0] só traz as do usuário
+    # (categories.json + pastas soltas) e nunca contém "Armários autorais" — nem como pasta, pois
+    # merge_folders ignora a pasta fixa e parse a recusa como repetida.
+    sidebar = categories.sidebar_categories()
+    check(any(c.name == library_io.AUTHORED_CATEGORY for c in sidebar),
           'painel da biblioteca oferece categoria de armários autorais')
+    check(next(c for c in sidebar if c.name == library_io.AUTHORED_CATEGORY).fixed,
+          'categoria de armários autorais é fixa no painel')
+    check(all(not c.fixed for c in categories.load()[0]),
+          'load() só traz categorias do usuário')
     # 067 RF-044 (D-18): Materiais vale quando há papéis de acabamento; o resto continua recusado com motivo.
     from caffmob_draw.customize import finish
     caps = adapters.for_root(root).capabilities(root)

@@ -7,6 +7,8 @@ Precisa de janela (a vista 3D e o fluxo de detalhes só existem com tela). No Li
 - a variante aplica `TEXTURE` e o interruptor Linhas; "Somente textura" desliga as linhas (as arestas pretas são
   desenhadas por `overlays/arestas.py`, com o wireframe do Blender desligado);
 - o diálogo recomendado aplica `color_type = 'TEXTURE'` e mantém os demais controles (inclusive "Cursos 3D");
+- o cursor 3D fica visível por padrão (é o ponto de inserção dos módulos); a opção "Turn Off 3D Cursor"
+  só o desliga quando marcada no diálogo;
 - o fluxo de detalhes (`DetailView.create`) deixa a vista em `SOLID` + `TEXTURE` (T008);
 - com `TEXTURE` o aviso da barra lateral não aparece; fora de `OBJECT`/`TEXTURE`, aparece (T017).
 """
@@ -79,8 +81,15 @@ def main():
         check("operador executou", resultado == {'FINISHED'}, str(resultado))
         check("operador aplicou TEXTURE", all(s.shading.color_type == 'TEXTURE' for s in vistas),
               str([s.shading.color_type for s in vistas]))
-        check("operador desligou o cursor 3D", all(not s.overlay.show_cursor for s in vistas))
+        # O cursor 3D é o ponto de inserção dos módulos (placement, galeria, popover): o diálogo o mantém
+        # visível por padrão (turn_off_3d_cursor=False) e só o desliga quando a opção é marcada.
+        check("operador mantém o cursor 3D (padrão)", all(s.overlay.show_cursor for s in vistas))
         check("operador desligou linhas de relação", all(not s.overlay.show_relationship_lines for s in vistas))
+        for space in vistas:
+            space.overlay.show_cursor = True
+        resultado = bpy.ops.caffmob.set_recommended_settings('EXEC_DEFAULT', turn_off_3d_cursor=True)
+        check("opção desliga o cursor 3D", resultado == {'FINISHED'}
+              and all(not s.overlay.show_cursor for s in vistas))
 
     # T017: o aviso só aparece quando a cor não é OBJECT nem TEXTURE.
     check("aviso fora de OBJECT/TEXTURE", view3d_sidebar.precisa_aviso('MATERIAL') is True)

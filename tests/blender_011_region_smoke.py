@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _blender_env as env  # noqa: E402
+import _openings_env as oe  # noqa: E402
 import bpy  # noqa: E402
 from caffmob_draw import hb_types  # noqa: E402
 from caffmob_draw.openings import region_props, sync  # noqa: E402
@@ -105,9 +106,12 @@ def main():
     check("na posição da região, presa à parede", obj.parent == wall and abs(obj.location.x - 0.5) < 1e-6
           and abs(obj.location.z) < 1e-9, f"{tuple(obj.location)}")
     door.confirm()
-    hole = any(m.type == 'BOOLEAN' and m.object == obj for m in wall.modifiers)
-    check("furo de 820 × 2120 na parede e porta real montada", hole and door.dims() == (0.82, 2.12)
-          and obj.btm_opening_real.assembly is not None)
+    hole = oe.boolean_da_porta(wall, obj)
+    check("furo de 820 × 2120 na parede e porta real montada", hole is not None
+          and hole.object is not None and hole.object.get('IS_WALL_CUTTER')
+          and hole.object.get('btm_opening') == obj.name
+          and door.dims() == (0.82, 2.12) and obj.btm_opening_real.assembly is not None)
+    check("o furo atravessa a parede (não é bolso cego)", oe.vao_atravessa(wall, obj))
     check("confirmar limpa a região", not ctx.window_manager.btm_wall_region.active)
 
     mark(wall, 1.8, 3.0, 1.1, 2.1)

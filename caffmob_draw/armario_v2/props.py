@@ -18,6 +18,11 @@ import bpy  # type: ignore
 
 from .exibicao import EXIBICAO_ITEMS
 from .exibicao import VISTA_ITEMS
+from .frentes import ESTILOS as FRENTE_ESTILOS
+
+# Estilos de porta/frente (032, Pacote E — Imagem 9): Reta e Lisa são diferentes; os perfilados ficam
+# registrados no spec e a folha nasce plana até o relevo geométrico existir (P3).
+FRENTE_ESTILO_ITEMS = [(estilo[0], estilo[1], estilo[2]) for estilo in FRENTE_ESTILOS]
 
 # Itens do enum de corrediça (spec §4.1); os dados de cada modelo ficam em corredica.MODELOS, lidos pelo build.
 # Layouts de frente e montagem (spec 3.1 e 3.2).
@@ -29,6 +34,12 @@ BASE_ITEMS = [('NENHUMA', "Sem base", ""), ('RODAPE', "Rodape em MDF", ""),
 PUXADOR_ITEMS = [('NENHUM', "Sem puxador", ""), ('CAVA', "Cava usinada no MDF", ""),
                  ('PERFIL', "Perfil de alumínio", ""), ('GOLA', "Perfil gola na caixaria", ""),
                  ('TIP_ON', "Tip-On (toque)", ""), ('ALCA', "Alça / ponto", "")]
+# Orientação do puxador e cantos da galeria (032, Pacote E).
+PUXADOR_ORIENTACAO_ITEMS = [('HORIZONTAL', "Horizontal", ""), ('VERTICAL', "Vertical", ""),
+                            ('VERTICAL_2L', "Vertical nos 2 lados", "")]
+CORNER_KIND_ITEMS = [('NONE', "Reto", ""), ('L', "Em L", ""), ('OBLIQUE', "Oblíquo", ""),
+                     ('CR', "Canto reto", ""), ('CONCAVO', "Côncavo", "")]
+CORNER_SIDE_ITEMS = [('ESQ', "Esquerda", ""), ('DIR', "Direita", "")]
 LAYOUT_FRENTES_ITEMS = [('IGUAIS', "Gavetas iguais", ""), ('GAVETAO_2', "2 gavetões", ""),
                         ('GAVETA_2_GAVETOES', "1 gaveta + 2 gavetões", ""),
                         ('2_GAVETAS_1_GAVETAO', "2 gavetas + 1 gavetão", ""),
@@ -64,6 +75,10 @@ DOBRADICA_FIXACAO_ITEMS = [('CLICK', "Click (engate rápido)", ""),
 
 # Itens dos enums --------------------------------------------------------------------------------------------------
 
+# Chapas padrão do fornecedor (6, 15, 18, 25 mm). Desde a decisão 11 (FloatProperty) o enum é só o
+# armazenamento legado: arquivos antigos gravam a espessura aqui, e a migração (exibicao.VERSAO_ATUAL 2) copia
+# para o campo `_mm`. O painel e o motor leem o `_mm`; o enum continua sendo gravado junto (nearest) para o
+# arquivo seguir legível pela versão antiga do addon.
 THICKNESS_ITEMS = [
     ('6', "6 mm", ""),
     ('15', "15 mm", ""),
@@ -111,6 +126,24 @@ DOOR_HINGE_ITEMS = [
     ('ESQUERDA', "Esquerda", ""),
     ('DIREITA', "Direita", ""),
     ('ALTERNADA', "Alternada", ""),
+]
+# Sentido de abertura da porta de giro (044, direção do armário): para fora (ambiente) ou para dentro (armário).
+PORTA_SENTIDO_ITEMS = [
+    ('FORA', "Para fora (ambiente)", ""),
+    ('DENTRO', "Para dentro (armário)", ""),
+]
+# Lado do misto lado a lado (Leonardo, 2026-12-04): a coluna de gavetas fica à direita (padrão) ou à
+# esquerda; as portas ficam na outra coluna. A escolha sobrevive ao Gerar (o spec manda, a estrutura segue).
+MISTO_LADO_ITEMS = [
+    ('DIREITA', "Gavetas à direita", "Portas na coluna da esquerda, gavetas na da direita"),
+    ('ESQUERDA', "Gavetas à esquerda", "Portas na coluna da direita, gavetas na da esquerda"),
+]
+# Dobradiça da porta do misto lado a lado (Leonardo, 2026-12-04): o padrão segue a dobradiça do
+# armário; externa é a borda externa, divisória é a borda junto à divisória fixa.
+MISTO_DOBRADICA_ITEMS = [
+    ('PADRAO', "Padrão (dobradiça do armário)", "Segue a dobradiça do armário, como hoje"),
+    ('EXTERNA', "Borda externa", "Dobradiça na borda externa do armário"),
+    ('DIVISORIA', "Junto à divisória", "Dobradiça na borda junto à divisória fixa do misto"),
 ]
 SLIDING_MATERIAL_ITEMS = [
     ('MDF', "MDF", ""),
@@ -161,6 +194,13 @@ DRAWER_MODEL_ITEMS = [
     ('c_cf_gola', "c/ CF Gola", "Gaveta com contra-frente, perfil gola"),
     ('c_cf_cava', "c/ CF Cava", "Gaveta com contra-frente, puxador cava"),
 ]
+# Posição da fita LED do nicho (032) e temperatura de cor (mesmas grafias de `nicho.py`).
+LED_POSICAO_ITEMS = [('PRAT_FRENTE', "Prateleiras — Frente", "Rasgo inferior, a 30 mm da borda frontal"),
+                     ('PRAT_FUNDO', "Prateleiras — Fundo", "Rasgo inferior, encostado no fundo"),
+                     ('LATERAIS', "Laterais Verticais", "Rasgo vertical nas faces internas, 25 mm da frente"),
+                     ('TOPO_BASE', "Topo e Base", "Rasgo na face inferior do topo e superior da base")]
+LED_TEMPERATURA_ITEMS = [('2700', "2700K Quente", ""), ('3000', "3000K Aconchegante", ""),
+                         ('4000', "4000K Neutra", ""), ('6000', "6000K Fria", "")]
 GRAIN_ITEMS = [
     ('NONE', "Sem veio", ""),
     ('HORIZONTAL', "Horizontal", ""),
@@ -185,8 +225,29 @@ FERRAGEM_ITEMS = [
     ('TRILHO_INT', "Trilho interno", ""),
     ('GAIOLA', "Gaiola", ""),
     ('DOBRADICA', "Dobradiça", ""),
+    ('DOBRADICA_PLACA', "Placa da dobradiça", ""),
+    ('DOBRADICA_COPO', "Copo da dobradiça", ""),
+    ('DOBRADICA_BRACO', "Braço da dobradiça", ""),
     ('CORREDICA_QUADRO', "Corrediça Quadro V6", ""),
 ]
+
+def _espessura_mm_changed(self, context):
+    """Sincroniza o enum legado de espessura com o float `_mm` (decisão 11).
+
+    O painel escreve o float direto (sem passar por `_gravar_spec`/`gravar_divisoes`/`semear_contrato`), então
+    sem este callback o enum ficaria velho — e a migração o copiaria de volta por cima do float na próxima
+    abertura, desfazendo a edição do usuário. O callback não dispara na leitura do arquivo (o Blender não
+    chama `update` ao carregar), e escrever o enum não recursiona (o enum não tem callback).
+    """
+    from . import spec as spec_mod
+
+    if hasattr(self, 'espessura_mm') and hasattr(self, 'espessura'):
+        self.espessura = spec_mod.espessura_item(self.espessura_mm)
+    for campo in spec_mod.THICKNESS_FIELDS:
+        mm = campo + '_mm'
+        if hasattr(self, mm):
+            setattr(self, campo, spec_mod.espessura_item(getattr(self, mm)))
+
 
 # Coleções do armário ---------------------------------------------------------------------------------------------
 
@@ -198,6 +259,9 @@ class BTM_PG_ArmarioDivisao(bpy.types.PropertyGroup):
     posicao: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
     tipo: bpy.props.EnumProperty(items=DIVISION_TYPE_ITEMS, default='FIXA')  # type: ignore
     espessura: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    # Espessura em mm (decisão 11): o campo canônico é este float; o enum acima é só o legado do arquivo.
+    espessura_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura (mm)", default=15.0, min=6.0,  # type: ignore
+                                          max=25.0)
 
 
 class BTM_PG_ArmarioGaveta(bpy.types.PropertyGroup):
@@ -267,6 +331,16 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                            default="IGUAIS")
     frente_montagem: bpy.props.EnumProperty(name="Montagem da frente", items=FRENTE_MONTAGEM_ITEMS,  # type: ignore
                                             default="SOBREPOSTA")
+    # Estilo da folha (032, Pacote E — Imagem 9): Reta e Lisa são diferentes; os perfilados nascem
+    # com o relevo na malha da folha e a operação CNC no dado de usinagem (`relevo.py`, decisão 13).
+    frente_estilo: bpy.props.EnumProperty(name="Estilo da frente", items=FRENTE_ESTILO_ITEMS,  # type: ignore
+                                          default="RETA")
+    frente_miolo_material: bpy.props.EnumProperty(name="Material do miolo bicolor", items=FINISH_ITEMS,
+                                                  default="BRANCO")  # type: ignore
+    frente_country_desenho: bpy.props.EnumProperty(name="Desenho das réguas do Country",
+                                                   items=[('Z', "Em Z", ""), ('X', "Em X", ""),
+                                                          ('DIAGONAL', "Diagonal", "")],
+                                                   default="Z")  # type: ignore
     folga_superior: bpy.props.FloatProperty(name="Folga superior (mm)", default=2.0, min=0.0, max=20.0)  # type: ignore
     folga_inferior: bpy.props.FloatProperty(name="Folga inferior (mm)", default=2.0, min=0.0, max=20.0)  # type: ignore
     folga_frentes: bpy.props.FloatProperty(name="Folga entre frentes (mm)", default=3.0, min=0.0, max=40.0)  # type: ignore
@@ -280,11 +354,38 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                                     min=0.0, max=60.0)
     puxador_furacao: bpy.props.FloatProperty(name="Furação da alça (mm)", default=160.0,  # type: ignore
                                               min=0.0, max=640.0)
+    # Orientação do puxador e borda de alumínio (032, Pacote E): a gola e a cava nascem horizontais;
+    # a borda é perfil de alumínio nos 4 LADOS da porta, filete visível 2–8 mm, canto meia-esquadria 45°.
+    puxador_orientacao: bpy.props.EnumProperty(name="Orientação do puxador", items=PUXADOR_ORIENTACAO_ITEMS,
+                                               default="HORIZONTAL")  # type: ignore
+    borda_aluminio: bpy.props.BoolProperty(name="Borda de alumínio na frente", default=False)  # type: ignore
+    borda_aluminio_filete_mm: bpy.props.FloatProperty(name="Filete visível da borda (mm)", default=4.0,  # type: ignore
+                                                      min=2.0, max=8.0)
+
+    # Cantos da galeria (032, Pacote E): tipo, lado, segunda perna/vão cego e testa de ajuste.
+    corner_kind: bpy.props.EnumProperty(name="Canto", items=CORNER_KIND_ITEMS, default="NONE")  # type: ignore
+    corner_side: bpy.props.EnumProperty(name="Lado do canto", items=CORNER_SIDE_ITEMS,
+                                        default="ESQ")  # type: ignore
+    right_width_mm: bpy.props.FloatProperty(name="Segunda perna / vão cego (mm)", default=0.0,  # type: ignore
+                                            min=0.0, max=6000.0)
+    testa_ajuste_mm: bpy.props.FloatProperty(name="Testa de ajuste (mm)", default=0.0,  # type: ignore
+                                             min=0.0, max=60.0)
+    raio_concavo_mm: bpy.props.FloatProperty(name="Raio do côncavo (mm)", default=250.0,  # type: ignore
+                                             min=50.0, max=600.0)
+    # Frentes especiais da galeria (032, Pacote E).
+    bifold: bpy.props.BoolProperty(name="Porta bifold (articulada)", default=False)  # type: ignore
+    basculante: bpy.props.BoolProperty(name="Porta basculante", default=False)  # type: ignore
+    pistao: bpy.props.BoolProperty(name="Pistão da basculante", default=False)  # type: ignore
+    dupla_face: bpy.props.BoolProperty(name="Dupla-face (portas atrás)", default=False)  # type: ignore
+    nicho_vazado: bpy.props.BoolProperty(name="Nicho vazado (passante)", default=False)  # type: ignore
 
     # Base do modulo (spec 1.1).
     base_tipo: bpy.props.EnumProperty(name="Base", items=BASE_ITEMS, default="NENHUMA")  # type: ignore
     base_altura: bpy.props.FloatProperty(name="Altura da base (mm)", default=0.0, min=0.0, max=300.0)  # type: ignore
     rodape_recuo: bpy.props.FloatProperty(name="Recuo do rodapé (mm)", default=0.0, min=0.0, max=200.0)  # type: ignore
+    # Espessura do rodapé (032, Pacote E): 15 mm no módulo, 18 mm na peça avulsa do catálogo.
+    rodape_espessura: bpy.props.FloatProperty(name="Espessura do rodapé (mm)", default=15.0,  # type: ignore
+                                              min=6.0, max=25.0)
     pes_quantidade: bpy.props.IntProperty(name="Pés", default=4, min=4, max=6)  # type: ignore
     rodizio_trava: bpy.props.BoolProperty(name="Rodízio com trava", default=False)  # type: ignore
 
@@ -303,22 +404,63 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     acessorio_divisor: bpy.props.BoolProperty(name="Divisor de talheres", default=False)  # type: ignore
     acessorio_led: bpy.props.BoolProperty(name="Iluminação LED", default=False)  # type: ignore
     acessorio_lixeira: bpy.props.BoolProperty(name="Lixeira embutida", default=False)  # type: ignore
-    # Modulo misto (spec 3.1): portas abaixo do bloco de gavetas.
+    # Nicho com LED (032): o nicho é um módulo sem portas; o LED tem painel próprio (`panel.desenhar_led`).
+    nicho: bpy.props.BoolProperty(name="Nicho (módulo sem portas)", default=False)  # type: ignore
+    led_ativo: bpy.props.BoolProperty(name="Ativar Fita LED", default=False)  # type: ignore
+    led_posicao: bpy.props.EnumProperty(name="Posição", items=LED_POSICAO_ITEMS,  # type: ignore
+                                        default='PRAT_FRENTE')
+    led_temperatura: bpy.props.EnumProperty(name="Temperatura de Cor", items=LED_TEMPERATURA_ITEMS,  # type: ignore
+                                            default='3000')
+    led_intensidade: bpy.props.FloatProperty(name="Intensidade (%)", default=80.0, min=0.0,  # type: ignore
+                                             max=100.0)
+    # Modulo misto lado a lado (Leonardo, 2026-12-04): portas e gavetas em colunas.
+    misto_lado_a_lado: bpy.props.BoolProperty(name="Misto lado a lado (portas e gavetas em colunas)",
+                                             default=False)  # type: ignore
+    # Lado do misto: a coluna de gavetas fica à direita (padrão) ou à esquerda.
+    misto_lado: bpy.props.EnumProperty(name="Lado das gavetas (misto)", items=MISTO_LADO_ITEMS,
+                                       default='DIREITA')  # type: ignore
+    # Dobradiça da porta do misto: o padrão preserva o comportamento atual.
+    misto_dobradica: bpy.props.EnumProperty(name="Dobradiça da porta (misto)", items=MISTO_DOBRADICA_ITEMS,
+                                            default='PADRAO')  # type: ignore
+    # Modulo misto empilhado (spec 3.1): portas abaixo do bloco de gavetas (basculante).
     porta_abaixo_das_gavetas: bpy.props.BoolProperty(name="Portas abaixo das gavetas", default=False)  # type: ignore
 
     # Presença das travessas (RF-05, D-22): desligadas como as chapas da caixa (RN-01).
     contra_frente_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
     peca_tras_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
 
+    # Espessuras por papel (decisão 11, Leonardo 2026-12-05): o campo canônico é o float em mm (6–25) —
+    # a marcenaria usa 15,5 mm e outras decimais. O enum ao lado é só o legado do arquivo (o Blender descarta o
+    # valor gravado quando o tipo da propriedade muda, então o enum continua existindo para o arquivo antigo
+    # carregar; a migração copia para o `_mm`). O mínimo/máximo preserva o envelope do enum (6, 15, 18, 25);
+    # os defaults são os mesmos de antes (fundo 6, demais 15).
     espessura_lateral: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_lateral_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da lateral (mm)", default=15.0,  # type: ignore
+                                                  min=6.0, max=25.0)
     espessura_base_inferior: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_base_inferior_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da base inferior (mm)",  # type: ignore
+                                                        default=15.0, min=6.0, max=25.0)
     espessura_base_superior: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_base_superior_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da base superior (mm)",  # type: ignore
+                                                        default=15.0, min=6.0, max=25.0)
     espessura_divisoria: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_divisoria_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da divisória (mm)",  # type: ignore
+                                                    default=15.0, min=6.0, max=25.0)
     espessura_prateleira: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_prateleira_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da prateleira (mm)",  # type: ignore
+                                                     default=15.0, min=6.0, max=25.0)
     espessura_fundo: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='6')  # type: ignore
+    espessura_fundo_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura do fundo (mm)", default=6.0,  # type: ignore
+                                                min=6.0, max=25.0)
     espessura_gaveta: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_gaveta_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da gaveta (mm)", default=15.0,  # type: ignore
+                                                 min=6.0, max=25.0)
     espessura_porta: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_porta_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da porta (mm)", default=15.0,  # type: ignore
+                                                min=6.0, max=25.0)
     espessura_folha: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_folha_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da folha (mm)", default=15.0,  # type: ignore
+                                                min=6.0, max=25.0)
     bloquear_chapa: bpy.props.BoolProperty(default=True)  # type: ignore
 
     # Presença das chapas da caixa (RN-01, D-18). Montar Caixa liga as quatro; o usuário alterna peça por peça.
@@ -335,6 +477,8 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     porta_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
     porta_folhas: bpy.props.IntProperty(min=1, max=4, default=1)  # type: ignore
     porta_dobradica: bpy.props.EnumProperty(items=DOOR_HINGE_ITEMS, default='ESQUERDA')  # type: ignore
+    # Sentido de abertura da porta de giro (044, direção do armário): com `porta_dobradica` dá os quatro lados.
+    porta_sentido: bpy.props.EnumProperty(items=PORTA_SENTIDO_ITEMS, default='FORA')  # type: ignore
     # Dobradiça do catálogo v2 (031): o lado fica em `porta_dobradica`; aqui vão tipo, ângulo, tecnologia e fixação.
     dobradica_tipo: bpy.props.EnumProperty(items=DOBRADICA_TIPO_ITEMS, default='RETA')  # type: ignore
     dobradica_angulo: bpy.props.EnumProperty(items=DOBRADICA_ANGULO_ITEMS, default='110')  # type: ignore
@@ -372,6 +516,10 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     # 0 = ocupar o vão inteiro (padrão). Um valor fixo menor deixava uma faixa sem frente no topo do bloco.
     bloco_altura: bpy.props.FloatProperty(default=0.0, min=0.0, max=3000.0)  # type: ignore
     bloco_modelo: bpy.props.EnumProperty(items=DRAWER_MODEL_ITEMS, default='s_cf_reta')  # type: ignore
+    # Altura da gaveta avulsa (D-21): o campo que "Adicionar gaveta" lê; 200 mm é a gaveta padrão da marcenaria.
+    # O mínimo (70 mm) deixa a caixa com 64 mm — abaixo disso a frente (mínimo 60 mm) passaria da caixa.
+    gaveta_altura: bpy.props.FloatProperty(name="Altura da gaveta (mm)", default=200.0, min=70.0,
+                                           max=3000.0)  # type: ignore
 
     aberto: bpy.props.BoolProperty(default=False)  # type: ignore
     gerado: bpy.props.BoolProperty(default=False)  # type: ignore
@@ -423,13 +571,29 @@ class BTM_PG_ContratoChapas(bpy.types.PropertyGroup):
                                              min=0.0)  # type: ignore
     largura_max: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=1830.0, min=0.0)  # type: ignore
     espessura_lateral: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_lateral_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da lateral (mm)", default=15.0,  # type: ignore
+                                                  min=6.0, max=25.0)
     espessura_base_inferior: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_base_inferior_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da base inferior (mm)",  # type: ignore
+                                                        default=15.0, min=6.0, max=25.0)
     espessura_base_superior: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_base_superior_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da base superior (mm)",  # type: ignore
+                                                        default=15.0, min=6.0, max=25.0)
     espessura_divisoria: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_divisoria_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da divisória (mm)",  # type: ignore
+                                                    default=15.0, min=6.0, max=25.0)
     espessura_prateleira: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_prateleira_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da prateleira (mm)",  # type: ignore
+                                                     default=15.0, min=6.0, max=25.0)
     espessura_fundo: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='6')  # type: ignore
+    espessura_fundo_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura do fundo (mm)", default=6.0,  # type: ignore
+                                                min=6.0, max=25.0)
     espessura_gaveta: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_gaveta_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da gaveta (mm)", default=15.0,  # type: ignore
+                                                 min=6.0, max=25.0)
     espessura_porta: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_porta_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da porta (mm)", default=15.0,  # type: ignore
+                                                min=6.0, max=25.0)
     montagem_padrao: bpy.props.EnumProperty(items=MOUNT_ITEMS, default='LATERAL_PASSANTE')  # type: ignore
     orientacao_frente_padrao: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
     orientacao_tras_padrao: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore

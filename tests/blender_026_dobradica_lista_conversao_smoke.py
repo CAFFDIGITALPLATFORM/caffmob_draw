@@ -4,7 +4,8 @@
 
 Tudo passa pelos `bl_idname` de verdade (`tests/_blender_env.py` registra o add-on inteiro):
 
-1. Gerar um armário com duas folhas de porta cria as dobradiças do `assets/hinges/dobradica.obj` na aresta de cada
+1. Gerar um armário com duas folhas de porta cria as dobradiças Hettich Sensys
+   (`assets/ferragens/sensys_8645i_reta_110.obj`, CC BY-ND 4.0) na aresta de cada
    folha, com `papel` vazio e `ferragem = 'DOBRADICA'`; a malha é a do OBJ (não a caixa de reserva), elas ficam fora do
    plano de corte e entram em `hardware[]` como "Dobradiça";
 2. abrir a porta leva as dobradiças no pivô da folha e fechar devolve cada uma ao lugar;
@@ -23,7 +24,7 @@ import _blender_env as env  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 from caffmob_draw.aggregates import ops_import  # noqa: E402
-from caffmob_draw.armario_v2 import anim, build, ops, ponte  # noqa: E402
+from caffmob_draw.armario_v2 import anim, build, dobradica as dobradica_mod, ops, ponte  # noqa: E402
 from caffmob_draw.cutting import hardware, part_extractor  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "porta_teste.skp"
@@ -117,14 +118,26 @@ def run_dobradica(ctx):
           bool(dobradicas) and max(len(item.data.vertices) for item in dobradicas) > 100,
           f"{max((len(item.data.vertices) for item in dobradicas), default=0)} vértices")
     porta = por_papel(root, 'PORTA')[0]
-    (px0, py0, pz0), (px1, _py1, pz1) = caixa(porta)
+    (px0, py0, pz0), (px1, py1, pz1) = caixa(porta)
     primeira = [item for item in dobradicas if item.name.endswith(' da porta 1')][0]
-    (dx0, dy0, dz0), (dx1, _dy1, dz1) = caixa(primeira)
+    (dx0, dy0, dz0), (dx1, dy1, dz1) = caixa(primeira)
+    # A malha medida é alinhada pela âncora do caneco (centro do copo Ø35), não pela bbox: o copo
+    # fica a 22,5 mm da borda da folha e a placa chega a 21,25 mm do centro do caneco, então a caixa
+    # começa 1,25 mm dentro da borda; o copo tem 12,8 mm de profundidade no verso da folha de 15 mm,
+    # então o fundo fica 2,2 mm atrás da face. A caixa procedural antiga era rente por construção —
+    # a checagem antiga media a caixa errada (a falha pré-existente de ~1–2 mm).
+    modelo = dobradica_mod.HETTICH[(dobradica_mod.RETA, 110)]
+    dx0_esp = px0 + dobradica_mod.DISTANCIA_CANECO_BORDA_MM - modelo['bbox_max'][0]
+    dy0_esp = py1 + modelo['bbox_min'][1]
     check("dobradiça na aresta esquerda da porta, do lado de dentro",
-          abs(dx0 - px0) < 1.0 and abs(dy0 - py0) < 1.0, f"x {dx0:.1f} de {px0:.1f}; y {dy0:.1f} de {py0:.1f}")
+          abs(dx0 - dx0_esp) < 1.0 and abs(dy0 - dy0_esp) < 1.0,
+          f"x {dx0:.1f} de {dx0_esp:.1f}; y {dy0:.1f} de {dy0_esp:.1f}")
+    check("copo dentro da espessura da porta, sem atravessar a face nem sair pela borda",
+          dx0 >= px0 - 0.1 and dy0 >= py0 - 0.1 and dy0 < py1 < dy1,
+          f"caixa x {dx0:.1f}–{dx1:.1f} de {px0:.1f}–{px1:.1f}; y {dy0:.1f}–{dy1:.1f} de {py0:.1f}–{py1:.1f}")
     check("dobradiça dentro da altura da porta e com a medida do modelo",
-          dz0 >= pz0 - 0.1 and dz1 <= pz1 + 0.1 and abs((dz1 - dz0) - 52.2) < 1.0,
-          f"z {dz0:.1f}–{dz1:.1f} de {pz0:.1f}–{pz1:.1f}")
+          dz0 >= pz0 - 0.1 and dz1 <= pz1 + 0.1 and abs((dz1 - dz0) - 67.15) < 1.0,
+          f"z {dz0:.1f}–{dz1:.1f} de {pz0:.1f}–{pz1:.1f}")  # 67,15 mm: altura Z da Sensys 8645i no pacote
 
     itens = part_extractor.extract_production_parts(ctx)[0]
     nomes = [item.name.upper() for item in itens if item.source == 'ARMARIO_V2']
@@ -165,8 +178,9 @@ def run_lista(ctx, root):
     linhas_dobradica = [linha for linha in conteudo.splitlines() if 'DOBRADICA' in linha]
     quantidade = sum(int(linha.split()[-1]) for linha in linhas_dobradica)
     check("dobradiças somadas na lista com as medidas do modelo",
-          quantidade == 10 and all('87.7' in linha and '27.2' in linha for linha in linhas_dobradica),
+          quantidade == 10 and all('83.8' in linha and '38.7' in linha for linha in linhas_dobradica),
           f"{quantidade} dobradiça(s) em {len(linhas_dobradica)} linha(s)")
+    # Medidas da Sensys 8645i no pacote (83,8 × 67,1/67,2 × 38,7 mm); o anexo antigo media 87,7 × 52,2 × 27,2.
     check("lista fecha com o total de linhas e de peças", 'peça(s)' in conteudo)
     bpy.data.objects.remove(solto, do_unlink=True)
 

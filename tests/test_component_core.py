@@ -105,6 +105,24 @@ class RootTest(unittest.TestCase):
         self.assertIs(c.component_root(cota), cota)                   # cota solta não sobe
         self.assertIsNone(c.component_root(None))
 
+    def test_cortador_sobe_para_a_abertura(self):
+        """O cortador de parede resolve para a abertura que ele corta (bug da Porta da sala)."""
+        import sys
+        import types
+        cortador = Obj("Corte_abc", IS_WALL_CUTTER=True, btm_opening='Porta')
+        fake_bpy = types.SimpleNamespace(data=types.SimpleNamespace(objects={'Porta': porta}))
+        anterior = sys.modules.get('bpy')
+        sys.modules['bpy'] = fake_bpy
+        try:
+            self.assertIs(c.component_root(cortador), porta)
+        finally:
+            if anterior is None:
+                del sys.modules['bpy']
+            else:
+                sys.modules['bpy'] = anterior
+        # Sem bpy (ou sem a abertura), o cortador continua sendo ele mesmo, sem explodir.
+        self.assertIs(c.component_root(cortador), cortador)
+
     def test_collapse(self):
         objs = [macaneta, folha, pe, dobradica, porta, solta]
         self.assertEqual(c.collapse(objs), [porta, item, skp, solta])

@@ -12,6 +12,8 @@ Quem converte medida é o build: aqui tudo é milímetro.
 """
 
 NENHUM, CAVA, PERFIL, GOLA, TIP_ON, ALCA = 'NENHUM', 'CAVA', 'PERFIL', 'GOLA', 'TIP_ON', 'ALCA'
+HORIZONTAL, VERTICAL, VERTICAL_2L = 'HORIZONTAL', 'VERTICAL', 'VERTICAL_2L'
+ORIENTACOES = (HORIZONTAL, VERTICAL, VERTICAL_2L)
 
 ITEM_PUXADOR = [(NENHUM, "Sem puxador", ""), (CAVA, "Cava usinada no MDF", ""),
                 (PERFIL, "Perfil de alumínio", ""), (GOLA, "Perfil gola na caixaria", ""),
@@ -25,6 +27,13 @@ HASTE_ACIMA_DE = 600.0        # frente mais larga que isso pede haste sincroniza
 def codigo(spec):
     """Sistema de puxador do spec, em maiusculas; vazio conta como NENHUM."""
     return str(getattr(spec, 'puxador', '') or NENHUM).upper()
+
+
+def orientacao(spec):
+    """Orientação do puxador (032, Pacote E): 'VERTICAL' é o perfil na lateral; 'VERTICAL_2L' é o perfil
+    nos DOIS lados verticais (Gola Vertical 2L, simétrica); o resto é horizontal."""
+    valor = str(getattr(spec, 'puxador_orientacao', '') or HORIZONTAL).upper()
+    return valor if valor in (VERTICAL, VERTICAL_2L) else HORIZONTAL
 
 
 def desconto(spec):
@@ -52,11 +61,16 @@ def itens(spec, larguras_frentes):
     if tipo == NENHUM or not larguras:
         return []
     nome = str(getattr(spec, 'puxador_modelo', '') or '').strip()
+    orientacao_valor = orientacao(spec)
+    dois_lados = orientacao_valor == VERTICAL_2L
+    sufixo = " vertical nos 2 lados" if dois_lados else (" vertical" if orientacao_valor == VERTICAL else "")
     if tipo in (PERFIL, GOLA):
         total = sum(larguras) / 1000.0
+        if dois_lados:
+            total *= 2.0  # perfil nas duas laterais da frente
         etiqueta = "Perfil gola" if tipo == GOLA else "Perfil puxador"
         return [{'code': 'PERFIL_GOLA' if tipo == GOLA else 'PERFIL_PUXADOR',
-                 'name': (etiqueta + (' ' + nome if nome else '')), 'quantity': round(total, 2),
+                 'name': (etiqueta + sufixo + (' ' + nome if nome else '')), 'quantity': round(total, 2),
                  'unit': 'm'}]
     if tipo == TIP_ON:
         linhas = [{'code': 'TIP_ON', 'name': "Dispositivo Tip-On", 'quantity': len(larguras), 'unit': 'un'}]

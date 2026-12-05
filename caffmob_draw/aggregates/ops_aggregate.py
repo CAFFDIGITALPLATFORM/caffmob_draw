@@ -239,6 +239,7 @@ def delete_components(targets, keep_aggregates=False):
     Vãos de porta e janela tiram o furo (booleano) da parede; recortes de agregados saem junto. O que fica e era
     filho de algo que sai é solto com a matriz de mundo preservada. Parede HB sai por `remove_wall` (pergunta 5).
     """
+    from ..operators.doors_windows import boolean_da_abertura
     from ..selection import component
     _release_stuck_children(targets)
     walls = [t.name for t in targets if t.get('IS_WALL_BP')]
@@ -251,8 +252,14 @@ def delete_components(targets, keep_aggregates=False):
     for opening in plan.openings:
         wall = opening.parent
         if wall is not None and wall.get('IS_WALL_BP'):
-            for mod in [m for m in wall.modifiers if m.type == 'BOOLEAN' and m.object == opening]:
+            for mod in boolean_da_abertura(wall, opening):
+                cortador = mod.object
                 wall.modifiers.remove(mod)
+                # A caixa `Corte_*` é da abertura e ficaria órfã na cena (BUG-20261204-ORFAO): sai junto.
+                # Cortador avulso da ferramenta de corte (sem abertura) não passa por aqui.
+                if (cortador is not None and cortador is not opening
+                        and cortador.get('IS_WALL_CUTTER') and cortador.name in bpy.data.objects):
+                    bpy.data.objects.remove(cortador, do_unlink=True)
     for obj in plan.remove:
         agg = getattr(obj, 'btm_aggregate', None)
         cutter = agg.cutter if agg is not None else None

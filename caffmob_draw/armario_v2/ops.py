@@ -40,8 +40,7 @@ from . import internos as internos_mod
 from . import spec as spec_mod
 from . import vaos as vaos_mod
 
-CAMPOS_DIVISAO = ('uid', 'eixo', 'vao', 'posicao', 'tipo', 'espessura')
-ESPESSURAS = ('6', '15', '18', '25')
+CAMPOS_DIVISAO = ('uid', 'eixo', 'vao', 'posicao', 'tipo', 'espessura_mm')
 
 # Componente do Padrão de Dimensões de cada papel do contrato de chapas (D-11, RN-02).
 COMPONENTES_CONTRATO = {
@@ -58,18 +57,24 @@ MONTAGEM_DA_API = {'LATERAL': 'LATERAL_PASSANTE', 'BASE': 'BASE_PASSANTE'}
 CAMPOS_GAVETA = ('uid', 'vao', 'indice', 'altura', 'modelo', 'separador_colunas', 'separador_linhas',
                  'afastador_frente', 'afastador_tras', 'afastador_esq', 'afastador_dir', 'corredica_3d', 'interna')
 CAMPOS_INTERNO = ('uid', 'vao', 'tipo', 'altura')
-CAMPOS_AJUSTE = ('uid', 'nome', 'papel', 'dx', 'dy', 'dz', 'espelho_x', 'removida')
+CAMPOS_AJUSTE = ('uid', 'nome', 'papel', 'dx', 'dy', 'dz', 'espelho_x', 'removida', 'duplicada')
 
 
 # Spec e coleções -------------------------------------------------------------------------------------------------
 def _dados(root):
-    """Medidas e enums do armário como dicionário; as espessuras saem dos enums em mm (float)."""
+    """Medidas e enums do armário como dicionário; as espessuras saem dos campos `_mm` em mm (float, decisão 11).
+
+    O enum legado (`espessura_lateral`) não é lido aqui: ele só existe para o arquivo antigo carregar, e a
+    migração já copiou o valor dele para o `_mm` na abertura.
+    """
     armario = root.btm_armario
     dados = {}
     for campo in spec_mod.Spec.__dataclass_fields__:
         if not hasattr(armario, campo):
             continue
         valor = getattr(armario, campo)
+        if campo in spec_mod.THICKNESS_FIELDS:
+            valor = getattr(armario, campo + '_mm', valor)
         dados[campo] = float(valor) if campo in spec_mod.THICKNESS_FIELDS else valor
     return dados
 
@@ -102,7 +107,7 @@ def divisoes_do_armario(armario):
     mockup. Quando o Painel (T023) editar a divisória, o recuo volta a ser proposto pela variante escolhida.
     """
     return [vaos_mod.Divisao(uid=item['uid'], eixo=item['eixo'], vao=item['vao'], posicao=item['posicao'],
-                             tipo=item['tipo'], espessura=float(item['espessura']))
+                             tipo=item['tipo'], espessura=float(item['espessura_mm']))
             for item in _itens(armario.divisoes, CAMPOS_DIVISAO)]
 
 
@@ -144,7 +149,7 @@ def contrato_da_cena(scene):
     return chapas_mod.Contrato(
         comprimento_max=dados.comprimento_max,
         largura_max=dados.largura_max,
-        espessuras={papel: float(getattr(dados, papel)) for papel in chapas_mod.PAPEIS},
+        espessuras={papel: float(getattr(dados, papel + '_mm')) for papel in chapas_mod.PAPEIS},
         montagem_padrao=dados.montagem_padrao,
         orientacao_frente_padrao=dados.orientacao_frente_padrao,
         orientacao_tras_padrao=dados.orientacao_tras_padrao,
@@ -152,11 +157,6 @@ def contrato_da_cena(scene):
 
 
 # Contrato de chapas ----------------------------------------------------------------------------------------------
-def _espessura_do_enum(valor):
-    """Espessura do Padrão de Dimensões encaixada num item do enum (6, 15, 18 ou 25 mm)."""
-    return min(ESPESSURAS, key=lambda item: abs(float(item) - float(valor)))
-
-
 def semear_contrato(scene, forcar=False):
     """Semeia `Scene.btm_armario_contrato` do Padrão de Dimensões ativo (D-11, RF-03).
 
@@ -177,7 +177,12 @@ def semear_contrato(scene, forcar=False):
     dados.comprimento_max = contrato.comprimento_max
     dados.largura_max = contrato.largura_max
     for papel in chapas_mod.PAPEIS:
-        setattr(dados, papel, _espessura_do_enum(contrato.espessuras[papel]))
+        # O Padrão de Dimensões traz chapas padrão (6/15/18/25), então o valor semeado encaixa no item mais
+        # próximo; grava os dois campos — o float `_mm` é o canônico (decisão 11) e o enum legado fica
+        # sincronizado para o arquivo seguir legível pela versão antiga do addon.
+        item = spec_mod.espessura_item(contrato.espessuras[papel])
+        setattr(dados, papel, item)
+        setattr(dados, papel + '_mm', float(item))
     dados.montagem_padrao = MONTAGEM_DA_API.get(api.active_assembly(scene), 'LATERAL_PASSANTE')
     dados.configurado = True
     return True
@@ -209,11 +214,20 @@ def _regiao_do_vao(root, armario, vao):
 def gravar_divisoes(armario, divisoes):
     """Regrava a coleção de divisórias a partir das `vaos.Divisao` (Duplicar e Excluir do menu).
 
-    A espessura volta como texto do enum ("15"), não como float: o item do `EnumProperty` é textual.
+    A espessura é float em mm (decisão 11): 15,5 mm grava 15,5 no `espessura_mm`, sem encaixar em chapa
+    padrão. O enum legado (`espessura`) é gravado junto, com o item mais próximo, para o arquivo seguir
+    legível pela versão antiga do addon. Fora da faixa aceita (6–25 mm) levanta `ValueError` — é o que recusa
+    o passo no editor quando o `fixar_largura` estica a prateleira para 270 mm (bug 043); antes a validação
+    era contra as chapas padrão 6/15/18/25, e o `setattr` do enum quebrava o operador com `TypeError`.
     """
+    for divisao in divisoes:
+        if not spec_mod.thickness_ok(divisao.espessura):
+            raise ValueError(tr("A espessura de {} mm da peça {} não é uma chapa válida (use 6–25 mm)").format(
+                f"{float(divisao.espessura):g}", divisao.uid))
     _repovoar(armario.divisoes, [
         {'uid': divisao.uid, 'eixo': divisao.eixo, 'vao': divisao.vao, 'posicao': divisao.posicao,
-         'tipo': divisao.tipo, 'espessura': str(int(round(divisao.espessura)))} for divisao in divisoes])
+         'tipo': divisao.tipo, 'espessura': spec_mod.espessura_item(divisao.espessura),
+         'espessura_mm': float(divisao.espessura)} for divisao in divisoes])
 
 
 def gravar_gavetas(armario, lista_gavetas):
@@ -264,6 +278,26 @@ def _repovoar(colecao, itens):
             _preencher(colecao.add(), item)
 
 
+def _divisoes_do_snapshot(itens):
+    """Divisões do instantâneo com os dois campos de espessura sincronizados.
+
+    Instantâneo novo traz `espessura_mm` (float); instantâneo antigo traz `espessura` (texto do enum). Nos dois
+    casos os dois campos são gravados, para o Cancelar nunca deixar o float e o enum discordando.
+    """
+    saida = []
+    for item in itens or ():
+        if not isinstance(item, dict):
+            continue
+        item = dict(item)
+        if 'espessura_mm' in item:
+            item['espessura'] = spec_mod.espessura_item(item['espessura_mm'])
+        elif 'espessura' in item:
+            item['espessura_mm'] = float(item['espessura'])
+            item['espessura'] = spec_mod.espessura_item(item['espessura'])
+        saida.append(item)
+    return saida
+
+
 def aplicar_snapshot(root, texto):
     """Devolve o armário ao estado do instantâneo; levanta `ValueError` se o texto não servir."""
     try:
@@ -276,9 +310,15 @@ def aplicar_snapshot(root, texto):
     for campo, valor in estado['spec'].items():
         if not hasattr(armario, campo):
             continue
-        # Os enums de espessura guardam texto: 15.0 volta como "15" (o item do enum), não como "15.0".
-        setattr(armario, campo, str(int(valor)) if campo in spec_mod.THICKNESS_FIELDS else valor)
-    _repovoar(armario.divisoes, estado.get('divisoes'))
+        if campo in spec_mod.THICKNESS_FIELDS:
+            # As espessuras são float em mm (decisão 11): o instantâneo guarda 15.5 como 15.5. Grava o `_mm`
+            # canônico e sincroniza o enum legado com o item mais próximo.
+            if hasattr(armario, campo + '_mm'):
+                setattr(armario, campo + '_mm', float(valor))
+            setattr(armario, campo, spec_mod.espessura_item(valor))
+        else:
+            setattr(armario, campo, valor)
+    _repovoar(armario.divisoes, _divisoes_do_snapshot(estado.get('divisoes')))
     _repovoar(armario.gavetas, estado.get('gavetas'))
     _repovoar(armario.internos, estado.get('internos'))
     if 'ajustes' in estado:                       # instantâneos antigos não têm ajustes: não mexe nos atuais
@@ -350,6 +390,10 @@ def gerar_armario(root, context):
     if problemas:
         return False, tuple(problemas)
     armario = root.btm_armario
+    # Misto lado a lado: o `misto_lado` do painel espelha a divisória e troca as colunas (o spec
+    # manda, a estrutura gravada segue) — sem isso, trocar o lado no painel não moveria nada no Gerar.
+    from . import galeria_v2 as galeria_mod
+    galeria_mod.sincronizar_lado_misto(root, spec)
     divisoes = divisoes_do_armario(armario)
     lista_gavetas = gavetas_do_armario(armario)
     lista_internos = internos_do_armario(armario)
@@ -646,6 +690,54 @@ class BTM_OT_ArmarioV2CriarBlocoGavetas(_InserirOperator, bpy.types.Operator):
         return {'FINISHED'}
 
 
+class BTM_OT_ArmarioV2InserirGaveta(_InserirOperator, bpy.types.Operator):
+    """Insere uma gaveta avulsa no vão ativo, com a altura gravada no armário.
+
+    É o que "Adicionar gaveta" do editor faz: exatamente 1 gaveta + 1 frente. O bloco de gavetas continua existindo
+    (`caffmob.armario_v2_criar_bloco_gavetas`, "Criar bloco de gavetas") — o menu do editor é que apontava para o
+    operador errado. A gaveta nova empilha sobre as que já estão no vão (índice seguinte) e é recusada com aviso
+    quando a altura não cabe no vão livre.
+    """
+    bl_idname = "caffmob.armario_v2_inserir_gaveta"
+    bl_label = "Inserir gaveta"
+
+    def execute(self, context):
+        root = _raiz(context)
+        if root is None:
+            return {'CANCELLED'}
+        armario = root.btm_armario
+        vao = vao_ativo(armario)
+
+        def montar():
+            spec = spec_do_armario(root)
+            _largura, altura_vao = _regiao_do_vao(root, armario, vao)
+            altura = float(armario.gaveta_altura)
+            if altura <= 0.0:
+                raise ValueError(tr("Altura da gaveta inválida: {} mm").format(f"{altura:g}"))
+            lista = gavetas_do_armario(armario)
+            # Altura livre do vão: o que as gavetas que já estão lá ainda não consumiram. Cada uma consome
+            # altura + folga entre frentes, como build.pecas empilha; a oculta (interna) não consome nada.
+            folga_inf = float(getattr(spec, 'folga_inferior', gavetas_mod.FOLGA))
+            folga_entre = puxadores_mod.folga_entre(spec)
+            consumido = folga_inf + sum(gaveta.altura + folga_entre for gaveta in lista
+                                        if gaveta.vao == vao and not bool(getattr(gaveta, 'interna', False)))
+            livre = float(altura_vao) - consumido
+            if altura > livre + 1e-9:
+                raise ValueError(tr("Gaveta de {} mm não cabe no vão (restam {} mm)").format(
+                    f"{altura:g}", f"{max(0.0, livre):g}"))
+            novas = gavetas_mod.bloco(altura, 1, modelo=armario.bloco_modelo, vao=vao, layout='IGUAIS')
+            base = len([item for item in lista if item.vao == vao])
+            novas = [replace(item, indice=item.indice + base) for item in novas]
+            return lista + novas
+
+        resultado, erro = self._gravar(montar)
+        if erro is not None:
+            return {'CANCELLED'}
+        gravar_gavetas(armario, resultado)
+        self._regerar(context, root)
+        return {'FINISHED'}
+
+
 class BTM_OT_ArmarioV2InserirInterno(_InserirOperator, bpy.types.Operator):
     """Insere o interno do tipo gravado no armário, no vão ativo"""
     bl_idname = "caffmob.armario_v2_inserir_interno"
@@ -686,6 +778,27 @@ class BTM_OT_ArmarioV2Limpar(_ArmarioOperator, bpy.types.Operator):
         return {'FINISHED'}
 
 
+class BTM_OT_ArmarioV2LedAplicar(_ArmarioOperator, bpy.types.Operator):
+    """Aplica a intensidade e a temperatura do LED no sistema já gerado, sem refazer as chapas (032)"""
+
+    bl_idname = "caffmob.armario_v2_led_aplicar"
+    bl_label = "Aplicar intensidade do LED"
+
+    def execute(self, context):
+        root = _raiz(context)
+        if root is None:
+            return {'CANCELLED'}
+        from . import led as led_mod
+
+        armario = root.btm_armario
+        n_luzes, _energia = led_mod.atualizar_intensidade(root, float(armario.led_intensidade),
+                                                          int(armario.led_temperatura))
+        if not n_luzes:
+            self.report({'WARNING'}, tr("Sem sistema LED gerado: gere o nicho primeiro"))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 class BTM_OT_ArmarioV2AcabamentoTodos(bpy.types.Operator):
     """Aplica o acabamento em todos os armários v2 da cena e regenera (o branco é o padrão)"""
 
@@ -723,7 +836,8 @@ class BTM_OT_ArmarioV2AcabamentoTodos(bpy.types.Operator):
 classes = (BTM_OT_ArmarioV2Abrir, BTM_OT_ArmarioV2Gerar, BTM_OT_ArmarioV2Aplicar, BTM_OT_ArmarioV2Cancelar,
            BTM_OT_ArmarioV2MontarCaixa, BTM_OT_ArmarioV2SemearContrato, BTM_OT_ArmarioV2Limpar,
            BTM_OT_ArmarioV2InserirDivisoria, BTM_OT_ArmarioV2InserirPrateleira, BTM_OT_ArmarioV2InserirMatriz,
-           BTM_OT_ArmarioV2CriarBlocoGavetas, BTM_OT_ArmarioV2InserirInterno, BTM_OT_ArmarioV2AcabamentoTodos)
+           BTM_OT_ArmarioV2CriarBlocoGavetas, BTM_OT_ArmarioV2InserirGaveta, BTM_OT_ArmarioV2InserirInterno,
+           BTM_OT_ArmarioV2AcabamentoTodos, BTM_OT_ArmarioV2LedAplicar)
 
 
 def _outro_no_idname(idname):

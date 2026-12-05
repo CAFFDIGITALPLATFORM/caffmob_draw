@@ -102,9 +102,15 @@ class SpecTest(unittest.TestCase):
         for campo in spec.THICKNESS_FIELDS:
             if campo != 'espessura_fundo':
                 self.assertEqual(getattr(padrao, campo), 15.0, campo)
+        # Decisão 11: qualquer espessura de 6 a 25 mm vale, inclusive decimal.
         self.assertTrue(spec.thickness_ok(18.0))
-        self.assertFalse(spec.thickness_ok(12.0))
-        self.assertTrue(spec.validate(spec.Spec(espessura_lateral=12.0)))
+        self.assertTrue(spec.thickness_ok(12.0))
+        self.assertTrue(spec.thickness_ok(15.5))
+        self.assertFalse(spec.thickness_ok(3.0))
+        self.assertFalse(spec.thickness_ok(30.0))
+        self.assertEqual(spec.validate(spec.Spec(espessura_lateral=12.0)), [])
+        self.assertEqual(spec.validate(spec.Spec(espessura_lateral=15.5)), [])
+        self.assertTrue(spec.validate(spec.Spec(espessura_lateral=3.0)))
 
     def test_fundo_encaixado_e_sobreposto(self):
         canal = _spec(fundo_ativo=True, fundo_fixacao='CANAL', fundo_recuo=10.0)

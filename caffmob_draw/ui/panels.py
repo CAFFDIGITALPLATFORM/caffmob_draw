@@ -54,6 +54,22 @@ def draw_gallery_v2_nativa(layout, context):
             op.linha = linha
     caixa.label(text="Entra no cursor 3D, com a caixa e as frentes do modelo", icon='INFO')
 
+    # Catálogo integral da galeria (032, Pacote E): as 9 abas da especificação, com os tampos e
+    # componentes avulsos (os armários das abas já aparecem nos grupos acima, por tipo).
+    from ..armario_v2 import catalogo_galeria, galeria_v2 as galeria_v2_mod
+    caixa2 = layout.box()
+    caixa2.label(text="Catálogo da galeria (9 abas)", icon='ASSET_MANAGER')
+    for aba_id, rotulo, feitos, total in catalogo_galeria.resumo_por_aba():
+        caixa2.label(text=f"{rotulo}: {feitos}/{total} implementados")
+    pecas = galeria_v2_mod.pecas_avulsas_catalogo()
+    if pecas:
+        coluna = caixa2.column(align=True)
+        coluna.label(text="Tampos e componentes avulsos", icon='CUBE')
+        grade = coluna.grid_flow(columns=2, even_columns=True, align=True)
+        for peca_id, rotulo_peca, _aba, _tipo, _comp, _prof, _esp in pecas:
+            grade.operator("caffmob.armario_v2_peca_avulsa_inserir",
+                           text=rotulo_peca).peca = peca_id
+
 
 def draw_gallery_v2_box(layout, context):
     """Caixa do construtor novo na aba GALERIA: o que a galeria insere passa a nascer no armário v2."""

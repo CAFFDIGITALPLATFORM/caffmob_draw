@@ -569,14 +569,13 @@ class BTM_OT_RemoveOpening(bpy.types.Operator):
         )
 
     def execute(self, context):
+        from ..operators.doors_windows import boolean_da_abertura
         cut_obj = context.active_object
         parent_wall = cut_obj.btm_opening.parent_wall
 
         if parent_wall and parent_wall.modifiers:
-            for mod in parent_wall.modifiers:
-                if mod.type == 'BOOLEAN' and mod.object == cut_obj:
-                    parent_wall.modifiers.remove(mod)
-                    break
+            for mod in boolean_da_abertura(parent_wall, cut_obj):
+                parent_wall.modifiers.remove(mod)
 
         bpy.data.objects.remove(cut_obj, do_unlink=True)
         self.report({'INFO'}, "Abertura removida e parede restaurada.")

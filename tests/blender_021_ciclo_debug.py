@@ -129,9 +129,9 @@ def main():
         base = obj.location.x
         window.definir_selecao(s, [{"nome": obj.name, "vista": "FRONTAL"}])
         window.aplicar_lote(root, s, "MOVER_DIR", 10.0)
-        deslocou = abs(obj.location.x - (base + 10.0)) < 1e-6
+        deslocou = abs(obj.location.x - (base + 0.01)) < 1e-6
         window.aplicar_lote(root, s, "MOVER_ESQ", 10.0)
-        if not deslocou or abs(obj.location.x + base) > 1e-6:
+        if not deslocou or abs(obj.location.x - base) > 1e-6:
             sem_edicao.append(obj.name)
     check("editar cada peça: o lote move e devolve todas", not sem_edicao, sem_edicao)
 

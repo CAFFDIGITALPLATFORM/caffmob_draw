@@ -1,7 +1,7 @@
 """031 — Catálogo de Ferragens v2: corrediças, dobradiças, furação, BOM e registro de assets.
 
 Teste puro, sem `bpy`: folgas e comprimentos nominais com a RN02 (−15 mm), quantidade de dobradiças com o limiar
-do repo (2000 mm, não 2100 mm — divergência registrada na elicitação v2, §6), validação ativa RF03, mapa de
+da elicitação v2 (RN01, 2100 mm), validação ativa RF03, mapa de
 furação (caneco Ø35 12,8 mm, linha 32 mm), códigos de BOM por modelo e o loader de assets com fallback.
 """
 
@@ -66,13 +66,14 @@ class CorredicaCatalogoTest(unittest.TestCase):
 
 
 class DobradicaCatalogoTest(unittest.TestCase):
-    def test_quantidade_mantem_limiar_do_repo_2000mm(self):
-        # Divergência v2 §6: a elicitação v1 pedia 4 até 2100 mm; o repo usa 2000 mm e foi mantido.
+    def test_quantidade_limiar_elicitacao_2100mm(self):
+        # RN01 (elicitação v2, §6; decisão do Leonardo 2026-12-05): 4 até 2100 mm, 5 acima de 2100 mm.
         self.assertEqual(dobradica.quantidade(900.0), 2)
         self.assertEqual(dobradica.quantidade(1600.0), 3)
         self.assertEqual(dobradica.quantidade(2000.0), 4)
-        self.assertEqual(dobradica.quantidade(2001.0), 5)
-        self.assertEqual(dobradica.quantidade(2100.0), 5)
+        self.assertEqual(dobradica.quantidade(2001.0), 4)
+        self.assertEqual(dobradica.quantidade(2100.0), 4)
+        self.assertEqual(dobradica.quantidade(2101.0), 5)
 
     def test_abertura_zero(self):
         self.assertTrue(dobradica.abertura_zero(155))
@@ -104,10 +105,13 @@ class DobradicaCatalogoTest(unittest.TestCase):
     def test_pecas_gravam_configuracao_e_mantem_quantidade(self):
         caixa = ((0.0, -500.0, 0.0), (500.0, -485.0, 900.0))
         itens = dobradica.pecas(caixa, 'ESQUERDA', 1, tipo='CURVA', angulo=155, tecnologia='TIP_ON', caneco=26)
-        self.assertEqual(len(itens), 2)
+        # Sem malha (CURVA 155): a articulada procedural — 2 dobradiças × 3 partes (placa, copo, braço).
+        self.assertEqual(len(itens), 6)
         self.assertTrue(all(item['dobradica_tipo'] == 'CURVA' for item in itens))
         self.assertTrue(all(item['dobradica_angulo'] == 155 for item in itens))
         self.assertTrue(all(item['caneco_mm'] == 26 for item in itens))
+        self.assertEqual([item['ferragem'] for item in itens],
+                         [dobradica.DOBRADICA_PLACA, dobradica.DOBRADICA_COPO, dobradica.DOBRADICA_BRACO] * 2)
         padrao = dobradica.pecas(caixa, 'ESQUERDA', 1)
         self.assertTrue(all(item['dobradica_tipo'] == 'RETA' and item['dobradica_angulo'] == 110
                             for item in padrao))

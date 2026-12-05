@@ -4,6 +4,7 @@ import bpy  # type: ignore
 from bpy.app.handlers import persistent  # type: ignore
 from .. import stable_id
 from ..collision import guard
+from ..operators.doors_windows import dims_do_vao
 from . import build, core, material, props, region
 
 _busy = [False]
@@ -32,10 +33,23 @@ def prepare(controller, depsgraph=None):
                                  params.sheet_t_mm, material_sig, data.overrides))
         desired[piece.key] = signature
         selected[piece.key] = piece
-    opening_ids = sorted(o.btm_opening_real.uid or str(o.session_uid) for o in data.host.children
-                         if o.get('IS_ENTRY_DOOR_BP') or o.get('IS_WINDOW_BP'))
+    aberturas = sorted(
+        (o for o in data.host.children if o.get('IS_ENTRY_DOOR_BP') or o.get('IS_WINDOW_BP')),
+        key=lambda o: o.btm_opening_real.uid or str(o.session_uid))
+    opening_ids = sorted(o.btm_opening_real.uid or str(o.session_uid) for o in aberturas)
+    # BUG-20261204-CLADDING-DG (T083): a pose e as medidas atuais da abertura entram na assinatura. A malha
+    # avaliada da parede que chega ao handler é da fase de avaliação — anterior ao `acompanhar_cortes` mover ou
+    # refazer o cortador — então os triângulos ainda mostram o vão na posição/medida antiga e o hash nunca
+    # mudava. Com a abertura na assinatura, o hash muda já neste passe; as tábuas acompanham na avaliação
+    # seguinte, quando os triângulos chegam com o vão novo (o `desired` está na assinatura, então a troca de
+    # triângulos muda a assinatura de novo e o plano de sincronização roda).
+    abertura_estado = tuple(
+        (o.btm_opening_real.uid or str(o.session_uid),
+         tuple(tuple(float(v) for v in linha) for linha in o.matrix_world),
+         dims_do_vao(o))
+        for o in aberturas)
     signature = core.digest((asdict(params), desired, tuple(tuple(row) for row in basis),
-                             data.environment, opening_ids))
+                             data.environment, opening_ids, abertura_estado))
     return basis, triangles, selected, desired, signature
 
 
@@ -130,6 +144,32 @@ def on_update(scene, depsgraph):
 
 
 @persistent
+def on_update_refresh(scene, depsgraph):
+    """Refresco da parede depois que o cortador mexeu (T083).
+
+    O acompanhamento do corte (`acompanhar_cortes`) move, refaz ou remove o cortador na fase de handler — depois
+    da avaliação — então a malha avaliada da parede que o `on_update` leu ainda tem o vão antigo, e nada feito
+    nessa fase agenda outro passe. Quando o acompanhamento mexeu em algo, este handler (registrado depois do
+    `on_update`, só leitura) força a avaliação fresca da parede: o `to_mesh` do depsgraph do contexto avalia o
+    vão com o cortador atual, o que agenda o passe seguinte, em que o `on_update` vê a malha nova e recompõe as
+    tábuas. Só roda quando o cortador mexeu — criar porta/janela (corte feito no fio principal, antes da
+    avaliação) não passa por aqui, e avaliar o depsgraph do contexto no meio de uma mudança estrutural derruba o
+    Blender (sonda 36).
+    """
+    try:
+        from ..openings import ops as openings_ops
+    except Exception:
+        return
+    if not openings_ops.consumir_corte_mudou():
+        return
+    for root in controllers(scene):
+        try:
+            prepare(root)
+        except Exception:
+            pass
+
+
+@persistent
 def on_load(*_args):
     _busy[0] = False
     # Não migrar conteúdo manual. A cena só ganha revestimento por confirmação explícita.
@@ -137,6 +177,7 @@ def on_load(*_args):
 
 def register():
     for handlers, callback in ((bpy.app.handlers.depsgraph_update_post, on_update),
+                               (bpy.app.handlers.depsgraph_update_post, on_update_refresh),
                                (bpy.app.handlers.load_post, on_load)):
         if callback not in handlers:
             handlers.append(callback)
@@ -144,6 +185,7 @@ def register():
 
 def unregister():
     for handlers, callback in ((bpy.app.handlers.depsgraph_update_post, on_update),
+                               (bpy.app.handlers.depsgraph_update_post, on_update_refresh),
                                (bpy.app.handlers.load_post, on_load)):
         if callback in handlers:
             handlers.remove(callback)

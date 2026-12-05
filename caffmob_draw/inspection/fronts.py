@@ -53,14 +53,29 @@ class Front:
         return f"{KIND_LABELS.get(self.kind, self.kind)} — {self.obj.name}"
 
     def clamp(self, value):
-        return pivot_math.clamp_angle(value) if self.hinged else pivot_math.clamp_fraction(value)
+        """Valor travado no teto da frente (045): o ângulo configurado da dobradiça, não os 90° fixos."""
+        return pivot_math.clamp_angle(value, self.max_value) if self.hinged else pivot_math.clamp_fraction(value)
 
     def is_open(self):
         return self.get() > (0.5 if self.hinged else 0.005)
 
-    def open_value(self, degrees=pivot_math.MAX_ANGLE):
-        """Valor de "aberta": o ângulo pedido para articuladas, curso total para gavetas."""
-        return self.clamp(degrees) if self.hinged else 1.0
+    def open_value(self, degrees=None):
+        """Valor de "aberta": sem `degrees`, o ângulo configurado da frente (o teto da dobradiça; 045, o toque
+        alterna fechado/aberto nesse ângulo); com `degrees`, o ângulo pedido, travado no teto. Gavetas e pullouts:
+        curso total (1.0)."""
+        if self.hinged:
+            return self.max_value if degrees is None else self.clamp(degrees)
+        return 1.0
+
+    def to_fraction(self, value):
+        """Valor da frente (graus nas articuladas, fração nas gavetas) → progresso 0..1, travado (045).
+
+        É a conversão que o toque precisa: a animação trabalha em fração do curso, e o tween e o controle giratório
+        trabalham em graus — sem ela, graus viravam fração e qualquer valor acima de 0,5° já contava como "aberta".
+        """
+        if self.hinged:
+            return pivot_math.clamp_fraction(float(value) / max(float(self.max_value), 1e-9))
+        return pivot_math.clamp_fraction(value)
 
     # Interface dos adaptadores -------------------------------------------------------------------------------
     def get(self):

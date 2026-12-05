@@ -5,8 +5,13 @@ Contrato de `armario_v2/vaos.py`, em milímetros e sem `bpy`:
 - `mover(divisoes, spec, uid, delta)` — grade de 5 mm e parada no limite/vizinha;
 - `redimensionar(divisoes, spec, uid, delta=0.0, valor=None)` — lado oposto ancorado;
 - `trocar_eixo(divisoes, spec, uid)` — rotacionar 90° trocando o papel;
+- `girar(divisoes, uid, spec)` — girar 90° trocando o papel, no mesmo vão;
 - `fixar_largura(divisoes, spec, uid)` — fecha a folga;
 - `duplicar(divisoes, uid, spec, distancia)` — cópia com folga livre.
+
+Decisão 12 (2026-12-05): o giro PRESERVA a posição e a espessura — a peça nova fica centrada na linha do
+centro da antiga, com a mesma espessura. A volta devolve o papel, a espessura e a linha do centro, não a
+posição exata ao longo do eixo (a prateleira ocupa a largura inteira e não guarda onde a divisória estava).
 """
 
 import unittest
@@ -83,7 +88,8 @@ class TrocarEixoTest(unittest.TestCase):
         self.assertEqual(girada.uid, 'nivel-1')               # é a mesma peça
         self.assertEqual(girada.eixo, vaos.VERTICAL)
         self.assertEqual(girada.vao, 's0')
-        self.assertEqual(girada.espessura, s.espessura_divisoria)
+        # Decisão 12: a espessura é a da peça (15,0), não a do papel de destino.
+        self.assertEqual(girada.espessura, 15.0)
         fx.assert_na_grade(self, girada.posicao)
         self.assertAlmostEqual(girada.posicao + girada.espessura / 2.0, 970.0 / 2.0, delta=5.0)
         self.assertEqual(len(novas), 2)
@@ -94,7 +100,31 @@ class TrocarEixoTest(unittest.TestCase):
         _novas, girada, motivo = vaos.trocar_eixo(divisoes, s, 'a')
         self.assertEqual(motivo, '')
         self.assertEqual(girada.eixo, vaos.HORIZONTAL)
-        self.assertEqual(girada.espessura, s.espessura_prateleira)
+        # Decisão 12: a espessura é a da peça (15,0), não a do papel de destino.
+        self.assertEqual(girada.espessura, 15.0)
+
+    def test_espessura_decimal_preservada(self):
+        """Decisão 12: a divisória de 15,5 mm vira prateleira de 15,5 mm (antes zerava para 15,0)."""
+        s = fx.spec_armario(largura=1000.0, altura=2000.0)
+        divisoes = [fx.divisoria('a', 300.0, espessura=15.5)]
+        _novas, girada, motivo = vaos.trocar_eixo(divisoes, s, 'a')
+        self.assertEqual(motivo, '')
+        self.assertEqual(girada.eixo, vaos.HORIZONTAL)
+        self.assertEqual(girada.espessura, 15.5)
+        self.assertAlmostEqual(girada.posicao + girada.espessura / 2.0, 1970.0 / 2.0, delta=5.0)
+
+    def test_ida_e_volta_mantem_a_espessura_decimal(self):
+        """Decisão 12: rotacionar duas vezes devolve o papel e a espessura de 15,5 mm."""
+        s = fx.spec_armario(largura=1000.0, altura=2000.0)
+        divisoes = [fx.divisoria('a', 300.0, espessura=15.5)]
+        novas, girada, motivo = vaos.trocar_eixo(divisoes, s, 'a')
+        self.assertEqual(motivo, '')
+        self.assertEqual(girada.espessura, 15.5)
+        _novas, volta, motivo = vaos.trocar_eixo(novas, s, 'a')
+        self.assertEqual(motivo, '')
+        self.assertEqual(volta.eixo, vaos.VERTICAL)
+        self.assertEqual(volta.espessura, 15.5)
+        self.assertAlmostEqual(volta.posicao + volta.espessura / 2.0, 970.0 / 2.0, delta=5.0)
 
     def test_recusa_quando_o_vao_tem_subdivisoes_dependentes(self):
         s = fx.spec_armario()
@@ -107,6 +137,67 @@ class TrocarEixoTest(unittest.TestCase):
     def test_peça_desconhecida_recusa(self):
         _novas, girada, motivo = vaos.trocar_eixo([], fx.spec_armario(), 'sumiu')
         self.assertIsNone(girada)
+        self.assertIn('não encontrada', motivo.lower())
+
+
+class GirarTest(unittest.TestCase):
+    """Decisão 12: o Girar (menu preto e janela) gira em torno do centro, com a mesma espessura."""
+
+    def test_divisoria_vira_prateleira_no_meio_da_altura(self):
+        s = fx.spec_armario(largura=1000.0, altura=2000.0)
+        divisoes = [fx.divisoria('a', 300.0)]
+        novas, nova, motivo = vaos.girar(divisoes, 'a', s)
+        self.assertEqual(motivo, '')
+        self.assertEqual(nova.uid, 'a')                       # é a mesma peça
+        self.assertEqual(nova.eixo, vaos.HORIZONTAL)
+        self.assertEqual(nova.vao, 's0')                      # fica no mesmo vão
+        self.assertEqual(nova.espessura, 15.0)
+        self.assertEqual(nova.posicao, 980.0)                  # 1970/2 - 15/2, na grade
+        self.assertAlmostEqual(nova.posicao + nova.espessura / 2.0, 1970.0 / 2.0, delta=5.0)
+        self.assertEqual(len(novas), 1)
+
+    def test_prateleira_vira_divisoria_no_meio_da_largura(self):
+        s = fx.spec_armario(largura=1000.0, altura=2000.0)
+        divisoes = [fx.prateleira('p', 650.0)]
+        _novas, nova, motivo = vaos.girar(divisoes, 'p', s)
+        self.assertEqual(motivo, '')
+        self.assertEqual(nova.eixo, vaos.VERTICAL)
+        self.assertEqual(nova.espessura, 15.0)
+        self.assertEqual(nova.posicao, 480.0)                  # 970/2 - 15/2, na grade
+        self.assertAlmostEqual(nova.posicao + nova.espessura / 2.0, 970.0 / 2.0, delta=5.0)
+
+    def test_espessura_decimal_preservada(self):
+        """Decisão 12: a peça de 15,5 mm gira sem perder o decimal, nos dois sentidos."""
+        s = fx.spec_armario(largura=1000.0, altura=2000.0)
+        _novas, nova, motivo = vaos.girar([fx.divisoria('a', 300.0, espessura=15.5)], 'a', s)
+        self.assertEqual(motivo, '')
+        self.assertEqual(nova.eixo, vaos.HORIZONTAL)
+        self.assertEqual(nova.espessura, 15.5)
+        self.assertAlmostEqual(nova.posicao + nova.espessura / 2.0, 1970.0 / 2.0, delta=5.0)
+        _novas, nova, motivo = vaos.girar([fx.prateleira('p', 650.0, espessura=15.5)], 'p', s)
+        self.assertEqual(motivo, '')
+        self.assertEqual(nova.eixo, vaos.VERTICAL)
+        self.assertEqual(nova.espessura, 15.5)
+        self.assertAlmostEqual(nova.posicao + nova.espessura / 2.0, 970.0 / 2.0, delta=5.0)
+
+    def test_girar_duas_vezes_devolve_papel_espessura_e_linha_do_centro(self):
+        """A volta não devolve a posição exata ao longo do eixo (a prateleira não guarda onde a divisória
+        estava), mas devolve o papel, a espessura e a linha do centro — a peça termina centrada."""
+        s = fx.spec_armario(largura=1000.0, altura=2000.0)
+        divisoes = [fx.divisoria('a', 300.0, espessura=15.5)]
+        novas, nova, motivo = vaos.girar(divisoes, 'a', s)
+        self.assertEqual(motivo, '')
+        self.assertEqual(nova.eixo, vaos.HORIZONTAL)
+        self.assertEqual(nova.espessura, 15.5)
+        _novas, volta, motivo = vaos.girar(novas, 'a', s)
+        self.assertEqual(motivo, '')
+        self.assertEqual(volta.eixo, vaos.VERTICAL)
+        self.assertEqual(volta.espessura, 15.5)
+        self.assertAlmostEqual(volta.posicao + volta.espessura / 2.0, 970.0 / 2.0, delta=5.0)
+
+    def test_peça_desconhecida_recusa(self):
+        _novas, nova, motivo = vaos.girar([], 'sumiu', fx.spec_armario())
+        self.assertIsNone(nova)
         self.assertIn('não encontrada', motivo.lower())
 
 
@@ -189,6 +280,38 @@ class DuplicarComDistanciaTest(unittest.TestCase):
         _novas, nova, motivo = vaos.duplicar(divisoes, 'a', s)
         self.assertEqual(motivo, '')
         self.assertEqual(nova.posicao, 450.0)
+
+    def test_segunda_copia_vai_para_a_esquerda_quando_a_direita_esta_ocupada(self):
+        # Bug 043/005: a cópia nascia sempre à direita e, com a direita ocupada pela cópia anterior, o `_encaixar`
+        # a prendia exatamente sobre a vizinha (GEO-002, peça travada). Com a esquerda livre, ela nasce à esquerda.
+        s = fx.spec_armario()
+        divisoes = [fx.divisoria('a', 300.0)]
+        novas, primeira, motivo = vaos.duplicar(divisoes, 'a', s, distancia=0.0)
+        self.assertEqual(motivo, '')
+        self.assertEqual(primeira.posicao, 315.0)
+        novas, segunda, motivo = vaos.duplicar(novas, 'a', s, distancia=0.0)
+        self.assertEqual(motivo, '')
+        self.assertEqual(segunda.posicao, 285.0)
+        self.assertEqual(sorted(d.posicao for d in novas), [285.0, 300.0, 315.0])
+        self.assertEqual(len({d.uid for d in novas}), 3)
+
+    def test_terceira_copia_recusa_em_vez_de_sobrepor(self):
+        s = fx.spec_armario()
+        divisoes = [fx.divisoria('a', 300.0)]
+        novas, _primeira, _motivo = vaos.duplicar(divisoes, 'a', s, distancia=0.0)
+        novas, _segunda, _motivo = vaos.duplicar(novas, 'a', s, distancia=0.0)
+        antes = list(novas)
+        depois, terceira, motivo = vaos.duplicar(novas, 'a', s, distancia=0.0)
+        self.assertIsNone(terceira)
+        self.assertEqual(depois, antes)
+        self.assertIn('80', motivo)
+
+    def test_distancia_a_esquerda_respeita_a_folga_pedida(self):
+        s = fx.spec_armario()
+        divisoes = [fx.divisoria('a', 900.0)]
+        _novas, nova, motivo = vaos.duplicar(divisoes, 'a', s, distancia=50.0)
+        self.assertEqual(motivo, '')
+        self.assertEqual(nova.posicao, 900.0 - 50.0 - 15.0)
 
 
 if __name__ == '__main__':

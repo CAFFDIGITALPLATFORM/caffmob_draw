@@ -4,7 +4,8 @@ Roda em segundo plano:
     blender --background --factory-startup --python-exit-code 1 --python tests/blender_011_component_smoke.py
 
 Sala 4 × 3 de paredes de 150 mm com uma porta real (010), um balcão frameless e um OBJ de 5 malhas importado:
-- peça → raiz pelo normalizador (maçaneta → porta, pé → grupo do OBJ, frente → balcão no modo Cabinets);
+- peça → raiz e conjunto inteiro pelo normalizador (maçaneta → porta e vão, pé → grupo do OBJ, frente → balcão
+  no modo Cabinets);
 - várias peças → raízes sem repetir; agregado continua dele; modo Parts não sobe;
 - interruptor desligado não sobe e fica salvo no arquivo; peça do Alt + clique (isenta) fica;
 - excluir a porta pelo X (`caffmob.delete_with_aggregates`) e pelo menu (`delete_door_window`) não deixa peça nem furo.
@@ -26,6 +27,7 @@ from caffmob_draw.aggregates import group  # noqa: E402
 from caffmob_draw.openings import sync  # noqa: E402
 from caffmob_draw.operators import doors_windows as dw  # noqa: E402
 from caffmob_draw.product_libraries.frameless import types_frameless as tf  # noqa: E402
+from caffmob_draw.selection import component
 from caffmob_draw.selection import component_select as cs  # noqa: E402
 from caffmob_draw.walls2d import apply, model  # noqa: E402
 
@@ -48,8 +50,12 @@ def select_only(*objs):
 
 
 def normalized():
+    # O handler só agenda a normalização num timer (`bpy.app.timers`), que nunca dispara em segundo plano: o
+    # teste chama o normalizador síncrono direto (o docstring de `cs.normalize` diz que ele é usado pelos
+    # testes). O interruptor desligado continua respeitado aqui, como `_aplicar` faz na UI.
     cs.forget()
-    cs.on_depsgraph_update(ctx.scene)
+    if ctx.scene.btm_component_select:
+        cs.normalize(ctx, ctx.scene)
     return sorted(o.name for o in ctx.view_layer.objects if o.select_get())
 
 
@@ -103,14 +109,18 @@ def main():
     fruteira.btm_aggregate.is_aggregate = True
     env.settle()
 
-    # Peça → raiz.
+    # Peça → raiz e conjunto inteiro (ef37579: tocar na porta seleciona o vão inteiro, sem o cortador; o vazio
+    # controlador marca os filhos).
     select_only(knob)
-    check("maçaneta seleciona a porta", normalized() == [door.name], knob.name)
+    check("maçaneta seleciona a porta",
+          normalized() == sorted([door.name] + [o.name for o in component.partes(door)]), knob.name)
     check("a porta vira a ativa", ctx.view_layer.objects.active == door)
     select_only(members[1])
-    check("pé seleciona o grupo do OBJ", normalized() == [chair.name])
+    check("pé seleciona o grupo do OBJ", normalized() == sorted([chair.name] + [m.name for m in members]))
     select_only(knob, parts[0], members[2])
-    check("várias peças → raízes sem repetir", normalized() == sorted([door.name, chair.name]))
+    check("várias peças → raízes sem repetir",
+          normalized() == sorted(set([door.name, chair.name] + [o.name for o in component.partes(door)]
+                                     + [m.name for m in members])))
     select_only(fruteira)
     check("agregado continua dele", normalized() == ["Fruteira"])
 

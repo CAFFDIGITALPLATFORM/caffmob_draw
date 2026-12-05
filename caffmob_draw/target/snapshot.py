@@ -78,8 +78,15 @@ def refresh(context):
         target = _with_mobi_wall(context, target)
     elif target is not None and target.kind == resolver.OPENING and target.detail == 'DOOR':
         import dataclasses
+        from ..openings import sync as openings_sync
         from ..openings.ops import door_of
-        target = dataclasses.replace(target, has_leaf=door_of(object_for(context, target.uid)) is not None)
+        obj = object_for(context, target.uid)
+        tem_folha = False
+        if obj is not None:
+            # `door_of` exige o símbolo de giro; a folha gerada vale também sem ele (a "Porta da sala" real
+            # tem folha e não tem símbolo — sem este segundo teste o painel dizia "Porta sem folha gerada.").
+            tem_folha = door_of(obj) is not None or bool(openings_sync.door_leaves(obj))
+        target = dataclasses.replace(target, has_leaf=tem_folha)
     elif target is not None and target.kind == resolver.CLADDING:
         _load_cladding_draft(context, target)
     if target is not None and target.kind in FINISH_KINDS:

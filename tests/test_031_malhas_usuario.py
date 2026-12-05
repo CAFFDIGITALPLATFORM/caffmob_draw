@@ -1,12 +1,13 @@
-"""031 — Malhas Hettich do usuário ligadas ao catálogo (dobradiça + Quadro V6).
+"""031 — Malhas Hettich medidas ligadas ao catálogo (dobradiça + Quadro V6).
 
-Teste puro, sem `bpy`: tabela `usuario` do registro, resolução de caminho (pasta do usuário → pacote →
-fallback), mapeamento Hettich por (tipo, ângulo), âncora do caneco, caixa Hettich posicionada pela âncora
+Teste puro, sem `bpy`: tabela `usuario` do registro, tabela `corredicas_quadro` do
+pacote, resolução de caminho (pasta do usuário → pacote → fallback), mapeamento
+Hettich por (tipo, ângulo), âncora do caneco, caixa Hettich posicionada pela âncora
 (em vez da bbox) e `pecas_quadro` (um item por lado, com âncora local medida na divisão).
 
-Os testes de arquivo dividido leem as malhas convertidas em `~/workspace/ferragens-downloads/convertidos/`
-(CC BY-ND 4.0, fora do repo por licença): quando a pasta não existe na máquina, eles são pulados — os testes
-do repo não podem depender das malhas do usuário.
+As malhas estão no pacote (`caffmob_draw/assets/ferragens/`, CC BY-ND 4.0, decisão
+do titular em 2026-12-05): os testes de arquivo leem de lá, sem depender de pasta
+externa. A pasta do usuário continua vencendo na resolução.
 """
 
 import os
@@ -17,7 +18,8 @@ import _bootstrap  # noqa: F401
 
 from caffmob_draw.armario_v2 import assets_ferragens, corredica, dobradica
 
-CONVERTIDOS = os.path.expanduser('~/workspace/ferragens-downloads/convertidos')
+CONVERTIDOS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                           'caffmob_draw', 'assets', 'ferragens')
 
 CAIXA_PORTA = ((0.0, -500.0, 0.0), (500.0, -485.0, 900.0))
 CAIXA_GAVETA = ((10.0, -480.0, 100.0), (490.0, -30.0, 220.0))
@@ -61,9 +63,27 @@ class RegistroUsuarioTest(unittest.TestCase):
     def test_entradas_antigas_intactas(self):
         registro = assets_ferragens.carregar_registro()
         self.assertEqual(registro['corredicas']['TELESCOPICA'], 'assets/slides/slide-st48-0200-0.obj')
-        self.assertEqual(registro['dobradicas']['RETA_110'], 'assets/hinges/dobradica.obj')
+        # As malhas Hettich medidas agora estão no pacote (assets/ferragens/).
+        self.assertEqual(registro['dobradicas']['RETA_110'], 'assets/ferragens/sensys_8645i_reta_110.obj')
+        self.assertEqual(registro['dobradicas']['CURVA_110'], 'assets/ferragens/sensys_8645i_curva_110.obj')
+        self.assertEqual(registro['dobradicas']['RETA_165'],
+                         'assets/ferragens/sensys_8657i_165_abertura_zero.obj')
         self.assertIsNone(registro['corredicas']['OCULTA_QUADRO'])
         self.assertIsNone(registro['dobradicas']['RETA_155'])
+
+    def test_tabela_quadro_do_pacote_espelha_usuario(self):
+        registro = assets_ferragens.carregar_registro()
+        pacote = registro.get('corredicas_quadro') or {}
+        usuario = registro['usuario']['corredicas']
+        self.assertEqual(set(pacote), set(usuario))
+        for nominal, lados in usuario.items():
+            self.assertEqual(set(pacote[nominal]), {'ESQUERDA', 'DIREITA'})
+            for lado, entrada in lados.items():
+                entrada_repo = pacote[nominal][lado]
+                self.assertEqual(entrada_repo['arquivo'], 'assets/ferragens/' + entrada['arquivo'])
+                self.assertEqual(entrada_repo['artigo'], entrada['artigo'])
+                self.assertEqual(entrada_repo['bbox_mm'], entrada['bbox_mm'])
+                self.assertEqual(entrada_repo['triangulos'], entrada['triangulos'])
 
 
 class ResolucaoCaminhoTest(unittest.TestCase):
@@ -93,15 +113,15 @@ class ResolucaoCaminhoTest(unittest.TestCase):
     def test_dobradica_sem_arquivo_volta_ao_repo(self):
         caminho = assets_ferragens.arquivo_da_dobradica('RETA', 110, self.registro, pasta_usuario=self.pasta)
         self.assertIsNotNone(caminho)
-        self.assertTrue(caminho.endswith('dobradica.obj'))
+        self.assertTrue(caminho.endswith('sensys_8645i_reta_110.obj'))
         self.assertEqual(
             assets_ferragens.origem_da_dobradica('RETA', 110, self.registro, pasta_usuario=self.pasta),
-            ('repo', None))
+            ('repo', 'Hettich Sensys 8645i 9071205'))
 
     def test_dobradica_sem_pasta_usuario_nao_usa_usuario(self):
         self._tocar('sensys_8645i_reta_110.obj')
         caminho = assets_ferragens.arquivo_da_dobradica('RETA', 110, self.registro)
-        self.assertTrue(caminho.endswith('dobradica.obj'))
+        self.assertTrue(caminho.endswith('sensys_8645i_reta_110.obj'))
 
     def test_dobradica_sem_asset_em_lugar_nenhum_cai_no_fallback(self):
         self.assertIsNone(
@@ -127,13 +147,25 @@ class ResolucaoCaminhoTest(unittest.TestCase):
                                                         pasta_usuario=self.pasta),
             ('usuario', 'Hettich Quadro V6 72175 (450 mm)'))
 
-    def test_quadro_sem_um_lado_cai_no_fallback(self):
+    def test_quadro_sem_um_lado_no_usuario_resolve_do_pacote(self):
         self._tocar('quadro_v6_oculta_450_esquerda.obj')
-        self.assertIsNone(
-            assets_ferragens.arquivo_da_corredica_quadro(450, 'DIREITA', self.registro,
-                                                         pasta_usuario=self.pasta))
+        caminho = assets_ferragens.arquivo_da_corredica_quadro(450, 'DIREITA', self.registro,
+                                                               pasta_usuario=self.pasta)
+        self.assertIsNotNone(caminho)
+        self.assertTrue(caminho.endswith('quadro_v6_oculta_450_direita.obj'))
         self.assertEqual(
             assets_ferragens.origem_da_corredica_quadro(450, 'DIREITA', self.registro,
+                                                        pasta_usuario=self.pasta),
+            ('repo', 'Hettich Quadro V6 72175 (450 mm)'))
+
+    def test_quadro_sem_pacote_nem_usuario_cai_no_fallback(self):
+        registro_sem_pacote = dict(self.registro)
+        registro_sem_pacote.pop('corredicas_quadro', None)
+        self.assertIsNone(
+            assets_ferragens.arquivo_da_corredica_quadro(450, 'DIREITA', registro_sem_pacote,
+                                                         pasta_usuario=self.pasta))
+        self.assertEqual(
+            assets_ferragens.origem_da_corredica_quadro(450, 'DIREITA', registro_sem_pacote,
                                                         pasta_usuario=self.pasta), ('fallback', None))
 
     def test_quadro_nominal_sem_malha_cai_no_fallback(self):
@@ -188,13 +220,92 @@ class DobradicaHettichTest(unittest.TestCase):
             # A caixa é a bbox Hettich pela âncora: 38,74 mm de largura, não os 27,2 mm do anexo.
             self.assertAlmostEqual(item['box'][1][0] - item['box'][0][0], 38.74, places=2)
 
-    def test_pecas_antigas_mantem_caixa_e_sem_ancora(self):
+    def test_pecas_procedurais_tres_partes_sem_ancora(self):
+        # Sem malha (RETA 155): a articulada procedural — 2 dobradiças × 3 partes, sem âncora; a caixa única
+        # antiga (27,2 × 87,8 mm) não existe mais: cada parte tem a sua, com as medidas verificadas do Blum.
         itens = dobradica.pecas(CAIXA_PORTA, 'ESQUERDA', 1, tipo='RETA', angulo=155)
-        self.assertEqual(len(itens), 2)
+        self.assertEqual(len(itens), 6)
         for item in itens:
             self.assertIsNone(item['ancora'])
-            self.assertAlmostEqual(item['box'][1][0] - item['box'][0][0], 27.2, places=2)
-            self.assertAlmostEqual(item['box'][1][1] - item['box'][0][1], 87.8, places=2)
+        placa, copo, braco = itens[0], itens[1], itens[2]
+        self.assertEqual(placa['ferragem'], dobradica.DOBRADICA_PLACA)
+        self.assertAlmostEqual(placa['box'][1][0] - placa['box'][0][0], 3.2, places=2)
+        self.assertAlmostEqual(placa['box'][1][1] - placa['box'][0][1], 22.0, places=2)
+        self.assertAlmostEqual(placa['box'][1][2] - placa['box'][0][2], 57.0, places=2)
+        self.assertFalse(placa['movel'])
+        self.assertEqual(copo['ferragem'], dobradica.DOBRADICA_COPO)
+        self.assertAlmostEqual(copo['box'][1][0] - copo['box'][0][0], 34.5, places=2)
+        self.assertAlmostEqual(copo['box'][1][1] - copo['box'][0][1], 13.5, places=2)
+        self.assertEqual(braco['ferragem'], dobradica.DOBRADICA_BRACO)
+        self.assertAlmostEqual(braco['box'][1][0] - braco['box'][0][0], 9.25, places=2)
+        self.assertAlmostEqual(braco['box'][1][1] - braco['box'][0][1], 69.73, places=2)
+
+
+CAIXA_PORTA_TRASEIRA = ((0.0, 0.0, 0.0), (400.0, 15.0, 2100.0))
+
+
+class DobradicaTraseiraTest(unittest.TestCase):
+    """Dobradiça da porta traseira da ilha dupla-face: o verso é o `y0` da caixa, não o `y1`.
+
+    Antes, a âncora usava o `y1` (face externa, Y = 15 mm) e o braço apontava para fora do armário
+    (caixa Y [2,2, 86,0] mm); no caminho procedural a traseira nascia sem dobradiça nenhuma
+    (`braco = 0` com `y0 = 0`) e as traseiras eram atribuídas à folha da frente (nome igual, ".001").
+    """
+
+    def test_ancora_caneco_traseira_usa_y0_como_verso(self):
+        self.assertEqual(dobradica.ancora_caneco(CAIXA_PORTA_TRASEIRA, 'ESQUERDA', 100.0, traseira=True),
+                         (22.5, 0.0, 100.0))
+        self.assertEqual(dobradica.ancora_caneco(CAIXA_PORTA_TRASEIRA, 'DIREITA', 100.0, traseira=True),
+                         (377.5, 0.0, 100.0))
+
+    def test_caixa_hettich_traseira_espelha_y(self):
+        modelo = dobradica.hettich('RETA', 110)
+        traseira = dobradica._caixa_hettich((22.5, 0.0, 400.0), 'ESQUERDA', modelo, traseira=True)
+        # X igual ao da frente (1,25 a 39,99); Y espelha: copo [0, 12,8] na folha, braço [−70,97, 0] no armário.
+        for obtido, esperado in zip(traseira[0] + traseira[1],
+                                    (1.25, -70.97, 366.43, 39.99, 12.8, 433.58)):
+            self.assertAlmostEqual(obtido, esperado, places=2)
+
+    def test_pecas_traseira_hettich_braco_para_dentro(self):
+        itens = dobradica.pecas(CAIXA_PORTA_TRASEIRA, 'ESQUERDA', 1, tipo='RETA', angulo=110,
+                                traseira=True)
+        self.assertEqual(len(itens), 4)
+        for numero, item in enumerate(itens, start=1):
+            self.assertEqual(item['nome'], f"Dobradiça {numero} da porta traseira 1")
+            self.assertTrue(item['traseira'])
+            self.assertEqual(item['ancora'][1], 0.0)
+            self.assertAlmostEqual(item['box'][0][1], -70.97, places=2)
+            self.assertAlmostEqual(item['box'][1][1], 12.8, places=2)
+
+    def test_pecas_traseira_procedural_nasce_com_braco(self):
+        # Sem malha Hettich (RETA 155°): antes a traseira nascia sem dobradiça nenhuma; agora são
+        # 4 dobradiças × 3 partes (placa, copo, braço), com o braço para dentro e o nome da folha dela.
+        itens = dobradica.pecas(CAIXA_PORTA_TRASEIRA, 'ESQUERDA', 1, tipo='RETA', angulo=155,
+                                traseira=True)
+        self.assertEqual(len(itens), 12)
+        for numero in range(1, 5):
+            placa, copo, braco = itens[(numero - 1) * 3:(numero - 1) * 3 + 3]
+            self.assertEqual(placa['nome'], f"Placa da dobradiça {numero} da porta traseira 1")
+            self.assertEqual(copo['nome'], f"Copo da dobradiça {numero} da porta traseira 1")
+            self.assertEqual(braco['nome'], f"Braço da dobradiça {numero} da porta traseira 1")
+            for item in (placa, copo, braco):
+                self.assertTrue(item['traseira'])
+                self.assertIsNone(item['ancora'])
+            self.assertAlmostEqual(copo['box'][0][1], 0.0, places=2)
+            self.assertAlmostEqual(copo['box'][1][1], 13.5, places=2)
+            self.assertAlmostEqual(placa['box'][0][1], -67.23, places=2)
+            self.assertAlmostEqual(placa['box'][1][1], -45.23, places=2)
+            self.assertAlmostEqual(braco['box'][0][1], -56.23, places=2)
+            self.assertAlmostEqual(braco['box'][1][1], 13.5, places=2)
+
+    def test_pecas_frente_nao_mudam(self):
+        itens = dobradica.pecas(CAIXA_PORTA, 'ESQUERDA', 1, tipo='RETA', angulo=110)
+        self.assertEqual(len(itens), 2)
+        for item in itens:
+            self.assertFalse(item['traseira'])
+            self.assertEqual(item['ancora'][1], -485.0)
+            self.assertAlmostEqual(item['box'][0][1], -497.8, places=2)
+            self.assertAlmostEqual(item['box'][1][1], -414.03, places=2)
 
 
 class QuadroTest(unittest.TestCase):
@@ -233,9 +344,7 @@ class QuadroTest(unittest.TestCase):
 
 
 class ArquivosDivididosTest(unittest.TestCase):
-    def setUp(self):
-        if not os.path.isdir(CONVERTIDOS):
-            self.skipTest(f"sem malhas convertidas em {CONVERTIDOS}")
+    """As malhas lidas do pacote (`caffmob_draw/assets/ferragens/`), não de pasta externa."""
 
     def test_arquivos_divididos_conferem_com_registro(self):
         registro = assets_ferragens.carregar_registro()
@@ -263,6 +372,23 @@ class ArquivosDivididosTest(unittest.TestCase):
             triangulos, tamanho, _bbox = _obj_triangulos_e_bbox(caminho)
             self.assertEqual(triangulos, entrada['triangulos'], caminho)
             self.assertEqual(list(tamanho), entrada['bbox_mm'], caminho)
+
+    def test_pares_quadro_e_glb_no_pacote(self):
+        # Os 5 modelos do relatório de conversão: OBJ + GLB no pacote; o par da Quadro é o
+        # arquivo montado (241 mm de largura) — o addon carrega os lados divididos.
+        pares = {'quadro_v6_oculta_450': (8318, [241.0, 453.0, 44.5]),
+                 'quadro_v6_oculta_250': (8372, [241.0, 253.0, 44.5])}
+        for base, (triangulos_esperados, bbox_esperada) in pares.items():
+            for extensao in ('.obj', '.glb'):
+                self.assertTrue(os.path.exists(os.path.join(CONVERTIDOS, base + extensao)),
+                                base + extensao)
+            triangulos, tamanho, _bbox = _obj_triangulos_e_bbox(os.path.join(CONVERTIDOS, base + '.obj'))
+            self.assertEqual(triangulos, triangulos_esperados, base)
+            self.assertEqual(list(tamanho), bbox_esperada, base)
+        for base in ('sensys_8645i_reta_110', 'sensys_8645i_curva_110', 'sensys_8657i_165_abertura_zero'):
+            for extensao in ('.obj', '.glb'):
+                self.assertTrue(os.path.exists(os.path.join(CONVERTIDOS, base + extensao)),
+                                base + extensao)
 
 
 if __name__ == '__main__':

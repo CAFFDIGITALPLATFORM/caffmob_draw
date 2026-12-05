@@ -37,9 +37,13 @@ from . import base as base_mod
 from . import tamponamento as tamponamento_mod
 from . import usinagem as usinagem_mod
 from . import exibicao as exibicao_mod
+from . import cantos as cantos_mod
 from . import dobradica as dobradica_mod
 from . import gavetas as gavetas_mod
+from . import misto as misto_mod
+from . import nicho as nicho_mod
 from . import portas as portas_mod
+from . import relevo as relevo_mod
 from . import spec as spec_mod
 from . import vaos as vaos_mod
 
@@ -133,34 +137,50 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     recuo_gaveta = corredica_mod.recuo(spec)
     itens = []
 
-    # Caixa (RN-04): laterais na altura da montagem; bases entre elas ou por cima, conforme a montagem.
-    if spec.lateral_esq_ativa:
-        itens.append(_peca('LATERAL', "Lateral esquerda",
-                           _caixa(x0, x0 + esq, y_frente, y_tras, z_lateral, z_lateral + comprimentos['LEFT']),
-                           esq, veio='VERTICAL', fitas=FITA_FRENTE))
-    if spec.lateral_dir_ativa:
-        itens.append(_peca('LATERAL', "Lateral direita",
-                           _caixa(x1 - dir_, x1, y_frente, y_tras, z_lateral, z_lateral + comprimentos['RIGHT']),
-                           dir_, veio='VERTICAL', fitas=FITA_FRENTE))
-    if spec.base_inf_ativa:
-        bx0, bx1 = (x0, x1) if base_passante else (x_interno0, x1 - dir_)
-        itens.append(_peca('BASE_INF', "Base inferior", _caixa(bx0, bx1, y_frente, y_tras, 0.0, inf), inf,
-                           veio='HORIZONTAL', fitas=FITA_FRENTE))
-    if spec.base_sup_ativa:
-        tx0, tx1 = (x0, x1) if base_passante else (x_interno0, x1 - dir_)
-        itens.append(_peca('BASE_SUP', "Base superior", _caixa(tx0, tx1, y_frente, y_tras, altura - sup, altura), sup,
-                           veio='HORIZONTAL', fitas=FITA_FRENTE))
+    # Cantos da galeria (032, Pacote E): L e oblíquo têm carcaça própria (prismas, `cantos.py`); o CR é
+    # retangular e usa a caixa normal. O `quadro` é o referencial que a carcaça de canto compartilha.
+    canto = str(getattr(spec, 'corner_kind', 'NONE') or 'NONE').upper()
+    quadro = {'x0': x0, 'x1': x1, 'y_frente': y_frente, 'y_tras': y_tras, 'altura': altura,
+              'esq': esq, 'dir_': dir_, 'inf': inf, 'sup': sup, 'esp_porta': spec.espessura_porta,
+              'esp_lateral': spec.espessura_lateral, 'lat_esq': spec.lateral_esq_ativa,
+              'lat_dir': spec.lateral_dir_ativa, 'base_inf': spec.base_inf_ativa,
+              'base_sup': spec.base_sup_ativa, 'fundo': spec.fundo_ativo,
+              'porta': spec.porta_ativa and not spec.deslizante_ativa}
+    if canto == 'L':
+        itens.extend(cantos_mod.carcassa_l(spec, quadro))
+    elif canto == 'OBLIQUE':
+        itens.extend(cantos_mod.carcassa_obliquo(spec, quadro))
+    elif canto == 'CONCAVO':
+        itens.extend(cantos_mod.carcassa_concavo(spec, quadro))
+    else:
+        # Caixa (RN-04): laterais na altura da montagem; bases entre elas ou por cima, conforme a montagem.
+        if spec.lateral_esq_ativa:
+            itens.append(_peca('LATERAL', "Lateral esquerda",
+                               _caixa(x0, x0 + esq, y_frente, y_tras, z_lateral, z_lateral + comprimentos['LEFT']),
+                               esq, veio='VERTICAL', fitas=FITA_FRENTE))
+        if spec.lateral_dir_ativa:
+            itens.append(_peca('LATERAL', "Lateral direita",
+                               _caixa(x1 - dir_, x1, y_frente, y_tras, z_lateral, z_lateral + comprimentos['RIGHT']),
+                               dir_, veio='VERTICAL', fitas=FITA_FRENTE))
+        if spec.base_inf_ativa:
+            bx0, bx1 = (x0, x1) if base_passante else (x_interno0, x1 - dir_)
+            itens.append(_peca('BASE_INF', "Base inferior", _caixa(bx0, bx1, y_frente, y_tras, 0.0, inf), inf,
+                               veio='HORIZONTAL', fitas=FITA_FRENTE))
+        if spec.base_sup_ativa:
+            tx0, tx1 = (x0, x1) if base_passante else (x_interno0, x1 - dir_)
+            itens.append(_peca('BASE_SUP', "Base superior", _caixa(tx0, tx1, y_frente, y_tras, altura - sup, altura), sup,
+                               veio='HORIZONTAL', fitas=FITA_FRENTE))
 
-    # Fundo (RN-15): em canal entre as chapas da caixa; sobreposto nas medidas externas. O recuo afasta da face de trás.
-    if spec.fundo_ativo:
-        medidas = spec_mod.fundo(spec)
-        t_fundo = spec.espessura_fundo
-        if spec.fundo_fixacao == spec_mod.SOBREPOSTO:
-            fx0, fx1, fz0, fz1 = x0, x1, 0.0, altura
-        else:
-            fx0, fx1, fz0, fz1 = x_interno0, x1 - dir_, inf, altura - sup
-        fy1 = -medidas['recuo']
-        itens.append(_peca('FUNDO', "Fundo", _caixa(fx0, fx1, fy1 - t_fundo, fy1, fz0, fz1), t_fundo))
+        # Fundo (RN-15): em canal entre as chapas da caixa; sobreposto nas medidas externas. O recuo afasta da face de trás.
+        if spec.fundo_ativo:
+            medidas = spec_mod.fundo(spec)
+            t_fundo = spec.espessura_fundo
+            if spec.fundo_fixacao == spec_mod.SOBREPOSTO:
+                fx0, fx1, fz0, fz1 = x0, x1, 0.0, altura
+            else:
+                fx0, fx1, fz0, fz1 = x_interno0, x1 - dir_, inf, altura - sup
+            fy1 = -medidas['recuo']
+            itens.append(_peca('FUNDO', "Fundo", _caixa(fx0, fx1, fy1 - t_fundo, fy1, fz0, fz1), t_fundo))
 
     # Base do módulo (spec 1.1): rodapé e sarrafos ficam abaixo de z = 0, então o corpo continua começando em 0.
     for peca in base_mod.pecas(spec, x0, x1, y_frente, y_tras, altura, x_interno0, dir_):
@@ -171,6 +191,9 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
         itens.append(_peca(peca["papel"], peca["nome"], peca["box"], peca["espessura"],
                            veio="VERTICAL" if peca["papel"] == "ENG_LAT" else "HORIZONTAL",
                            fitas=FITA_FRENTE))
+
+    # Testa de ajuste da galeria (032, Pacote E): chapa lateral fora da caixa, no lado do canto.
+    itens.extend(cantos_mod.testa_ajuste(spec, quadro))
 
     # Contra-frente e peça de trás (RN-04, D-22): travessa de 90 mm entre as laterais, no topo interno, uma na face
     # da frente e outra na face de trás. A orientação decide em que eixo ficam os 90 mm.
@@ -194,13 +217,16 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                            t_travessa, veio='HORIZONTAL', fitas=FITA_FRENTE if na_frente else SEM_FITA))
 
     # Divisórias e prateleiras: o caminho do vão diz onde a peça começa (RN-12).
+    # Oblíquo (032, Pacote E): prateleiras, divisórias e internos recuam o chanfro para não furar a
+    # porta diagonal.
+    y_frente_util = y_frente + (cantos_mod.corte_do_obliquo(spec) if canto == 'OBLIQUE' else 0.0)
     regioes = vaos_mod.regioes(divisoes, spec)
     for divisao in divisoes:
         regiao = regioes.get(divisao.vao)
         if regiao is None:
             continue
         reg_x, reg_z, reg_largura, reg_altura = regiao
-        py0 = y_frente + divisao.recuo_frente + recuo['DIVISORIA']
+        py0 = y_frente_util + divisao.recuo_frente + recuo['DIVISORIA']
         py1 = y_tras - divisao.recuo_tras
         if divisao.eixo == vaos_mod.VERTICAL:
             px = x_interno0 + reg_x + divisao.posicao
@@ -209,6 +235,12 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                       z_interno0 + reg_z, z_interno0 + reg_z + reg_altura),
                                divisao.espessura, veio='VERTICAL', fitas=FITA_FRENTE, origem_uid=divisao.uid))
         else:
+            # Nicho (032): o recuo frontal da prateleira é automático — 15 mm no geral, 35 mm com LED lateral —
+            # porque o `ops.divisoes_do_armario` zera os recuos gravados e a prateleira encostaria no perfil.
+            if getattr(spec, 'nicho', False):
+                posicao_led = spec.led_posicao if getattr(spec, 'led_ativo', False) else nicho_mod.PRAT_FRENTE
+                py0 = (y_frente + max(divisao.recuo_frente, nicho_mod.recuo_frontal_minimo(posicao_led))
+                       + recuo['DIVISORIA'])
             pz = z_interno0 + reg_z + divisao.posicao
             itens.append(_peca('PRATELEIRA', "Prateleira",
                                _caixa(x_interno0 + reg_x, x_interno0 + reg_x + reg_largura, py0, py1,
@@ -225,7 +257,7 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
         t_interno = spec.espessura_prateleira
         itens.append(_peca('PRATELEIRA', interno.tipo.capitalize(),
                            _caixa(x_interno0 + reg_x, x_interno0 + reg_x + reg_largura,
-                                  y_frente + recuo['INTERNO'], y_tras, pz, pz + t_interno),
+                                  y_frente_util + recuo['INTERNO'], y_tras, pz, pz + t_interno),
                            t_interno, veio='HORIZONTAL', fitas=FITA_FRENTE))
 
     # Frentes e caixa das gavetas (spec 3.2): folgas superior, inferior e entre frentes configuraveis; a montagem
@@ -239,6 +271,9 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     topo = altura - sup - folga_sup
     # Módulo misto (spec 3.1): com portas abaixo, o bloco de gavetas encosta no topo do vão.
     porta_abaixo = bool(getattr(spec, 'porta_abaixo_das_gavetas', False))
+    # Misto lado a lado (Leonardo, 2026-12-04): as frentes de gaveta saem do vão da coluna de gavetas
+    # (a da direita); a sobreposta não pode cobrir o módulo inteiro e invadir a coluna das portas.
+    misto = bool(getattr(spec, 'misto_lado_a_lado', False))
     preenchido = {}
     ultimo = {}
     for gaveta in lista_gavetas:
@@ -260,7 +295,7 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             ultimo[gaveta.vao] = pz
         t_frente = spec.espessura_porta
         px0 = x_interno0 + reg_x                  # vao: e dele que sai a caixa da gaveta
-        if sobreposta:
+        if sobreposta and not misto:
             x_frente, largura_frente = x0 + recuo_lat, (x1 - x0) - 2.0 * recuo_lat
         else:
             x_frente, largura_frente = px0 + recuo_lat, reg_largura - 2.0 * recuo_lat
@@ -281,27 +316,106 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
         if frentes_gaveta:
             topo_porta = max(z_interno0, min(frentes_gaveta) - folga_entre)
 
-    # Portas de abrir e folhas deslizantes são exclusivas (RN-14).
-    comprimento_frente = x1 - dir_ - x_interno0
+    # Portas de abrir e folhas deslizantes são exclusivas (RN-14). A faixa da frente sai do canto (032,
+    # Pacote E): o CR tira o vão cego (com painel fixo) e o oblíquo tira o chanfro.
+    x_porta0, x_porta1, painel_cego = cantos_mod.faixa_frente(spec, quadro)
+    if misto and lista_gavetas:
+        # Misto lado a lado: as portas ocupam só a coluna das portas. O vão das gavetas é o `.b` da
+        # divisória quando elas ficam à direita; quando ficam à esquerda, ele herda o caminho do pai
+        # e a coluna das portas é a célula irmã `.b`.
+        vao_gavetas = str(getattr(lista_gavetas[0], 'vao', '') or '')
+        if '.' in vao_gavetas:
+            celula_portas = regioes.get(vao_gavetas.rsplit('.', 1)[0])
+        else:
+            celula_portas = regioes.get(vao_gavetas + '.b')
+        if celula_portas is not None:
+            x_porta0 = x_interno0 + celula_portas[0]
+            x_porta1 = x_porta0 + celula_portas[2]
+            painel_cego = None
+    comprimento_frente = x_porta1 - x_porta0
+    # Dobradiça da porta do misto (Leonardo, 2026-12-04): com a opção em PADRAO (padrão) vale a
+    # dobradiça do armário; EXTERNA/DIVISORIA resolvem o lado relativo à coluna das portas. Fora do
+    # misto nada muda.
+    dobradica_porta = spec.porta_dobradica
+    if misto and lista_gavetas:
+        dobradica_porta = misto_mod.dobradica_efetiva(
+            getattr(spec, 'misto_lado', 'DIREITA'), getattr(spec, 'misto_dobradica', 'PADRAO'),
+            spec.porta_dobradica)
+    if painel_cego is not None:
+        itens.append(_peca('PORTA', "Porta cega (fixa)", painel_cego, spec.espessura_porta,
+                           veio='VERTICAL', fitas=SEM_FITA, movel=False))
     if spec.porta_ativa and not spec.deslizante_ativa:
-        folhas = portas_mod.portas_de_abrir(comprimento_frente, spec.porta_folhas,
-                                            dobradica=spec.porta_dobradica,
-                                            espessura=spec.espessura_porta, material='MDF')
-        cursor = x_interno0
-        for folha in folhas:
-            caixa_folha = _caixa(cursor, cursor + folha.largura, y_frente - folha.espessura, y_frente,
+        if getattr(spec, 'bifold', False):
+            # Bifold (032): folhas articuladas de largura igual, 180° sobre a vizinha.
+            folhas = portas_mod.folhas_bifold(comprimento_frente, spec.porta_folhas,
+                                              espessura=spec.espessura_porta, material='MDF')
+            cursor = x_porta0
+            for folha in folhas:
+                caixa_folha = _caixa(cursor, cursor + folha.largura, y_frente - folha.espessura, y_frente,
+                                     z_interno0, topo_porta)
+                itens.append(_peca('PORTA', f"Folha bifold {folha.indice + 1}", caixa_folha,
+                                   folha.espessura, veio='VERTICAL', fitas=SEM_FITA, movel=True,
+                                   curso=folha.graus, eixo='GIRO'))
+                itens.extend(dobradica_mod.pecas(caixa_folha, folha.dobradica, folha.indice + 1, folha.graus,
+                                                 tipo=getattr(spec, 'dobradica_tipo', 'RETA'),
+                                                 angulo=getattr(spec, 'dobradica_angulo', 110),
+                                                 tecnologia=getattr(spec, 'dobradica_tecnologia', 'SOFT_CLOSE'),
+                                                 caneco=getattr(spec, 'dobradica_caneco', 35),
+                                                 fixacao=getattr(spec, 'dobradica_fixacao', 'CLICK')))
+                cursor += folha.largura
+        elif getattr(spec, 'basculante', False):
+            # Basculante (032): uma folha só, no vão inteiro da frente, de eixo no topo. O pistão vai
+            # para o BOM (`bom.acessorios`); a folha abre para cima (curso negativo).
+            caixa_folha = _caixa(x_porta0, x_porta1, y_frente - spec.espessura_porta, y_frente,
                                  z_interno0, topo_porta)
-            itens.append(_peca('PORTA', f"Porta {folha.indice + 1}", caixa_folha,
-                               folha.espessura, veio='VERTICAL', fitas=SEM_FITA, movel=True,
-                               curso=folha.graus, eixo='GIRO'))
-            # Dobradiças da folha (026, catálogo v2 031): ferragem no verso da porta, fora do plano de chapa.
-            itens.extend(dobradica_mod.pecas(caixa_folha, folha.dobradica, folha.indice + 1, folha.graus,
-                                             tipo=getattr(spec, 'dobradica_tipo', 'RETA'),
-                                             angulo=getattr(spec, 'dobradica_angulo', 110),
-                                             tecnologia=getattr(spec, 'dobradica_tecnologia', 'SOFT_CLOSE'),
-                                             caneco=getattr(spec, 'dobradica_caneco', 35),
-                                             fixacao=getattr(spec, 'dobradica_fixacao', 'CLICK')))
-            cursor += folha.largura
+            itens.append(_peca('PORTA', "Porta basculante", caixa_folha, spec.espessura_porta,
+                               veio='VERTICAL', fitas=SEM_FITA, movel=True, curso=-110.0, eixo='GIRO'))
+        else:
+            folhas = portas_mod.portas_de_abrir(comprimento_frente, spec.porta_folhas,
+                                                dobradica=dobradica_porta,
+                                                espessura=spec.espessura_porta, material='MDF',
+                                                sentido=getattr(spec, 'porta_sentido', 'FORA'))
+            cursor = x_porta0
+            for folha in folhas:
+                caixa_folha = _caixa(cursor, cursor + folha.largura, y_frente - folha.espessura, y_frente,
+                                     z_interno0, topo_porta)
+                itens.append(_peca('PORTA', f"Porta {folha.indice + 1}", caixa_folha,
+                                   folha.espessura, veio='VERTICAL', fitas=SEM_FITA, movel=True,
+                                   curso=folha.graus, eixo='GIRO'))
+                # Dobradiças da folha (026, catálogo v2 031): ferragem no verso da porta, fora do plano de chapa.
+                itens.extend(dobradica_mod.pecas(caixa_folha, folha.dobradica, folha.indice + 1, folha.graus,
+                                                 tipo=getattr(spec, 'dobradica_tipo', 'RETA'),
+                                                 angulo=getattr(spec, 'dobradica_angulo', 110),
+                                                 tecnologia=getattr(spec, 'dobradica_tecnologia', 'SOFT_CLOSE'),
+                                                 caneco=getattr(spec, 'dobradica_caneco', 35),
+                                                 fixacao=getattr(spec, 'dobradica_fixacao', 'CLICK')))
+                cursor += folha.largura
+        # Dupla-face (032): as portas traseiras espelham as da frente, sem fundo (só porta de abrir). O sentido
+        # NÃO é passado aqui de propósito: `Folha.sentido` não é gravado na peça — o giro sai das props da raiz
+        # na animação e no arco do overlay, e lá a traseira espelha o sentido da frente (`sentido_efetivo`):
+        # com a frente em FORA, a traseira também abre para fora, do lado dela. A dobradiça fica na mesma
+        # aresta em X; o copo e o braço espelham em Y (`dobradica.pecas(traseira=True)`): o verso da folha
+        # traseira é o `y0` da caixa, então a âncora é o `y0` e o braço entra no armário no sentido −Y.
+        if getattr(spec, 'dupla_face', False) and not getattr(spec, 'bifold', False) \
+                and not getattr(spec, 'basculante', False):
+            folhas_tras = portas_mod.portas_de_abrir(comprimento_frente, spec.porta_folhas,
+                                                     dobradica=dobradica_porta,
+                                                     espessura=spec.espessura_porta, material='MDF')
+            cursor = x_porta0
+            for folha in folhas_tras:
+                caixa_folha = _caixa(cursor, cursor + folha.largura, 0.0, folha.espessura,
+                                     z_interno0, topo_porta)
+                itens.append(_peca('PORTA', f"Porta traseira {folha.indice + 1}", caixa_folha,
+                                   folha.espessura, veio='VERTICAL', fitas=SEM_FITA, movel=True,
+                                   curso=folha.graus, eixo='GIRO'))
+                itens.extend(dobradica_mod.pecas(caixa_folha, folha.dobradica, folha.indice + 1, folha.graus,
+                                                 tipo=getattr(spec, 'dobradica_tipo', 'RETA'),
+                                                 angulo=getattr(spec, 'dobradica_angulo', 110),
+                                                 tecnologia=getattr(spec, 'dobradica_tecnologia', 'SOFT_CLOSE'),
+                                                 caneco=getattr(spec, 'dobradica_caneco', 35),
+                                                 fixacao=getattr(spec, 'dobradica_fixacao', 'CLICK'),
+                                                 traseira=True))
+                cursor += folha.largura
     elif spec.deslizante_ativa:
         folhas = portas_mod.folhas_deslizantes(comprimento_frente, spec.deslizante_folhas,
                                                sobreposicao=spec.deslizante_sobreposicao,
@@ -310,12 +424,23 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
         material = 'VIDRO' if spec.deslizante_material == 'VIDRO' else (
             'ALUMINIO' if spec.deslizante_material == 'ALUMINIO' else 'CHAPA')
         for folha in folhas:
-            px = x_interno0 + folha.indice * (folha.largura - spec.deslizante_sobreposicao)
+            px = x_porta0 + folha.indice * (folha.largura - spec.deslizante_sobreposicao)
             py1 = y_frente - folha.indice * (folha.espessura + 2.0)
             itens.append(_peca('FOLHA', f"Folha {folha.indice + 1}",
                                _caixa(px, px + folha.largura, py1 - folha.espessura, py1, z_interno0, topo),
                                folha.espessura, veio='VERTICAL', fitas=SEM_FITA, material=material,
                                movel=True, curso=folha.largura * 0.8, eixo='X'))
+    # Relevo das frentes perfiladas (032, decisão 13): a folha nasce com a malha do relevo na própria
+    # peça — a caixa continua sendo a da folha plana (é ela que o corte e o BOM leem). Só vale para a
+    # folha fina em Y sem malha própria (a porta diagonal do oblíquo e a porta lateral do canto em L
+    # ficam sem relevo); a folha traseira da dupla-face recebe o relevo no seu lado visível.
+    for peca in itens:
+        if peca['papel'] in ('PORTA', 'FRENTE_GAVETA') and peca.get('vertices') is None:
+            malha = relevo_mod.malha_da_folha(getattr(spec, 'frente_estilo', 'RETA'), peca['box'],
+                                              peca['espessura'],
+                                              desenho_country=getattr(spec, 'frente_country_desenho', 'Z'))
+            if malha is not None:
+                peca['vertices'], peca['faces'] = malha
     # Usinagens CNC (spec 6): canal do fundo, furos da linha de 32, rebaixo da oculta e duplagem.
     alturas = [round((p['box'][0][2] + p['box'][1][2]) / 2.0, 1) for p in itens
                if p['papel'] == 'FRENTE_GAVETA']
@@ -509,6 +634,9 @@ def limpar(root):
     """Remove as peças geradas (filhas com `btm_armario_parte`), sem tocar no resto da cena."""
     import bpy  # type: ignore
 
+    from . import led as led_mod
+
+    led_mod.remover_sistema(root)
     for filho in list(root.children):
         if getattr(filho, 'btm_armario_parte', None) is None:
             continue
@@ -538,6 +666,23 @@ def _uv_metros(malha):
             co = malha.vertices[malha.loops[indice].vertex_index].co
             camada.data[indice].uv = face_uv_core.uv_metros(caixa, normal, co)
     return camada
+
+
+def _malha_poligono(nome, vertices_mm, faces):
+    """Malha de prisma em metros, a partir de vértices em milímetros no referencial do armário.
+
+    É o que desenha as bases em L/obliquo e a porta diagonal: o `from_pydata` recebe os vértices já em
+    metros (o `build._malha` de caixa faz o mesmo por baixo, com `bmesh`). Sem UV em metros aqui — o
+    prisma herda o material da peça, como a caixa de reserva.
+    """
+    import bpy  # type: ignore
+
+    malha = bpy.data.meshes.new(nome)
+    vertices = [(float(x) * MM, float(y) * MM, float(z) * MM) for x, y, z in vertices_mm]
+    malha.from_pydata(vertices, [], [tuple(face) for face in faces])
+    malha.update()
+    _uv_metros(malha)
+    return malha
 
 
 def _malha(nome, box):
@@ -638,7 +783,10 @@ def _modelo_dobradica():
 
     O arquivo já vem em metros e com Z para cima (27,2 × 87,8 × 52,2 mm), então o import não escala nem gira: a
     caixa de `dobradica` é a mesma do modelo. As malhas ficam com usuário falso (sobrevivem ao salvamento e são
-    compartilhadas pelas instâncias) e os objetos do import são removidos, então nada sobra na cena.
+    compartilhadas pelas instâncias) e os objetos do import são removidos, então nada sobra na cena. A porta
+    traseira da ilha dupla-face tem a variante `*_TRASEIRA`: giro de 180° em torno de X pelo CENTRO da caixa —
+    a bbox não muda, então o alinhamento pela bbox e o `modelo['minimo']` não se mexem; só o copo e o braço
+    trocam de ponta em Y (o copo fica na folha, o braço entra no armário).
     """
     import bpy  # type: ignore
     from mathutils import Matrix, Vector  # type: ignore
@@ -670,7 +818,17 @@ def _modelo_dobradica():
         minimo = Vector([min(canto[i] for canto in cantos) for i in range(3)])
         maximo = Vector([max(canto[i] for canto in cantos) for i in range(3)])
         obj.data.use_fake_user = True
-        itens.append((obj.data.name, dobradica_mod.DOBRADICA, minimo, maximo))
+        # Variante TRASEIRA (ilha dupla-face): giro de 180° em torno de X pelo centro da caixa — a bbox
+        # é a mesma, então o alinhamento pela bbox não se mexe; o copo (ponta de Y baixo, X 27,2 mm) vai
+        # para a ponta da folha e o braço (ponta de Y alto, X 15,4 mm) entra no armário.
+        centro = (minimo + maximo) / 2.0
+        virada = obj.data.copy()
+        virada.transform(Matrix.Translation(centro) @ Matrix.Rotation(math.pi, 4, 'X')
+                         @ Matrix.Translation(-centro))
+        virada.use_fake_user = True
+        for rotulo, malha in (('ESQUERDA', obj.data), ('DIREITA', obj.data),
+                              ('ESQUERDA_TRASEIRA', virada), ('DIREITA_TRASEIRA', virada)):
+            itens.append((malha.name, dobradica_mod.DOBRADICA, minimo, maximo, rotulo))
     for obj in novos:
         bpy.data.objects.remove(obj, do_unlink=True)
     if not itens:
@@ -688,14 +846,17 @@ def _modelo_dobradica():
 
 
 def _modelo_dobradica_hettich(caminho):
-    """Dobradiça Hettich medida (malha do usuário), com as duas variantes de lado, ou `None`.
+    """Dobradiça Hettich medida (malha do pacote ou do usuário), com as duas variantes de lado, ou `None`.
 
     O arquivo vem em milímetros (`global_scale` MM) e com a origem no centro da boca do caneco Ø35.
     O modelo guarda duas variantes da malha: a original (DIREITA) e a girada 180° em torno do eixo do
     caneco (Y) para a ESQUERDA — o mesmo gesto de virar a dobradiça para usar do outro lado; a malha é
     simétrica em Z, então o giro não desloca nada e as normais ficam certas (rotação própria).
     `origem='caneco'`: o alinhamento usa a âncora do item, não a bbox — alinhar pela bbox deslocaria
-    o caneco ~5 mm em X, ~5 mm em Y e ~7,5 mm em Z.
+    o caneco ~5 mm em X, ~5 mm em Y e ~7,5 mm em Z. A porta traseira da ilha dupla-face tem mais duas
+    variantes (`DIREITA_TRASEIRA`/`ESQUERDA_TRASEIRA`): giro de 180° em torno de X, pela origem — o
+    copo continua no verso da folha e o braço passa a entrar no armário no sentido −Y, como a caixa
+    espelhada de `dobradica._caixa_hettich(traseira=True)`; a simetria em Z cobre o giro também aqui.
     """
     import bpy  # type: ignore
     from mathutils import Matrix, Vector  # type: ignore
@@ -723,11 +884,21 @@ def _modelo_dobradica_hettich(caminho):
         obj.data.transform(obj.matrix_world)
         obj.matrix_world = Matrix.Identity(4)
         obj.data.use_fake_user = True
-        # Variante ESQUERDA: giro de 180° em torno de Y (eixo do caneco), pela origem.
-        girada = obj.data.copy()
-        girada.transform(Matrix.Rotation(math.pi, 4, 'Y'))
-        girada.use_fake_user = True
-        for rotulo, malha in (('DIREITA', obj.data), ('ESQUERDA', girada)):
+        # Variante ESQUERDA: giro de 180° em torno de Y (eixo do caneco), pela origem. Variantes
+        # TRASEIRA (ilha dupla-face): giro de 180° em torno de X, pela origem — o copo fica no verso
+        # da folha traseira e o braço entra no armário no sentido −Y.
+        girada_y = obj.data.copy()
+        girada_y.transform(Matrix.Rotation(math.pi, 4, 'Y'))
+        girada_y.use_fake_user = True
+        girada_x = obj.data.copy()
+        girada_x.transform(Matrix.Rotation(math.pi, 4, 'X'))
+        girada_x.use_fake_user = True
+        girada_xy = obj.data.copy()
+        girada_xy.transform(Matrix.Rotation(math.pi, 4, 'X'))
+        girada_xy.transform(Matrix.Rotation(math.pi, 4, 'Y'))
+        girada_xy.use_fake_user = True
+        for rotulo, malha in (('DIREITA', obj.data), ('ESQUERDA', girada_y),
+                              ('DIREITA_TRASEIRA', girada_x), ('ESQUERDA_TRASEIRA', girada_xy)):
             cantos = [Vector(v.co) for v in malha.vertices]
             if not cantos:
                 continue
@@ -753,7 +924,7 @@ def _modelo_dobradica_hettich(caminho):
 
 
 def _modelo_corredica_quadro(caminho_esquerda, caminho_direita):
-    """Par da Quadro V6 dividido por lado (malha do usuário), ou `None`.
+    """Par da Quadro V6 dividido por lado (malha medida do pacote ou do usuário), ou `None`.
 
     Cada lado é um OBJ só (a malha do lado inteiro, 3 sólidos fundidos): o modelo guarda um item por
     lado, com `origem='ancora'` — o alinhamento usa a âncora do item (face externa + face frontal +
@@ -812,11 +983,12 @@ def _modelo_corredica_quadro(caminho_esquerda, caminho_direita):
 
 
 def _modelo_dobradica_da_lista(lista, pasta_usuario):
-    """Modelo da dobradiça da lista: Hettich (malha do usuário) quando a configuração tem uma, senão o anexo.
+    """Modelo da dobradiça da lista: Hettich (malha medida) quando a configuração tem uma, senão o anexo.
 
-    A malha Hettich só é usada quando a origem é 'usuario': sem o arquivo na pasta do usuário, a
-    configuração Hettich (RETA_110, CURVA_110, RETA_165) volta ao anexo antigo, cuja origem é o canto
-    mínimo da bbox — carregar o anexo como Hettich desalinharia o caneco.
+    A malha Hettich é usada quando a origem é 'usuario' (pasta do usuário) ou 'repo' (pacote,
+    `assets/ferragens/`): sem o arquivo em lugar nenhum, a configuração Hettich (RETA_110, CURVA_110,
+    RETA_165) volta ao anexo antigo, cuja origem é o canto mínimo da bbox — carregar o anexo como
+    Hettich desalinharia o caneco.
     """
     for item in lista:
         if item.get('ferragem') != dobradica_mod.DOBRADICA:
@@ -824,7 +996,7 @@ def _modelo_dobradica_da_lista(lista, pasta_usuario):
         tipo = item.get('dobradica_tipo', 'RETA')
         angulo = item.get('dobradica_angulo', 110)
         origem, _artigo = assets_mod.origem_da_dobradica(tipo, angulo, pasta_usuario=pasta_usuario)
-        if origem == 'usuario':
+        if origem in ('usuario', 'repo'):
             caminho = assets_mod.arquivo_da_dobradica(tipo, angulo, pasta_usuario=pasta_usuario)
             modelo = _modelo_dobradica_hettich(caminho)
             if modelo is not None:
@@ -883,7 +1055,8 @@ def _objetos_da_peca(dados, modelos):
     A ferragem alinha o conjunto do OBJ pela caixa de referência (`conjunto`), então as partes que o arquivo traz
     ficam na posição relativa entre si: na corrediça, o trilho interno e as gaiolas em relação ao trilho externo;
     na dobradiça, o braço e o copo em relação à caixa dela. Modelos com variante por lado (Hettich, Quadro)
-    guardam o lado no item e só a variante do item é usada.
+    guardam o lado no item e só a variante do item é usada; a dobradiça da porta traseira da ilha dupla-face
+    usa a variante `*_TRASEIRA` (malha espelhada em Y), escolhida pelo `traseira` do item.
 
     Alinhamento por origem, quando o modelo a define: `caneco` (Hettich) usa a âncora do item — o centro do
     caneco Ø35, que é a origem da malha; `ancora` (Quadro) usa a âncora do item menos a âncora local da malha.
@@ -898,9 +1071,10 @@ def _objetos_da_peca(dados, modelos):
     if modelo is not None:
         escolhidas = [item for item in modelo['itens'] if item[1] == ferragem]
         lado = dados.get('lado')
-        com_lado = [item for item in escolhidas if len(item) > 4 and item[4] == lado]
-        if com_lado:
-            escolhidas = com_lado
+        rotulo = f"{lado}_TRASEIRA" if dados.get('traseira') else lado
+        com_rotulo = [item for item in escolhidas if len(item) > 4 and item[4] == rotulo]
+        if com_rotulo:
+            escolhidas = com_rotulo
         if escolhidas:
             origem = modelo.get('origem', 'bbox')
             if origem == 'caneco' and dados.get('ancora') is not None:
@@ -926,6 +1100,10 @@ def _objetos_da_peca(dados, modelos):
                     ' da gaveta ', f' {numero + 1} da gaveta ')
                 objetos.append((nome, bpy.data.meshes[nome_malha], deslocamento.copy(), modelo['rotacao']))
             return objetos
+    if dados.get('vertices') is not None:
+        # Peça prismática (032, Pacote E): L, oblíquo e porta diagonal — a malha é o polígono, não a caixa.
+        return [(dados['nome'], _malha_poligono(dados['nome'], dados['vertices'], dados['faces']),
+                 None, None)]
     return [(dados['nome'], _malha(dados['nome'], dados['box']), None, None)]
 
 
@@ -1111,7 +1289,14 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                     # descartado em vez de deixar a peça a 157 m e a caixa de seleção gigante.
                     objeto.location, objeto.scale.x = cofre
                 else:
-                    _clamp_no_interior(objeto, spec)      # ajuste pequeno também não vaza pela lateral
+                    dx_clamp, dz_clamp = _clamp_no_interior(objeto, spec)
+                    if dx_clamp or dz_clamp:
+                        # O clamp mudou o deslocamento real da peça: o ajuste tem que dizer a mesma coisa,
+                        # senão o próximo Gerar empurra a peça para fora de novo e o spec discorda da cena
+                        # (pendência "movimento fora do vão"). O valor gravado é normalizado para metros
+                        # (`_ajuste_em_metros`), para o ajuste antigo em milímetros não voltar a valer metros.
+                        ajuste.dx = _ajuste_em_metros(ajuste.dx) + dx_clamp
+                        ajuste.dz = _ajuste_em_metros(ajuste.dz) + dz_clamp
             objetos.append(objeto)
     # Feature 026: duplicata manual de uma peça. O ajuste guarda o uid/nome de origem; o Gerar recria a peça e
     # acrescenta uma cópia deslocada, em vez de perder a duplicata na próxima geração.
@@ -1137,6 +1322,10 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             copia.location.x += deslocamento
             objetos.append(copia)
         armario.gerado = True
+    # Nicho com LED (032): o sistema LED é refeito junto com as chapas, a partir do mesmo spec e da mesma lista.
+    from . import led as led_mod
+
+    objetos.extend(led_mod.aplicar_led(root, spec, lista))
     # Vista de conferencia (spec 8.2): montado ou raio-X, aplicada nas pecas recem-geradas.
     exibicao_mod.aplicar_vista(root, getattr(spec, 'vista', ''))
     return objetos

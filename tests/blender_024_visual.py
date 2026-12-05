@@ -64,7 +64,7 @@ def _montar(cena):
     malha = build._malha("Chapa 024", ((0.0, 0.0, 0.0), (600.0, 18.0, 720.0)))
     objeto = bpy.data.objects.new("Chapa 024", malha)
     cena.collection.objects.link(objeto)
-    mapa = build.materiais('MADEIRADO')
+    mapa = build.materiais('CLARO')  # o controle liso usa a base clara (mdf_core.gerar) e o teste checa tom bege
     malha.materials.append(mapa['CHAPA'])
 
     dados_camera = bpy.data.cameras.new("Cam 024")
@@ -87,7 +87,14 @@ def _montar(cena):
     if fundo is not None:
         fundo.inputs['Color'].default_value = (0.05, 0.05, 0.05, 1.0)
     cena.render.engine = 'BLENDER_EEVEE'
-    cena.eevee.taa_render_samples = 1024      # ruído de TAA abaixo do grão: o close-up mede textura, não amostragem
+    # 32 amostras TAA (era 1024): o close-up a 1024 amostras não cabe no tempo do
+    # ensaio sob llvmpipe — o close-up custa ~1,7 s de CPU por amostra (a chapa ocupa
+    # o quadro inteiro), então 1024 amostras dariam ~20 min por render de close-up.
+    # A 64 amostras o teste passava no 5.2 (3m02s) mas estourava os 300 s no 5.3;
+    # a 32 passa nos dois (2m22s no 5.2, 2m57s no 5.3) e o ruído de TAA segue
+    # ~67x abaixo do grão (rugosidade textura 0,00335, liso 0,00005 no close-up),
+    # então o close-up continua medindo textura, não amostragem.
+    cena.eevee.taa_render_samples = 32
     cena.render.resolution_x = cena.render.resolution_y = 256
     cena.render.film_transparent = False
     cena.render.dither_intensity = 0.0      # sem dithering: o degrau de 1/255 não vira ruído que imita grão
@@ -160,20 +167,35 @@ def _rugosidade(pixels):
 
 
 def _material_liso():
-    """Material de controle com a cor média exata da textura: mesma luz, sem grão."""
+    """Material de controle com a cor média exata da textura: mesma luz, sem grão.
+
+    A cor média vai numa IMAGEM CHAPADA ligada ao Base Color, e não como cor
+    constante no BSDF: sob o EEVEE em software (llvmpipe), o Principled de cor
+    constante custa ~15x mais por amostra TAA que o mesmo material com textura
+    ligada (medido: 104,0 s de CPU contra 7,1 s a 64 amostras no render amplo) —
+    com cor constante o 2º render não terminava nem em 900 s a 1024 amostras.
+    Os pixels saem iguais aos da cor constante (média difere 0,0005, limite 0,01),
+    porque a imagem guarda a média em sRGB e a amostragem converte para linear,
+    como a textura com grão faz.
+    """
     dados = mdf_core.gerar()
     total = mdf_core.TAMANHO * mdf_core.TAMANHO
-
-    def linear(valor):
-        return valor / 12.92 if valor <= 0.04045 else ((valor + 0.055) / 1.055) ** 2.4
-
-    cor = tuple(linear(sum(dados[canal::4]) / total / 255.0) for canal in range(3)) + (1.0,)
+    # Média em sRGB direto dos bytes: a imagem nova tem colorspace sRGB, então o
+    # que se escreve é interpretado como sRGB (escrever a média linear aqui
+    # escureceria o render — a amostragem converteria de novo para linear).
+    cor_srgb = tuple(sum(dados[canal::4]) / total / 255.0 for canal in range(3)) + (1.0,)
+    imagem = bpy.data.images.new("Chapa 024 lisa (chapada)", width=4, height=4, alpha=True)
+    imagem.pixels.foreach_set(list(cor_srgb) * 16)
+    imagem.pack()
     liso = bpy.data.materials.new("Chapa 024 lisa")
     liso.use_nodes = True
     bsdf = next(no for no in liso.node_tree.nodes if no.type == 'BSDF_PRINCIPLED')
-    bsdf.inputs['Base Color'].default_value = cor
     bsdf.inputs['Roughness'].default_value = 0.45
-    liso.diffuse_color = cor
+    textura = liso.node_tree.nodes.new('ShaderNodeTexImage')
+    textura.name = "Chapa 024 lisa (chapada)"
+    textura.image = imagem
+    liso.node_tree.links.new(textura.outputs['Color'], bsdf.inputs['Base Color'])
+    liso.diffuse_color = cor_srgb
     return liso
 
 
@@ -224,7 +246,7 @@ def main():
     check("contorno ligado no modo de vista", bpy.context.scene.btm_view_lines
           and not any(s.overlay.show_wireframes for s in vistas))
     check("material da chapa é o da cena", len(objeto.data.materials) == 1 and objeto.data.materials[0] is chapa)
-    no = chapa.node_tree.nodes.get(textura_padrao.NOME_NO)
+    no = chapa.node_tree.nodes.get(textura_padrao.TONS['CLARO']['no'])
     check("imagem empacotada usada no render", bool(no and no.image and no.image.packed_file))
 
     for space in vistas:

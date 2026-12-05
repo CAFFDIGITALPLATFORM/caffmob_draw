@@ -20,12 +20,12 @@ Model = namedtuple(
     'Model',
     'id label cabinet_type width_mm door_swing shelves structure_id '
     'drawers corner_kind right_width_mm kind opening_model default_material height_mm sill_mm category '
-    'environments',
-    defaults=("", 0, 'NONE', 0, 'MODULE', "", "", 0, 0, "", ()),
+    'environments corner_side testa_mm',
+    defaults=("", 0, 'NONE', 0, 'MODULE', "", "", 0, 0, "", (), 'ESQ', 0),
 )
 CABINET_TYPES = ('BASE', 'WALL', 'TALL')
-DOOR_SWINGS = ('NONE', 'LEFT', 'RIGHT', 'DOUBLE', 'FLIP')
-CORNER_KINDS = ('NONE', 'L', 'OBLIQUE')
+DOOR_SWINGS = ('NONE', 'LEFT', 'RIGHT', 'DOUBLE', 'FLIP', 'SLIDE', 'BIFOLD')
+CORNER_KINDS = ('NONE', 'L', 'OBLIQUE', 'CR', 'CONCAVO')
 OPENING_KINDS = ('DOOR', 'WINDOW')
 OPENING_CATEGORIES = (
     'portas_giro',
@@ -53,10 +53,18 @@ def _parse_cabinet_item(item, warnings):
     if corner_kind not in CORNER_KINDS:
         warnings.append(tr("Modelo {}: canto desconhecido").format(item['id']))
         return None
+    # Lado do canto (032, Pacote E): 'ESQ' ou 'DIR'; sem ele, o canto nasce à esquerda.
+    corner_side = str(item.get('corner_side') or 'ESQ').upper()
+    if corner_side not in ('ESQ', 'DIR'):
+        warnings.append(tr("Modelo {}: lado do canto desconhecido").format(item['id']))
+        return None
     width = _count(item, 'width_mm', warnings)
     shelves = _count(item, 'shelves', warnings)
     drawers = _count(item, 'drawers', warnings)
     right_width = _count(item, 'right_width_mm', warnings)
+    # Altura por modelo (032, Pacote E): 0 = altura do Padrão de Dimensões, como antes.
+    height = _count(item, 'height_mm', warnings)
+    testa = _count(item, 'testa_mm', warnings)
     structure_id = str(item.get('structure_id') or "")      # feature 015 (D-16): vazio = equivalência
     if structure_id and not _known_structure(structure_id):
         warnings.append(tr("Modelo {}: estrutura desconhecida").format(item['id']))
@@ -84,10 +92,12 @@ def _parse_cabinet_item(item, warnings):
         'MODULE',
         "",
         "",
-        0,
+        height,
         0,
         "",
         envs,
+        corner_side,
+        testa,
     )
 
 
@@ -271,7 +281,7 @@ def find_any(model_id):
 THUMB_REF_MM = 2400.0                 # altura de referência: todos os modelos na mesma escala
 THUMB_PAD = 0.08                      # respiro da caixa, em fração do lado
 PLINTH_MM, DOOR_GAP_MM = 100.0, 12.0
-DOOR_COUNT = {'LEFT': 1, 'RIGHT': 1, 'DOUBLE': 2, 'FLIP': 1}
+DOOR_COUNT = {'LEFT': 1, 'RIGHT': 1, 'DOUBLE': 2, 'FLIP': 1, 'SLIDE': 2, 'BIFOLD': 2}
 
 
 def opening_thumb_shapes(opening_model, width_mm, height_mm, sill_mm, box):
@@ -387,7 +397,8 @@ def thumb_shapes(cabinet_type, width_mm, height_mm, z_mm, door_swing, shelves, b
 
     bx, by, bw, bh = box
     pad = min(bw, bh) * THUMB_PAD
-    eff_width = float(width_mm) + (float(right_width_mm) * 0.35 if corner_kind in ('L', 'OBLIQUE') else 0.0)
+    eff_width = float(width_mm) + (float(right_width_mm) * 0.35
+                                   if corner_kind in ('L', 'OBLIQUE', 'CONCAVO') else 0.0)
     width, height, z = max(1.0, eff_width), max(1.0, float(height_mm)), max(0.0, float(z_mm))
     scale = (bh - 2 * pad) / max(THUMB_REF_MM, z + height)
     scale = min(scale, (bw - 2 * pad) / width)                 # largo demais: encolhe para caber
@@ -433,6 +444,38 @@ def thumb_shapes(cabinet_type, width_mm, height_mm, z_mm, door_swing, shelves, b
             else:
                 handles += [(doors[0][0] + doors[0][2] * 0.85, hy), (doors[1][0] + doors[1][2] * 0.15, hy)]
 
+    if door_swing == 'SLIDE' and drawer_count == 0 and len(doors) >= 2:
+        # Folhas sobrepostas: a segunda folha avança sobre a primeira.
+        x1, y1, w1, h1 = doors[1]
+        doors[1] = (x1 - w1 * 0.35, y1, w1, h1)
+    elif door_swing == 'BIFOLD' and drawer_count == 0 and len(doors) >= 2:
+        # Vinco da articulação no meio de cada folha.
+        for porta in list(doors[:2]):
+            doors.append((porta[0] + porta[2] / 2.0 - max(1.0, gap * 0.4), porta[1],
+                          max(2.0, gap * 0.8), porta[3]))
+
+    if corner_kind == 'CR' and drawer_count == 0:
+        # Vão cego (032, Pacote E): painel fixo na zona cega e as folhas só na zona aberta. A miniatura desenha
+        # o cego à esquerda (lado padrão ESQ); o lado DIR espelha no 3D, não no desenho.
+        cego_w = cw * (min(0.9, float(right_width_mm) / max(1.0, float(width_mm)))
+                       if right_width_mm else 0.35)
+        count = DOOR_COUNT.get(door_swing, 0)
+        abertas = []
+        if count:
+            zona = cw - cego_w
+            dw = (zona - gap * (count + 1)) / count
+            for i in range(count):
+                abertas.append((cx + cego_w + gap + i * (dw + gap), front_y + gap, dw, front_h - 2 * gap))
+        doors[:] = [(cx + gap, front_y + gap, max(2.0, cego_w - 2 * gap), front_h - 2 * gap)] + abertas
+        hy = {'BASE': front_y + front_h * 0.82, 'WALL': front_y + front_h * 0.18}.get(
+            cabinet_type, front_y + front_h * 0.5)
+        handles = []
+        if count == 1 and abertas:
+            handles.append((abertas[0][0] + abertas[0][2] * 0.85, hy))
+        elif count >= 2 and len(abertas) >= 2:
+            handles += [(abertas[0][0] + abertas[0][2] * 0.85, hy),
+                        (abertas[1][0] + abertas[1][2] * 0.15, hy)]
+
     if corner_kind == 'L':
         # Marca vertical da quina interna em L
         fold_x = cx + cw * 0.52
@@ -441,6 +484,10 @@ def thumb_shapes(cabinet_type, width_mm, height_mm, z_mm, door_swing, shelves, b
         # Chanfro central do canto oblíquo
         chamfer_w = cw * 0.46
         doors.append((cx + (cw - chamfer_w) / 2.0, front_y + gap * 1.5, chamfer_w, front_h - 3 * gap))
+    elif corner_kind == 'CONCAVO':
+        # Arco reentrante do canto côncavo: mesma marca do L, mas curva (esboço; a curva real está no 3D).
+        fold_x = cx + cw * 0.52
+        doors.append((fold_x - max(1.0, gap * 0.4), front_y + gap, max(2.0, gap * 0.8), front_h - 2 * gap))
 
     rows = max(0, int(shelves))
     shelf_ys = [front_y + front_h * (i + 1) / (rows + 1) for i in range(rows)]

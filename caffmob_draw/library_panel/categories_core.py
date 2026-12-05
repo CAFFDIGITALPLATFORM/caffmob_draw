@@ -1,8 +1,9 @@
 """Categorias da Biblioteca CAFFMob (feature 012, T013; D-17, RN-02 a RN-04). Python puro.
 
-As fixas (Cozinha, Banheiro, Sala, Home office) vêm do pacote, cada uma com a linha do Padrão de Dimensões. As do
-usuário ficam em `categories.json` na biblioteca do usuário (`library_panel/categories.py`), com nome e linha. Cada
-categoria é também uma pasta de módulos de `customize/library_io` (pastas que já existiam viram categoria COZ).
+As fixas (Armários, Portas, Janelas, Armários autorais) vêm do pacote. As linhas/ambientes (Cozinha, Banheiro,
+Sala, ...) dão a chapa e as medidas do módulo, não são categorias. As do usuário ficam em `categories.json` na
+biblioteca do usuário (`library_panel/categories.py`), com nome e linha. Cada categoria é também uma pasta de
+módulos de `customize/library_io` (pastas que já existiam viram categoria COZ).
 """
 
 import json

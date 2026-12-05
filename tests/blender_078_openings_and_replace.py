@@ -224,21 +224,28 @@ def testar_recusa_entre_familias_diferentes():
 
 
 def testar_substituir_modulos_balcao_gaveteiro_e_cantos():
-    """Insere balcão e substitui em cadeia: balcão -> gaveteiro -> canto L -> canto oblíquo -> balcão reto."""
+    """Cadeia de substituição no motor antigo: canto L -> gaveteiro -> canto L -> canto oblíquo -> balcão reto.
+
+    O `library_insert_model` de modelo reto agora insere no construtor v2 (`_tentar_v2`); a cadeia do motor
+    antigo começa por um canto, que continua no construtor antigo. A cobertura do v2 está em
+    `blender_079_substituir_v2.py`.
+    """
     _selecionar_unico(None)
-    res = bpy.ops.caffmob.library_insert_model(model_id="balcao_1p")
+    res = bpy.ops.caffmob.library_insert_model(model_id="canto_l_balcao")
     assert res == {"FINISHED"}
 
     root = bpy.context.view_layer.objects.active
     assert root is not None and root.btm_plane.object_kind == "MODULE"
-    # Ajusta dimensões customizadas para provar preservação (920 × 560 × 870 mm)
+    assert root.get("btm_corner_kind") == "L"
+    # Ajusta dimensões customizadas para provar preservação (920 × 560 × 870 mm, 2º braço 1050 mm)
     root.btm_cabinet.width = 0.92
     root.btm_cabinet.depth = 0.56
     root.btm_cabinet.height = 0.87
+    root["btm_right_width_mm"] = 1050.0
     root.location = (1.25, -0.80, 0.10)
     root.rotation_euler.z = 0.5
 
-    # 1. Balcão 1P -> Gaveteiro 4G (mantém 920 × 560 × 870 mm e pose)
+    # 1. Canto L -> Gaveteiro 4G (mantém 920 × 560 × 870 mm e pose; zera o 2º braço)
     _selecionar_unico(root)
     assert bpy.ops.caffmob.library_replace_selected(model_id="gaveteiro_4g") == {"FINISHED"}
     gav = bpy.context.view_layer.objects.active
@@ -250,15 +257,18 @@ def testar_substituir_modulos_balcao_gaveteiro_e_cantos():
     assert abs(gav.location.y - (-0.80)) < 1e-4
     assert abs(gav.rotation_euler.z - 0.5) < 1e-4
     assert int(gav.get("btm_drawers") or 0) == 4
+    assert gav.get("btm_corner_kind") == "NONE"
+    assert abs(float(gav.get("btm_right_width_mm") or 0.0)) < 1e-4
 
-    # 2. Gaveteiro 4G (reto) -> Canto L Balcão (inicializa 2º braço com o Padrão de Dimensões da linha = 800 mm)
+    # 2. Gaveteiro 4G (reto) -> Canto L Balcão (o 2º braço usa a largura do móvel na cena, 920 mm,
+    # nunca a largura padrão — Leonardo, 2026-12-04)
     _selecionar_unico(gav)
     assert bpy.ops.caffmob.library_replace_selected(model_id="canto_l_balcao") == {"FINISHED"}
     canto_l = bpy.context.view_layer.objects.active
     assert canto_l is not None and canto_l.btm_plane.object_kind == "MODULE"
     assert canto_l.get("btm_corner_kind") == "L"
     assert abs(canto_l.btm_cabinet.width - 0.92) < 1e-4
-    assert abs(float(canto_l.get("btm_right_width_mm") or 0.0) - 800.0) < 1e-4
+    assert abs(float(canto_l.get("btm_right_width_mm") or 0.0) - 920.0) < 1e-4
 
     # Customiza o 2º braço do canto L para 1050 mm e substitui por Canto Oblíquo (preserva 1050 mm)
     canto_l["btm_right_width_mm"] = 1050.0

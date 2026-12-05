@@ -7,7 +7,7 @@ from mathutils import Matrix, Vector  # type: ignore
 from .. import hb_types
 from ..collision import guard, rules
 from ..data.i18n import tr
-from ..operators.doors_windows import cut_wall
+from ..operators.doors_windows import boolean_da_abertura, cut_wall
 from . import region, region_core, sync, transfer_core
 from .ops import door_of
 
@@ -79,9 +79,8 @@ def transfer(context, door, wall, reference='START', distance=0.0, chosen=None):
     with guard.suspended():
         try:
             if old:
-                for mod in list(old.modifiers):
-                    if mod.type == 'BOOLEAN' and mod.object == door:
-                        old.modifiers.remove(mod)
+                for mod in boolean_da_abertura(old, door):
+                    old.modifiers.remove(mod)
             door.parent = wall
             door.matrix_parent_inverse = Matrix.Identity(4)
             door.location = (fit.x, 0, 0)
@@ -100,9 +99,8 @@ def transfer(context, door, wall, reference='START', distance=0.0, chosen=None):
                 raise ValueError(tr("O portal não cabe nesta posição"))
             guard.accept(door)
         except Exception as exc:
-            for mod in list(wall.modifiers):
-                if mod.type == 'BOOLEAN' and mod.object == door:
-                    wall.modifiers.remove(mod)
+            for mod in boolean_da_abertura(wall, door):
+                wall.modifiers.remove(mod)
             door.parent = old_parent
             door.matrix_world = old_world
             data.host_wall = old
