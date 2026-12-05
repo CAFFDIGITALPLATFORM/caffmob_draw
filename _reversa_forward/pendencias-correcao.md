@@ -52,17 +52,18 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   sobram −15 mm, mínimo 20 mm); `024_exibicao` (operador desligou o
   cursor 3D — pré-existente, igual no HEAD limpo); `026_dobradica_`
   `lista_conversao_smoke` (dobradiça ~1–2 mm fora na aresta esquerda);
-  `026_parity` (`KeyError: 'cutlist'`, C02); `029_janela` (menu espera o
-  operador de bloco — REGRESSÃO do `e6c7783`, ver abaixo);
+  `026_parity` (`KeyError: 'cutlist'`, C02); `029_janela` — RESOLVIDO
+  2026-12-05 ~02:37 -03 (commit neste item; era regressão do `e6c7783`:
+  o teste esperava `criar_bloco_gavetas`, o menu traz
+  `inserir_gaveta`; só o idname nas 2 listas, o resto conferia);
   `066_authored_library` (painel sem categoria de armários autorais —
   pré-existente, igual no HEAD limpo); `071_promob`
   (`AttributeError: 'Vector' object has no attribute 'location'`);
   `080_medidas_reais` (substituir: gaveteiro mede 0,0 mm reais;
-  destino com escala; parâmetro = medida física). **Próximo item
-  recomendado:** `029_janela` — é regressão do trabalho desta branch
-  (o `e6c7783` repointou o menu para `inserir_gaveta` e não atualizou
-  o teste, que espera `criar_bloco_gavetas` nas 2 listas; o resto do
-  menu confere; o teste não é tocado desde `0d98f09`).
+  destino com escala; parâmetro = medida física). **Com o 029 verde,
+  restam 9 funcionais + 7 de ambiente (16 FAIL; suíte completa não
+  rodada de novo após este fix). Próximo item a escolher entre as 9
+  funcionais restantes.**
 - [x] 4 arquivos que o fix do GN desmascarou (falhavam antes pelo crash,
   agora falhavam por desalinhamento teste × `cut_wall`): `blender_010_openings_smoke`,
   `blender_011_region_smoke`, `blender_066_door_transfer`,

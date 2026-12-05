@@ -179,7 +179,7 @@ def ensaio_menu(sessao):
                  'caffmob.armario_v2_window_rotacionar', 'caffmob.armario_v2_window_redimensionar',
                  'caffmob.armario_v2_window_fixar_largura', 'caffmob.armario_v2_window_lote',
                  'caffmob.armario_v2_window_lote', 'caffmob.armario_v2_inserir_prateleira',
-                 'caffmob.armario_v2_criar_bloco_gavetas']
+                 'caffmob.armario_v2_inserir_gaveta']
     check('o menu da peça traz as 11 opções na ordem', falso.operadores == esperados, str(falso.operadores))
     window.definir_selecao(sessao, [])
     falso = _LayoutFalso()
@@ -188,7 +188,7 @@ def ensaio_menu(sessao):
           falso.operadores == ['caffmob.armario_v2_inserir_prateleira',
                                'caffmob.armario_v2_inserir_divisoria',
                                'caffmob.armario_v2_inserir_matriz',
-                               'caffmob.armario_v2_criar_bloco_gavetas'], str(falso.operadores))
+                               'caffmob.armario_v2_inserir_gaveta'], str(falso.operadores))
 
 
 def ensaio_vistas(sessao):
