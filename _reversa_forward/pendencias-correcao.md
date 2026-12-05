@@ -64,10 +64,26 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   (confirmado no HEAD limpo via git stash). Novo achado pré-existente
   fora do escopo: `blender_066_cladding_transfer` falha no HEAD limpo
   ("mover janela dispara sincronização") — fica pendente abaixo.
-- [ ] `blender_066_cladding_transfer` falha (pré-existente, provado no HEAD
-  limpo via git stash em 2026-12-04 ~23:50): "mover janela dispara
-  sincronização" — mover a janela não muda o `params_hash` do revestimento.
-  Não tocado neste item; fora do escopo dos 4 desmascarados.
+- [x] `blender_066_cladding_transfer` (T083) — RESOLVIDO 2026-12-05 ~00:50 -03 (causa raiz tripla, provada
+  por sondas 17–45): (1) a caixa de corte tinha a face inferior com normal para dentro (não-variedade) e o
+  boolean EXACT colapsava a parede ao mover a janela; (2) o handler `acompanhar_cortes` movia o cortador na
+  fase pós-avaliação, mas a malha avaliada da parede que o `on_update` lia era da fase de avaliação (vão
+  antigo) — e nada feito na fase de handler agenda outro passe no headless; forçar a avaliação pelo depsgraph
+  do contexto dentro do `on_update` derruba o Blender durante mudança estrutural (transferência/criação).
+  Correções: face inferior `(0, 3, 2, 1)` + `update_tag` no cortador; assinatura do revestimento inclui pose
+  e medidas atuais das aberturas (`prepare`); `acompanhar_cortes` refaz o corte quando a abertura muda de
+  tamanho (guarda `btm_cutter_dims`) e remove o cortador órfão quando a abertura é apagada (busca por uid
+  `btm_opening_uid`, à prova de renomear — a busca só por nome quebrava o `door_transfer`); `_caixa_de_corte`
+  calcula a matriz pelas propriedades atuais (`mãe.matrix_world @ matrix_parent_inverse @ matrix_basis`,
+  pois `matrix_world` está velha logo após trocar pai/posição) e guarda o uid no cortador; handler tardio
+  `on_update_refresh` (só leitura, só quando o corte mexeu) força a reavaliação da parede para o passe
+  seguinte. `dims_do_vao` virou pública (era `_dims_do_vao`, uso único). Verificado: T083 OK no 5.2 e no 5.3
+  (6 checks); vizinhos 066 (parede, textura, slope, broken_link, authored_adopt, composite_leaf,
+  door_transfer) e aberturas 037–046 verdes; suíte pura 1902 testes com as mesmas 8 falhas + 3 erros
+  pré-existentes. `blender_066_cladding_ui` e `066_guard_translate` pulam no headless (precisam de janela);
+  `066_authored_library` falha no HEAD limpo também (pré-existente, confirmado via git stash);
+  `066_cladding_bench` (T086) e `066_resize_rules` passam com e sem as correções. ruff indisponível nesta
+  máquina (`command not found`) — conferido só o limite de 120 colunas nas linhas tocadas.
 - [ ] Peça apagada fora do editor continua sendo recriada pelo Gerar
   (limitação confirmada pelo harness, não corrigida).
 - [ ] Movimento fora do vão: o Gerar clampa o objeto, mas o ajuste continua

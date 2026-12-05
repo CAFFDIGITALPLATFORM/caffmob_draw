@@ -230,6 +230,22 @@ def _hole_to_leaf(kind, axis, value):
     return door_core.leaf_size(0.0, value)[1]
 
 
+def _matriz_mundo_atual(obj):
+    """Matriz de mundo a partir das propriedades atuais, sem depender da avaliação do depsgraph.
+
+    `obj.matrix_world` só é recalculada na avaliação — quem chama `cut_wall` logo depois de trocar o pai ou a
+    posição (ex.: criar a janela e cortá-la em seguida) leria a matriz velha e o cortador nasceria no lugar
+    errado. A base local (`matrix_basis`) já reflete as propriedades atuais; compor com a matriz de mundo
+    atual da mãe (que não se mexeu) e a inversa de parentesco reproduz o cálculo do Blender
+    (`mãe.matrix_world @ matrix_parent_inverse @ matrix_basis`). Não recursivo: a base da mãe pode não vir
+    das propriedades dela (parede com a posição no pai), e a matriz de mundo dela está atual.
+    """
+    pai = obj.parent
+    if pai is None:
+        return obj.matrix_basis.copy()
+    return pai.matrix_world @ obj.matrix_parent_inverse @ obj.matrix_basis
+
+
 def _caixa_de_corte(cutting_obj, uid):
     """Caixa de malha do tamanho do vão, filha da abertura: é ela que corta a parede.
 
@@ -239,7 +255,7 @@ def _caixa_de_corte(cutting_obj, uid):
     """
     import bpy  # type: ignore
     from .. import stable_id
-    largura, espessura, altura = _dims_do_vao(cutting_obj)
+    largura, espessura, altura = dims_do_vao(cutting_obj)
     nome = "Corte_" + stable_id.short(uid)
     caixa = bpy.data.objects.get(nome)
     malha = caixa.data if caixa is not None else None
@@ -262,7 +278,11 @@ def _caixa_de_corte(cutting_obj, uid):
     malha = caixa.data
     vertices = [(0.0, fundo, base_z), (largura, fundo, base_z), (largura, teto, base_z), (0.0, teto, base_z),
                 (0.0, fundo, altura), (largura, fundo, altura), (largura, teto, altura), (0.0, teto, altura)]
-    faces = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    # BUG-20261204-CORTE-VOLTA: a face inferior estava (0, 1, 2, 3), com normal +Z — para dentro da caixa. A caixa
+    # ficava não-variedade (volume assinado menor que largura×espessura×altura) e o boolean EXACT devolvia só as
+    # faces internas do vão quando a abertura se movia (a parede avaliada perdia a face frontal e o revestimento
+    # não achava mais região coplanar — T083). A face inferior tem normal para fora (-Z): (0, 3, 2, 1).
+    faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
     malha.clear_geometry()
     malha.from_pydata(vertices, [], faces)
     malha.update()
@@ -271,18 +291,23 @@ def _caixa_de_corte(cutting_obj, uid):
     # corta; o preço é refazer o corte quando a abertura ou a parede mudar de lugar (`cut_wall` é chamado de novo no
     # aplicar do modal e no "Atualizar portas e janelas").
     caixa.parent = None
-    caixa.matrix_world = cutting_obj.matrix_world.copy()
+    caixa.matrix_world = _matriz_mundo_atual(cutting_obj)
     caixa.display_type = 'WIRE'
     caixa.hide_render = True
     # O cortador é de mundo (sem pai, para não fechar o ciclo da parede): guarda de quem ele é, para o handler
-    # `acompanhar_cortes` levá-lo junto quando a abertura for arrastada.
+    # `acompanhar_cortes` levá-lo junto quando a abertura for arrastada. O uid não muda quando a abertura é
+    # renomeada (o nome sim) — é ele que identifica a dona; o nome fica para os caminhos antigos.
     caixa['btm_opening'] = cutting_obj.name
+    caixa['btm_opening_uid'] = uid
     caixa['IS_WALL_CUTTER'] = True            # o mesmo marcador da ferramenta de corte de parede
     caixa['IS_CUTTING_OBJ'] = True
+    # Medidas com que a caixa foi construída: o handler `acompanhar_cortes` compara com as atuais e refaz o
+    # corte quando a abertura muda de tamanho (T083).
+    caixa['btm_cutter_dims'] = [largura, espessura, altura]
     return caixa
 
 
-def _dims_do_vao(abertura):
+def dims_do_vao(abertura):
     """(largura, espessura, altura) do vão, em metros: as entradas da caixa ou a caixa envolvente dela."""
     try:
         from .. import hb_types
