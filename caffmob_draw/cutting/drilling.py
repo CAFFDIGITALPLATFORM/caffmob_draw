@@ -71,6 +71,29 @@ def sort_entries(entries):
     return sorted(entries, key=lambda e: (e["source_name"], e["x_mm"], e["y_start_mm"]))
 
 
+# Furação das ferragens (031, elicitação v2 §6) -----------------------------------------------------------------
+# Caneco da dobradiça: Ø35 mm com profundidade 12,8 mm (Hettich Sensys 8645i); o Ø26 não tem profundidade
+# verificada nos catálogos consultados — o mapa grava só o diâmetro, sem inventar a profundidade.
+CANECO_PROFUNDIDADE_MM = {35: 12.8, 26: None}
+PRIMEIRO_FURO_LINHA_32_MM = 37.0
+
+
+def furo_caneco(caneco_mm=35, distancia_borda_mm=22.5):
+    """Entrada de furação do caneco da dobradiça: diâmetro, profundidade (ou `None` sem valor verificado)."""
+    caneco = int(float(caneco_mm))
+    return {"kind": "HINGE_CUP", "diameter_mm": caneco, "depth_mm": CANECO_PROFUNDIDADE_MM.get(caneco),
+            "edge_distance_mm": float(distancia_borda_mm)}
+
+
+def furos_linha_32(comprimento_mm, inicio_mm=PRIMEIRO_FURO_LINHA_32_MM):
+    """Posições (mm) dos furos da corrediça na linha 32 mm: primeiro a 37 mm da frente, passo 32 mm."""
+    posicoes, posicao = [], float(inicio_mm)
+    while posicao <= float(comprimento_mm) + 1e-9:
+        posicoes.append(round(posicao, 3))
+        posicao += PITCH_MM
+    return posicoes
+
+
 # Coletor da cena -------------------------------------------------------------------------------------------------
 _SYNTHETIC = {'LEFT': "Lateral esquerda", 'RIGHT': "Lateral direita", 'BOTTOM': "Base inferior",
               'TOP': "Base superior"}

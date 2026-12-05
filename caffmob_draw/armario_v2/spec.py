@@ -166,6 +166,12 @@ class Spec:
     porta_ativa: bool = False
     porta_folhas: int = 1
     porta_dobradica: str = 'ESQUERDA'
+    # Dobradiça do catálogo v2 (031): tipo, ângulo, tecnologia, caneco e fixação; o padrão é o comportamento anterior.
+    dobradica_tipo: str = 'RETA'
+    dobradica_angulo: int = 110
+    dobradica_tecnologia: str = 'SOFT_CLOSE'
+    dobradica_caneco: int = 35
+    dobradica_fixacao: str = 'CLICK'
 
     deslizante_ativa: bool = False
     deslizante_folhas: int = 2
@@ -206,6 +212,24 @@ def validate(spec):
                 tr(THICKNESS_LABELS[campo]), _fmt(valor)))
     if spec.porta_ativa and spec.deslizante_ativa:
         problemas.append(tr("Porta de abrir e porta deslizante não podem estar ativas ao mesmo tempo"))
+    # Catálogo de ferragens v2 (031, RF03): corrediça fora da RN02 e dobradiça fora do catálogo.
+    from . import corredica as corredica_mod
+    from . import dobradica as dobradica_mod
+    disponivel = float(spec.profundidade) - float(spec.espessura_porta)
+    comprimento = float(getattr(spec, 'corredica_comprimento', 0.0) or 0.0)
+    if comprimento:
+        problemas.extend(corredica_mod.validar_corredica(spec.corredica, disponivel, comprimento))
+    else:
+        problemas.extend(corredica_mod.validar_corredica(spec.corredica, disponivel))
+    dados_dobradica = dobradica_mod.modelo_dobradica(getattr(spec, 'dobradica_tipo', 'RETA'),
+                                                     getattr(spec, 'dobradica_angulo', 110),
+                                                     getattr(spec, 'dobradica_tecnologia', 'SOFT_CLOSE'),
+                                                     getattr(spec, 'dobradica_caneco', 35),
+                                                     getattr(spec, 'dobradica_fixacao', 'CLICK'))
+    if dados_dobradica['angulo'] != int(float(getattr(spec, 'dobradica_angulo', 110) or 110)):
+        problemas.append(tr("Ângulo da dobradiça fora do catálogo: {}°").format(spec.dobradica_angulo))
+    if dados_dobradica['tipo'] == 'SUPERCURVA' and min(spec.folga_superior, spec.folga_inferior) < 2.0:
+        problemas.append(tr("Dobradiça supercurva (embutida) exige folga perimetral de 2 a 3 mm"))
     return problemas
 
 

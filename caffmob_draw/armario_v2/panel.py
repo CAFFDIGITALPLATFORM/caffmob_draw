@@ -27,9 +27,12 @@ import bpy  # type: ignore
 
 from ..data.i18n import tr
 from . import anim
+from . import assets_ferragens as assets_mod
 from . import build
 from . import chapas as chapas_mod
 from . import conferencia
+from . import corredica as corredica_mod
+from . import dobradica as dobradica_mod
 from . import ops
 from . import ponte
 from . import resumo
@@ -266,10 +269,32 @@ def _estrutura(layout, context, raiz):
     linha.prop(armario, 'peca_tras_ativa', text=tr("Peça de trás"))
     caixa.prop(armario, 'travessa_altura', text=tr("Altura da travessa (mm)"))
 
+    # Corrediças (031, RF01): o seletor só aparece quando há gavetas; mostra o desconto e o nominal automático.
     caixa = layout.box()
     caixa.label(text=tr("Corrediças das gavetas"), icon='MOD_SHRINKWRAP')
-    caixa.prop(armario, 'corredica')
-    caixa.prop(armario, 'corredica_comprimento', text=tr("Comprimento nominal (0 = automático)"))
+    if len(armario.gavetas):
+        caixa.prop(armario, 'corredica')
+        caixa.prop(armario, 'corredica_comprimento', text=tr("Comprimento nominal (0 = automático)"))
+        disponivel = armario.profundidade - float(armario.espessura_porta)
+        folga = corredica_mod.folga_lateral(armario.corredica)
+        nominal = corredica_mod.comprimento_nominal(armario.corredica, disponivel)
+        caixa.label(text=tr("Desconto na largura: {} mm · comprimento automático: {} mm").format(
+            f"{folga:g}", f"{nominal:g}"), icon='INFO')
+        manual = float(armario.corredica_comprimento or 0.0) or None
+        # Malha da Quadro V6 (031): de onde sai o modelo 3D do nominal efetivo — pasta do usuário ou fallback.
+        if str(armario.corredica or '').upper() == corredica_mod.OCULTA_QUADRO:
+            origem, artigo = assets_mod.origem_da_corredica_quadro(
+                manual or nominal, 'ESQUERDA', pasta_usuario=assets_mod.pasta_usuario_ferragens())
+            if origem == 'usuario':
+                caixa.label(text=tr("Malha da corrediça: {} (pasta do usuário)").format(artigo), icon='INFO')
+            else:
+                caixa.label(text=tr("Malha da corrediça: fallback procedural (sem arquivo)"), icon='INFO')
+        largura_vao = armario.largura - (float(armario.espessura_lateral) if armario.lateral_esq_ativa else 0.0) \
+            - (float(armario.espessura_lateral) if armario.lateral_dir_ativa else 0.0)
+        for problema in corredica_mod.validar_corredica(armario.corredica, disponivel, manual, largura_vao):
+            caixa.label(text=problema, icon='ERROR')
+    else:
+        caixa.label(text=tr("Sem gavetas: a corrediça não se aplica a este armário"), icon='INFO')
 
     caixa = layout.box()
     caixa.label(text=tr("Frentes (layout e folgas)"), icon='MOD_LENGTH')
@@ -454,6 +479,32 @@ def _portas(layout, _context, raiz):
     if armario.porta_ativa:
         caixa.prop(armario, 'porta_folhas')
         caixa.prop(armario, 'porta_dobradica')
+        # Dobradiça do catálogo v2 (031, RF01): tipo, ângulo, tecnologia, caneco e fixação.
+        caixa.prop(armario, 'dobradica_tipo')
+        caixa.prop(armario, 'dobradica_angulo')
+        caixa.prop(armario, 'dobradica_tecnologia')
+        caixa.prop(armario, 'dobradica_caneco')
+        caixa.prop(armario, 'dobradica_fixacao')
+        altura_porta = armario.altura \
+            - (float(armario.espessura_base_inferior) if armario.base_inf_ativa else 0.0) \
+            - (float(armario.espessura_base_superior) if armario.base_sup_ativa else 0.0)
+        caixa.label(text=tr("Dobradiças por folha (altura {} mm): {}").format(
+            f"{altura_porta:g}", dobradica_mod.quantidade(altura_porta)), icon='INFO')
+        # Malha da dobradiça (031): de onde sai o modelo 3D — pasta do usuário, pacote ou fallback.
+        origem, artigo = assets_mod.origem_da_dobradica(
+            armario.dobradica_tipo, armario.dobradica_angulo,
+            pasta_usuario=assets_mod.pasta_usuario_ferragens())
+        if origem == 'usuario':
+            caixa.label(text=tr("Malha da dobradiça: {} (pasta do usuário)").format(artigo), icon='INFO')
+        elif origem == 'repo':
+            caixa.label(text=tr("Malha da dobradiça: modelo do pacote (sem malha medida)"), icon='INFO')
+        else:
+            caixa.label(text=tr("Malha da dobradiça: fallback procedural (sem arquivo)"), icon='INFO')
+        tem_gaveta_interna = any(item.modelo.startswith('s_cf_') for item in armario.gavetas)
+        folga = min(armario.folga_superior, armario.folga_inferior)
+        for problema in dobradica_mod.validar_dobradica(armario.dobradica_tipo, armario.dobradica_angulo,
+                                                        tem_gaveta_interna, folga):
+            caixa.label(text=problema, icon='ERROR')
 
 
 def _deslizantes(layout, _context, raiz):

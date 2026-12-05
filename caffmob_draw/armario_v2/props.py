@@ -37,8 +37,30 @@ LAYOUT_FRENTES_ITEMS = [('IGUAIS', "Gavetas iguais", ""), ('GAVETAO_2', "2 gavet
 FRENTE_MONTAGEM_ITEMS = [('SOBREPOSTA', "Sobreposta (externa)", ""),
                          ('EMBUTIDA', "Embutida (interna)", "")]
 CORREDICA_ITEMS = [("TELESCOPICA", "Telescópica 45 mm", ""),
+                   ("TELESCOPICA_H45", "Telescópica FGVTN H45", ""),
+                   ("TELESCOPICA_PESADA", "Telescópica pesada H50-H53", ""),
                    ("OCULTA", "Oculta (sob a gaveta)", ""),
-                   ("SLIM", "Lateral metálica slim", "")]
+                   ("OCULTA_TANDEM", "Oculta Blum TANDEM / MOVENTO", ""),
+                   ("OCULTA_QUADRO", "Oculta Hettich Quadro V6", ""),
+                   ("OCULTA_TOQUE", "Oculta push-to-open", ""),
+                   ("SLIM", "Lateral metálica slim", ""),
+                   ("LEGRABOX", "Blum Legrabox", ""),
+                   ("MERIVOBOX", "Blum Merivobox", ""),
+                   ("ROLDANA", "Roldana epóxi (econômica)", "")]
+# Dobradiça do catálogo v2 (031): tipo, ângulo, tecnologia, caneco e fixação (o lado fica em `porta_dobradica`).
+DOBRADICA_TIPO_ITEMS = [('RETA', "Reta (cobertura total)", ""),
+                        ('CURVA', "Curva (cobertura parcial)", ""),
+                        ('SUPERCURVA', "Supercurva (embutida)", "")]
+DOBRADICA_ANGULO_ITEMS = [('110', "110° (padrão)", ""), ('105', "105° (padrão)", ""),
+                          ('155', "155° (abertura zero)", ""), ('165', "165° (abertura zero)", ""),
+                          ('95', "95° (canto falso)", ""), ('135', "135° (canto em L)", ""),
+                          ('30', "30° (chanfrado)", ""), ('45', "45° (chanfrado)", ""),
+                          ('-30', "-30° (chanfrado)", ""), ('-45', "-45° (chanfrado)", "")]
+DOBRADICA_TECNOLOGIA_ITEMS = [('SOFT_CLOSE', "Soft-close", ""),
+                              ('TIP_ON', "Tip-On (sem mola)", "")]
+DOBRADICA_CANECO_ITEMS = [('35', "Caneco Ø35 mm", ""), ('26', "Caneco Ø26 mm (perfil de alumínio)", "")]
+DOBRADICA_FIXACAO_ITEMS = [('CLICK', "Click (engate rápido)", ""),
+                           ('SLIDE_ON', "Slide-on (deslizante)", "")]
 
 # Itens dos enums --------------------------------------------------------------------------------------------------
 
@@ -163,6 +185,7 @@ FERRAGEM_ITEMS = [
     ('TRILHO_INT', "Trilho interno", ""),
     ('GAIOLA', "Gaiola", ""),
     ('DOBRADICA', "Dobradiça", ""),
+    ('CORREDICA_QUADRO', "Corrediça Quadro V6", ""),
 ]
 
 # Coleções do armário ---------------------------------------------------------------------------------------------
@@ -312,6 +335,13 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     porta_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
     porta_folhas: bpy.props.IntProperty(min=1, max=4, default=1)  # type: ignore
     porta_dobradica: bpy.props.EnumProperty(items=DOOR_HINGE_ITEMS, default='ESQUERDA')  # type: ignore
+    # Dobradiça do catálogo v2 (031): o lado fica em `porta_dobradica`; aqui vão tipo, ângulo, tecnologia e fixação.
+    dobradica_tipo: bpy.props.EnumProperty(items=DOBRADICA_TIPO_ITEMS, default='RETA')  # type: ignore
+    dobradica_angulo: bpy.props.EnumProperty(items=DOBRADICA_ANGULO_ITEMS, default='110')  # type: ignore
+    dobradica_tecnologia: bpy.props.EnumProperty(items=DOBRADICA_TECNOLOGIA_ITEMS,  # type: ignore
+                                                 default='SOFT_CLOSE')
+    dobradica_caneco: bpy.props.EnumProperty(items=DOBRADICA_CANECO_ITEMS, default='35')  # type: ignore
+    dobradica_fixacao: bpy.props.EnumProperty(items=DOBRADICA_FIXACAO_ITEMS, default='CLICK')  # type: ignore
 
     deslizante_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
     deslizante_folhas: bpy.props.IntProperty(min=2, max=4, default=2)  # type: ignore
