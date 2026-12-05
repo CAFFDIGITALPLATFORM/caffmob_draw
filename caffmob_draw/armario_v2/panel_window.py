@@ -267,10 +267,10 @@ class BTM_PT_ArmarioV2WindowEstrutura(_AbaPainel, bpy.types.Panel):
         box = layout.box()
         box.label(text="Espessuras", icon="MATERIAL")
         col = box.column(align=True)
-        col.prop(armario, "espessura_lateral", text="Lateral")
-        col.prop(armario, "espessura_base_inferior", text="Base Inf.")
-        col.prop(armario, "espessura_base_superior", text="Base Sup.")
-        col.prop(armario, "espessura_fundo", text="Fundo")
+        col.prop(armario, "espessura_lateral_mm", text="Lateral")
+        col.prop(armario, "espessura_base_inferior_mm", text="Base Inf.")
+        col.prop(armario, "espessura_base_superior_mm", text="Base Sup.")
+        col.prop(armario, "espessura_fundo_mm", text="Fundo")
 
         contrato = getattr(context.scene, 'btm_armario_contrato', None)
         if contrato is not None:
@@ -343,7 +343,7 @@ class BTM_PT_ArmarioV2WindowGavetas(_AbaPainel, bpy.types.Panel):
         col = layout.column(align=True)
         col.prop(armario, "corredica", text="Corrediça")
         col.prop(armario, "corredica_comprimento", text="Comprimento (0 = automático)")
-        disponivel = armario.profundidade - float(armario.espessura_porta)
+        disponivel = armario.profundidade - float(armario.espessura_porta_mm)
         layout.label(text=tr("Desconto: {} mm · automático: {} mm").format(
             f"{corredica_mod.folga_lateral(armario.corredica):g}",
             f"{corredica_mod.comprimento_nominal(armario.corredica, disponivel):g}"))
@@ -419,8 +419,8 @@ class BTM_PT_ArmarioV2WindowPortas(_AbaPainel, bpy.types.Panel):
             layout.prop(armario, "dobradica_caneco", text="Caneco")
             layout.prop(armario, "dobradica_fixacao", text="Fixação")
             altura_porta = armario.altura \
-                - (float(armario.espessura_base_inferior) if armario.base_inf_ativa else 0.0) \
-                - (float(armario.espessura_base_superior) if armario.base_sup_ativa else 0.0)
+                - (float(armario.espessura_base_inferior_mm) if armario.base_inf_ativa else 0.0) \
+                - (float(armario.espessura_base_superior_mm) if armario.base_sup_ativa else 0.0)
             layout.label(text=tr("Dobradiças por folha (altura {} mm): {}").format(
                 f"{altura_porta:g}", dobradica_mod.quantidade(altura_porta)))
             # Malha da dobradiça (031): de onde sai o modelo 3D — pasta do usuário, pacote ou fallback.

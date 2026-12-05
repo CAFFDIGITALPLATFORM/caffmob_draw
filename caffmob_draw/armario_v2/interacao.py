@@ -70,8 +70,15 @@ def _no_vao(divisoes, vao, eixo):
 
 
 def _espessura_de(divisao, spec):
-    """Espessura gravada na divisão; zero quando não há (a peça é um plano)."""
-    return float(getattr(divisao, 'espessura', 0.0) or 0.0)
+    """Espessura gravada na divisão; zero quando não há (a peça é um plano).
+
+    Lê o float `_mm` (decisão 11); a divisão do modelo puro (`vaos.Divisao`) não tem `_mm` e cai no
+    `espessura` dela, que já é float.
+    """
+    valor = getattr(divisao, 'espessura_mm', None)
+    if valor is None:
+        valor = getattr(divisao, 'espessura', 0.0)
+    return float(valor or 0.0)
 
 
 def medida_do_vao(divisoes, spec, vao, eixo):

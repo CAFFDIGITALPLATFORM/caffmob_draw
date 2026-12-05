@@ -356,9 +356,11 @@ class SpecCantoTest(unittest.TestCase):
         self.assertEqual(spec_mod.validate(_spec(nicho=True, nicho_vazado=True, fundo_ativo=False,
                                                  porta_ativa=False, led_ativo=True)), [])
 
-    def test_rodape_18_ok_20_recusa_e_orientacao(self):
+    def test_rodape_18_e_20_ok_30_recusa_e_orientacao(self):
+        # Decisão 11: o rodapé é chapa como as demais — vale qualquer espessura de 6 a 25 mm, inclusive decimal.
         self.assertEqual(spec_mod.validate(_spec(rodape_espessura=18.0)), [])
-        self.assertTrue(spec_mod.validate(_spec(rodape_espessura=20.0)))
+        self.assertEqual(spec_mod.validate(_spec(rodape_espessura=20.0)), [])
+        self.assertTrue(spec_mod.validate(_spec(rodape_espessura=30.0)))
         self.assertTrue(spec_mod.validate(_spec(puxador_orientacao='DIAGONAL')))
 
 

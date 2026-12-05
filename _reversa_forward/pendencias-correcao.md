@@ -289,7 +289,16 @@ respostas do Leonardo, e a conversa de 2026-12-04.
 
 - [x] Espessura como `FloatProperty` (libera Fixar largura/Redimensionar
   para chapas fora do padrão) — RESPONDIDO 2026-12-05 ~02:59: sim, foco a partir do 5.2.0.
-  Implementar em seguida.
+  IMPLEMENTADO 2026-12-05 ~04:40: campos `_mm` (`FloatProperty`, 6–25 mm) ao lado do enum legado
+  (9 do armário + 1 da divisão + 8 do contrato); o enum fica como armazenamento legado e o callback
+  `_espessura_mm_changed` mantém os dois sincronizados a cada escrita. Arquivo antigo abre igual: a
+  migração (versão 2, `exibicao`) copia o enum para o `_mm` só quando o `_mm` está no default, com foto
+  dos enums antes de escrever (a sonda provou que o Blender zera os enums para o default 15.0 ao trocar
+  o tipo — sem a foto, só a lateral migrava). `gravar_divisoes` recusa fora de 6–25 mm (`ValueError`),
+  então o `fixar_largura` de 270 mm segue recusado e o redimensionar para 20 mm passa a aceitar.
+  Testes novos: `blender_042_espessura_float.py` (29 checagens, inclui o `.blend` antigo em
+  `tests/fixtures/espessura_antiga.blend`) + `blender_024_migracao.py` (migração + callback); verdes em
+  5.2.0 e 5.3.0; suíte pura idêntica ao baseline (1910 testes, 8 falhas + 4 erros pré-existentes).
 - [x] Girar/Rotacionar: move a peça e zera a espessura — RESPONDIDO 2026-12-05 ~02:59: preserva
   posição/espessura. Implementar em seguida.
 - [x] LED: manter `hide_viewport=True` (só aparece no render) ou só

@@ -268,20 +268,26 @@ def _aplicar_material_do_modulo(raiz, material):
 
 # Aplicação na cena -------------------------------------------------------------------------------------------------
 def _gravar_spec(armario, spec):
-    """Grava o spec no armário v2; espessura é enum textual, o resto é número ou booleano.
+    """Grava o spec no armário v2; espessura é float em mm (decisão 11), o resto é número ou booleano.
 
-    Campos de enum textual no armário (`dobradica_angulo`, `dobradica_caneco`) recebem o valor como
-    texto: o spec guarda número (110, 35) e o enum recusa inteiro (031).
+    A espessura vai para o campo `_mm` canônico e o enum legado é sincronizado com o item mais próximo, para
+    o arquivo seguir legível pela versão antiga do addon. Campos de enum textual no armário
+    (`dobradica_angulo`, `dobradica_caneco`) recebem o valor como texto: o spec guarda número (110, 35) e o
+    enum recusa inteiro (031).
     """
     for campo in spec_mod.Spec.__dataclass_fields__:
         if not hasattr(armario, campo):
             continue
         valor = getattr(spec, campo)
         if campo in spec_mod.THICKNESS_FIELDS:
-            valor = str(int(valor))
+            if hasattr(armario, campo + '_mm'):
+                setattr(armario, campo + '_mm', float(valor))
+            setattr(armario, campo, spec_mod.espessura_item(valor))
         elif isinstance(getattr(armario, campo), str):
             valor = str(valor)
-        setattr(armario, campo, valor)
+            setattr(armario, campo, valor)
+        else:
+            setattr(armario, campo, valor)
 
 
 def raiz_do_modulo(modulo):

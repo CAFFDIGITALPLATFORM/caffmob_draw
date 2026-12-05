@@ -81,7 +81,9 @@ def montar(modo, intensidade=80.0, temperatura='3000'):
     ops.semear_contrato(bpy.context.scene)
     armario = raiz.btm_armario
     armario.largura, armario.altura, armario.profundidade = 1000.0, 2000.0, 500.0
-    armario.espessura_lateral = '18'
+    # Decisão 11: a espessura canônica é o float `_mm` — escrever só o enum legado não muda nada (o callback só
+    # sincroniza no sentido `_mm` -> enum).
+    armario.espessura_lateral_mm = 18.0
     armario.lateral_esq_ativa = True
     armario.lateral_dir_ativa = True
     armario.base_inf_ativa = True

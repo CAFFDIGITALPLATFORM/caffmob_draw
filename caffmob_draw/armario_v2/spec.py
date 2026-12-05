@@ -244,8 +244,21 @@ class Spec:
 
 
 def thickness_ok(value):
-    """A espessura é uma das quatro aceitas (6, 15, 18 ou 25 mm, RN-05)?"""
-    return value in THICKNESSES
+    """A espessura está na faixa aceita (6–25 mm, decisão 11)? Decimal vale: 15,5 mm é chapa de verdade."""
+    try:
+        valor = float(value)
+    except (TypeError, ValueError):
+        return False
+    return 6.0 - 1e-9 <= valor <= 25.0 + 1e-9
+
+
+def espessura_item(valor):
+    """Item do enum legado mais próximo da espessura (6, 15, 18 ou 25 mm, como texto).
+
+    O enum é só o armazenamento legado (decisão 11): quem grava o spec no armário mantém o enum sincronizado
+    com o float, para o arquivo seguir legível pela versão antiga do addon.
+    """
+    return str(min(THICKNESSES, key=lambda item: abs(item - float(valor))))
 
 
 def _fmt(value):
@@ -264,7 +277,7 @@ def validate(spec):
     for campo in THICKNESS_FIELDS:
         valor = getattr(spec, campo)
         if not thickness_ok(valor):
-            problemas.append(tr("{} fora das espessuras aceitas: {} mm (use 6, 15, 18 ou 25 mm)").format(
+            problemas.append(tr("{} fora das espessuras aceitas: {} mm (use 6–25 mm)").format(
                 tr(THICKNESS_LABELS[campo]), _fmt(valor)))
     if spec.porta_ativa and spec.deslizante_ativa:
         problemas.append(tr("Porta de abrir e porta deslizante não podem estar ativas ao mesmo tempo"))
@@ -338,8 +351,8 @@ def validate(spec):
         if not 2.0 <= filete <= 8.0:
             problemas.append(tr("Filete visível da borda de alumínio fora da faixa: {} mm (use 2–8 mm)").format(
                 f"{filete:g}"))
-    if float(getattr(spec, 'rodape_espessura', 15.0) or 0.0) not in THICKNESSES:
-        problemas.append(tr("Espessura do rodapé fora das aceitas: {} mm (use 6, 15, 18 ou 25 mm)").format(
+    if not thickness_ok(float(getattr(spec, 'rodape_espessura', 15.0) or 0.0)):
+        problemas.append(tr("Espessura do rodapé fora das aceitas: {} mm (use 6–25 mm)").format(
             f"{float(getattr(spec, 'rodape_espessura', 15.0) or 0.0):g}"))
     # Nicho com LED (032): sem portas, temperatura e intensidade dentro do catálogo (sem as divisórias aqui).
     from . import nicho as nicho_mod

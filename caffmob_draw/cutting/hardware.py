@@ -179,8 +179,9 @@ def bom_v2_rows(scene):
         dados = {}
         for campo in spec_mod.Spec.__dataclass_fields__:
             if hasattr(armario, campo):
-                # As espessuras são enums de texto no armário ("18"): o Spec quer float, como em `ops._dados`.
-                valor = getattr(armario, campo)
+                # As espessuras são floats em mm nos campos `_mm` (decisão 11); o enum legado não é lido.
+                valor = getattr(armario, campo + '_mm', getattr(armario, campo)) \
+                    if campo in spec_mod.THICKNESS_FIELDS else getattr(armario, campo)
                 dados[campo] = float(valor) if campo in spec_mod.THICKNESS_FIELDS else valor
         spec = spec_mod.Spec(**dados)
         partes = []
@@ -239,8 +240,9 @@ def base_rows(scene):
         dados = {}
         for campo in spec_mod.Spec.__dataclass_fields__:
             if hasattr(armario, campo):
-                # As espessuras são enums de texto no armário ("18"): o Spec quer float, como em `ops._dados`.
-                valor = getattr(armario, campo)
+                # As espessuras são floats em mm nos campos `_mm` (decisão 11); o enum legado não é lido.
+                valor = getattr(armario, campo + '_mm', getattr(armario, campo)) \
+                    if campo in spec_mod.THICKNESS_FIELDS else getattr(armario, campo)
                 dados[campo] = float(valor) if campo in spec_mod.THICKNESS_FIELDS else valor
         for item in base_mod.itens(spec_mod.Spec(**dados)):
             rows.append({"code": item["code"], "name": item["name"], "quantity": item["quantity"],
@@ -260,7 +262,7 @@ def _armario_v2_slide_rows(scene):
         armario = getattr(obj, "btm_armario", None)
         if armario is None or not len(armario.gavetas):
             continue
-        disponivel = float(armario.profundidade) - float(armario.espessura_porta)
+        disponivel = float(armario.profundidade) - float(armario.espessura_porta_mm)
         comprimento = float(getattr(armario, 'corredica_comprimento', 0.0) or 0.0) \
             or corredica_mod.comprimento_nominal(armario.corredica, disponivel)
         codigo = corredica_mod.codigo_bom(armario.corredica, comprimento)

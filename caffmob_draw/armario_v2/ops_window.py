@@ -1104,7 +1104,7 @@ class BTM_OT_ArmarioV2WindowFixarLargura(_WindowOperator, bpy.types.Operator):
         try:
             ops_v2.gravar_divisoes(root.btm_armario, novas)
         except ValueError as erro:
-            # A prateleira esticada para fechar a folga não cabe nas chapas padrão (6/15/18/25 mm): recusa limpa
+            # A prateleira esticada para fechar a folga não cabe na faixa aceita (6–25 mm, decisão 11): recusa limpa
             # em vez de quebrar no `setattr` do enum (bug 043). Nada foi gravado nem gerado.
             self.report({'WARNING'}, str(erro))
             return {'CANCELLED'}

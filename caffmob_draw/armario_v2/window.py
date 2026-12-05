@@ -1161,8 +1161,8 @@ def _aplicar_edicao(s, novas, valor):
     """Grava as divisões do modo corrente e o valor exibido no campo inline.
 
     A lista de partida (`edicao['base']`) não muda: o arraste e o número digitado são sempre absolutos em relação ao
-    início do gesto, e não se acumulam a cada movimento do mouse. Espessura fora das chapas padrão recusa o passo
-    sem gravar nada (bug 043: a persistência só aceita 6/15/18/25 mm).
+    início do gesto, e não se acumulam a cada movimento do mouse. Espessura fora da faixa aceita (6–25 mm, decisão
+    11) recusa o passo sem gravar nada (bug 043: antes a persistência só aceita 6/15/18/25 mm).
     """
     try:
         _gravar_divisoes(s.armario_root, novas)

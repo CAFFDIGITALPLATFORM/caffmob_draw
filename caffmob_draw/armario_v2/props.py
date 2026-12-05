@@ -75,6 +75,10 @@ DOBRADICA_FIXACAO_ITEMS = [('CLICK', "Click (engate rápido)", ""),
 
 # Itens dos enums --------------------------------------------------------------------------------------------------
 
+# Chapas padrão do fornecedor (6, 15, 18, 25 mm). Desde a decisão 11 (FloatProperty) o enum é só o
+# armazenamento legado: arquivos antigos gravam a espessura aqui, e a migração (exibicao.VERSAO_ATUAL 2) copia
+# para o campo `_mm`. O painel e o motor leem o `_mm`; o enum continua sendo gravado junto (nearest) para o
+# arquivo seguir legível pela versão antiga do addon.
 THICKNESS_ITEMS = [
     ('6', "6 mm", ""),
     ('15', "15 mm", ""),
@@ -224,6 +228,24 @@ FERRAGEM_ITEMS = [
     ('CORREDICA_QUADRO', "Corrediça Quadro V6", ""),
 ]
 
+def _espessura_mm_changed(self, context):
+    """Sincroniza o enum legado de espessura com o float `_mm` (decisão 11).
+
+    O painel escreve o float direto (sem passar por `_gravar_spec`/`gravar_divisoes`/`semear_contrato`), então
+    sem este callback o enum ficaria velho — e a migração o copiaria de volta por cima do float na próxima
+    abertura, desfazendo a edição do usuário. O callback não dispara na leitura do arquivo (o Blender não
+    chama `update` ao carregar), e escrever o enum não recursiona (o enum não tem callback).
+    """
+    from . import spec as spec_mod
+
+    if hasattr(self, 'espessura_mm') and hasattr(self, 'espessura'):
+        self.espessura = spec_mod.espessura_item(self.espessura_mm)
+    for campo in spec_mod.THICKNESS_FIELDS:
+        mm = campo + '_mm'
+        if hasattr(self, mm):
+            setattr(self, campo, spec_mod.espessura_item(getattr(self, mm)))
+
+
 # Coleções do armário ---------------------------------------------------------------------------------------------
 
 
@@ -234,6 +256,9 @@ class BTM_PG_ArmarioDivisao(bpy.types.PropertyGroup):
     posicao: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=0.0)  # type: ignore
     tipo: bpy.props.EnumProperty(items=DIVISION_TYPE_ITEMS, default='FIXA')  # type: ignore
     espessura: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    # Espessura em mm (decisão 11): o campo canônico é este float; o enum acima é só o legado do arquivo.
+    espessura_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura (mm)", default=15.0, min=6.0,  # type: ignore
+                                          max=25.0)
 
 
 class BTM_PG_ArmarioGaveta(bpy.types.PropertyGroup):
@@ -393,15 +418,38 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     contra_frente_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
     peca_tras_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
 
+    # Espessuras por papel (decisão 11, Leonardo 2026-12-05): o campo canônico é o float em mm (6–25) —
+    # a marcenaria usa 15,5 mm e outras decimais. O enum ao lado é só o legado do arquivo (o Blender descarta o
+    # valor gravado quando o tipo da propriedade muda, então o enum continua existindo para o arquivo antigo
+    # carregar; a migração copia para o `_mm`). O mínimo/máximo preserva o envelope do enum (6, 15, 18, 25);
+    # os defaults são os mesmos de antes (fundo 6, demais 15).
     espessura_lateral: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_lateral_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da lateral (mm)", default=15.0,  # type: ignore
+                                                  min=6.0, max=25.0)
     espessura_base_inferior: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_base_inferior_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da base inferior (mm)",  # type: ignore
+                                                        default=15.0, min=6.0, max=25.0)
     espessura_base_superior: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_base_superior_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da base superior (mm)",  # type: ignore
+                                                        default=15.0, min=6.0, max=25.0)
     espessura_divisoria: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_divisoria_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da divisória (mm)",  # type: ignore
+                                                    default=15.0, min=6.0, max=25.0)
     espessura_prateleira: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_prateleira_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da prateleira (mm)",  # type: ignore
+                                                     default=15.0, min=6.0, max=25.0)
     espessura_fundo: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='6')  # type: ignore
+    espessura_fundo_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura do fundo (mm)", default=6.0,  # type: ignore
+                                                min=6.0, max=25.0)
     espessura_gaveta: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_gaveta_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da gaveta (mm)", default=15.0,  # type: ignore
+                                                 min=6.0, max=25.0)
     espessura_porta: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_porta_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da porta (mm)", default=15.0,  # type: ignore
+                                                min=6.0, max=25.0)
     espessura_folha: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_folha_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da folha (mm)", default=15.0,  # type: ignore
+                                                min=6.0, max=25.0)
     bloquear_chapa: bpy.props.BoolProperty(default=True)  # type: ignore
 
     # Presença das chapas da caixa (RN-01, D-18). Montar Caixa liga as quatro; o usuário alterna peça por peça.
@@ -512,13 +560,29 @@ class BTM_PG_ContratoChapas(bpy.types.PropertyGroup):
                                              min=0.0)  # type: ignore
     largura_max: bpy.props.FloatProperty(subtype='DISTANCE', unit='LENGTH', default=1830.0, min=0.0)  # type: ignore
     espessura_lateral: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_lateral_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da lateral (mm)", default=15.0,  # type: ignore
+                                                  min=6.0, max=25.0)
     espessura_base_inferior: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_base_inferior_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da base inferior (mm)",  # type: ignore
+                                                        default=15.0, min=6.0, max=25.0)
     espessura_base_superior: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_base_superior_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da base superior (mm)",  # type: ignore
+                                                        default=15.0, min=6.0, max=25.0)
     espessura_divisoria: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_divisoria_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da divisória (mm)",  # type: ignore
+                                                    default=15.0, min=6.0, max=25.0)
     espessura_prateleira: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_prateleira_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da prateleira (mm)",  # type: ignore
+                                                     default=15.0, min=6.0, max=25.0)
     espessura_fundo: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='6')  # type: ignore
+    espessura_fundo_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura do fundo (mm)", default=6.0,  # type: ignore
+                                                min=6.0, max=25.0)
     espessura_gaveta: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_gaveta_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da gaveta (mm)", default=15.0,  # type: ignore
+                                                 min=6.0, max=25.0)
     espessura_porta: bpy.props.EnumProperty(items=THICKNESS_ITEMS, default='15')  # type: ignore
+    espessura_porta_mm: bpy.props.FloatProperty(update=_espessura_mm_changed, name="Espessura da porta (mm)", default=15.0,  # type: ignore
+                                                min=6.0, max=25.0)
     montagem_padrao: bpy.props.EnumProperty(items=MOUNT_ITEMS, default='LATERAL_PASSANTE')  # type: ignore
     orientacao_frente_padrao: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
     orientacao_tras_padrao: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
