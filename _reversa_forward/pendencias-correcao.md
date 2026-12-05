@@ -96,8 +96,23 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   livre ("Prateleira") e o ajuste da segunda (nome "Prateleira.001") não casa; mudar `_ajuste_da_peca` para
   uid+papel sem nome faria a cópia apagada apagar a original, então o nome é estrutural. Ver
   `blender_046_editor_sync.py` (`ensaio_remocao_adotada`, `ensaio_remocao_peca_estrutural`).
-- [ ] Movimento fora do vão: o Gerar clampa o objeto, mas o ajuste continua
-  0,3 m (não corrige o ajuste).
+- [x] Movimento fora do vão: o Gerar clampa o objeto, mas o ajuste continua
+  0,3 m (não corrige o ajuste) — RESOLVIDO (commit deste item, 2026-12-05):
+  decisão com prova — o Gerar corrige o ajuste ao clampar (o clamp é o único
+  ponto onde o deslocamento real muda, e o Gerar roda em todos os caminhos:
+  modal, painel, ESC, Cancelar); a sincronização também zera o ajuste velho
+  quando o objeto voltou ao lugar (o caso que o docstring já prometia).
+  Reproduzido antes: objeto em 0, ajuste em 0,3, e a sincronização seguinte
+  não corrigia (`posicoes_adotadas = 0`) — a adoção só escrevia quando o
+  objeto estava deslocado de zero. Verificado: repro + 046 (ensaio novo
+  `ensaio_clamp_corrige_ajuste`: Z clampado, idempotente, volta a zero fora
+  zera o ajuste) + 047 item 2 reescrito + 043, no 5.2 e no 5.3; check_api OK;
+  ruff OK; suíte pura 1902 testes com as mesmas 8 falhas + 3 erros
+  pré-existentes (confirmado com `git stash`). Limitação conhecida: o ajuste
+  absurdo da rede de segurança `_fora_do_armario` (valor legado em mm, peça
+  a metros do armário) continua sem correção no Gerar — o objeto volta ao
+  cofre, mas o ajuste inválido fica; apagar o ajuste ali seria descartar dado
+  do usuário, então ficou fora do escopo.
 - [ ] Só testável na UI real por uma pessoa: popup do menu preto (trava o
   Blender headless com segfault), desenho GPU do preview, contorno laranja
   de seleção, hover/clique/long-press de verdade. O vídeo em Cycles não
@@ -111,7 +126,8 @@ respostas do Leonardo, e a conversa de 2026-12-04.
 - [ ] Cancelar reverte edições feitas fora do editor ao estado de abertura.
 - [x] Peça apagada fora do editor é recriada pelo Gerar (não adotada como remoção) — RESOLVIDO, ver o item
   marcado acima (mesma correção; duplicata desta lista).
-- [ ] Movimento que não cabe no vão é devolvido para dentro pelo Gerar.
+- [x] Movimento que não cabe no vão é devolvido para dentro pelo Gerar — RESOLVIDO, ver o item
+  marcado acima (mesma correção; duplicata desta lista).
 - [ ] Duplicata de divisão sem espaço não é adotada (some no próximo Gerar).
 - [x] Preview ignorava ajustes `removida` — corrigido em `1df9bc5` (peças
   com `ajuste.removida` não entram mais no preview).

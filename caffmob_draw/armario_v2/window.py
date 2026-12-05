@@ -490,6 +490,19 @@ def _adotar_edicoes_externas(root, vistos=frozenset()):
                 ajuste.espelho_x = espelho
                 ajuste.removida = False
                 posicoes += 1
+        else:
+            # O objeto voltou ao lugar (ou o Gerar o devolveu para dentro) e o ajuste velho ficou: sem
+            # isto, o próximo Gerar reaplica o ajuste e empurra a peça para fora de novo. É o caso que o
+            # docstring desta função já prometia ("mover a peça de volta a zero zera o ajuste"). A busca
+            # é sem criar (`_ajuste_da_peca`): sem ajuste guardado, não há nada para zerar.
+            ajuste = build._ajuste_da_peca(root, principal)
+            if ajuste is not None and (abs(float(ajuste.dx)) > EPSILON_ADOCAO_M
+                                       or abs(float(ajuste.dy)) > EPSILON_ADOCAO_M
+                                       or abs(float(ajuste.dz)) > EPSILON_ADOCAO_M
+                                       or bool(ajuste.espelho_x)):
+                ajuste.dx, ajuste.dy, ajuste.dz = 0.0, 0.0, 0.0
+                ajuste.espelho_x = False
+                posicoes += 1
         if extras:
             origem = getattr(principal.btm_armario_parte, 'origem', '') or ''
             alvo = next((d for d in divisoes if d.uid == origem), None)

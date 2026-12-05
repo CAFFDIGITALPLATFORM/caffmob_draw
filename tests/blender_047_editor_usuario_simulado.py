@@ -562,7 +562,9 @@ def ensaio_limites_sincronizacao():
     window.desativar_sincronizacao()
     window.encerrar_sessao()
 
-    # 2. Movimento que não cabe no vão: o Gerar devolve a peça para dentro (o ajuste fica, o objeto é clampado).
+    # 2. Movimento que não cabe no vão: o Gerar devolve a peça para dentro E corrige o ajuste (o spec passa
+    # a dizer a verdade sobre onde a peça está — antes o ajuste ficava em 0,3 m e o próximo Gerar empurrava
+    # a peça para fora de novo).
     raiz, sessao, modal = abrir_editor(divisoes=divisoes)
     arrastar_modal(modal, 0, 272, 300, 272)     # prat-1 +300 mm em X
     prat1 = objeto_por_origem(raiz, 'prat-1')
@@ -575,9 +577,21 @@ def ensaio_limites_sincronizacao():
     check('o Gerar devolve a peça para dentro', resultado == {'FINISHED'}
           and prat1 is not None and abs(prat1.location.x) < 1e-6, f'{getattr(prat1, "location", None)}')
     ajuste = next((a for a in raiz.btm_armario.ajustes if a.nome == prat1.name), None) if prat1 else None
-    check('o ajuste continua 0,3 m (o Gerar clampa o objeto, não corrige o ajuste)',
-          ajuste is not None and abs(ajuste.dx - 0.3) < 1e-6, f'{getattr(ajuste, "dx", None)}')
+    check('o Gerar corrige o ajuste para o valor clampado (objeto e spec concordam)',
+          ajuste is not None and abs(ajuste.dx) < 1e-6, f'{getattr(ajuste, "dx", None)}')
     fotografar('gerar-devolve-para-dentro', 'Gerar: a peça volta para dentro do vão', raiz, 'prat-1')
+    _mudou, info = window.sincronizar(sessao, forcar=True)
+    prat1 = objeto_por_origem(raiz, 'prat-1')
+    ajuste = next((a for a in raiz.btm_armario.ajustes if a.nome == prat1.name), None) if prat1 else None
+    check('a sincronização seguinte não ressuscita o ajuste velho',
+          ajuste is not None and abs(ajuste.dx) < 1e-6, f'{getattr(ajuste, "dx", None)}')
+    resultado = bpy.ops.caffmob.armario_v2_gerar()
+    prat1 = objeto_por_origem(raiz, 'prat-1')
+    ajuste = next((a for a in raiz.btm_armario.ajustes if a.nome == prat1.name), None) if prat1 else None
+    check('o 2º Gerar mantém objeto e ajuste concordando dentro do vão', resultado == {'FINISHED'}
+          and prat1 is not None and abs(prat1.location.x) < 1e-6
+          and ajuste is not None and abs(ajuste.dx) < 1e-6,
+          f'{getattr(prat1, "location", None)} / {getattr(ajuste, "dx", None)}')
     window.encerrar_sessao()
 
     # 3. Duplicata sem espaço: aparece no preview, mas não é adotada — e o Gerar não a recria.

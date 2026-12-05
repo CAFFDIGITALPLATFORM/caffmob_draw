@@ -1240,7 +1240,14 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                     # descartado em vez de deixar a peça a 157 m e a caixa de seleção gigante.
                     objeto.location, objeto.scale.x = cofre
                 else:
-                    _clamp_no_interior(objeto, spec)      # ajuste pequeno também não vaza pela lateral
+                    dx_clamp, dz_clamp = _clamp_no_interior(objeto, spec)
+                    if dx_clamp or dz_clamp:
+                        # O clamp mudou o deslocamento real da peça: o ajuste tem que dizer a mesma coisa,
+                        # senão o próximo Gerar empurra a peça para fora de novo e o spec discorda da cena
+                        # (pendência "movimento fora do vão"). O valor gravado é normalizado para metros
+                        # (`_ajuste_em_metros`), para o ajuste antigo em milímetros não voltar a valer metros.
+                        ajuste.dx = _ajuste_em_metros(ajuste.dx) + dx_clamp
+                        ajuste.dz = _ajuste_em_metros(ajuste.dz) + dz_clamp
             objetos.append(objeto)
     # Feature 026: duplicata manual de uma peça. O ajuste guarda o uid/nome de origem; o Gerar recria a peça e
     # acrescenta uma cópia deslocada, em vez de perder a duplicata na próxima geração.

@@ -401,6 +401,49 @@ def ensaio_operador(raiz, sessao):
           and len(raiz.btm_armario.ajustes) == 1, str(resultado))
 
 
+def ensaio_clamp_corrige_ajuste(raiz, sessao):
+    """Movimento fora do vão: o Gerar clampa o objeto E corrige o ajuste; voltar a zero fora zera o ajuste."""
+    prat2 = objeto_por_origem(raiz, 'prat-2')
+    prat2.location.z += 0.5              # +500 mm para cima, para fora do vão
+    bpy.context.view_layer.update()
+    _mudou, info = window.sincronizar(sessao, forcar=True)
+    ajuste = next((a for a in raiz.btm_armario.ajustes if a.nome == prat2.name), None)
+    check('a sincronização adota o movimento para fora em Z', info.get('posicoes_adotadas') == 1
+          and ajuste is not None and abs(ajuste.dz - 0.5) < 1e-6,
+          f"{info} / {getattr(ajuste, 'dz', None)}")
+    gerou, avisos = ops.gerar_armario(raiz, bpy.context)
+    prat2 = objeto_por_origem(raiz, 'prat-2')        # o Gerar refaz as peças: a referência antiga morreu
+    ajuste = next((a for a in raiz.btm_armario.ajustes if a.nome == prat2.name), None) if prat2 else None
+    check('o Gerar devolve a peça para dentro em Z', gerou and prat2 is not None
+          and abs(prat2.location.z) < 0.5, f'{avisos} / {getattr(prat2, "location", None)}')
+    check('o Gerar corrige o ajuste para o valor clampado (objeto e spec concordam)',
+          ajuste is not None and abs(ajuste.dz - prat2.location.z) < 1e-6 and ajuste.dz < 0.5,
+          f'{getattr(ajuste, "dz", None)} / {prat2.location.z}')
+    caixa = peca_por_origem(raiz, 'prat-2')[0]
+    check('a peça clampada cabe no vão (topo dentro da altura)',
+          caixa['box'][1][2] <= 800.0, str(caixa['box']))
+    loc_antes, dz_antes = prat2.location.z, ajuste.dz
+    gerou, _avisos = ops.gerar_armario(raiz, bpy.context)
+    prat2 = objeto_por_origem(raiz, 'prat-2')
+    ajuste = next((a for a in raiz.btm_armario.ajustes if a.nome == prat2.name), None)
+    check('o 2º Gerar é idempotente (não empurra a peça para fora de novo)',
+          gerou and abs(prat2.location.z - loc_antes) < 1e-6 and abs(ajuste.dz - dz_antes) < 1e-6,
+          f'{prat2.location.z} / {ajuste.dz}')
+    # Mover a peça de volta a zero fora do editor zera o ajuste na sincronização seguinte.
+    prat2.location.z = 0.0
+    bpy.context.view_layer.update()
+    _mudou, info = window.sincronizar(sessao, forcar=True)
+    ajuste = next((a for a in raiz.btm_armario.ajustes if a.nome == prat2.name), None)
+    check('voltar a zero fora zera o ajuste velho', info.get('posicoes_adotadas') == 1
+          and ajuste is not None and abs(ajuste.dz) < 1e-6, f'{info} / {getattr(ajuste, "dz", None)}')
+    gerou, _avisos = ops.gerar_armario(raiz, bpy.context)
+    prat2 = objeto_por_origem(raiz, 'prat-2')
+    ajuste = next((a for a in raiz.btm_armario.ajustes if a.nome == prat2.name), None)
+    check('depois de zerar, o Gerar mantém a peça no lugar do spec',
+          gerou and abs(prat2.location.z) < 1e-6 and abs(ajuste.dz) < 1e-6,
+          f'{prat2.location.z} / {ajuste.dz}')
+
+
 def ensaio_edicao_dentro(raiz, sessao):
     """Editar dentro (MOVER pelo núcleo) muda o spec e regenera — o sentido inverso continua valendo."""
     window.sincronizar(sessao, forcar=True)
@@ -442,6 +485,8 @@ def main():
         ensaio_operador(raiz, sessao)
         raiz, sessao = montar_armario(divisoes=divisoes)
         ensaio_edicao_dentro(raiz, sessao)
+        raiz, sessao = montar_armario(divisoes=divisoes)
+        ensaio_clamp_corrige_ajuste(raiz, sessao)
     except Exception:
         traceback.print_exc()
         FALHAS.append('exceção não tratada no ensaio')
