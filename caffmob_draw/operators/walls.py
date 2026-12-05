@@ -343,7 +343,8 @@ def _update_chain_miters(chain, is_closed):
     if not chain:
         return
     for indice, lado, angulo in mitras_da_cadeia([obj.rotation_euler.z for obj in chain], is_closed):
-        hb_types.GeoNodeWall(chain[indice]).set_input(lado, angulo)
+        # `lado` é só o lado ('Left'/'Right'); o input do grupo de nós chama-se 'Left Angle'/'Right Angle'.
+        hb_types.GeoNodeWall(chain[indice]).set_input(lado + ' Angle', angulo)
 
 
 def offset_wall_perpendicular(wall_obj, offset, tolerance_deg=None):
