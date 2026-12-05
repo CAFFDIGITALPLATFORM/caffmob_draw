@@ -554,6 +554,44 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   ATUALIZAÇÃO 2026-12-05 ~10:04: Leonardo fez login no Blum E-SERVICES via Google (e-mail do
   Google 10:04 confirmando o acesso) — os 3 downloads oficiais podem estar destravados agora;
   ao baixar, conferir a licença dos arquivos antes de entrar no repo.
+  TENTATIVA 2026-12-05 16:45–16:48: sessão privada tentou baixar — NÃO CONSEGUIU: o navegador
+  da sessão privada é só-leitura (sem clique, login ou download) e o portal aparece deslogado
+  (sem a sessão leomxdj@gmail.com). Verificado: portal carrega, 5 tiles, sem tile CAD/CAM
+  visível deslogado — o CAD provavelmente fica no Product Database após o login; diálogo de
+  cookies Usercentrics presente. NADA baixado, nenhuma licença vista. Próximo passo: rodar no
+  Chrome do Leonardo (via extensão), onde vive a sessão Google — precisa do OK dele.
+  BAIXADO 2026-12-05 17:31–17:37 no Chrome dele (sessão Google ativa): 71B3550 CLIP top 110°
+  STEP 1,3 MB; 760H4500S MOVENTO 450 40 kg ZIP 327 KB (2 STEPs, par espelhado esq/dir);
+  770C45S0I LEGRABOX pure 450 ZIP 728 KB (9 STEPs). Cópias em
+  `~/workspace/ferragens-downloads/blum-oficiais/`. Nenhuma licença exibida nas páginas de
+  download; dentro dos STEPs não há texto de licença (só geometria).
+  LICENÇA NEGADA 2026-12-05 17:58: Terms of Use do E-SERVICES v05/19 (lidos no portal logado)
+  proíbem alterar, reproduzir, editar ou transferir os materiais (inclui dados CAD/CAM);
+  licença não-exclusiva, não-transferível, não-sublicenciável, só para publicidade própria,
+  revogável; desvio só com aprovação escrita da Blum. NADA entra no repo GPL — só medidas
+  de referência, no padrão já usado com o modelo do 3D Warehouse.
+  MEDIDO 2026-12-05 17:58 (cadquery/OCCT + trimesh; relatório
+  `~/workspace/ferragens-downloads/blum-oficiais/MEDICOES.md`): caneco **Ø35,0/Ø34,8 — é
+  Ø35 mesmo** (procedural usava 34,5 — bate); placa 57,0×22,0×3,2 exata; comprimento total
+  80,731 exato; profundidade do caneco **12,7 mm** (procedural 13,5 — diverge −0,8 mm);
+  braço procedural menor (9,25×12,0 vs ~9,9–15,6×16,76 medido); LEGRABOX lateral 177,7 mm
+  de altura vs nominal C 193,0 (−15,3 mm, causa não determinada) e 443,52 mm vs 450 nominal.
+  PONTO CENTRAL: a dobradiça real é um **mecanismo de 4 barras** (4 pivôs Ø2,5–3,0 + pino
+  do amortecedor Ø2,475; elos 20,25/16,62/12,65/6,65 mm) — NÃO há "pino do caneco" nem
+  "pino da placa" para copiar; o pino estimado do caneco está do lado errado (lado da
+  placa, onde só há a borda R3). O erro de ~9 mm a 95° é inerente a colapsar um 4-barras
+  num braço de 2 pinos e NÃO se corrige trocando constantes.
+  DECISÃO 2026-12-05 18:06: Leonardo decidiu IMPLEMENTAR a cinemática do 4-barras com os valores medidos.
+  FASE 1 2026-12-05 ~18:22: `quatro_barras.py` resolve o mecanismo (elos 20,25/16,62/12,65/6,65 mm;
+  resíduo < 1e-9 em 0/45/95° e em todo o curso; ramo estável) + 8 testes puros; constantes corrigidas
+  (copo 12,7 mm, braço 16,76 mm). FASE 2 2026-12-05 18:55: ligado ao `anim.py` (branch
+  `feat/dobradica-4-barras`, sem merge/PR): 5 partes por dobradiça (placa+braço parados na lateral, copo
+  com a folha, elo 2 e elo 3); calibração no armário (terra ±60°, centro do copo na âncora 22,5 mm, ramo
+  pelo sentido em (u, v)); o erro do braço a 95° virou ~0 (era ~9 mm); teste Blender 031 em 5.2 e 5.3
+  OK (95 checks cada); BOM continua 1 por dobradiça; Hettich inalterado; `blender_044` atualizado
+  (contagem 3→5 partes). PENDENTE: o pedido de autorização escrita à Blum (rascunho em
+  `~/workspace/ferragens-downloads/blum-oficiais/pedido-autorizacao-blum.md`, não enviado — destinatário
+  a confirmar) e a decisão sobre MOVENTO/LEGRABOX (só medidos, nada no repo).
 - [ ] Dobradiça genérica .skp: conversão via conversor online no navegador dele — CONVERTIDA 2026-12-05
   ~03:39 (Innerscene, OBJ+GLB, 11.607 tris; reescalada ×0.1 para 88,6×52,7×27,4 mm), MAS BLOQUEADA para
   entrar no repo: a verificação no Blender 5.2 (2026-12-05 ~06:15) mediu o caneco em **Ø21,3 mm** (cilindro

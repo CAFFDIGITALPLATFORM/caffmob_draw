@@ -102,6 +102,21 @@ def resolver(angulo_graus):
     return solucao
 
 
+def pivos_locais(angulo_graus, espelhado=False):
+    """(J_A, J_B, J_C, J_D) no referencial local para o ângulo dado (fase 2).
+
+    `espelhado` reflete a solução normal no eixo local x (y → −y): é o ramo da dobradiça que abre
+    para fora (sinal (u, v) = −1), onde o acoplador gira em sentido horário no referencial local. A
+    reflexão preserva os comprimentos dos elos (J_D está no eixo x) e o ramo de montagem troca de lado.
+    """
+    solucao = resolver(angulo_graus)
+    j_a, j_b, j_c, j_d = solucao['J_A'], solucao['J_B'], solucao['J_C'], solucao['J_D']
+    if espelhado:
+        j_b = (j_b[0], -j_b[1])
+        j_c = (j_c[0], -j_c[1])
+    return j_a, j_b, j_c, j_d
+
+
 def residuo_maximo(solucao):
     """Maior desvio (mm) dos 4 elos em relação aos comprimentos medidos; ~0 = mecanismo fechado."""
     pares = ((solucao['J_A'], solucao['J_B'], ELO_2_MM),

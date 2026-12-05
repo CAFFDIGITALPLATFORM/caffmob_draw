@@ -6,7 +6,8 @@ a posição de cada uma na aresta da dobradiça, com o copo no verso da porta e 
 As medidas do modelo do anexo (`assets/hinges/dobradica.obj`, 27,2 × 87,8 × 52,2 mm, já em metros) valem
 para a malha de reserva do `build` quando a configuração Hettich não tem arquivo. O caminho procedural
 (sem malha) usa as medidas verificadas no Blum CLIP top BLUMOTION 110° insert (caneco Ø34,5, placa
-57×22×3,2, total 80,73 mm — ver `CANECO_ARTICULADO_MM` e seguintes), em 3 partes articuladas.
+57×22×3,2, total 80,73 mm — ver `CANECO_ARTICULADO_MM` e seguintes), em 5 partes articuladas pelo
+mecanismo de 4 barras medido nos STEPs oficiais (ver `calibracao_quatro_barras`).
 
 Nenhuma parte entra no plano de chapa: `papel` fica **vazio** e o papel de ferragem vai no campo `ferragem`
 (`DOBRADICA`), como na corrediça (RN-08). `resumo.lista_de_pecas`, `conferencia.conferir` e
@@ -20,7 +21,10 @@ Catálogo v2 (elicitação `_reversa_forward/031-catalogo-ferragens/elicitacao-f
 O padrão (`RETA`, 110°, soft-close, Ø35, click) é o comportamento anterior.
 """
 
+import math
+
 from . import portas as portas_mod
+from . import quatro_barras as quatro_barras_mod
 
 DOBRADICA = 'DOBRADICA'
 ESQUERDA, DIREITA = 'ESQUERDA', 'DIREITA'
@@ -252,11 +256,20 @@ def _caixa(x0, x1, y0, y1, z0, z1):
 
 
 # Dobradiça articulada procedural (opção 2, decisão do Leonardo 2026-12-05): as entradas do catálogo sem
-# malha (RETA_95, RETA_155 e a genérica) geram cada dobradiça em 3 partes — placa parada na lateral, copo
-# girando com a folha e braço articulando entre os dois pinos — em vez do bloco rígido único. As malhas
-# Hettich (Sensys/Quadro) continuam rígidas (1 objeto), como antes.
+# malha (RETA_95, RETA_155 e a genérica) geram cada dobradiça em 5 partes — placa e braço parados na lateral
+# (a terra do 4-barras), copo girando com a folha (o acoplador) e os dois elos articulando entre os pivôs —
+# em vez do bloco rígido único. As malhas Hettich (Sensys/Quadro) continuam rígidas (1 objeto), como antes.
 DOBRADICA_PLACA, DOBRADICA_COPO, DOBRADICA_BRACO = 'DOBRADICA_PLACA', 'DOBRADICA_COPO', 'DOBRADICA_BRACO'
-PARTES = (DOBRADICA_PLACA, DOBRADICA_COPO, DOBRADICA_BRACO)
+DOBRADICA_ELO_2, DOBRADICA_ELO_3 = 'DOBRADICA_ELO_2', 'DOBRADICA_ELO_3'
+PARTES = (DOBRADICA_PLACA, DOBRADICA_COPO, DOBRADICA_BRACO, DOBRADICA_ELO_2, DOBRADICA_ELO_3)
+
+# Altura dos elos (espessura em Z), em mm, medida nos STEPs oficiais da Blum (71B3550), 2026-12-05.
+ELO_2_ALTURA_MM = 14.55
+ELO_3_ALTURA_MM = 7.30
+
+# Ângulo da terra (J_A–J_D) com a transversal da folha, em graus: ±60° põe os dois pivôs fixos dentro
+# da caixa do braço (u 0–9,25) e os dois do copo fora dela (u 19,61/25,37) — ver `calibracao_quatro_barras`.
+TERRA_ANGULO_GRAUS = 60.0
 
 # Medidas verificadas no modelo Blum CLIP top BLUMOTION 110° insert (Jony Flaer, 3D Warehouse), em mm,
 # medidas em 2026-12-05: caneco Ø34,4–34,8 mm, placa 57×22×3,2 mm, total 45,10×80,73×57,00 mm. O modelo
@@ -272,31 +285,79 @@ PLACA_ESPESSURA_MM = 3.2
 COMPRIMENTO_TOTAL_MM = 80.73   # da boca do copo ao fim da placa, medido no Blum (o anexo tinha 87,8)
 BRACO_LARGURA_MM = 9.25
 BRACO_ALTURA_MM = 16.76
-# O braço entra até o fundo do copo (a profundidade dele): fechado, a ponta some dentro do copo; ao abrir,
-# a ponta desliza dentro da articulação em vez de se soltar dela — ver o comentário dos pinos acima.
-
-# PINOS ESTIMADOS (não medidos: a malha fundida do Blum não permitiu medir os pinos internos).
-# Pino do copo: na borda do copo do lado da dobradiça — 22,5 mm (âncora) − 17,25 mm (raio do copo) =
-# 5,25 mm da borda da folha, na boca do copo. Pino da placa: no centro da placa.
-# A distância entre os pinos varia ao abrir: o pivô da folha fica na face da frente dela e o pino do copo
-# gira num círculo de ~16 mm em torno dele — de 57,15 mm fechada a 79,6 mm a 95° no pior sentido
-# (ESQUERDA/FORA; 70,2 mm no outro). O braço rígido não acompanha os dois pinos ao mesmo tempo; por
-# isso ele entra até o fundo do copo (12,7 mm) e é fixo no pino da placa: o erro fica todo na junta do
-# copo, ~9,9 mm no pior caso a 95°, e some dentro do copo até ~45°. Nível 2 do desenho da articulada.
-# A fase 1 do 4-barras (`quatro_barras.py`) resolve o mecanismo real com os elos medidos — a ligação
-# dele com a animação é a fase 2.
-PINO_COPO_DA_BORDA_MM = 5.25
+# O braço entra até o fundo do copo (a profundidade dele) e fica parado: no 4-barras ele é a terra,
+# junto com a placa — os pinos estimados do desenho anterior (2 pinos, erro de ~9 mm a 95°) foram
+# substituídos pelos 4 pivôs medidos, resolvidos em `quatro_barras.py` e calibrados aqui.
 
 
-def _caixas_e_pinos_procedurais(caixa_porta, lado, centro_z, traseira):
-    """(caixas, pinos) das 3 partes da dobradiça articulada procedural, em mm, ou `(None, None)`.
+def sinal_uv(lado, sentido, traseira=False):
+    """Sinal do giro da folha no referencial (u, v) da dobradiça: −1 abre para fora, +1 para dentro.
 
-    `caixas` é `{DOBRADICA_PLACA: ..., DOBRADICA_COPO: ..., DOBRADICA_BRACO: ...}` no referencial do
-    armário; `pinos` é (pino do copo, pino da placa), cada um (x, y, z) no referencial do armário. O
-    copo fica no verso da folha (boca no verso, fundo 12,7 mm para dentro da folha); a placa fica parada
-    na lateral, no fim do braço; o braço vai do pino do copo ao pino da placa. `None` quando não cabe:
-    folha mais estreita que o copo (39,75 mm) ou armário raso demais para a placa — o bloco único
-    voltava `[]` no mesmo caso.
+    (u, v): u da borda da dobradiça para dentro da folha, v da boca do copo para dentro do armário. O
+    giro no armário é `sinal_de_giro(lado, sentido)`; o mapa (u, v) → (x, y) espelha em X quando o lado
+    é DIREITA e em Y quando a folha é traseira, então o sinal em (u, v) é d·a·s. `sentido` é o sentido
+    bruto do spec (`porta_sentido`): a traseira espelha o sentido da frente, então `traseira=True`
+    inverte por dentro — frente e traseira têm o mesmo sinal em (u, v) para o mesmo sentido de abertura.
+    """
+    sentido = str(sentido or 'FORA').upper()
+    if sentido not in ('FORA', 'DENTRO'):
+        sentido = 'FORA'
+    if traseira:
+        sentido = 'DENTRO' if sentido == 'FORA' else 'FORA'
+    dentro = -1.0 if lado == DIREITA else 1.0
+    para_armario = -1.0 if traseira else 1.0
+    return int(dentro * para_armario * portas_mod.sinal_de_giro(lado, sentido))
+
+
+def calibracao_quatro_barras(caixa_porta, lado, sentido, traseira=False, centro_z=0.0):
+    """Pivôs do 4-barras no referencial do armário, em mm, para a folha fechada (fase 2).
+
+    Devolve `{'J_A': ..., 'J_B': ..., 'J_C': ..., 'J_D': ..., 'espelhado': ..., 'beta_graus': ...}`,
+    cada pivô (x, y, z) no referencial do armário. `sentido` é o sentido bruto do spec (`porta_sentido`):
+    a traseira espelha o sentido da frente (ver `sinal_uv`), então `traseira=True` inverte por dentro.
+
+    O centro do copo fica em (22,5, 0) no referencial (u, v) — a âncora do caneco — e a terra (J_A–J_D)
+    faz ±60° com a transversal: com isso os dois pivôs fixos caem dentro da caixa do braço (u 0–9,25)
+    e os dois do copo fora dela (u 19,61/25,37). O sinal em (u, v) decide o ramo: −1 abre para fora
+    (espelhado, β = +60°) e +1 para dentro (β = −60°). Só os comprimentos dos elos entram — a pose
+    plana/canônica do STEP não é copiada (MEDICOES.md em `ferragens-downloads/blum-oficiais/`).
+    """
+    esquerda = lado != DIREITA
+    borda = caixa_porta[0][0] if esquerda else caixa_porta[1][0]
+    yv = caixa_porta[0][1] if traseira else caixa_porta[1][1]
+    dentro = 1.0 if esquerda else -1.0
+    para_armario = -1.0 if traseira else 1.0
+    s_uv = sinal_uv(lado, sentido, traseira)
+    espelhado = s_uv < 0
+    beta = TERRA_ANGULO_GRAUS if espelhado else -TERRA_ANGULO_GRAUS
+    rad = math.radians(beta)
+    cosseno, seno = math.cos(rad), math.sin(rad)
+
+    def girar(ponto):
+        return (ponto[0] * cosseno - ponto[1] * seno, ponto[0] * seno + ponto[1] * cosseno)
+
+    ja_l, jb_l, jc_l, jd_l = quatro_barras_mod.pivos_locais(0.0, espelhado)
+    meio_l = ((jb_l[0] + jc_l[0]) / 2.0, (jb_l[1] + jc_l[1]) / 2.0)
+    meio_girado = girar(meio_l)
+    ja_uv = (DISTANCIA_CANECO_BORDA_MM - meio_girado[0], -meio_girado[1])
+    pivos = {}
+    for chave, local in (('J_A', ja_l), ('J_B', jb_l), ('J_C', jc_l), ('J_D', jd_l)):
+        girado = girar(local)
+        u, v = ja_uv[0] + girado[0], ja_uv[1] + girado[1]
+        pivos[chave] = (borda + dentro * u, yv + para_armario * v, float(centro_z))
+    pivos['espelhado'] = espelhado
+    pivos['beta_graus'] = beta
+    return pivos
+
+
+def _caixas_procedurais(caixa_porta, lado, centro_z, traseira, sentido='FORA'):
+    """{código da parte: caixa} das 5 partes da dobradiça articulada procedural, em mm, ou `None`.
+
+    O copo fica no verso da folha (boca no verso, fundo 12,7 mm para dentro da folha); a placa fica parada
+    na lateral, no fim do braço; o braço vai do fundo do copo ao centro da placa e fica parado (é a terra do
+    4-barras, junto com a placa). Os elos têm os pivôs do 4-barras como cantos opostos (`calibracao_quatro_barras`):
+    elo 2 entre J_A e J_B, elo 3 entre J_D e J_C. `None` quando não cabe: folha mais estreita que o copo
+    (39,75 mm) ou armário raso demais para a placa — o bloco único voltava `[]` no mesmo caso.
     """
     (x0, y0, z0), (x1, y1, z1) = caixa_porta
     esquerda = lado != DIREITA
@@ -305,14 +366,14 @@ def _caixas_e_pinos_procedurais(caixa_porta, lado, centro_z, traseira):
     yv = y0 if traseira else y1
     para_dentro = -1.0 if traseira else 1.0
     if (x1 - x0) < DISTANCIA_CANECO_BORDA_MM + CANECO_ARTICULADO_MM / 2.0:
-        return None, None
+        return None
     # Alcance da boca do copo ao fim da placa (Blum: 80,73 − 13,5 = 67,23), encurtado na frente quando
     # o armário é raso demais para a placa inteira — o bloco único encurtava o braço do mesmo jeito.
     alcance = COMPRIMENTO_TOTAL_MM - COPO_PROFUNDIDADE_MM
     if not traseira:
         alcance = min(alcance, max(0.0, -yv - 5.0))
     if alcance <= 0.0:
-        return None, None
+        return None
 
     def faixa_z(meia_altura):
         return max(z0, centro_z - meia_altura), min(z1, centro_z + meia_altura)
@@ -321,8 +382,11 @@ def _caixas_e_pinos_procedurais(caixa_porta, lado, centro_z, traseira):
     copo_z = faixa_z(raio)
     placa_z = faixa_z(PLACA_ALTURA_MM / 2.0)
     braco_z = faixa_z(BRACO_ALTURA_MM / 2.0)
-    if copo_z[1] <= copo_z[0] or placa_z[1] <= placa_z[0] or braco_z[1] <= braco_z[0]:
-        return None, None
+    elo_2_z = faixa_z(ELO_2_ALTURA_MM / 2.0)
+    elo_3_z = faixa_z(ELO_3_ALTURA_MM / 2.0)
+    if copo_z[1] <= copo_z[0] or placa_z[1] <= placa_z[0] or braco_z[1] <= braco_z[0] \
+            or elo_2_z[1] <= elo_2_z[0] or elo_3_z[1] <= elo_3_z[0]:
+        return None
     ax = borda + dentro * DISTANCIA_CANECO_BORDA_MM
     copo_y = sorted((yv, yv - para_dentro * COPO_PROFUNDIDADE_MM))
     copo = _caixa(ax - raio, ax + raio, copo_y[0], copo_y[1], copo_z[0], copo_z[1])
@@ -332,26 +396,31 @@ def _caixas_e_pinos_procedurais(caixa_porta, lado, centro_z, traseira):
     placa = _caixa(placa_x[0], placa_x[1], placa_y[0], placa_y[1], placa_z[0], placa_z[1])
     braco_x = sorted((borda, borda + dentro * BRACO_LARGURA_MM))
     pino_placa_y = (placa_y[0] + placa_y[1]) / 2.0
-    # O braço vai do fundo do copo ao pino da placa: fechado, a ponta some dentro do copo; ao abrir,
-    # ela desliza dentro da articulação em vez de se soltar dela — ver o comentário dos pinos.
+    # O braço vai do fundo do copo ao centro da placa e fica parado: é a terra do 4-barras.
     braco_y = sorted((yv - para_dentro * COPO_PROFUNDIDADE_MM, pino_placa_y))
     braco = _caixa(braco_x[0], braco_x[1], braco_y[0], braco_y[1], braco_z[0], braco_z[1])
-    pino_copo = (borda + dentro * PINO_COPO_DA_BORDA_MM, yv, centro_z)
-    pino_placa = (borda + dentro * PLACA_ESPESSURA_MM / 2.0, pino_placa_y, centro_z)
-    return {DOBRADICA_PLACA: placa, DOBRADICA_COPO: copo, DOBRADICA_BRACO: braco}, (pino_copo, pino_placa)
+    # Os elos têm os pivôs do 4-barras como cantos opostos da caixa (a caixa é o envelope do elo).
+    pivos = calibracao_quatro_barras(caixa_porta, lado, sentido, traseira, centro_z)
+    ja, jb, jc, jd = pivos['J_A'], pivos['J_B'], pivos['J_C'], pivos['J_D']
+    elo_2 = _caixa(min(ja[0], jb[0]), max(ja[0], jb[0]), min(ja[1], jb[1]), max(ja[1], jb[1]),
+                   elo_2_z[0], elo_2_z[1])
+    elo_3 = _caixa(min(jd[0], jc[0]), max(jd[0], jc[0]), min(jd[1], jc[1]), max(jd[1], jc[1]),
+                   elo_3_z[0], elo_3_z[1])
+    return {DOBRADICA_PLACA: placa, DOBRADICA_COPO: copo, DOBRADICA_BRACO: braco,
+            DOBRADICA_ELO_2: elo_2, DOBRADICA_ELO_3: elo_3}
 
 
 def _parte(nome, lado, caixa, espessura, graus, dados, ancora=None, traseira=False,
-           ferragem=None, movel=None, curso=None, eixo=None, conjunto=None, pinos=None):
+           ferragem=None, movel=None, curso=None, eixo=None, conjunto=None):
     """Uma dobradiça: `papel` vazio e o papel em `ferragem`, fora do plano de chapa.
 
     `ancora` é o centro do caneco Ø35 no referencial do armário (só nos modelos Hettich medidos):
     é ela que posiciona a malha, não a bbox — ver `ancora_caneco`. `traseira` marca a dobradiça
     da porta de trás da ilha dupla-face: o `build` usa a variante da malha espelhada em Y.
     Nas partes da articulada procedural, `ferragem` é o código da parte (`DOBRADICA_PLACA`,
-    `DOBRADICA_COPO` ou `DOBRADICA_BRACO`), `movel`/`curso`/`eixo` são os da parte (a placa é
-    imóvel, com curso 0) e `pinos` são os dois pinos estimados do braço (só nele); o resto mantém
-    os valores do bloco único.
+    `DOBRADICA_COPO`, `DOBRADICA_BRACO`, `DOBRADICA_ELO_2` ou `DOBRADICA_ELO_3`), `movel`/`curso`/
+    `eixo` são os da parte (placa e braço são imóveis, com curso 0); o resto mantém os valores do
+    bloco único.
     """
     return {'papel': '', 'ferragem': DOBRADICA if ferragem is None else ferragem, 'nome': nome,
             'box': caixa, 'espessura': espessura, 'material': 'FERRAGEM',
@@ -361,16 +430,17 @@ def _parte(nome, lado, caixa, espessura, graus, dados, ancora=None, traseira=Fal
             'conjunto': caixa if conjunto is None else conjunto,
             'dobradica_tipo': dados['tipo'], 'dobradica_angulo': dados['angulo'],
             'dobradica_tecnologia': dados['tecnologia'], 'caneco_mm': dados['caneco_mm'],
-            'ancora': ancora, 'traseira': traseira, 'pinos': pinos}
+            'ancora': ancora, 'traseira': traseira}
 
 
-def _pecas_procedurais(caixa_porta, lado, indice, graus, dados, traseira):
+def _pecas_procedurais(caixa_porta, lado, indice, graus, dados, traseira, sentido='FORA'):
     """[dict] das dobradiças articuladas procedurais de uma folha, em milímetros, de baixo para cima.
 
-    Sem malha (entradas `null` do registro: RETA_95, RETA_155 e a genérica): cada dobradiça vira 3
-    partes — placa parada na lateral, copo no verso da folha e braço entre os dois pinos — na ordem
-    placa, copo, braço. `[]` quando não cabe (folha mais estreita que o copo ou armário raso demais
-    para a placa), como o bloco único voltava `[]` quando o braço não cabia.
+    Sem malha (entradas `null` do registro: RETA_95, RETA_155 e a genérica): cada dobradiça vira 5
+    partes — placa e braço parados na lateral (a terra do 4-barras), copo no verso da folha (o
+    acoplador) e os dois elos articulando entre os pivôs — na ordem placa, copo, braço, elo 2, elo 3.
+    `[]` quando não cabe (folha mais estreita que o copo ou armário raso demais para a placa), como o
+    bloco único voltava `[]` quando o braço não cabia.
     """
     (x0, y0, z0), (x1, y1, z1) = caixa_porta
     altura = z1 - z0
@@ -379,10 +449,12 @@ def _pecas_procedurais(caixa_porta, lado, indice, graus, dados, traseira):
     nome_folha = f"porta traseira {indice}" if traseira else f"porta {indice}"
     rotulos = ((DOBRADICA_PLACA, 'Placa', False, 0.0),
                (DOBRADICA_COPO, 'Copo', True, graus),
-               (DOBRADICA_BRACO, 'Braço', True, graus))
+               (DOBRADICA_BRACO, 'Braço', False, 0.0),
+               (DOBRADICA_ELO_2, 'Elo 2', True, graus),
+               (DOBRADICA_ELO_3, 'Elo 3', True, graus))
     itens = []
     for numero, centro in enumerate(alturas(altura), start=1):
-        caixas, pinos = _caixas_e_pinos_procedurais(caixa_porta, lado, z0 + centro, traseira)
+        caixas = _caixas_procedurais(caixa_porta, lado, z0 + centro, traseira, sentido)
         if caixas is None:
             return []
         envelope = _caixa(min(c[0][0] for c in caixas.values()), max(c[1][0] for c in caixas.values()),
@@ -392,23 +464,25 @@ def _pecas_procedurais(caixa_porta, lado, indice, graus, dados, traseira):
             caixa = caixas[ferragem]
             itens.append(_parte(f"{rotulo} da dobradiça {numero} da {nome_folha}", lado, caixa,
                                 caixa[1][0] - caixa[0][0], graus, dados, None, traseira,
-                                ferragem=ferragem, movel=movel, curso=curso, conjunto=envelope,
-                                pinos=pinos if ferragem == DOBRADICA_BRACO else None))
+                                ferragem=ferragem, movel=movel, curso=curso, conjunto=envelope))
     return itens
 
 
 def pecas(caixa_porta, lado, indice, graus=portas_mod.ABERTURA_GRAUS, tipo=RETA, angulo=ANGULO_PADRAO,
-          tecnologia=SOFT_CLOSE, caneco=CANECO_PADRAO_MM, fixacao=CLICK, traseira=False):
+          tecnologia=SOFT_CLOSE, caneco=CANECO_PADRAO_MM, fixacao=CLICK, traseira=False,
+          sentido='FORA'):
     """[dict] das dobradiças de uma folha de porta, em milímetros, de baixo para cima.
 
     `caixa_porta` é a caixa da folha no referencial do armário e `lado` é a aresta da dobradiça
     (`ESQUERDA`/`DIREITA`). O copo fica no verso da porta (a face voltada para o interior do
     armário) e o braço entra no armário; a espessura do modelo vai da aresta da dobradiça para
     dentro da folha. `graus` é o curso de abertura da animação (95° do `portas`); `angulo` é o
-    ângulo máximo da dobradiça escolhida no catálogo.
-    Sem malha (entradas `null` do registro), cada dobradiça vira 3 dicts — placa, copo e braço —
-    na ordem placa, copo, braço (ver `_pecas_procedurais`); com malha Hettich, 1 dict por
-    dobradiça, como antes.
+    ângulo máximo da dobradiça escolhida no catálogo. `sentido` é o sentido bruto do spec
+    (`porta_sentido`): calibra os pivôs do 4-barras (a traseira espelha por dentro, ver
+    `calibracao_quatro_barras`).
+    Sem malha (entradas `null` do registro), cada dobradiça vira 5 dicts — placa, copo, braço, elo 2
+    e elo 3 — na ordem placa, copo, braço, elo 2, elo 3 (ver `_pecas_procedurais`); com malha Hettich,
+    1 dict por dobradiça, como antes.
     `traseira` é a folha de trás da ilha dupla-face: o verso dela é o `y0` da caixa (não o `y1`), então
     a âncora e a caixa espelham em Y — o copo fica dentro da folha e o braço entra no armário, como na
     frente — e o nome vira "da porta traseira M", para a dobradiça pertencer à folha dela.
@@ -420,8 +494,8 @@ def pecas(caixa_porta, lado, indice, graus=portas_mod.ABERTURA_GRAUS, tipo=RETA,
     dados = modelo_dobradica(tipo, angulo, tecnologia, caneco, fixacao)
     modelo_het = hettich(tipo, angulo)
     if modelo_het is None:
-        # Sem malha: a articulada procedural, em 3 partes (o bloco único era 1 dict por dobradiça).
-        return _pecas_procedurais(caixa_porta, lado, indice, graus, dados, traseira)
+        # Sem malha: a articulada procedural, em 5 partes (o bloco único era 1 dict por dobradiça).
+        return _pecas_procedurais(caixa_porta, lado, indice, graus, dados, traseira, sentido)
     nome_folha = f"porta traseira {indice}" if traseira else f"porta {indice}"
     itens = []
     for numero, centro in enumerate(alturas(altura), start=1):

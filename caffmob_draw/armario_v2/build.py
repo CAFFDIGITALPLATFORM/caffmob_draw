@@ -361,7 +361,8 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                                  angulo=getattr(spec, 'dobradica_angulo', 110),
                                                  tecnologia=getattr(spec, 'dobradica_tecnologia', 'SOFT_CLOSE'),
                                                  caneco=getattr(spec, 'dobradica_caneco', 35),
-                                                 fixacao=getattr(spec, 'dobradica_fixacao', 'CLICK')))
+                                                 fixacao=getattr(spec, 'dobradica_fixacao', 'CLICK'),
+                                                 sentido=getattr(spec, 'porta_sentido', 'FORA')))
                 cursor += folha.largura
         elif getattr(spec, 'basculante', False):
             # Basculante (032): uma folha só, no vão inteiro da frente, de eixo no topo. O pistão vai
@@ -388,14 +389,16 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                                  angulo=getattr(spec, 'dobradica_angulo', 110),
                                                  tecnologia=getattr(spec, 'dobradica_tecnologia', 'SOFT_CLOSE'),
                                                  caneco=getattr(spec, 'dobradica_caneco', 35),
-                                                 fixacao=getattr(spec, 'dobradica_fixacao', 'CLICK')))
+                                                 fixacao=getattr(spec, 'dobradica_fixacao', 'CLICK'),
+                                                 sentido=getattr(spec, 'porta_sentido', 'FORA')))
                 cursor += folha.largura
         # Dupla-face (032): as portas traseiras espelham as da frente, sem fundo (só porta de abrir). O sentido
-        # NÃO é passado aqui de propósito: `Folha.sentido` não é gravado na peça — o giro sai das props da raiz
-        # na animação e no arco do overlay, e lá a traseira espelha o sentido da frente (`sentido_efetivo`):
-        # com a frente em FORA, a traseira também abre para fora, do lado dela. A dobradiça fica na mesma
-        # aresta em X; o copo e o braço espelham em Y (`dobradica.pecas(traseira=True)`): o verso da folha
-        # traseira é o `y0` da caixa, então a âncora é o `y0` e o braço entra no armário no sentido −Y.
+        # da folha NÃO é gravado na peça — o giro sai das props da raiz na animação e no arco do overlay, e lá
+        # a traseira espelha o sentido da frente (`sentido_efetivo`): com a frente em FORA, a traseira também
+        # abre para fora, do lado dela. O sentido bruto do spec vai para `dobradica.pecas` só para calibrar os
+        # pivôs do 4-barras (a traseira espelha por dentro, ver `calibracao_quatro_barras`). A dobradiça fica
+        # na mesma aresta em X; o copo e o braço espelham em Y (`dobradica.pecas(traseira=True)`): o verso da
+        # folha traseira é o `y0` da caixa, então a âncora é o `y0` e o braço entra no armário no sentido −Y.
         if getattr(spec, 'dupla_face', False) and not getattr(spec, 'bifold', False) \
                 and not getattr(spec, 'basculante', False):
             folhas_tras = portas_mod.portas_de_abrir(comprimento_frente, spec.porta_folhas,
@@ -414,7 +417,8 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                                  tecnologia=getattr(spec, 'dobradica_tecnologia', 'SOFT_CLOSE'),
                                                  caneco=getattr(spec, 'dobradica_caneco', 35),
                                                  fixacao=getattr(spec, 'dobradica_fixacao', 'CLICK'),
-                                                 traseira=True))
+                                                 traseira=True,
+                                                 sentido=getattr(spec, 'porta_sentido', 'FORA')))
                 cursor += folha.largura
     elif spec.deslizante_ativa:
         folhas = portas_mod.folhas_deslizantes(comprimento_frente, spec.deslizante_folhas,

@@ -7,9 +7,11 @@ gravado em `btm_armario_parte.curso_mm` e `eixo` por `build.pecas`, então a ani
   anda `50%` do curso da gaveta;
 - folha deslizante (`eixo='X'`) corre `80%` da própria largura, com sentidos opostos entre folhas vizinhas;
 - porta de abrir (`eixo='GIRO'`) gira `95°` em torno da dobradiça, no sentido do lado escolhido. Na articulada
-  procedural (031, opção 2) a dobradiça é 3 peças: a placa fica parada (`curso=0`), o copo gira com a folha e o
-  braço gira em torno do pino da placa apontando para o pino do copo, que gira com a folha — o erro de
-  comprimento do braço rígido fica na junta do copo (ver `dobradica.py`).
+  procedural (031, opção 2, 4-barras da fase 2) a dobradiça é 5 peças: placa e braço parados (a terra do
+  4-barras), copo com a folha (o acoplador) e os dois elos articulando entre os pivôs medidos — a folha e o
+  copo seguem o movimento rígido do acoplador do resolvedor (`quatro_barras.py`), e cada elo gira em torno
+  do seu pivô fixo apontando para o pivô do copo. O braço não se move mais: o erro de ~9 mm a 95° do
+  desenho de 2 pinos virou ~0.
 
 O estado fica gravado em `btm_armario.aberto` do armário (o `§2` do `data-delta` não tem estado por peça) e o rótulo
 de menu é sempre o da ação oposta ao que a geometria mostra (`rotulo`). O "segundo toque" inverte a animação em curso
@@ -42,6 +44,7 @@ from . import direcao as direcao_mod
 from . import dobradica as dobradica_mod
 from . import misto as misto_mod
 from . import portas as portas_mod
+from . import quatro_barras as quatro_barras_mod
 
 INTERVALO = 0.016        # segundos entre quadros (D-08)
 QUADROS = 18             # quadros por alvo, no máximo (D-08)
@@ -135,15 +138,17 @@ def _indice_da_porta(porta):
 def _dobradicas_da_porta(porta):
     """As dobradiças da folha: irmãs com `ferragem = 'DOBRADICA'` e o mesmo número no nome (026).
 
-    Na articulada procedural (031, opção 2) cada dobradiça é 3 peças — placa, copo e braço — com os códigos
-    próprios, e as 3 entram no grupo; a placa é inerte (`curso=0`) e o braço articula (`_deslocamento_de`).
+    Na articulada procedural (031, opção 2, 4-barras da fase 2) cada dobradiça é 5 peças — placa, copo,
+    braço e os dois elos — com os códigos próprios, e as 5 entram no grupo; placa e braço são inertes
+    (`curso=0`) e copo e elos articulam (`_deslocamento_de`).
     """
     indice = _indice_da_porta(porta)
     if indice is None or porta.parent is None:
         return ()
     sufixo = f"{SEPARADOR_PORTA}{indice}"
     codigos = ('DOBRADICA', dobradica_mod.DOBRADICA_PLACA, dobradica_mod.DOBRADICA_COPO,
-               dobradica_mod.DOBRADICA_BRACO)
+               dobradica_mod.DOBRADICA_BRACO, dobradica_mod.DOBRADICA_ELO_2,
+               dobradica_mod.DOBRADICA_ELO_3)
     achadas = []
     for irmao in porta.parent.children:
         parte = getattr(irmao, 'btm_armario_parte', None)
@@ -174,7 +179,7 @@ def _grupo(alvo):
     A corrediça 3D entra na animação como irmã da frente, com o nome marcado pelo mesmo sufixo de gaveta: assim o
     trilho interno anda o curso inteiro e a gaiola (`ferragem = 'GAIOLA'`) anda `CURSO_GAIOLA` dele. As dobradiças
     entram como irmãs da folha pelo sufixo de porta (026) e giram no mesmo pivô dela — na articulada procedural são
-    3 peças por dobradiça (placa parada, copo com a folha, braço articulado). Objeto filho da frente anda com
+    5 peças por dobradiça (placa e braço parados, copo com a folha, elos articulados). Objeto filho da frente anda com
     ela, sem conta própria.
     """
     grupo = [alvo]
@@ -260,65 +265,6 @@ def _caixa_malha(obj, raiz):
             min(p.z for p in pontos), max(p.z for p in pontos))
 
 
-def _irmaos_da_dobradica(braco):
-    """(placa, copo) irmãs do braço da articulada, pelo sufixo 'da dobradiça N da porta M' no nome."""
-    if braco.parent is None:
-        return None, None
-    marca = ' da dobradiça '
-    if marca not in braco.name:
-        return None, None
-    sufixo = braco.name[braco.name.index(marca) + 1:]
-    placa = copo = None
-    for irmao in braco.parent.children:
-        if irmao is braco:
-            continue
-        parte = getattr(irmao, 'btm_armario_parte', None)
-        if parte is None:
-            continue
-        if parte.ferragem == dobradica_mod.DOBRADICA_PLACA and (
-                irmao.name == f"Placa {sufixo}" or irmao.name.startswith(f"Placa {sufixo}.")):
-            placa = irmao
-        elif parte.ferragem == dobradica_mod.DOBRADICA_COPO and (
-                irmao.name == f"Copo {sufixo}" or irmao.name.startswith(f"Copo {sufixo}.")):
-            copo = irmao
-    return placa, copo
-
-
-def _pinos_articulados(braco, raiz):
-    """(pino da placa, pino do copo) da articulada, no mundo, na pose fechada — ou `None`.
-
-    Os pinos são derivados das malhas das irmãs (opção (a), mínima, sem mudar props): o da placa é o centro
-    da bbox dela; o do copo é a borda do copo do lado da dobradiça, na boca do copo — o extremo em Y do copo
-    mais próximo da face correspondente da folha (a boca fica rente à face da folha voltada para dentro).
-    Os valores conferem com os pinos estimados gravados em `dobradica.py`.
-    """
-    placa, copo = _irmaos_da_dobradica(braco)
-    folha = _porta_da_dobradica(braco)
-    if placa is None or copo is None or folha is None:
-        return None
-    caixa_placa = _caixa_malha(placa, raiz)
-    caixa_copo = _caixa_malha(copo, raiz)
-    caixa_folha = _caixa_malha(folha, raiz)
-    if caixa_placa is None or caixa_copo is None or caixa_folha is None:
-        return None
-    pino_placa = Vector(((caixa_placa[0] + caixa_placa[1]) / 2.0,
-                         (caixa_placa[2] + caixa_placa[3]) / 2.0,
-                         (caixa_placa[4] + caixa_placa[5]) / 2.0))
-    esquerda = _lado_da_dobradica(folha, raiz) == portas_mod.ESQUERDA
-    x_pino = caixa_copo[0] if esquerda else caixa_copo[1]
-    if abs(caixa_copo[3] - caixa_folha[3]) <= abs(caixa_copo[2] - caixa_folha[2]):
-        y_pino = caixa_copo[3]
-    else:
-        y_pino = caixa_copo[2]
-    pino_copo = Vector((x_pino, y_pino, (caixa_copo[4] + caixa_copo[5]) / 2.0))
-    try:
-        pino_placa = raiz.matrix_world @ pino_placa
-        pino_copo = raiz.matrix_world @ pino_copo
-    except (ReferenceError, AttributeError):
-        pass
-    return pino_placa, pino_copo
-
-
 def _pivo_e_angulo(obj, raiz, graus):
     """(pivô no mundo, ângulo total) da folha dona da dobradiça, ou `(None, None)`.
 
@@ -343,25 +289,82 @@ def _pivo_e_angulo(obj, raiz, graus):
     return pivo, direcao_mod.sinal_de_giro(lado, sentido) * math.radians(float(graus))
 
 
+def _quatro_barras(obj, raiz):
+    """(J_A, J_B, J_C, J_D no mundo, espelhado, ângulo total) do 4-barras da folha, ou `None`.
+
+    Os pivôs fechados vêm da calibração pura (`dobradica.calibracao_quatro_barras`), recalculada a partir
+    da caixa da folha fechada e do sentido bruto da raiz — a traseira espelha por dentro, como no `build`.
+    A folha tem o 4-barras quando alguma dobradiça dela tem elo (`DOBRADICA_ELO_2`); sem elo é a Hettich
+    rígida e o giro é o de pivô fixo. `None` quando não dá para calibrar: cai para `'girar'`.
+    """
+    folha = _porta_da_dobradica(obj) or obj
+    if folha is None or folha.type != 'MESH':
+        return None
+    if not any(getattr(getattr(irmao, 'btm_armario_parte', None), 'ferragem', 'NENHUMA')
+               == dobradica_mod.DOBRADICA_ELO_2 for irmao in _dobradicas_da_porta(folha)):
+        return None
+    caixa_folha = _caixa_malha(folha, raiz)
+    if caixa_folha is None:
+        return None
+    parte = getattr(obj, 'btm_armario_parte', None)
+    _pivo, angulo = _pivo_e_angulo(obj, raiz, float(parte.curso_mm))
+    if angulo is None:
+        return None
+    lado = _lado_da_dobradica(folha, raiz)
+    sentido = str(getattr(getattr(raiz, 'btm_armario', None), 'porta_sentido', 'FORA') or 'FORA')
+    traseira = caixa_folha[2] * 1000.0 >= -0.5
+    caixa_mm = ((caixa_folha[0] * 1000.0, caixa_folha[2] * 1000.0, caixa_folha[4] * 1000.0),
+                (caixa_folha[1] * 1000.0, caixa_folha[3] * 1000.0, caixa_folha[5] * 1000.0))
+    # O Z dos pivôs é o da dobradiça (o do primeiro elo da folha): para a folha, o meio-Z dela não é
+    # o de dobradiça nenhuma — o Z não muda a matriz (o giro é em torno de Z), mas o pivô da spec tem
+    # que ser o da dobradiça de fato, não um ponto arbitrário no meio da folha.
+    centro_z = None
+    for irmao in _dobradicas_da_porta(folha):
+        if getattr(getattr(irmao, 'btm_armario_parte', None), 'ferragem', 'NENHUMA') \
+                == dobradica_mod.DOBRADICA_ELO_2:
+            caixa_elo = _caixa_malha(irmao, raiz)
+            if caixa_elo is not None:
+                centro_z = (caixa_elo[4] + caixa_elo[5]) / 2.0 * 1000.0
+            break
+    if centro_z is None:
+        caixa_obj = _caixa_malha(obj, raiz)
+        centro_z = (caixa_obj[4] + caixa_obj[5]) / 2.0 * 1000.0 if caixa_obj is not None \
+            else (caixa_folha[4] + caixa_folha[5]) / 2.0 * 1000.0
+    pivos = dobradica_mod.calibracao_quatro_barras(caixa_mm, lado, sentido, traseira, centro_z)
+    try:
+        mundo = [raiz.matrix_world @ Vector((p[0] * 0.001, p[1] * 0.001, p[2] * 0.001))
+                 for p in (pivos['J_A'], pivos['J_B'], pivos['J_C'], pivos['J_D'])]
+    except (ReferenceError, AttributeError):
+        return None
+    return mundo[0], mundo[1], mundo[2], mundo[3], pivos['espelhado'], angulo
+
+
 def _deslocamento_de(obj, raiz):
     """Especificação do movimento do objeto do estado fechado para o aberto, ou `None` se ele não se mexe.
 
     ('mover', vetor) desloca em metros na direção do vetor; ('girar', pivô, ângulo) gira em torno da vertical no pivô;
-    ('articulado', pino da placa, pino do copo fechado, pivô da folha, ângulo) gira o braço da articulada em torno
-    da vertical no pino da placa, apontando para o pino do copo que gira com a folha.
+    ('quatro_barras', J_A, J_B, J_C, J_D, espelhado, ângulo, modo) é o 4-barras da articulada procedural: o
+    acoplador (folha e copo) segue o movimento rígido do resolvedor e cada elo gira em torno do seu pivô fixo.
     """
     parte = getattr(obj, 'btm_armario_parte', None)
     if parte is None or float(parte.curso_mm) <= 0.0:
         return None
     if parte.eixo == 'GIRO':
-        # A dobradiça gira no pivô da folha dona dela, não no próprio canto (026); o copo da articulada
-        # procedural gira junto com a folha, e o braço articula entre os dois pinos (031, opção 2).
-        if getattr(parte, 'ferragem', 'NENHUMA') == dobradica_mod.DOBRADICA_BRACO:
-            pinos = _pinos_articulados(obj, raiz)
-            pivo, angulo = _pivo_e_angulo(obj, raiz, float(parte.curso_mm))
-            if pinos is None or pivo is None:
-                return None
-            return ('articulado', pinos[0], pinos[1], pivo, angulo)
+        # A dobradiça gira no pivô da folha dona dela, não no próprio canto (026). Na articulada procedural
+        # (4-barras, fase 2) a folha e o copo seguem o acoplador e os elos giram nos pivôs fixos; placa e
+        # braço são a terra e não se movem (curso 0, já filtrado acima).
+        ferragem = getattr(parte, 'ferragem', 'NENHUMA')
+        if ferragem == dobradica_mod.DOBRADICA_BRACO:
+            return None
+        quatro = _quatro_barras(obj, raiz)
+        if quatro is not None:
+            ja, jb, jc, jd, espelhado, angulo = quatro
+            modo = 'acoplador'
+            if ferragem == dobradica_mod.DOBRADICA_ELO_2:
+                modo = 'elo2'
+            elif ferragem == dobradica_mod.DOBRADICA_ELO_3:
+                modo = 'elo3'
+            return ('quatro_barras', ja, jb, jc, jd, espelhado, angulo, modo)
         pivo, angulo = _pivo_e_angulo(obj, raiz, float(parte.curso_mm))
         if pivo is None:
             return None
@@ -384,20 +387,41 @@ def _matriz(especificacao, progresso):
     suave = p * p * (3.0 - 2.0 * p)
     if especificacao[0] == 'mover':
         return Matrix.Translation(especificacao[1] * suave)
-    if especificacao[0] == 'articulado':
-        # O braço gira em torno da vertical no pino da placa e aponta para o pino do copo, que gira com a folha
-        # em torno do pivô dela: o giro do braço é a variação do rumo placa → pino do copo (nível 2 do desenho).
-        _, pino_placa, pino_copo, pivo, angulo = especificacao
-        pino_girado = (Matrix.Translation(pivo) @ Matrix.Rotation(angulo * suave, 4, 'Z')
-                       @ Matrix.Translation(-pivo)) @ pino_copo
+    if especificacao[0] == 'quatro_barras':
+        # O 4-barras é resolvido no referencial local do mecanismo e mapeado ao mundo pelo referencial
+        # (J_A, J_D, J_B) fechado: e1 é a terra J_A→J_D e e2 sai do J_B fechado. O acoplador (folha e copo)
+        # gira o ângulo total da folha e translada com J_B; cada elo gira em torno do seu pivô fixo
+        # apontando para o pivô do copo. O resolvedor só vale até 95°: acima disso (bifold, 180°) os
+        # pivôs congelam no de 95° e só a rotação do acoplador continua — a dobradiça real não abre tanto.
+        _, ja, jb, jc, jd, espelhado, angulo, modo = especificacao
+        graus = math.degrees(abs(angulo) * suave)
+        graus_solve = min(graus, quatro_barras_mod.CURSO_MAX_GRAUS)
+        _ja_l, jb_l, jc_l, _jd_l = quatro_barras_mod.pivos_locais(graus_solve, espelhado)
+        _ja_0, jb_0, _jc_0, _jd_0 = quatro_barras_mod.pivos_locais(0.0, espelhado)
+        e1 = (jd - ja).normalized()
+        e2 = ((jb - ja) * 1000.0 - jb_0[0] * e1) / jb_0[1]
 
-        def _rumo(ponto):
-            vetor = ponto - pino_placa
+        def no_mundo(local):
+            return ja + (local[0] * e1 + local[1] * e2) * 0.001
+
+        def rumo(ponto, origem):
+            vetor = ponto - origem
             return math.atan2(vetor.y, vetor.x)
 
-        giro = _rumo(pino_girado) - _rumo(pino_copo)
-        return (Matrix.Translation(pino_placa) @ Matrix.Rotation(giro, 4, 'Z')
-                @ Matrix.Translation(-pino_placa))
+        if modo == 'elo2':
+            jb_aberto = no_mundo(jb_l)
+            giro = rumo(jb_aberto, ja) - rumo(jb, ja)
+            return (Matrix.Translation(ja) @ Matrix.Rotation(giro, 4, 'Z')
+                    @ Matrix.Translation(-ja))
+        if modo == 'elo3':
+            jc_aberto = no_mundo(jc_l)
+            giro = rumo(jc_aberto, jd) - rumo(jc, jd)
+            return (Matrix.Translation(jd) @ Matrix.Rotation(giro, 4, 'Z')
+                    @ Matrix.Translation(-jd))
+        # Acoplador: rotação do ângulo total da folha em torno de J_B, que translada com o resolvedor.
+        jb_aberto = no_mundo(jb_l)
+        return (Matrix.Translation(jb_aberto) @ Matrix.Rotation(angulo * suave, 4, 'Z')
+                @ Matrix.Translation(-jb))
     pivo, angulo = especificacao[1], especificacao[2]
     return (Matrix.Translation(pivo) @ Matrix.Rotation(angulo * suave, 4, 'Z')
             @ Matrix.Translation(-pivo))

@@ -1,21 +1,20 @@
-"""031 — Dobradiça articulada procedural em 3 partes (opção 2, decisão do Leonardo 2026-12-05).
+"""031 — Dobradiça articulada procedural em 5 partes, mecanismo de 4 barras (fase 2).
 
     blender --background --factory-startup --python tests/blender_031_dobradica_articulada.py
 
-1. caminho procedural (RETA 155°): cada dobradiça nasce em 3 objetos (placa, copo, braço), com nomes
-   estáveis e sem ".001"; regerar mantém 3 por dobradiça;
+1. caminho procedural (RETA 155°): cada dobradiça nasce em 5 objetos (placa, copo, braço, elo 2, elo 3),
+   com nomes estáveis e sem ".001"; regerar mantém 5 por dobradiça;
 2. fechada (0°): placa 3,2×22×57 na lateral, copo Ø34,5 centrado no furo Ø35 (âncora a 22,5 mm da
-   borda da folha), braço do fundo do copo ao pino da placa; os pinos que a animação deriva das malhas
-   conferem com os pinos estimados do `dobradica.pecas()`;
-3. meio curso (progresso 0,5 = 47,5°) e aberta (95°) via `anim.aplicar`: a placa fica com a matriz
-   idêntica à fechada, o copo gira com a folha (o pino do copo acompanha o pivô dela), o braço gira em
-   torno do pino da placa (a ponta da placa não se move, < 1 mm) e a ponta do copo fica a
-   |69,73 − distância entre pinos| do pino — ~3,5 mm a 47,5° (dentro do copo) e ~9 mm a 95° (o erro
-   documentado da junta, < 10 mm); fechar volta tudo à pose fechada;
+   borda da folha), braço do fundo do copo ao centro da placa, elos com os pivôs do 4-barras como cantos
+   opostos — os pivôs da cena conferem com a calibração pura (`dobradica.calibracao_quatro_barras`);
+3. meio curso (progresso 0,5 = 47,5°) e aberta (95°) via `anim.aplicar`: placa e braço ficam com a matriz
+   idêntica à fechada, o copo leva J_B e J_C aos pivôs do resolvedor (< 1 mm), cada elo mantém o pivô
+   fixo e conecta o pivô do copo (< 1 mm — o erro de ~9 mm a 95° do desenho de 2 pinos virou ~0) e os
+   elos continuam rígidos (20,25 e 16,62 mm); fechar volta tudo à pose fechada;
 4. ilha dupla-face: a traseira nasce espelhada em Y (copo com a boca em y0, nomes "da porta traseira 1")
-   e articula igual, com a placa parada;
+   e articula igual, com placa e braço parados;
 5. caminho Hettich (RETA 110°): continua 1 objeto rígido por dobradiça e gira com a folha, sem regressão;
-6. BOM: 1 item por dobradiça, não 3 (`DOBRADICA_RETA_155`).
+6. BOM: 1 item por dobradiça, não 5 (`DOBRADICA_RETA_155`).
 """
 
 import math
@@ -100,128 +99,172 @@ def girar_xy(ponto, pivo, angulo):
     return (pivo[0] + dx * cosseno - dy * seno, pivo[1] + dx * seno + dy * cosseno)
 
 
-def pino_copo_na_cena(copo, pino_fechado_mm, raiz):
-    """Pino do copo (mm, referencial do armário) na pose atual: o pino fechado levado pela matriz do copo.
+def ponto_na_cena(obj, ponto_fechado_mm, raiz):
+    """Ponto fixo do objeto (mm, referencial do armário) na pose atual, levado pela matriz dele.
 
-    Não dá para derivar o pino da bbox da malha depois de girar: a bbox do copo girado é maior que o copo e
-    o canto de x mínimo dela não é o pino — o pino é um ponto fixo da malha, levado pela matriz do objeto.
+    O ponto fechado é um ponto fixo da malha (um pivô do 4-barras): na pose fechada a malha está
+    alinhada aos eixos e o ponto em mm vale como coordenada local — a matriz do objeto o leva à pose
+    atual, como o pino do copo do desenho anterior.
     """
     inversa = raiz.matrix_world.inverted()
     return tuple(round(v * 1000.0, 2)
-                 for v in (inversa @ copo.matrix_world
-                           @ Vector(tuple(v * 0.001 for v in pino_fechado_mm))))
+                 for v in (inversa @ obj.matrix_world
+                           @ Vector(tuple(v * 0.001 for v in ponto_fechado_mm))))
+
+
+def pivos_abertos(calib, graus):
+    """(J_A, J_B, J_C, J_D) no armário (mm, só x e y) para a folha aberta de `graus`, pelo resolvedor puro.
+
+    O referencial local (J_A na origem, J_D em (12,65, 0)) é colocado no armário pela terra fechada:
+    e1 é J_A→J_D e e2 sai do J_B fechado — o mesmo mapeamento que `anim._matriz` faz na cena.
+    """
+    from caffmob_draw.armario_v2 import quatro_barras
+    ja, jb, jc, jd = (calib[chave] for chave in ('J_A', 'J_B', 'J_C', 'J_D'))
+    jb_0 = quatro_barras.pivos_locais(0.0, calib['espelhado'])[1]
+    dx, dy = jd[0] - ja[0], jd[1] - ja[1]
+    norma = math.hypot(dx, dy)
+    e1 = (dx / norma, dy / norma)
+    e2 = (((jb[0] - ja[0]) - jb_0[0] * e1[0]) / jb_0[1],
+          ((jb[1] - ja[1]) - jb_0[0] * e1[1]) / jb_0[1])
+    saida = []
+    for local in quatro_barras.pivos_locais(graus, calib['espelhado']):
+        saida.append((ja[0] + local[0] * e1[0] + local[1] * e2[0],
+                      ja[1] + local[0] * e1[1] + local[1] * e2[1]))
+    return saida
 
 
 def partes_por_dobradica(folha):
-    """{número da dobradiça: (placa, copo, braço)} das peças da folha."""
+    """{número da dobradiça: {código da ferragem: objeto}} das peças da folha."""
     from caffmob_draw.armario_v2 import anim
-    trios = {}
+    grupos = {}
     for objeto in anim._dobradicas_da_porta(folha):
         numero = int(objeto.name.split(' da dobradiça ')[1].split(' ')[0])
-        trios.setdefault(numero, {})[objeto.name.split(' ')[0]] = objeto
-    return {numero: (pecas['Placa'], pecas['Copo'], pecas['Braço'])
-            for numero, pecas in sorted(trios.items())}
+        grupos.setdefault(numero, {})[objeto.btm_armario_parte.ferragem] = objeto
+    return {numero: pecas for numero, pecas in sorted(grupos.items())}
 
 
 def conferir_articulacao(raiz, folha, rotulo):
-    """A articulada da folha: fechada, meio curso e aberta, com os pinos do oráculo puro."""
+    """A articulada da folha: fechada, meio curso e aberta, com os pivôs do oráculo puro."""
     from caffmob_draw.armario_v2 import anim, dobradica
-    trios = partes_por_dobradica(folha)
-    check(f"{rotulo}: 3 objetos por dobradiça (placa, copo, braço)",
-          all(len(trio) == 3 for trio in trios.values()),
-          f"{len(trios)} dobradiças, {[len(t) for t in trios.values()]}")
-    nomes = [objeto.name for trio in trios.values() for objeto in trio]
+    grupos = partes_por_dobradica(folha)
+    check(f"{rotulo}: 5 objetos por dobradiça (placa, copo, braço, elo 2, elo 3)",
+          all(len(grupo) == 5 for grupo in grupos.values()),
+          f"{len(grupos)} dobradiças, {[len(g) for g in grupos.values()]}")
+    nomes = [objeto.name for grupo in grupos.values() for objeto in grupo.values()]
     check(f"{rotulo}: nomes estáveis, sem '.001'", len(set(nomes)) == len(nomes), str(nomes[:3]))
 
-    # Oráculo puro: os pinos estimados e a caixa do braço, da folha gerada.
+    # Oráculo puro: os pivôs do 4-barras, da folha gerada.
     caixa_folha = caixa_folha_mm(folha, raiz)
     lado = 'ESQUERDA' if raiz.btm_armario.porta_dobradica in ('ESQUERDA', 'ALTERNADA') else 'DIREITA'
-    itens = dobradica.pecas(caixa_folha, lado, 1, tipo='RETA', angulo=155,
-                            traseira='traseira' in folha.name.lower())
-    bracos = [item for item in itens if item['ferragem'] == dobradica.DOBRADICA_BRACO]
-    check(f"{rotulo}: o oráculo puro tem 1 braço por dobradiça",
-          len(bracos) == len(trios), f"{len(bracos)} braços, {len(trios)} dobradiças")
-    pino_copo, pino_placa = bracos[0]['pinos']
-    caixa_braco = bracos[0]['box']
-    comprimento_braco = caixa_braco[1][1] - caixa_braco[0][1]
-    y_perto = (caixa_braco[0][1] if abs(caixa_braco[0][1] - pino_copo[1]) < abs(caixa_braco[1][1] - pino_copo[1])
-               else caixa_braco[1][1])
-    ponta_copo_local = Vector(((caixa_braco[0][0] + caixa_braco[1][0]) / 2.0 * 0.001,
-                               y_perto * 0.001,
-                               (caixa_braco[0][2] + caixa_braco[1][2]) / 2.0 * 0.001))
+    sentido = str(getattr(raiz.btm_armario, 'porta_sentido', 'FORA') or 'FORA')
+    traseira = 'traseira' in folha.name.lower()
+    altura_folha = caixa_folha[1][2] - caixa_folha[0][2]
+    centro_z = caixa_folha[0][2] + dobradica.alturas(altura_folha)[0]
+    calib = dobradica.calibracao_quatro_barras(caixa_folha, lado, sentido, traseira, centro_z)
+    ja, jb, jc, jd = (calib[chave] for chave in ('J_A', 'J_B', 'J_C', 'J_D'))
 
-    # Fechada: as medidas e os pinos derivados das malhas conferem com o oráculo puro.
-    placa, copo, braco = trios[1]
+    # Fechada: as medidas e os pivôs conferem com o oráculo puro.
+    grupo1 = grupos[1]
+    placa = grupo1[dobradica.DOBRADICA_PLACA]
+    copo = grupo1[dobradica.DOBRADICA_COPO]
+    braco = grupo1[dobradica.DOBRADICA_BRACO]
+    elo_2 = grupo1[dobradica.DOBRADICA_ELO_2]
+    elo_3 = grupo1[dobradica.DOBRADICA_ELO_3]
     check(f"{rotulo}: placa 3,2×22×57 mm", tamanho(caixa_mm(placa, raiz)) == (3.2, 22.0, 57.0),
           str(tamanho(caixa_mm(placa, raiz))))
     check(f"{rotulo}: copo 34,5×12,7×34,5 mm", tamanho(caixa_mm(copo, raiz)) == (34.5, 12.7, 34.5),
           str(tamanho(caixa_mm(copo, raiz))))
     check(f"{rotulo}: braço 9,25×69,73×16,76 mm", tamanho(caixa_mm(braco, raiz)) == (9.25, 69.73, 16.76),
           str(tamanho(caixa_mm(braco, raiz))))
+    caixa_elo2 = caixa_mm(elo_2, raiz)
+    check(f"{rotulo}: elo 2 tem J_A e J_B como cantos opostos (14,55 mm de altura)",
+          abs(caixa_elo2[0][0] - min(ja[0], jb[0])) < 0.5
+          and abs(caixa_elo2[1][0] - max(ja[0], jb[0])) < 0.5
+          and abs(caixa_elo2[0][1] - min(ja[1], jb[1])) < 0.5
+          and abs(caixa_elo2[1][1] - max(ja[1], jb[1])) < 0.5
+          and abs((caixa_elo2[1][2] - caixa_elo2[0][2]) - 14.55) < 0.5,
+          str(tamanho(caixa_elo2)))
+    caixa_elo3 = caixa_mm(elo_3, raiz)
+    check(f"{rotulo}: elo 3 tem J_D e J_C como cantos opostos (7,30 mm de altura)",
+          abs(caixa_elo3[0][0] - min(jd[0], jc[0])) < 0.5
+          and abs(caixa_elo3[1][0] - max(jd[0], jc[0])) < 0.5
+          and abs(caixa_elo3[0][1] - min(jd[1], jc[1])) < 0.5
+          and abs(caixa_elo3[1][1] - max(jd[1], jc[1])) < 0.5
+          and abs((caixa_elo3[1][2] - caixa_elo3[0][2]) - 7.30) < 0.5,
+          str(tamanho(caixa_elo3)))
     caixa_copo = caixa_mm(copo, raiz)
     centro_x_copo = (caixa_copo[0][0] + caixa_copo[1][0]) / 2.0
     borda_folha = caixa_folha[0][0]
     check(f"{rotulo}: copo centrado no furo Ø35 (22,5 mm da borda da folha)",
           abs((centro_x_copo - borda_folha) - 22.5) < 0.5,
           f"centro a {centro_x_copo - borda_folha:.2f} mm da borda")
-    pinos_cena = anim._pinos_articulados(braco, raiz)
-    inversa = raiz.matrix_world.inverted()
-    pinos_cena_mm = [tuple(round(v * 1000.0, 2) for v in (inversa @ p)) for p in pinos_cena]
-    check(f"{rotulo}: os pinos derivados das malhas conferem com o oráculo puro (< 0,5 mm)",
-          all(abs(pinos_cena_mm[0][i] - pino_placa[i]) < 0.5
-              and abs(pinos_cena_mm[1][i] - pino_copo[i]) < 0.5 for i in range(3)),
-          f"cena {pinos_cena_mm}, oráculo {pino_placa}, {pino_copo}")
 
-    # Pivô e ângulo da folha (o giro que o braço acompanha).
+    # A folha e o copo seguem o acoplador do 4-barras, não o giro de pivô fixo.
     especificacao = anim._deslocamento_de(folha, raiz)
-    assert especificacao is not None and especificacao[0] == 'girar', str(especificacao)
-    pivo_mundo, angulo_total = especificacao[1], especificacao[2]
-    pivo_mm = tuple(round(v * 1000.0, 2) for v in (inversa @ pivo_mundo))
-    matriz_placa_fechada = placa.matrix_world.copy()
-    matriz_copo_fechada = copo.matrix_world.copy()
-    matriz_braco_fechada = braco.matrix_world.copy()
+    assert especificacao is not None and especificacao[0] == 'quatro_barras', str(especificacao)
+    assert especificacao[7] == 'acoplador', str(especificacao)
+    espelhado, angulo_total = especificacao[5], especificacao[6]
+    check(f"{rotulo}: o ramo do 4-barras é o da calibração", espelhado == calib['espelhado'],
+          f"espelhado={espelhado}, calibração={calib['espelhado']}")
+    inversa = raiz.matrix_world.inverted()
+    for nome_pivo, pivo_mundo, pivo_calib in (('J_A', especificacao[1], ja), ('J_B', especificacao[2], jb),
+                                             ('J_C', especificacao[3], jc), ('J_D', especificacao[4], jd)):
+        pivo_mm = tuple(round(v * 1000.0, 2) for v in (inversa @ pivo_mundo))
+        check(f"{rotulo}: {nome_pivo} da spec confere com o oráculo (< 0,5 mm)",
+              math.dist(pivo_mm, pivo_calib) < 0.5, f"cena {pivo_mm}, oráculo {pivo_calib}")
+    matrizes_fechadas = {nome: objeto.matrix_world.copy()
+                         for nome, objeto in (("placa", placa), ("copo", copo), ("braço", braco),
+                                              ("elo 2", elo_2), ("elo 3", elo_3))}
+    matriz_folha_fechada = folha.matrix_world.copy()
 
     for progresso, graus in ((0.5, 47.5), (1.0, 95.0)):
         assert anim.aplicar(folha, progresso), "aplicar não animou a folha"
         env.settle()
         angulo = angulo_total * suave(progresso)
-        pino_copo_esperado = girar_xy(pino_copo[:2], pivo_mm[:2], angulo) + (pino_copo[2],)
-        pino_copo_cena = pino_copo_na_cena(copo, pino_copo, raiz)
-        erro_copo = math.dist(pino_copo_cena, pino_copo_esperado)
-        check(f"{rotulo}: a {graus}° o copo gira com a folha (pino < 1 mm)",
-              erro_copo < 1.0, f"erro {erro_copo:.2f} mm")
-        diferenca_placa = max(abs(a - b) for linha_a, linha_b in zip(placa.matrix_world, matriz_placa_fechada)
-                              for a, b in zip(linha_a, linha_b))
-        check(f"{rotulo}: a {graus}° a placa fica parada (matriz idêntica à fechada)",
-              diferenca_placa < 1e-9, f"diferença {diferenca_placa:.2e}")
-        # O braço gira em torno do pino da placa: ele não se move.
-        pino_placa_mundo = raiz.matrix_world @ Vector(tuple(v * 0.001 for v in pino_placa))
-        pino_placa_depois = braco.matrix_world @ Vector(tuple(v * 0.001 for v in pino_placa))
-        erro_placa = (pino_placa_depois - pino_placa_mundo).length * 1000.0
-        check(f"{rotulo}: a {graus}° a ponta da placa do braço não se move (< 1 mm)",
-              erro_placa < 1.0, f"erro {erro_placa:.2f} mm")
-        # A ponta do copo fica a |comprimento − distância entre pinos| do pino do copo.
-        ponta_copo = tuple(round(v * 1000.0, 2)
-                           for v in (inversa @ braco.matrix_world @ ponta_copo_local))
-        distancia_pinos = math.dist(pino_copo_esperado[:2], pino_placa[:2])
-        erro_esperado = abs(comprimento_braco - distancia_pinos)
-        erro_ponta = math.dist(ponta_copo, pino_copo_esperado)
-        check(f"{rotulo}: a {graus}° a ponta do copo fica a {erro_esperado:.1f} mm do pino "
-              f"(documentado, < 10 mm)",
-              abs(erro_ponta - erro_esperado) < 2.0 and erro_ponta < 10.0,
-              f"ponta a {erro_ponta:.2f} mm do pino, esperado {erro_esperado:.2f} mm")
-        # O braço continua rígido: a ponta do copo fica a `comprimento_braco` do pino da placa.
-        distancia_ponta_placa = math.dist(ponta_copo, pino_placa)
-        check(f"{rotulo}: a {graus}° o braço continua rígido ({comprimento_braco:.2f} mm)",
-              abs(distancia_ponta_placa - comprimento_braco) < 2.0,
-              f"{distancia_ponta_placa:.2f} mm")
+        ja_ab, jb_ab, jc_ab, jd_ab = pivos_abertos(calib, graus)
+        # A folha gira o ângulo total (a rotação da matriz relativa é o ângulo do acoplador).
+        rel = folha.matrix_world @ matriz_folha_fechada.inverted()
+        check(f"{rotulo}: a {graus}° a folha gira {graus}° (rotação da matriz)",
+              abs(rel.to_quaternion().angle - abs(angulo)) < 1e-6,
+              f"ângulo {math.degrees(rel.to_quaternion().angle):.2f}°")
+        # Placa e braço são a terra: não se movem.
+        for nome, objeto in (("placa", placa), ("braço", braco)):
+            diferenca = max(abs(a - b)
+                            for linha_a, linha_b in zip(objeto.matrix_world, matrizes_fechadas[nome])
+                            for a, b in zip(linha_a, linha_b))
+            check(f"{rotulo}: a {graus}° {nome} fica parado (matriz idêntica à fechada)",
+                  diferenca < 1e-9, f"diferença {diferenca:.2e}")
+        # O copo leva os pivôs J_B e J_C aos do resolvedor.
+        for nome_pivo, pivo_fechado, pivo_aberto in (('J_B', jb, jb_ab), ('J_C', jc, jc_ab)):
+            pivo_cena = ponto_na_cena(copo, pivo_fechado, raiz)
+            erro = math.dist(pivo_cena, pivo_aberto + (centro_z,))
+            check(f"{rotulo}: a {graus}° o copo leva {nome_pivo} ao pivô do oráculo (< 1 mm)",
+                  erro < 1.0, f"erro {erro:.2f} mm")
+        # Cada elo mantém o pivô fixo e conecta o pivô do copo, sem mudar de comprimento.
+        for nome_elo, elo, pivo_fixo, pivo_fixo_ab, pivo_movel, pivo_movel_ab in (
+                ('elo 2', elo_2, ja, ja_ab, jb, jb_ab), ('elo 3', elo_3, jd, jd_ab, jc, jc_ab)):
+            fixo_cena = ponto_na_cena(elo, pivo_fixo, raiz)
+            movel_cena = ponto_na_cena(elo, pivo_movel, raiz)
+            erro_fixo = math.dist(fixo_cena, pivo_fixo_ab + (centro_z,))
+            erro_movel = math.dist(movel_cena, pivo_movel_ab + (centro_z,))
+            check(f"{rotulo}: a {graus}° o {nome_elo} mantém o pivô fixo (< 1 mm)",
+                  erro_fixo < 1.0, f"erro {erro_fixo:.2f} mm")
+            check(f"{rotulo}: a {graus}° o {nome_elo} conecta o pivô do copo (< 1 mm, era ~9 mm)",
+                  erro_movel < 1.0, f"erro {erro_movel:.2f} mm")
+            comprimento = math.dist(fixo_cena, movel_cena)
+            esperado = math.dist(pivo_fixo, pivo_movel)
+            check(f"{rotulo}: a {graus}° o {nome_elo} continua rígido ({esperado:.2f} mm)",
+                  abs(comprimento - esperado) < 1.0, f"{comprimento:.2f} mm")
 
     # Fechar volta tudo à pose fechada.
     assert anim.aplicar(folha, 0.0), "aplicar não fechou a folha"
     env.settle()
-    for nome, objeto, fechada in (("placa", placa, matriz_placa_fechada),
-                                  ("copo", copo, matriz_copo_fechada),
-                                  ("braço", braco, matriz_braco_fechada)):
+    for nome, objeto, fechada in (("folha", folha, matriz_folha_fechada),
+                                  ("placa", placa, matrizes_fechadas["placa"]),
+                                  ("copo", copo, matrizes_fechadas["copo"]),
+                                  ("braço", braco, matrizes_fechadas["braço"]),
+                                  ("elo 2", elo_2, matrizes_fechadas["elo 2"]),
+                                  ("elo 3", elo_3, matrizes_fechadas["elo 3"])):
         diferenca = max(abs(a - b) for linha_a, linha_b in zip(objeto.matrix_world, fechada)
                         for a, b in zip(linha_a, linha_b))
         check(f"{rotulo}: ao fechar, {nome} volta à matriz fechada", diferenca < 1e-6,
@@ -235,24 +278,24 @@ def script():
     ctx = bpy.context
     env.clean_scene()
 
-    # 1. Caminho procedural (RETA 155°): 3 objetos por dobradiça, nomes estáveis, regerar mantém.
+    # 1. Caminho procedural (RETA 155°): 5 objetos por dobradiça, nomes estáveis, regerar mantém.
     raiz = montar_armario(dobradica_tipo='RETA', dobradica_angulo='155')
     folha = direcao.folhas(raiz)[0]
     dobradicas = anim._dobradicas_da_porta(folha)
-    check("procedural: 5 dobradiças × 3 partes = 15 objetos", len(dobradicas) == 15,
+    check("procedural: 5 dobradiças × 5 partes = 25 objetos", len(dobradicas) == 25,
           f"{len(dobradicas)} objetos")
     gerou, avisos = ops.gerar_armario(raiz, ctx)
     env.settle()
     check("procedural: regerar gera", gerou, str(avisos))
     folha = direcao.folhas(raiz)[0]
     dobradicas = anim._dobradicas_da_porta(folha)
-    check("procedural: regerar mantém 15 objetos", len(dobradicas) == 15, f"{len(dobradicas)} objetos")
+    check("procedural: regerar mantém 25 objetos", len(dobradicas) == 25, f"{len(dobradicas)} objetos")
     nomes = [objeto.name for objeto in dobradicas]
     check("procedural: regerar não cria '.001'", len(set(nomes)) == len(nomes), str(nomes))
 
-    # 6. BOM: 1 item por dobradiça, não 3.
+    # 6. BOM: 1 item por dobradiça, não 5.
     itens_bom = hardware._armario_v2_hinges(ctx.scene)
-    check("BOM: 1 item por dobradiça (5, não 15)", len(itens_bom) == 5, f"{len(itens_bom)} itens")
+    check("BOM: 1 item por dobradiça (5, não 25)", len(itens_bom) == 5, f"{len(itens_bom)} itens")
     check("BOM: o código é DOBRADICA_RETA_155", all(codigo == 'DOBRADICA_RETA_155'
                                                     for codigo, _uid in itens_bom),
           str({codigo for codigo, _uid in itens_bom}))
@@ -270,7 +313,7 @@ def script():
     if 'traseira' in frente2.name.lower():
         frente2, tras2 = tras2, frente2
     dobradicas_tras = anim._dobradicas_da_porta(tras2)
-    check("dupla-face: a traseira tem 4 dobradiças × 3 partes = 12 objetos", len(dobradicas_tras) == 12,
+    check("dupla-face: a traseira tem 4 dobradiças × 5 partes = 20 objetos", len(dobradicas_tras) == 20,
           f"{len(dobradicas_tras)} objetos")
     check("dupla-face: as peças da traseira levam 'da porta traseira 1'",
           all('da porta traseira 1' in objeto.name for objeto in dobradicas_tras),

@@ -83,6 +83,29 @@ class QuatroBarrasTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 quatro_barras.resolver(graus)
 
+    def test_pivos_locais_sem_espelho_e_o_resolvedor(self):
+        for graus in (0.0, 45.0, 95.0):
+            solucao = quatro_barras.resolver(graus)
+            self.assertEqual(quatro_barras.pivos_locais(graus, espelhado=False),
+                             (solucao['J_A'], solucao['J_B'], solucao['J_C'], solucao['J_D']))
+
+    def test_pivos_locais_espelhado_preserva_os_elos(self):
+        # O espelho (y → −y) é o ramo da dobradiça que abre para fora: os comprimentos não mudam e
+        # o acoplador gira no sentido contrário (o ângulo J_B→J_C espelha em relação ao fechado).
+        for graus in (0.0, 45.0, 95.0):
+            ja, jb, jc, jd = quatro_barras.pivos_locais(graus, espelhado=True)
+            self.assertAlmostEqual(math.dist(ja, jb), quatro_barras.ELO_2_MM, places=9)
+            self.assertAlmostEqual(math.dist(jd, jc), quatro_barras.ELO_3_MM, places=9)
+            self.assertAlmostEqual(math.dist(ja, jd), quatro_barras.TERRA_MM, places=9)
+            self.assertAlmostEqual(math.dist(jb, jc), quatro_barras.ACOPLADOR_MM, places=9)
+            self.assertEqual(ja, (0.0, 0.0))
+            self.assertEqual(jd, (quatro_barras.TERRA_MM, 0.0))
+            normal = quatro_barras.resolver(graus)
+            self.assertAlmostEqual(jb[0], normal['J_B'][0], places=9)
+            self.assertAlmostEqual(jb[1], -normal['J_B'][1], places=9)
+            self.assertAlmostEqual(jc[0], normal['J_C'][0], places=9)
+            self.assertAlmostEqual(jc[1], -normal['J_C'][1], places=9)
+
 
 if __name__ == '__main__':
     unittest.main()
