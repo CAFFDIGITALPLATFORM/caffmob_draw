@@ -58,15 +58,15 @@ class ArticuladaProceduralTest(unittest.TestCase):
         self.assertAlmostEqual(placa['box'][1][0] - placa['box'][0][0], 3.2, places=2)
         self.assertAlmostEqual(placa['box'][1][1] - placa['box'][0][1], 22.0, places=2)
         self.assertAlmostEqual(placa['box'][1][2] - placa['box'][0][2], 57.0, places=2)
-        # Copo Ø34,5 mm × 13,5 mm de profundidade, boca na face da folha voltada para dentro (y1).
+        # Copo Ø34,5 mm × 12,7 mm de profundidade, boca na face da folha voltada para dentro (y1).
         self.assertAlmostEqual(copo['box'][1][0] - copo['box'][0][0], 34.5, places=2)
-        self.assertAlmostEqual(copo['box'][1][1] - copo['box'][0][1], 13.5, places=2)
+        self.assertAlmostEqual(copo['box'][1][1] - copo['box'][0][1], 12.7, places=2)
         self.assertAlmostEqual(copo['box'][1][2] - copo['box'][0][2], 34.5, places=2)
         self.assertAlmostEqual(copo['box'][1][1], -485.0, places=2)
-        # Braço 9,25×12 mm, do fundo do copo ao pino da placa (80,73 − 13,5 + 13,5 = 69,73 mm).
+        # Braço 9,25×16,76 mm, do fundo do copo ao pino da placa (80,73 − 12,7 + 12,7 = 69,73 mm).
         self.assertAlmostEqual(braco['box'][1][0] - braco['box'][0][0], 9.25, places=2)
         self.assertAlmostEqual(braco['box'][1][1] - braco['box'][0][1], 69.73, places=2)
-        self.assertAlmostEqual(braco['box'][1][2] - braco['box'][0][2], 12.0, places=2)
+        self.assertAlmostEqual(braco['box'][1][2] - braco['box'][0][2], 16.76, places=2)
 
     def test_pinos_estimados(self):
         itens = dobradica.pecas(CAIXA_PORTA, 'ESQUERDA', 1, tipo='RETA', angulo=155)
@@ -75,32 +75,32 @@ class ArticuladaProceduralTest(unittest.TestCase):
         # Pino do copo: 5,25 mm da borda da folha (22,5 − 17,25), na boca do copo, a meia altura.
         self.assertAlmostEqual(pino_copo, (5.25, -485.0, 100.0), places=2)
         # Pino da placa: no centro da placa.
-        self.assertAlmostEqual(pino_placa, (1.6, -428.77, 100.0), places=2)
+        self.assertAlmostEqual(pino_placa, (1.6, -427.97, 100.0), places=2)
         # Só o braço carrega os pinos.
         self.assertIsNone(itens[0]['pinos'])
         self.assertIsNone(itens[1]['pinos'])
 
     def test_distancia_entre_pinos_varia_ao_abrir(self):
         # O pivô da folha fica na face da frente dela (x0, y0) e o pino do copo gira num círculo de ~16 mm
-        # em torno dele: a distância entre os pinos varia de 56,35 mm fechada a 78,8 mm a 95° no pior
-        # sentido (ESQUERDA/FORA, −95°) e 69,4 mm no outro (+95°). O braço rígido (69,73 mm, até o fundo
-        # do copo) cobre a distância até ~45° e fica no máximo ~9 mm aquém do pino a 95° — o erro
+        # em torno dele: a distância entre os pinos varia de 57,15 mm fechada a 79,6 mm a 95° no pior
+        # sentido (ESQUERDA/FORA, −95°) e 70,2 mm no outro (+95°). O braço rígido (69,73 mm, até o fundo
+        # do copo) cobre a distância até ~45° e fica no máximo ~9,9 mm aquém do pino a 95° — o erro
         # documentado da junta do copo (nível 2 do desenho).
         itens = dobradica.pecas(CAIXA_PORTA, 'ESQUERDA', 1, tipo='RETA', angulo=155)
         pino_copo, pino_placa = itens[2]['pinos']
         comprimento_braco = itens[2]['box'][1][1] - itens[2]['box'][0][1]
         pivo = (CAIXA_PORTA[0][0], CAIXA_PORTA[0][1])
         fechada = math.dist(pino_copo[:2], pino_placa[:2])
-        self.assertAlmostEqual(fechada, 56.35, places=2)
-        for graus, esperado in ((-95.0, 78.83), (95.0, 69.42), (-47.5, 66.26)):
+        self.assertAlmostEqual(fechada, 57.15, places=2)
+        for graus, esperado in ((-95.0, 79.62), (95.0, 70.20), (-47.5, 67.04)):
             girado = _girar(pino_copo[:2], pivo, graus)
             self.assertAlmostEqual(math.dist(girado, pino_placa[:2]), esperado, places=2)
         self.assertGreater(comprimento_braco, fechada)
         self.assertLess(math.dist(_girar(pino_copo[:2], pivo, -95.0), pino_placa[:2]) - comprimento_braco,
                         10.0)
-        # A meio curso o braço passa do pino, mas a ponta continua dentro do copo (13,5 mm de fundo).
+        # A meio curso o braço passa do pino, mas a ponta continua dentro do copo (12,7 mm de fundo).
         self.assertLess(comprimento_braco
-                        - math.dist(_girar(pino_copo[:2], pivo, -47.5), pino_placa[:2]), 13.5)
+                        - math.dist(_girar(pino_copo[:2], pivo, -47.5), pino_placa[:2]), 12.7)
 
     def test_direita_espelha_em_x(self):
         esquerda = dobradica.pecas(CAIXA_PORTA, 'ESQUERDA', 1, tipo='RETA', angulo=155)

@@ -476,7 +476,7 @@ def script():
     dobs_tras9 = [anim11._dobradicas_da_porta(f) for f in tras9]
     check("dobradiça traseira procedural: cada folha de trás tem 4 dobradiças × 3 partes = 12 objetos",
           all(len(d) == 12 for d in dobs_tras9), str([len(d) for d in dobs_tras9]))
-    esperados_y = {'Placa': (-67.23, -45.23), 'Copo': (0.0, 13.5), 'Braço': (-56.23, 13.5)}
+    esperados_y = {'Placa': (-68.03, -46.03), 'Copo': (0.0, 12.7), 'Braço': (-57.03, 12.7)}
     check("dobradiça traseira procedural: cada parte tem a sua caixa em Y (braço para dentro)",
           all(caixa_y_perto(raiz9, d, esperados_y[d.name.split(' ')[0]])
               for grupo in dobs_tras9 for d in grupo),

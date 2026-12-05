@@ -154,9 +154,9 @@ def conferir_articulacao(raiz, folha, rotulo):
     placa, copo, braco = trios[1]
     check(f"{rotulo}: placa 3,2×22×57 mm", tamanho(caixa_mm(placa, raiz)) == (3.2, 22.0, 57.0),
           str(tamanho(caixa_mm(placa, raiz))))
-    check(f"{rotulo}: copo 34,5×13,5×34,5 mm", tamanho(caixa_mm(copo, raiz)) == (34.5, 13.5, 34.5),
+    check(f"{rotulo}: copo 34,5×12,7×34,5 mm", tamanho(caixa_mm(copo, raiz)) == (34.5, 12.7, 34.5),
           str(tamanho(caixa_mm(copo, raiz))))
-    check(f"{rotulo}: braço 9,25×69,73×12 mm", tamanho(caixa_mm(braco, raiz)) == (9.25, 69.73, 12.0),
+    check(f"{rotulo}: braço 9,25×69,73×16,76 mm", tamanho(caixa_mm(braco, raiz)) == (9.25, 69.73, 16.76),
           str(tamanho(caixa_mm(braco, raiz))))
     caixa_copo = caixa_mm(copo, raiz)
     centro_x_copo = (caixa_copo[0][0] + caixa_copo[1][0]) / 2.0
@@ -277,7 +277,7 @@ def script():
           str(sorted({objeto.name for objeto in dobradicas_tras})[:3]))
     caixa_copo_tras = caixa_mm([o for o in dobradicas_tras if o.name.startswith('Copo ')][0], raiz2)
     check("dupla-face: o copo da traseira tem a boca em y0 (espelhado em Y)",
-          abs(caixa_copo_tras[0][1] - 0.0) < 0.5 and abs(caixa_copo_tras[1][1] - 13.5) < 0.5,
+          abs(caixa_copo_tras[0][1] - 0.0) < 0.5 and abs(caixa_copo_tras[1][1] - 12.7) < 0.5,
           f"Y {[round(v, 2) for v in caixa_copo_tras[0]]}..{[round(v, 2) for v in caixa_copo_tras[1]]}")
     conferir_articulacao(raiz2, tras2, "traseira")
 

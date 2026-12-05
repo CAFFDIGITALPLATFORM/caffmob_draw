@@ -261,15 +261,17 @@ PARTES = (DOBRADICA_PLACA, DOBRADICA_COPO, DOBRADICA_BRACO)
 # Medidas verificadas no modelo Blum CLIP top BLUMOTION 110° insert (Jony Flaer, 3D Warehouse), em mm,
 # medidas em 2026-12-05: caneco Ø34,4–34,8 mm, placa 57×22×3,2 mm, total 45,10×80,73×57,00 mm. O modelo
 # em si NÃO entrou no repo (licença General Model License: sem redistribuição avulsa nem sublicenciamento
-# GPL) — só as medidas foram aproveitadas.
+# GPL) — só as medidas foram aproveitadas. A profundidade do copo (12,7 mm) e a altura do braço
+# (16,76 mm) vêm dos STEPs oficiais da Blum (71B3550), medidos em 2026-12-05 (ver MEDICOES.md em
+# ferragens-downloads/blum-oficiais/) — o modelo do 3D Warehouse media ~13,5 mm e 12,0 mm.
 CANECO_ARTICULADO_MM = 34.5
-COPO_PROFUNDIDADE_MM = 13.5
+COPO_PROFUNDIDADE_MM = 12.7
 PLACA_ALTURA_MM = 57.0
 PLACA_PROFUNDIDADE_MM = 22.0
 PLACA_ESPESSURA_MM = 3.2
 COMPRIMENTO_TOTAL_MM = 80.73   # da boca do copo ao fim da placa, medido no Blum (o anexo tinha 87,8)
 BRACO_LARGURA_MM = 9.25
-BRACO_ALTURA_MM = 12.0
+BRACO_ALTURA_MM = 16.76
 # O braço entra até o fundo do copo (a profundidade dele): fechado, a ponta some dentro do copo; ao abrir,
 # a ponta desliza dentro da articulação em vez de se soltar dela — ver o comentário dos pinos acima.
 
@@ -277,10 +279,12 @@ BRACO_ALTURA_MM = 12.0
 # Pino do copo: na borda do copo do lado da dobradiça — 22,5 mm (âncora) − 17,25 mm (raio do copo) =
 # 5,25 mm da borda da folha, na boca do copo. Pino da placa: no centro da placa.
 # A distância entre os pinos varia ao abrir: o pivô da folha fica na face da frente dela e o pino do copo
-# gira num círculo de ~16 mm em torno dele — de 56,35 mm fechada a 78,8 mm a 95° no pior sentido
-# (ESQUERDA/FORA; 69,4 mm no outro). O braço rígido não acompanha os dois pinos ao mesmo tempo; por
-# isso ele entra até o fundo do copo (13,5 mm) e é fixo no pino da placa: o erro fica todo na junta do
-# copo, ~9 mm no pior caso a 95°, e some dentro do copo até ~45°. Nível 2 do desenho da articulada.
+# gira num círculo de ~16 mm em torno dele — de 57,15 mm fechada a 79,6 mm a 95° no pior sentido
+# (ESQUERDA/FORA; 70,2 mm no outro). O braço rígido não acompanha os dois pinos ao mesmo tempo; por
+# isso ele entra até o fundo do copo (12,7 mm) e é fixo no pino da placa: o erro fica todo na junta do
+# copo, ~9,9 mm no pior caso a 95°, e some dentro do copo até ~45°. Nível 2 do desenho da articulada.
+# A fase 1 do 4-barras (`quatro_barras.py`) resolve o mecanismo real com os elos medidos — a ligação
+# dele com a animação é a fase 2.
 PINO_COPO_DA_BORDA_MM = 5.25
 
 
@@ -289,7 +293,7 @@ def _caixas_e_pinos_procedurais(caixa_porta, lado, centro_z, traseira):
 
     `caixas` é `{DOBRADICA_PLACA: ..., DOBRADICA_COPO: ..., DOBRADICA_BRACO: ...}` no referencial do
     armário; `pinos` é (pino do copo, pino da placa), cada um (x, y, z) no referencial do armário. O
-    copo fica no verso da folha (boca no verso, fundo 13,5 mm para dentro da folha); a placa fica parada
+    copo fica no verso da folha (boca no verso, fundo 12,7 mm para dentro da folha); a placa fica parada
     na lateral, no fim do braço; o braço vai do pino do copo ao pino da placa. `None` quando não cabe:
     folha mais estreita que o copo (39,75 mm) ou armário raso demais para a placa — o bloco único
     voltava `[]` no mesmo caso.
