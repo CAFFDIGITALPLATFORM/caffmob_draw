@@ -394,7 +394,8 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
         # NÃO é passado aqui de propósito: `Folha.sentido` não é gravado na peça — o giro sai das props da raiz
         # na animação e no arco do overlay, e lá a traseira espelha o sentido da frente (`sentido_efetivo`):
         # com a frente em FORA, a traseira também abre para fora, do lado dela. A dobradiça fica na mesma
-        # aresta em X; só o sentido do giro espelha.
+        # aresta em X; o copo e o braço espelham em Y (`dobradica.pecas(traseira=True)`): o verso da folha
+        # traseira é o `y0` da caixa, então a âncora é o `y0` e o braço entra no armário no sentido −Y.
         if getattr(spec, 'dupla_face', False) and not getattr(spec, 'bifold', False) \
                 and not getattr(spec, 'basculante', False):
             folhas_tras = portas_mod.portas_de_abrir(comprimento_frente, spec.porta_folhas,
@@ -412,7 +413,8 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                                  angulo=getattr(spec, 'dobradica_angulo', 110),
                                                  tecnologia=getattr(spec, 'dobradica_tecnologia', 'SOFT_CLOSE'),
                                                  caneco=getattr(spec, 'dobradica_caneco', 35),
-                                                 fixacao=getattr(spec, 'dobradica_fixacao', 'CLICK')))
+                                                 fixacao=getattr(spec, 'dobradica_fixacao', 'CLICK'),
+                                                 traseira=True))
                 cursor += folha.largura
     elif spec.deslizante_ativa:
         folhas = portas_mod.folhas_deslizantes(comprimento_frente, spec.deslizante_folhas,
@@ -781,7 +783,10 @@ def _modelo_dobradica():
 
     O arquivo já vem em metros e com Z para cima (27,2 × 87,8 × 52,2 mm), então o import não escala nem gira: a
     caixa de `dobradica` é a mesma do modelo. As malhas ficam com usuário falso (sobrevivem ao salvamento e são
-    compartilhadas pelas instâncias) e os objetos do import são removidos, então nada sobra na cena.
+    compartilhadas pelas instâncias) e os objetos do import são removidos, então nada sobra na cena. A porta
+    traseira da ilha dupla-face tem a variante `*_TRASEIRA`: giro de 180° em torno de X pelo CENTRO da caixa —
+    a bbox não muda, então o alinhamento pela bbox e o `modelo['minimo']` não se mexem; só o copo e o braço
+    trocam de ponta em Y (o copo fica na folha, o braço entra no armário).
     """
     import bpy  # type: ignore
     from mathutils import Matrix, Vector  # type: ignore
@@ -813,7 +818,17 @@ def _modelo_dobradica():
         minimo = Vector([min(canto[i] for canto in cantos) for i in range(3)])
         maximo = Vector([max(canto[i] for canto in cantos) for i in range(3)])
         obj.data.use_fake_user = True
-        itens.append((obj.data.name, dobradica_mod.DOBRADICA, minimo, maximo))
+        # Variante TRASEIRA (ilha dupla-face): giro de 180° em torno de X pelo centro da caixa — a bbox
+        # é a mesma, então o alinhamento pela bbox não se mexe; o copo (ponta de Y baixo, X 27,2 mm) vai
+        # para a ponta da folha e o braço (ponta de Y alto, X 15,4 mm) entra no armário.
+        centro = (minimo + maximo) / 2.0
+        virada = obj.data.copy()
+        virada.transform(Matrix.Translation(centro) @ Matrix.Rotation(math.pi, 4, 'X')
+                         @ Matrix.Translation(-centro))
+        virada.use_fake_user = True
+        for rotulo, malha in (('ESQUERDA', obj.data), ('DIREITA', obj.data),
+                              ('ESQUERDA_TRASEIRA', virada), ('DIREITA_TRASEIRA', virada)):
+            itens.append((malha.name, dobradica_mod.DOBRADICA, minimo, maximo, rotulo))
     for obj in novos:
         bpy.data.objects.remove(obj, do_unlink=True)
     if not itens:
@@ -838,7 +853,10 @@ def _modelo_dobradica_hettich(caminho):
     caneco (Y) para a ESQUERDA — o mesmo gesto de virar a dobradiça para usar do outro lado; a malha é
     simétrica em Z, então o giro não desloca nada e as normais ficam certas (rotação própria).
     `origem='caneco'`: o alinhamento usa a âncora do item, não a bbox — alinhar pela bbox deslocaria
-    o caneco ~5 mm em X, ~5 mm em Y e ~7,5 mm em Z.
+    o caneco ~5 mm em X, ~5 mm em Y e ~7,5 mm em Z. A porta traseira da ilha dupla-face tem mais duas
+    variantes (`DIREITA_TRASEIRA`/`ESQUERDA_TRASEIRA`): giro de 180° em torno de X, pela origem — o
+    copo continua no verso da folha e o braço passa a entrar no armário no sentido −Y, como a caixa
+    espelhada de `dobradica._caixa_hettich(traseira=True)`; a simetria em Z cobre o giro também aqui.
     """
     import bpy  # type: ignore
     from mathutils import Matrix, Vector  # type: ignore
@@ -866,11 +884,21 @@ def _modelo_dobradica_hettich(caminho):
         obj.data.transform(obj.matrix_world)
         obj.matrix_world = Matrix.Identity(4)
         obj.data.use_fake_user = True
-        # Variante ESQUERDA: giro de 180° em torno de Y (eixo do caneco), pela origem.
-        girada = obj.data.copy()
-        girada.transform(Matrix.Rotation(math.pi, 4, 'Y'))
-        girada.use_fake_user = True
-        for rotulo, malha in (('DIREITA', obj.data), ('ESQUERDA', girada)):
+        # Variante ESQUERDA: giro de 180° em torno de Y (eixo do caneco), pela origem. Variantes
+        # TRASEIRA (ilha dupla-face): giro de 180° em torno de X, pela origem — o copo fica no verso
+        # da folha traseira e o braço entra no armário no sentido −Y.
+        girada_y = obj.data.copy()
+        girada_y.transform(Matrix.Rotation(math.pi, 4, 'Y'))
+        girada_y.use_fake_user = True
+        girada_x = obj.data.copy()
+        girada_x.transform(Matrix.Rotation(math.pi, 4, 'X'))
+        girada_x.use_fake_user = True
+        girada_xy = obj.data.copy()
+        girada_xy.transform(Matrix.Rotation(math.pi, 4, 'X'))
+        girada_xy.transform(Matrix.Rotation(math.pi, 4, 'Y'))
+        girada_xy.use_fake_user = True
+        for rotulo, malha in (('DIREITA', obj.data), ('ESQUERDA', girada_y),
+                              ('DIREITA_TRASEIRA', girada_x), ('ESQUERDA_TRASEIRA', girada_xy)):
             cantos = [Vector(v.co) for v in malha.vertices]
             if not cantos:
                 continue
@@ -1027,7 +1055,8 @@ def _objetos_da_peca(dados, modelos):
     A ferragem alinha o conjunto do OBJ pela caixa de referência (`conjunto`), então as partes que o arquivo traz
     ficam na posição relativa entre si: na corrediça, o trilho interno e as gaiolas em relação ao trilho externo;
     na dobradiça, o braço e o copo em relação à caixa dela. Modelos com variante por lado (Hettich, Quadro)
-    guardam o lado no item e só a variante do item é usada.
+    guardam o lado no item e só a variante do item é usada; a dobradiça da porta traseira da ilha dupla-face
+    usa a variante `*_TRASEIRA` (malha espelhada em Y), escolhida pelo `traseira` do item.
 
     Alinhamento por origem, quando o modelo a define: `caneco` (Hettich) usa a âncora do item — o centro do
     caneco Ø35, que é a origem da malha; `ancora` (Quadro) usa a âncora do item menos a âncora local da malha.
@@ -1042,9 +1071,10 @@ def _objetos_da_peca(dados, modelos):
     if modelo is not None:
         escolhidas = [item for item in modelo['itens'] if item[1] == ferragem]
         lado = dados.get('lado')
-        com_lado = [item for item in escolhidas if len(item) > 4 and item[4] == lado]
-        if com_lado:
-            escolhidas = com_lado
+        rotulo = f"{lado}_TRASEIRA" if dados.get('traseira') else lado
+        com_rotulo = [item for item in escolhidas if len(item) > 4 and item[4] == rotulo]
+        if com_rotulo:
+            escolhidas = com_rotulo
         if escolhidas:
             origem = modelo.get('origem', 'bbox')
             if origem == 'caneco' and dados.get('ancora') is not None:

@@ -90,31 +90,38 @@ def hettich(tipo, angulo):
     return HETTICH.get((dados['tipo'], dados['angulo']))
 
 
-def ancora_caneco(caixa_porta, lado, centro_z):
+def ancora_caneco(caixa_porta, lado, centro_z, traseira=False):
     """Centro do caneco Ø35 no referencial do armário, em mm.
 
     X = 22,5 mm da borda da dobradiça (mesmo valor de `cutting.drilling.furo_caneco`);
-    Y = face do verso da folha da porta (`y1` da caixa); Z = centro da dobradiça.
+    Y = face do verso da folha da porta — `y1` da caixa na frente, `y0` atrás (ilha dupla-face: o
+    verso da folha traseira é a face voltada para o interior do armário, em Y = 0); Z = centro da
+    dobradiça.
     """
-    (x0, _y0, _z0), (x1, y1, _z1) = caixa_porta
+    (x0, y0, _z0), (x1, y1, _z1) = caixa_porta
     x = x0 + DISTANCIA_CANECO_BORDA_MM if lado != DIREITA else x1 - DISTANCIA_CANECO_BORDA_MM
-    return (x, y1, centro_z)
+    return (x, y0 if traseira else y1, centro_z)
 
 
-def _caixa_hettich(ancora, lado, modelo):
+def _caixa_hettich(ancora, lado, modelo, traseira=False):
     """Caixa da dobradiça Hettich no referencial do armário, em mm.
 
     A caixa é a bbox medida da malha, posicionada pela âncora (centro do caneco):
     para a ESQUERDA a malha gira 180° em torno do eixo do caneco (Y), então o
-    vão em X espelha; Y e Z são iguais nos dois lados.
+    vão em X espelha; Y e Z são iguais nos dois lados. Na traseira (ilha dupla-face) o Y
+    espelha: o copo vai para dentro da folha (+Y a partir da âncora) e o braço entra no
+    armário (−Y), o contrário da frente.
     """
     minimo, maximo = modelo['bbox_min'], modelo['bbox_max']
     if lado == DIREITA:
         x_a, x_b = ancora[0] + minimo[0], ancora[0] + maximo[0]
     else:
         x_a, x_b = ancora[0] - maximo[0], ancora[0] - minimo[0]
-    return _caixa(x_a, x_b, ancora[1] + minimo[1], ancora[1] + maximo[1],
-                  ancora[2] + minimo[2], ancora[2] + maximo[2])
+    if traseira:
+        y_a, y_b = ancora[1] - maximo[1], ancora[1] - minimo[1]
+    else:
+        y_a, y_b = ancora[1] + minimo[1], ancora[1] + maximo[1]
+    return _caixa(x_a, x_b, y_a, y_b, ancora[2] + minimo[2], ancora[2] + maximo[2])
 
 
 # Padrões = comportamento anterior à v2.
@@ -241,27 +248,32 @@ def _caixa(x0, x1, y0, y1, z0, z1):
     return ((x0, y0, z0), (x1, y1, z1))
 
 
-def _parte(nome, lado, caixa, espessura, graus, dados, ancora=None):
+def _parte(nome, lado, caixa, espessura, graus, dados, ancora=None, traseira=False):
     """Uma dobradiça: `papel` vazio e o papel em `ferragem`, fora do plano de chapa.
 
     `ancora` é o centro do caneco Ø35 no referencial do armário (só nos modelos Hettich medidos):
-    é ela que posiciona a malha, não a bbox — ver `ancora_caneco`.
+    é ela que posiciona a malha, não a bbox — ver `ancora_caneco`. `traseira` marca a dobradiça
+    da porta de trás da ilha dupla-face: o `build` usa a variante da malha espelhada em Y.
     """
     return {'papel': '', 'ferragem': DOBRADICA, 'nome': nome, 'box': caixa, 'espessura': espessura,
             'material': 'FERRAGEM', 'movel': True, 'curso': graus, 'eixo': 'GIRO', 'lado': lado,
             'conjunto': caixa, 'dobradica_tipo': dados['tipo'], 'dobradica_angulo': dados['angulo'],
             'dobradica_tecnologia': dados['tecnologia'], 'caneco_mm': dados['caneco_mm'],
-            'ancora': ancora}
+            'ancora': ancora, 'traseira': traseira}
 
 
 def pecas(caixa_porta, lado, indice, graus=portas_mod.ABERTURA_GRAUS, tipo=RETA, angulo=ANGULO_PADRAO,
-          tecnologia=SOFT_CLOSE, caneco=CANECO_PADRAO_MM, fixacao=CLICK):
+          tecnologia=SOFT_CLOSE, caneco=CANECO_PADRAO_MM, fixacao=CLICK, traseira=False):
     """[dict] das dobradiças de uma folha de porta, em milímetros, de baixo para cima.
 
     `caixa_porta` é a caixa da folha no referencial do armário e `lado` é a aresta da dobradiça
-    (`ESQUERDA`/`DIREITA`). O copo fica no verso da porta (y mínimo da caixa) e o braço entra no armário; a
-    espessura do modelo vai da aresta da dobradiça para dentro da folha. `graus` é o curso de abertura da
-    animação (95° do `portas`); `angulo` é o ângulo máximo da dobradiça escolhida no catálogo.
+    (`ESQUERDA`/`DIREITA`). O copo fica no verso da porta (a face voltada para o interior do
+    armário) e o braço entra no armário; a espessura do modelo vai da aresta da dobradiça para
+    dentro da folha. `graus` é o curso de abertura da animação (95° do `portas`); `angulo` é o
+    ângulo máximo da dobradiça escolhida no catálogo.
+    `traseira` é a folha de trás da ilha dupla-face: o verso dela é o `y0` da caixa (não o `y1`), então
+    a âncora e a caixa espelham em Y — o copo fica dentro da folha e o braço entra no armário, como na
+    frente — e o nome vira "da porta traseira M", para a dobradiça pertencer à folha dela.
     """
     (x0, y0, z0), (x1, y1, z1) = caixa_porta
     altura, largura_folha = z1 - z0, x1 - x0
@@ -272,23 +284,32 @@ def pecas(caixa_porta, lado, indice, graus=portas_mod.ABERTURA_GRAUS, tipo=RETA,
     esquerda = lado != DIREITA
     if modelo_het is None:
         espessura = min(MEDIDAS['espessura'], largura_folha)
-        braco = min(MEDIDAS['braco'], max(0.0, -y0))          # o braço não passa da face de trás do armário
+        if traseira:
+            # O braço entra no armário no sentido −Y, a partir da face externa `y1`: a profundidade
+            # mínima do spec é 100 mm e o braço tem 87,8 mm, então sempre cabe (sem clamp).
+            braco = MEDIDAS['braco']
+        else:
+            braco = min(MEDIDAS['braco'], max(0.0, -y0))          # o braço não passa da face de trás do armário
         altura_parte = min(MEDIDAS['altura'], altura)
         if braco <= 0.0 or altura_parte <= 0.0:
             return []
+    nome_folha = f"porta traseira {indice}" if traseira else f"porta {indice}"
     itens = []
     for numero, centro in enumerate(alturas(altura), start=1):
         if modelo_het is None:
             x_a, x_b = (x0, x0 + espessura) if esquerda else (x1 - espessura, x1)
             z_a = z0 + centro - altura_parte / 2.0
             z_a = min(max(z0, z_a), z1 - altura_parte)
-            caixa = _caixa(x_a, x_b, y0, y0 + braco, z_a, z_a + altura_parte)
+            if traseira:
+                caixa = _caixa(x_a, x_b, y1 - braco, y1, z_a, z_a + altura_parte)
+            else:
+                caixa = _caixa(x_a, x_b, y0, y0 + braco, z_a, z_a + altura_parte)
             ancora = None
         else:
             # Malha medida: a caixa é a bbox Hettich posicionada pela âncora do caneco.
-            ancora = ancora_caneco(caixa_porta, lado, z0 + centro)
-            caixa = _caixa_hettich(ancora, lado, modelo_het)
+            ancora = ancora_caneco(caixa_porta, lado, z0 + centro, traseira)
+            caixa = _caixa_hettich(ancora, lado, modelo_het, traseira)
             espessura = caixa[1][0] - caixa[0][0]
-        itens.append(_parte(f"Dobradiça {numero} da porta {indice}", lado,
-                            caixa, espessura, graus, dados, ancora))
+        itens.append(_parte(f"Dobradiça {numero} da {nome_folha}", lado,
+                            caixa, espessura, graus, dados, ancora, traseira))
     return itens

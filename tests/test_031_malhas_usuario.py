@@ -229,6 +229,64 @@ class DobradicaHettichTest(unittest.TestCase):
             self.assertAlmostEqual(item['box'][1][1] - item['box'][0][1], 87.8, places=2)
 
 
+CAIXA_PORTA_TRASEIRA = ((0.0, 0.0, 0.0), (400.0, 15.0, 2100.0))
+
+
+class DobradicaTraseiraTest(unittest.TestCase):
+    """Dobradiça da porta traseira da ilha dupla-face: o verso é o `y0` da caixa, não o `y1`.
+
+    Antes, a âncora usava o `y1` (face externa, Y = 15 mm) e o braço apontava para fora do armário
+    (caixa Y [2,2, 86,0] mm); no caminho procedural a traseira nascia sem dobradiça nenhuma
+    (`braco = 0` com `y0 = 0`) e as traseiras eram atribuídas à folha da frente (nome igual, ".001").
+    """
+
+    def test_ancora_caneco_traseira_usa_y0_como_verso(self):
+        self.assertEqual(dobradica.ancora_caneco(CAIXA_PORTA_TRASEIRA, 'ESQUERDA', 100.0, traseira=True),
+                         (22.5, 0.0, 100.0))
+        self.assertEqual(dobradica.ancora_caneco(CAIXA_PORTA_TRASEIRA, 'DIREITA', 100.0, traseira=True),
+                         (377.5, 0.0, 100.0))
+
+    def test_caixa_hettich_traseira_espelha_y(self):
+        modelo = dobradica.hettich('RETA', 110)
+        traseira = dobradica._caixa_hettich((22.5, 0.0, 400.0), 'ESQUERDA', modelo, traseira=True)
+        # X igual ao da frente (1,25 a 39,99); Y espelha: copo [0, 12,8] na folha, braço [−70,97, 0] no armário.
+        for obtido, esperado in zip(traseira[0] + traseira[1],
+                                    (1.25, -70.97, 366.43, 39.99, 12.8, 433.58)):
+            self.assertAlmostEqual(obtido, esperado, places=2)
+
+    def test_pecas_traseira_hettich_braco_para_dentro(self):
+        itens = dobradica.pecas(CAIXA_PORTA_TRASEIRA, 'ESQUERDA', 1, tipo='RETA', angulo=110,
+                                traseira=True)
+        self.assertEqual(len(itens), 4)
+        for numero, item in enumerate(itens, start=1):
+            self.assertEqual(item['nome'], f"Dobradiça {numero} da porta traseira 1")
+            self.assertTrue(item['traseira'])
+            self.assertEqual(item['ancora'][1], 0.0)
+            self.assertAlmostEqual(item['box'][0][1], -70.97, places=2)
+            self.assertAlmostEqual(item['box'][1][1], 12.8, places=2)
+
+    def test_pecas_traseira_procedural_nasce_com_braco(self):
+        # Sem malha Hettich (RETA 155°): antes a traseira nascia sem dobradiça nenhuma.
+        itens = dobradica.pecas(CAIXA_PORTA_TRASEIRA, 'ESQUERDA', 1, tipo='RETA', angulo=155,
+                                traseira=True)
+        self.assertEqual(len(itens), 4)
+        for numero, item in enumerate(itens, start=1):
+            self.assertEqual(item['nome'], f"Dobradiça {numero} da porta traseira 1")
+            self.assertTrue(item['traseira'])
+            self.assertIsNone(item['ancora'])
+            self.assertAlmostEqual(item['box'][0][1], -72.8, places=2)
+            self.assertAlmostEqual(item['box'][1][1], 15.0, places=2)
+
+    def test_pecas_frente_nao_mudam(self):
+        itens = dobradica.pecas(CAIXA_PORTA, 'ESQUERDA', 1, tipo='RETA', angulo=110)
+        self.assertEqual(len(itens), 2)
+        for item in itens:
+            self.assertFalse(item['traseira'])
+            self.assertEqual(item['ancora'][1], -485.0)
+            self.assertAlmostEqual(item['box'][0][1], -497.8, places=2)
+            self.assertAlmostEqual(item['box'][1][1], -414.03, places=2)
+
+
 class QuadroTest(unittest.TestCase):
     def test_quadro_250_no_catalogo(self):
         self.assertIn(250.0, corredica.modelo('OCULTA_QUADRO')['comprimentos'])

@@ -14,6 +14,10 @@
 9. ilha dupla-face: a traseira espelha o sentido da frente (animação e arco); regerar mantém; inverter volta.
 10. misto: a escolha relativa da dobradiça vence o CTRL+SHIFT+I — no padrão inverte como hoje; com Borda
     externa/Junto à divisória a folha não se move (nem a dobradiça, nem o giro) e o inverter avisa.
+11. ilha dupla-face: cada folha tem as suas dobradiças — a traseira nasce com o braço para dentro (caixa
+    espelhada em Y, sem ".001"), resolve para a folha dela (`_porta_da_dobradica`), `ler_da_folha` lê a
+    direção efetiva dela (DENTRO_ESQ com a frente em FORA_ESQ) e a dobradiça gira junto com a folha; no
+    caminho sem malha Hettich (RETA 155°) a traseira também nasce com dobradiça, com a malha virada.
 """
 
 import math
@@ -44,7 +48,7 @@ def selecionar(obj):
 
 
 def montar_armario(largura=1000.0, altura=2400.0, profundidade=510.0, folhas=1, dobradica='ESQUERDA',
-                   sentido='FORA', deslizante=False, dupla_face=False):
+                   sentido='FORA', deslizante=False, dupla_face=False, **extras):
     """Armário v2 gerado a partir das props, como o construtor faz; devolve a raiz."""
     from caffmob_draw.armario_v2 import build, ops
     raiz = build.criar_raiz(bpy.context.scene)
@@ -60,6 +64,8 @@ def montar_armario(largura=1000.0, altura=2400.0, profundidade=510.0, folhas=1, 
     armario.deslizante_folhas = 2
     armario.dupla_face = dupla_face
     armario.fundo_ativo = not dupla_face    # a ilha dupla-face não tem fundo (só porta de abrir)
+    for chave, valor in extras.items():
+        setattr(armario, chave, valor)
     ops.semear_contrato(bpy.context.scene)
     gerou, avisos = ops.gerar_armario(raiz, bpy.context)
     env.settle()
@@ -393,6 +399,98 @@ def script():
     check("misto DIVISORIA: depois de inverter, a porta não se move (DIREITA, +95°)",
           estado_misto(raiz7) == ('DIREITA', 'DIREITA', 95.0, 'ESQUERDA', 'FORA', 'FORA_ESQ'),
           str(estado_misto(raiz7)))
+
+    # 11. Dobradiças da porta traseira (ilha dupla-face): cada folha tem as suas — a traseira nasce com o
+    # braço para dentro (caixa espelhada em Y, sem ".001"), resolve para a folha dela, `ler_da_folha` lê
+    # a direção efetiva dela e a dobradiça gira junto com a folha no pivô dela.
+    from caffmob_draw.armario_v2 import anim as anim11
+
+    def caixa_y_mm(raiz, obj):
+        """(y mínimo, y máximo) da caixa do objeto no referencial do armário, em mm."""
+        inversa = raiz.matrix_world.inverted()
+        pontos = [inversa @ obj.matrix_world @ Vector(c) for c in obj.bound_box]
+        ys = [p.y * 1000.0 for p in pontos]
+        return round(min(ys), 1), round(max(ys), 1)
+
+    def caixa_y_perto(raiz, obj, esperado, tolerancia=0.15):
+        obtido = caixa_y_mm(raiz, obj)
+        return (abs(obtido[0] - esperado[0]) <= tolerancia
+                and abs(obtido[1] - esperado[1]) <= tolerancia)
+
+    raiz8 = montar_armario(largura=800.0, altura=2100.0, profundidade=560.0, folhas=2,
+                           dobradica='ESQUERDA', sentido='FORA', dupla_face=True)
+    frente8, tras8 = folhas_dupla_face(raiz8)
+    dobs_frente8 = [anim11._dobradicas_da_porta(f) for f in frente8]
+    dobs_tras8 = [anim11._dobradicas_da_porta(f) for f in tras8]
+    check("dobradiça traseira: cada folha da frente tem 4 dobradiças",
+          all(len(d) == 4 for d in dobs_frente8), str([len(d) for d in dobs_frente8]))
+    check("dobradiça traseira: cada folha de trás tem 4 dobradiças (antes: 0)",
+          all(len(d) == 4 for d in dobs_tras8), str([len(d) for d in dobs_tras8]))
+    todas_dob8 = [d for grupo in dobs_frente8 + dobs_tras8 for d in grupo]
+    # O ".001" do Blender é a unicidade global de nomes (a cena do teste tem 8 armários): o que não
+    # pode acontecer é a traseira colidir com o nome da frente — era isso que atribuía as 8 à frente.
+    def nome_base(obj):
+        return obj.name.split('.')[0]
+
+    check("dobradiça traseira: 16 dobradiças no total, sem colisão de nome com a frente",
+          len(todas_dob8) == 16
+          and not ({nome_base(d) for grupo in dobs_tras8 for d in grupo}
+                   & {nome_base(d) for grupo in dobs_frente8 for d in grupo}),
+          str(sorted({nome_base(d) for grupo in dobs_tras8 for d in grupo})))
+    check("dobradiça traseira: o nome é 'da porta traseira M'",
+          all(' da porta traseira ' in d.name for grupo in dobs_tras8 for d in grupo),
+          str([d.name for grupo in dobs_tras8 for d in grupo][:2]))
+    check("dobradiça traseira: a caixa da frente não mudou (Y −572,8 a −489,0 mm)",
+          all(caixa_y_perto(raiz8, d, (-572.8, -489.0)) for grupo in dobs_frente8 for d in grupo),
+          str([caixa_y_mm(raiz8, d) for grupo in dobs_frente8 for d in grupo][:2]))
+    check("dobradiça traseira: o braço entra no armário (Y −71,0 a 12,8 mm; antes: 2,2 a 86,0)",
+          all(caixa_y_perto(raiz8, d, (-71.0, 12.8)) for grupo in dobs_tras8 for d in grupo),
+          str([caixa_y_mm(raiz8, d) for grupo in dobs_tras8 for d in grupo][:2]))
+    check("dobradiça traseira: tocar numa dobradiça de trás resolve para a folha de trás",
+          all(anim11._porta_da_dobradica(d) is f
+              for f, grupo in zip(tras8, dobs_tras8) for d in grupo))
+    check("dobradiça traseira: tocar numa dobradiça da frente resolve para a folha da frente",
+          all(anim11._porta_da_dobradica(d) is f
+              for f, grupo in zip(frente8, dobs_frente8) for d in grupo))
+    check("dobradiça traseira: ler_da_folha da frente lê FORA_ESQ",
+          all(direcao.ler_da_folha(raiz8, f) == 'FORA_ESQ' for f in frente8),
+          str([direcao.ler_da_folha(raiz8, f) for f in frente8]))
+    check("dobradiça traseira: ler_da_folha de trás lê DENTRO_ESQ (o sentido efetivo, espelhado)",
+          all(direcao.ler_da_folha(raiz8, f) == 'DENTRO_ESQ' for f in tras8),
+          str([direcao.ler_da_folha(raiz8, f) for f in tras8]))
+    folha_tras8, dob_tras8 = tras8[0], dobs_tras8[0][0]
+    espec_folha8 = anim11._deslocamento_de(folha_tras8, raiz8)
+    espec_dob8 = anim11._deslocamento_de(dob_tras8, raiz8)
+    check("dobradiça traseira: a dobradiça gira no pivô da folha dela, +95° como a folha",
+          espec_dob8 is not None and espec_dob8[0] == 'girar'
+          and (espec_dob8[1] - espec_folha8[1]).length < 1e-6
+          and abs(math.degrees(espec_dob8[2]) - 95.0) < 0.5,
+          str(None if espec_dob8 is None else (espec_dob8[0], round(math.degrees(espec_dob8[2]), 1))))
+
+    # Caminho sem malha Hettich (RETA 155°): a traseira também nasce com dobradiça, com a malha virada.
+    raiz9 = montar_armario(largura=800.0, altura=2100.0, profundidade=560.0, folhas=2,
+                           dobradica='ESQUERDA', sentido='FORA', dupla_face=True,
+                           dobradica_angulo='155')
+    frente9, tras9 = folhas_dupla_face(raiz9)
+    dobs_tras9 = [anim11._dobradicas_da_porta(f) for f in tras9]
+    check("dobradiça traseira procedural: cada folha de trás tem 4 dobradiças (antes: 0)",
+          all(len(d) == 4 for d in dobs_tras9), str([len(d) for d in dobs_tras9]))
+    check("dobradiça traseira procedural: a caixa vai de −72,8 a 15,0 mm (braço para dentro)",
+          all(caixa_y_perto(raiz9, d, (-72.8, 15.0)) for grupo in dobs_tras9 for d in grupo),
+          str([caixa_y_mm(raiz9, d) for grupo in dobs_tras9 for d in grupo][:2]))
+
+    def centroide_y_relativo(raiz, obj):
+        """Deslocamento do centroide dos vértices em Y, relativo ao centro da caixa (mm)."""
+        inversa = raiz.matrix_world.inverted()
+        ys = [((inversa @ obj.matrix_world @ v.co).y * 1000.0) for v in obj.data.vertices]
+        return round(sum(ys) / len(ys) - (min(ys) + max(ys)) / 2.0, 2)
+
+    dob_frente9 = anim11._dobradicas_da_porta(frente9[0])[0]
+    dob_tras9 = dobs_tras9[0][0]
+    check("dobradiça traseira procedural: a malha vira em Y (centroide +0,96 na frente, −0,96 atrás)",
+          abs(centroide_y_relativo(raiz9, dob_frente9) - 0.96) < 0.05
+          and abs(centroide_y_relativo(raiz9, dob_tras9) + 0.96) < 0.05,
+          f"{centroide_y_relativo(raiz9, dob_frente9)} / {centroide_y_relativo(raiz9, dob_tras9)}")
 
     # 8. Regressão compacta: a abertura de parede continua funcionando.
     from caffmob_draw import hb_types

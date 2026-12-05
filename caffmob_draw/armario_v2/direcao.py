@@ -262,14 +262,31 @@ def ler(raiz, folha=None):
     return direcao_da_folha(lado, sentido)
 
 
+def _y_min_mm(raiz, folha):
+    """Y mínimo da folha no referencial do armário, em milímetros (frente < 0, trás ≈ 0)."""
+    from mathutils import Vector  # type: ignore
+    inversa = raiz.matrix_world.inverted()
+    pontos = [inversa @ folha.matrix_world @ Vector(c) for c in folha.bound_box]
+    return min(p.y for p in pontos) * 1000.0
+
+
 def ler_da_folha(raiz, folha):
-    """Chave da direção lida da folha gerada (dobradiça na cena + sentido das props), ou `None` sem dobradiça."""
+    """Chave da direção lida da folha gerada (dobradiça na cena + sentido das props), ou `None` sem dobradiça.
+
+    Na ilha dupla-face a traseira espelha o sentido da frente (`sentido_efetivo`): a chave lida dela é a
+    efetiva — o que a folha de fato faz — então com a frente em FORA_ESQ a traseira lê DENTRO_ESQ (o giro
+    dela é +95°, como o de uma folha DENTRO à esquerda), e não a direção do armário.
+    """
     if raiz is None or folha is None:
         return None
     lado = lado_da_dobradica_na_cena(folha)
     if lado is None:
         return None
     sentido = str(getattr(getattr(raiz, 'btm_armario', None), 'porta_sentido', FORA) or FORA).upper()
+    try:
+        sentido = sentido_efetivo(_y_min_mm(raiz, folha), sentido)
+    except (AttributeError, ReferenceError, TypeError, ValueError):
+        pass
     return direcao_da_folha(lado, sentido)
 
 

@@ -272,18 +272,24 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   024_prefs, 024_uv, 066_cladding_texture OK no 5.2; 024_exibicao com a mesma 1 falha pré-existente
   ("operador desligou o cursor 3D"); check_api OK; ruff limpo; suíte pura 1903 com as mesmas 8 falhas
   + 4 erros pré-existentes.
-- [ ] Dobradiças da porta traseira (ilha dupla-face) — NOVO ACHADO 2026-12-05 ~03:40, provado por sonda no
-  5.2 (ilha 800×2100×560, 2 folhas, ESQUERDA, FORA): (1) o braço da dobradiça traseira aponta para FORA do
-  armário — caixa Y [2,2, 86,0] mm atrás do fundo, enquanto a da frente vai Y [−572,8, −489,0] mm para DENTRO
-  do armário (`dobradica.ancora_caneco` usa `y1` da caixa como verso — certo na frente, errado atrás, onde o
-  verso é `y0`; e `_caixa_hettich` espelha só o X, não o Y); no caminho procedural (`modelo_het is None`) é
-  pior: `braco = min(..., max(0.0, -y0))` dá 0 com `y0 = 0` e a traseira nasce SEM dobradiça. (2) As
-  dobradiças traseiras são atribuídas à folha da frente: o `build` nomeia as duas com "Dobradiça N da porta
-  M" (a traseira vira ".001") e o `anim._dobradicas_da_porta` casa por nome — a frente "tem" 8 dobradiças e
-  a traseira 0; tocar numa dobradiça traseira resolve para a folha da FRENTE (`_porta_da_dobradica`), e
-  `direcao.ler_da_folha` da traseira devolve `None`. O giro em si não depende das dobradiças (o pivô sai da
-  caixa da folha), por isso ficou fora da decisão 8 — corrigir em item próprio (nomear a traseira como
-  "da porta traseira M" + espelhar a âncora/orientação Y no `dobradica.pecas`).
+- [x] Dobradiças da porta traseira (ilha dupla-face) — CORRIGIDO 2026-12-05 ~05:40:
+  sonda no 5.2 (ilha 800×2100×560, 2 folhas, ESQUERDA, FORA) antes: braço traseiro Y [2,2, 86,0] mm
+  (fora do armário), frente com 8 dobradiças e traseira com 0, `ler_da_folha` da traseira `None`; no caminho
+  procedural (RETA 155°) a traseira nascia sem dobradiça nenhuma. Causa: `dobradica.ancora_caneco` usava o
+  `y1` da caixa como verso (certo na frente, errado atrás, onde o verso é o `y0`) e `_caixa_hettich`
+  espelhava só o X; o `build` nomeava as duas "Dobradiça N da porta M" (a traseira virava ".001") e o
+  `anim._dobradicas_da_porta` casava por nome. Correção: `dobradica.pecas(traseira=True)` — âncora no `y0`,
+  caixa espelhada em Y (copo na folha, braço no armário), nome "da porta traseira M" e flag `traseira` na
+  peça; `build` passa `traseira=True` e usa as variantes de malha `*_TRASEIRA` (Hettich: giro 180° em X
+  pela origem; genérica: giro 180° em X pelo centro da caixa, bbox intacta). Depois: frente 4 dobradiças
+  Y [−572,8, −489,0] mm, traseira 4 Y [−71,0, 12,8] mm (Hettich) e [−72,8, 15,0] mm (procedural); cada
+  dobradiça resolve para a folha dela; `ler_da_folha` da traseira lê DENTRO_ESQ (o sentido efetivo,
+  espelhado — o giro dela é +95°); a dobradiça gira no pivô da folha. Verificado: `test_031_malhas_usuario`
+  5 testes novos + `blender_044` seção 11 OK no 5.2 e no 5.3; 042/043/031/047/017 OK; 026 com a mesma 1
+  falha pré-existente; suíte pura 1941 com as mesmas 8 falhas + 3 erros do baseline (provado via stash).
+  Ressalva: com duas ilhas dupla-face no mesmo arquivo, a segunda ganha ".001" nos nomes (unicidade global
+  do Blender — vale para qualquer peça repetida, não só dobradiça); o casamento por nome tolera o sufixo,
+  então a atribuição continua certa.
 
 ## Decisões pendentes com o Leonardo
 
