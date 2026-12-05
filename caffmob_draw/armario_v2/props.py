@@ -228,6 +228,8 @@ FERRAGEM_ITEMS = [
     ('DOBRADICA_PLACA', "Placa da dobradiça", ""),
     ('DOBRADICA_COPO', "Copo da dobradiça", ""),
     ('DOBRADICA_BRACO', "Braço da dobradiça", ""),
+    ('DOBRADICA_ELO_2', "Elo 2 da dobradiça", ""),
+    ('DOBRADICA_ELO_3', "Elo 3 da dobradiça", ""),
     ('CORREDICA_QUADRO', "Corrediça Quadro V6", ""),
 ]
 

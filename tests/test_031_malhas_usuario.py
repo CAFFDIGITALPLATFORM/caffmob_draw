@@ -220,14 +220,14 @@ class DobradicaHettichTest(unittest.TestCase):
             # A caixa é a bbox Hettich pela âncora: 38,74 mm de largura, não os 27,2 mm do anexo.
             self.assertAlmostEqual(item['box'][1][0] - item['box'][0][0], 38.74, places=2)
 
-    def test_pecas_procedurais_tres_partes_sem_ancora(self):
-        # Sem malha (RETA 155): a articulada procedural — 2 dobradiças × 3 partes, sem âncora; a caixa única
+    def test_pecas_procedurais_cinco_partes_sem_ancora(self):
+        # Sem malha (RETA 155): a articulada procedural — 2 dobradiças × 5 partes, sem âncora; a caixa única
         # antiga (27,2 × 87,8 mm) não existe mais: cada parte tem a sua, com as medidas verificadas do Blum.
         itens = dobradica.pecas(CAIXA_PORTA, 'ESQUERDA', 1, tipo='RETA', angulo=155)
-        self.assertEqual(len(itens), 6)
+        self.assertEqual(len(itens), 10)
         for item in itens:
             self.assertIsNone(item['ancora'])
-        placa, copo, braco = itens[0], itens[1], itens[2]
+        placa, copo, braco, elo_2, elo_3 = itens[0], itens[1], itens[2], itens[3], itens[4]
         self.assertEqual(placa['ferragem'], dobradica.DOBRADICA_PLACA)
         self.assertAlmostEqual(placa['box'][1][0] - placa['box'][0][0], 3.2, places=2)
         self.assertAlmostEqual(placa['box'][1][1] - placa['box'][0][1], 22.0, places=2)
@@ -235,10 +235,15 @@ class DobradicaHettichTest(unittest.TestCase):
         self.assertFalse(placa['movel'])
         self.assertEqual(copo['ferragem'], dobradica.DOBRADICA_COPO)
         self.assertAlmostEqual(copo['box'][1][0] - copo['box'][0][0], 34.5, places=2)
-        self.assertAlmostEqual(copo['box'][1][1] - copo['box'][0][1], 13.5, places=2)
+        self.assertAlmostEqual(copo['box'][1][1] - copo['box'][0][1], 12.7, places=2)
         self.assertEqual(braco['ferragem'], dobradica.DOBRADICA_BRACO)
         self.assertAlmostEqual(braco['box'][1][0] - braco['box'][0][0], 9.25, places=2)
         self.assertAlmostEqual(braco['box'][1][1] - braco['box'][0][1], 69.73, places=2)
+        self.assertFalse(braco['movel'])
+        self.assertEqual(elo_2['ferragem'], dobradica.DOBRADICA_ELO_2)
+        self.assertEqual(elo_3['ferragem'], dobradica.DOBRADICA_ELO_3)
+        self.assertTrue(elo_2['movel'])
+        self.assertTrue(elo_3['movel'])
 
 
 CAIXA_PORTA_TRASEIRA = ((0.0, 0.0, 0.0), (400.0, 15.0, 2100.0))
@@ -279,24 +284,26 @@ class DobradicaTraseiraTest(unittest.TestCase):
 
     def test_pecas_traseira_procedural_nasce_com_braco(self):
         # Sem malha Hettich (RETA 155°): antes a traseira nascia sem dobradiça nenhuma; agora são
-        # 4 dobradiças × 3 partes (placa, copo, braço), com o braço para dentro e o nome da folha dela.
+        # 4 dobradiças × 5 partes (placa, copo, braço, elo 2, elo 3), com o braço para dentro e o nome da folha dela.
         itens = dobradica.pecas(CAIXA_PORTA_TRASEIRA, 'ESQUERDA', 1, tipo='RETA', angulo=155,
                                 traseira=True)
-        self.assertEqual(len(itens), 12)
+        self.assertEqual(len(itens), 20)
         for numero in range(1, 5):
-            placa, copo, braco = itens[(numero - 1) * 3:(numero - 1) * 3 + 3]
+            placa, copo, braco, elo_2, elo_3 = itens[(numero - 1) * 5:(numero - 1) * 5 + 5]
             self.assertEqual(placa['nome'], f"Placa da dobradiça {numero} da porta traseira 1")
             self.assertEqual(copo['nome'], f"Copo da dobradiça {numero} da porta traseira 1")
             self.assertEqual(braco['nome'], f"Braço da dobradiça {numero} da porta traseira 1")
-            for item in (placa, copo, braco):
+            self.assertEqual(elo_2['nome'], f"Elo 2 da dobradiça {numero} da porta traseira 1")
+            self.assertEqual(elo_3['nome'], f"Elo 3 da dobradiça {numero} da porta traseira 1")
+            for item in (placa, copo, braco, elo_2, elo_3):
                 self.assertTrue(item['traseira'])
                 self.assertIsNone(item['ancora'])
             self.assertAlmostEqual(copo['box'][0][1], 0.0, places=2)
-            self.assertAlmostEqual(copo['box'][1][1], 13.5, places=2)
-            self.assertAlmostEqual(placa['box'][0][1], -67.23, places=2)
-            self.assertAlmostEqual(placa['box'][1][1], -45.23, places=2)
-            self.assertAlmostEqual(braco['box'][0][1], -56.23, places=2)
-            self.assertAlmostEqual(braco['box'][1][1], 13.5, places=2)
+            self.assertAlmostEqual(copo['box'][1][1], 12.7, places=2)
+            self.assertAlmostEqual(placa['box'][0][1], -68.03, places=2)
+            self.assertAlmostEqual(placa['box'][1][1], -46.03, places=2)
+            self.assertAlmostEqual(braco['box'][0][1], -57.03, places=2)
+            self.assertAlmostEqual(braco['box'][1][1], 12.7, places=2)
 
     def test_pecas_frente_nao_mudam(self):
         itens = dobradica.pecas(CAIXA_PORTA, 'ESQUERDA', 1, tipo='RETA', angulo=110)

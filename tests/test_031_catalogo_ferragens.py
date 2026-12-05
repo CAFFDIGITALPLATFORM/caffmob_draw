@@ -105,13 +105,14 @@ class DobradicaCatalogoTest(unittest.TestCase):
     def test_pecas_gravam_configuracao_e_mantem_quantidade(self):
         caixa = ((0.0, -500.0, 0.0), (500.0, -485.0, 900.0))
         itens = dobradica.pecas(caixa, 'ESQUERDA', 1, tipo='CURVA', angulo=155, tecnologia='TIP_ON', caneco=26)
-        # Sem malha (CURVA 155): a articulada procedural — 2 dobradiças × 3 partes (placa, copo, braço).
-        self.assertEqual(len(itens), 6)
+        # Sem malha (CURVA 155): a articulada procedural — 2 dobradiças × 5 partes (placa, copo, braço, elo 2, elo 3).
+        self.assertEqual(len(itens), 10)
         self.assertTrue(all(item['dobradica_tipo'] == 'CURVA' for item in itens))
         self.assertTrue(all(item['dobradica_angulo'] == 155 for item in itens))
         self.assertTrue(all(item['caneco_mm'] == 26 for item in itens))
         self.assertEqual([item['ferragem'] for item in itens],
-                         [dobradica.DOBRADICA_PLACA, dobradica.DOBRADICA_COPO, dobradica.DOBRADICA_BRACO] * 2)
+                         [dobradica.DOBRADICA_PLACA, dobradica.DOBRADICA_COPO, dobradica.DOBRADICA_BRACO,
+                          dobradica.DOBRADICA_ELO_2, dobradica.DOBRADICA_ELO_3] * 2)
         padrao = dobradica.pecas(caixa, 'ESQUERDA', 1)
         self.assertTrue(all(item['dobradica_tipo'] == 'RETA' and item['dobradica_angulo'] == 110
                             for item in padrao))
