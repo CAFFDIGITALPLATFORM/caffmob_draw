@@ -545,20 +545,17 @@ def ensaio_limites_sincronizacao():
     divisoes = [vaos.Divisao('prat-1', vaos.HORIZONTAL, 's0', 250.0, vaos.MOVEL, 15.0),
                 vaos.Divisao('prat-2', vaos.HORIZONTAL, 's0', 500.0, vaos.MOVEL, 15.0)]
 
-    # 1. Edição de propriedade sem callback: só o check periódico de ~1 s (10 tiques) a vê.
+    # 1. Edição de propriedade sem callback: o depsgraph não a vê, mas o check por tique (0,1 s) sim.
     raiz, sessao, modal = abrir_editor(divisoes=divisoes)
     window.ativar_sincronizacao()
     bpy.context.view_layer.update()          # drena as atualizações pendentes da montagem...
     sessao.precisa_sincronizar = False       # ...para a bandeira começar limpa
     raiz.btm_armario.largura = 900.0         # sem callback de update: não marca o depsgraph
     check('a edição de propriedade não levanta a bandeira do handler', not sessao.precisa_sincronizar)
-    alimentar_timer(modal, 9)
-    check('antes de 1 s, o timer ainda não conferiu', '900' not in sessao.assinatura.get('spec', ''),
-          str(sessao.assinatura.get('spec', ''))[:120])
     alimentar_timer(modal, 1)
-    check('no 10º tique (~1 s), o check periódico vê a medida nova',
+    check('no 1º tique (0,1 s), o check por tique vê a medida nova',
           '900' in sessao.assinatura.get('spec', '') and ops.spec_do_armario(raiz).largura == 900.0)
-    fotografar('propriedade-fora-900mm', 'Largura 900 mm editada fora: o editor só vê no check de ~1 s', raiz)
+    fotografar('propriedade-fora-900mm', 'Largura 900 mm editada fora: o editor vê no 1º tique (0,1 s)', raiz)
     window.desativar_sincronizacao()
     window.encerrar_sessao()
 

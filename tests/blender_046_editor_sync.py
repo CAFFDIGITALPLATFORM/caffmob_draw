@@ -345,6 +345,37 @@ def ensaio_handler(raiz, sessao):
                   for h in bpy.app.handlers.depsgraph_update_post))
 
 
+def ensaio_propriedade_sem_callback(raiz, sessao):
+    """Edição de propriedade sem callback: o depsgraph não a vê, mas o check por tique (0,1 s) sim.
+
+    A atribuição via API (`armario.largura = 900`) não gera nenhuma atualização no depsgraph — a sonda
+    046 provou (lista de updates vazia mesmo após `view_layer.update()`). Antes, a sincronização só
+    conferia a assinatura a cada 10 tiques (~1 s); agora confere a cada tique, então a medida nova aparece
+    no editor no tique seguinte e o Gerar a reflete.
+    """
+    window.sincronizar(sessao, forcar=True)
+    window.ativar_sincronizacao()
+    raiz.btm_armario.largura = 900.0     # sem callback de update, sem view_layer.update()
+    check('a edição de propriedade não levanta a bandeira do handler', not sessao.precisa_sincronizar)
+    mudou, info = window.sincronizar(sessao)   # 1 tique do timer (0,1 s)
+    check('no 1º tique (0,1 s), a sincronização vê a medida nova',
+          mudou and 'spec' in info.get('secoes', ()), str(info))
+    check('o preview reflete a largura nova (900 mm)',
+          caixa_x(peca_por_origem(raiz, 'prat-1')[0]) == (-435.0, 435.0),
+          f'{[caixa_x(p) for p in peca_por_origem(raiz, "prat-1")]}')
+    # Segunda propriedade, também sem callback: o check por tique pega na hora, sem esperar.
+    raiz.btm_armario.altura = 1000.0
+    mudou, info = window.sincronizar(sessao)
+    check('a segunda propriedade também é vista no 1º tique',
+          mudou and 'spec' in info.get('secoes', ()), str(info))
+    gerou, avisos = ops.gerar_armario(raiz, bpy.context)
+    check('o Gerar depois da edição de propriedade funciona', gerou, '; '.join(avisos))
+    check('o Gerar reflete a largura nova no preview',
+          caixa_x(peca_por_origem(raiz, 'prat-1')[0]) == (-435.0, 435.0),
+          f'{[caixa_x(p) for p in peca_por_origem(raiz, "prat-1")]}')
+    window.encerrar_sessao()
+
+
 def ensaio_gesto_adia(raiz, sessao):
     """Com um gesto de edição ativo, a sincronização adia — a base do gesto é dona das divisões."""
     window.sincronizar(sessao, forcar=True)
@@ -537,6 +568,8 @@ def main():
         ensaio_remocao_peca_estrutural(raiz, sessao)
         raiz, sessao = montar_armario(divisoes=divisoes)
         ensaio_handler(raiz, sessao)
+        raiz, sessao = montar_armario(divisoes=divisoes)
+        ensaio_propriedade_sem_callback(raiz, sessao)
         raiz, sessao = montar_armario(divisoes=divisoes)
         ensaio_gesto_adia(raiz, sessao)
         raiz, sessao = montar_armario(divisoes=divisoes)

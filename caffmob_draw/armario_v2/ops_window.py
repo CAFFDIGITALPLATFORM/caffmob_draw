@@ -330,8 +330,9 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
             for aviso in win_mod.processar_fila(s):
                 self.report({'WARNING'}, aviso)
             # Sincronização ao vivo (046): o handler de depsgraph levantou a bandeira quando a cena mudou fora
-            # do editor, e a cada ~1 s a assinatura é conferida mesmo sem bandeira. Escrever aqui (timer do
-            # modal) é seguro; escrever dentro do handler não seria.
+            # do editor, e a cada tique (0,1 s) a assinatura é conferida mesmo sem bandeira — a edição de
+            # propriedade sem callback não marca o depsgraph, então só o check por tique a vê. Escrever aqui
+            # (timer do modal) é seguro; escrever dentro do handler não seria.
             win_mod.sincronizar(s)
             return {'PASS_THROUGH'}
 

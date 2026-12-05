@@ -171,8 +171,10 @@ def encerrar_sessao():
 #    atualização toca a raiz, a cena ou um filho do armário. Ele NUNCA escreve na cena: escrever dentro de um
 #    handler de depsgraph é proibido pelo guia do projeto e seria o caminho para um loop. O `update.id` é o ID
 #    avaliado (cópia do depsgraph): compara-se o `.original`. E a edição de propriedade sem callback de update
-#    (ex.: `armario.largura = 900`) não marca o depsgraph — ela é apanhada pela verificação periódica do timer
-#    (~1 s), que é a rede de segurança para o que o handler não vê.
+#    (ex.: `armario.largura = 900`) não marca o depsgraph — a sonda 046 provou que a atribuição via API
+#    não gera NENHUMA atualização no depsgraph (lista de updates vazia mesmo após `view_layer.update()`).
+#    Por isso a rede de segurança é conferir a assinatura a cada tique do timer (0,1 s): a edição aparece
+#    no editor em no máximo um tique, com ou sem bandeira do handler.
 # 3. `sincronizar` — roda no timer do modal (0,1 s, que já existia), na abertura e no operador manual. Ele lê,
 #    adota e redesenha; a adoção é absoluta e idempotente (o ajuste passa a valer o deslocamento atual do
 #    objeto, não um incremento), então a segunda leitura já não vê diferença — é isso que impede o loop
@@ -186,7 +188,14 @@ def encerrar_sessao():
 # a edição externa adotada. As edições de spec/coleções feitas fora (ex.: largura) aparecem na hora, mas o
 # Cancelar ainda as reverte para o estado da abertura — é o contrato do Cancelar, e OK/Aplicar as mantêm.
 
-TIQUES_PARA_VERIFICAR = 10      # sem bandeira, o timer confere a assinatura a cada 10 tiques (~1 s)
+# Conferir a assinatura a cada tique custa 0,2 ms (armário pequeno) a 1,0 ms (67 objetos) por chamada,
+# medido no Blender 5.2.0 headless — 2 a 10 ms/s a 10 Hz, desprezível perto de um redesenho. Por isso o
+# check é a cada tique (0,1 s) e não a cada 10: a edição de propriedade sem callback (que não marca o
+# depsgraph) aparecia só depois de ~1 s; agora aparece no tique seguinte. Alternativa descartada: callbacks
+# `update=` nas ~187 propriedades (só 1 tem hoje) — superfície grande, dispara em toda escrita programática
+# (Gerar, desfazer, carregar arquivo) e não traz nada que o check por tique já não cubra. O anti-loop não
+# muda: o check só compara; só há escrita quando a assinatura difere, e a adoção é absoluta e idempotente.
+TIQUES_PARA_VERIFICAR = 1       # sem bandeira, o timer confere a assinatura a cada tique (0,1 s)
 EPSILON_ADOCAO_M = 0.0005       # abaixo de 0,5 mm o deslocamento é ruído, não edição
 
 

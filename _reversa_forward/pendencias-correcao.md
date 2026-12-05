@@ -150,7 +150,17 @@ respostas do Leonardo, e a conversa de 2026-12-04.
   confirmar na UI real se o 2º clique no menu funciona sem re-selecionar a raiz — ver Testes manuais abaixo.
 - [x] Menu preto às vezes sem Girar — causa encontrada e corrigida em
   `1df9bc5` (uid obsoleto resolvia para outra prateleira pelo mapa por nome).
-- [ ] Edição de propriedade sem callback só é pega pelo check periódico (~1s).
+- [x] Edição de propriedade sem callback só é pega pelo check periódico (~1s) — RESOLVIDO
+  (commit desta tarefa): a sonda provou que a atribuição via API não gera NENHUMA atualização no
+  depsgraph (lista de updates vazia mesmo após `view_layer.update()`), então só o check periódico podia
+  vê-la — e ele rodava a cada 10 tiques (~1 s). A assinatura custa 0,2 ms (armário pequeno) a 1,0 ms
+  (67 objetos) por chamada, ou seja 2–10 ms/s a 10 Hz: o check passou a rodar a cada tique do timer
+  (0,1 s, `TIQUES_PARA_VERIFICAR = 1`). Descartado: callbacks `update=` nas ~187 propriedades (só 1 tem
+  hoje) — superfície grande, dispara em toda escrita programática (Gerar, desfazer, carregar). Anti-loop
+  intacto: o check só compara; só há escrita quando a assinatura difere. Provado: teste novo
+  `ensaio_propriedade_sem_callback` no 046 (6 checagens) + item 1 do 047 reescrito (1º tique, não 10º);
+  043/046/047 no 5.2 e no 5.3, check_api OK, ruff limpo, suíte pura 1902 com as mesmas 8 falhas + 3 erros
+  pré-existentes.
 
 ## Bugs pré-existentes (fora do escopo até aqui, 3× reportados)
 
