@@ -123,7 +123,7 @@ respostas do Leonardo, e a conversa de 2026-12-04.
 - [x] Editor testado simulando uma pessoa: harness 047 com eventos
   sintéticos no modal real, 77 checagens PASS (commit `1df9bc5`). O teste
   com pessoa real na UI continua na seção de testes manuais.
-- [ ] Cancelar reverte edições feitas fora do editor ao estado de abertura.
+- [x] Cancelar reverte edições feitas fora do editor ao estado de abertura — RESOLVIDO pelo trabalho de adoção (1ee0d56, provado em teste): a adoção atualiza o instantâneo, então o Cancelar preserva a remoção adotada e reverte só o que o editor fez. O que continua revertendo são só as edições sem evidência para adotar (apagada antes de abrir, duplicata sem espaço) — que é o contrato do Cancelar (volta ao estado de abertura + adotadas).
 - [x] Peça apagada fora do editor é recriada pelo Gerar (não adotada como remoção) — RESOLVIDO, ver o item
   marcado acima (mesma correção; duplicata desta lista).
 - [x] Movimento que não cabe no vão é devolvido para dentro pelo Gerar — RESOLVIDO, ver o item
