@@ -478,6 +478,11 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
 
     porta_ativa: bpy.props.BoolProperty(default=False)  # type: ignore
     porta_folhas: bpy.props.IntProperty(min=1, max=4, default=1)  # type: ignore
+    # Marca d'água da porta na última geração (bug da folha apagada que não voltava): `gerar_armario`
+    # compara a porta atual com esta marca e só a ação explícita (ligar `porta_ativa` ou mudar
+    # `porta_folhas`) restaura as folhas apagadas. Não entra no Spec nem no instantâneo de spec.
+    porta_ativa_gerada: bpy.props.BoolProperty(default=False)  # type: ignore
+    porta_folhas_gerado: bpy.props.IntProperty(min=1, max=4, default=1)  # type: ignore
     porta_dobradica: bpy.props.EnumProperty(items=DOOR_HINGE_ITEMS, default='ESQUERDA')  # type: ignore
     # Sentido de abertura da porta de giro (044, direção do armário): com `porta_dobradica` dá os quatro lados.
     porta_sentido: bpy.props.EnumProperty(items=PORTA_SENTIDO_ITEMS, default='FORA')  # type: ignore
