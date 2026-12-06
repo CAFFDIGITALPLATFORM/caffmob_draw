@@ -31,6 +31,7 @@ ARESTAS = ((0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4
 ARESTAS_CAIXA = ((0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7))
 
 _hover = [None]          # nome da raiz do vão sob o cursor (nome, não o objeto: o undo invalida referências)
+_destaque_forcado = [None]  # nome da raiz do vão a destacar durante um modal (arraste de porta), mesmo com o interruptor desligado
 _hover_keymaps = []      # [(keymap, item)] do MOUSEMOVE do hover
 
 
@@ -243,6 +244,34 @@ def _definir_hover(nome, context):
     return nome
 
 
+def definir_destaque_forcado(nome):
+    """Fixa o vão a destacar em laranja até a próxima chamada com None (GAP-ARRASTE-07).
+
+    O modal de arraste da porta usa para o conjunto ficar visível antes do clique, mesmo
+    com a seleção por componente desligada. Sem janela (fundo) não há o que redesenhar —
+    só guarda o nome, que os testes conferem.
+    """
+    _destaque_forcado[0] = nome
+    try:
+        for area in bpy.context.screen.areas:
+            if area.type == 'VIEW_3D':
+                area.tag_redraw()
+    except (AttributeError, ReferenceError, RuntimeError):
+        pass
+
+
+def _raiz_forcada():
+    """Raiz do vão com destaque forçado, ou None."""
+    nome = _destaque_forcado[0]
+    if not nome:
+        return None
+    try:
+        raiz = bpy.data.objects.get(nome)
+    except (AttributeError, ReferenceError):
+        return None
+    return raiz if raiz is not None and _raiz_do_vao(raiz) is raiz else None
+
+
 def _hover_por_raio(context, origem, direcao):
     """Nome da raiz do vão atingido pelo raio, ou None (parede, módulo, vazio).
 
@@ -324,6 +353,11 @@ def _desenhar_linhas():
     try:
         contexto = bpy.context
         cena = getattr(contexto, 'scene', None)
+        # Destaque forçado de um modal (arraste de porta): o conjunto fica visível antes do
+        # clique mesmo com a seleção por componente desligada (GAP-ARRASTE-07).
+        raiz_forcada = _raiz_forcada()
+        if raiz_forcada is not None:
+            _desenhar_pecas(pecas_do_vao(raiz_forcada), COR_HOVER)
         if cena is None or not getattr(cena, 'btm_component_select', False):
             return
         # O vão sob o cursor ganha o contorno de cada peça antes do clique (laranja); se já é o vão ativo, a

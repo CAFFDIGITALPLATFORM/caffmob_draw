@@ -384,6 +384,45 @@ def cut_wall(wall_obj, cutting_obj):
     return mod
 
 
+def parede_mais_proxima_xy(context, ponto_mundo, limite=0.3):
+    """Parede (IS_WALL_BP, com modificador) mais próxima de `ponto_mundo` na planta, ou None.
+
+    Distância 2D do ponto ao segmento da parede, com folga de `limite` (0,3 m, como na
+    colocação): é o fallback quando o raio não acerta a parede direto — tira a tremida na
+    borda do vão e deixa o arraste trocar de parede quando o mouse passa para a vizinha.
+    Extraído de `WallObjectPlacementMixin.find_nearest_wall_to_cursor` para o arraste da
+    porta reutilizar o mesmo cálculo (GAP-ARRASTE-04).
+    """
+    if ponto_mundo is None:
+        return None
+    cursor_xy = Vector((ponto_mundo[0], ponto_mundo[1]))
+    melhor = None
+    melhor_dist = limite
+    for obj in context.view_layer.objects:
+        if 'IS_WALL_BP' not in obj:
+            continue
+        wall = hb_types.GeoNodeWall(obj)
+        if not wall.has_modifier():
+            continue
+        wall_length = wall.get_input('Length')
+        wm = obj.matrix_world
+        wall_origin = Vector((wm[0][3], wm[1][3]))
+        wall_dir_2d = Vector((wm[0][0], wm[1][0]))
+        if wall_dir_2d.length < 0.0001:
+            continue
+        wall_dir_2d.normalize()
+        # Projeta o cursor no eixo X local da parede, preso ao comprimento
+        to_cursor = cursor_xy - wall_origin
+        along = to_cursor.dot(wall_dir_2d)
+        along_clamped = max(0.0, min(wall_length, along))
+        closest = wall_origin + wall_dir_2d * along_clamped
+        dist = (cursor_xy - closest).length
+        if dist < melhor_dist:
+            melhor_dist = dist
+            melhor = obj
+    return melhor
+
+
 class WallObjectPlacementMixin(hb_placement.PlacementMixin):
     """
     Extended placement mixin for objects placed on walls (doors, windows, cabinets).
@@ -635,35 +674,8 @@ class WallObjectPlacementMixin(hb_placement.PlacementMixin):
 
         Returns the wall BP object or None.
         """
-        if not self.hit_location:
-            return None
-        cursor_xy = Vector((self.hit_location[0], self.hit_location[1]))
-        best_wall = None
-        best_dist = threshold
         self.get_placed_object()
-        for obj in bpy.context.view_layer.objects:
-            if 'IS_WALL_BP' not in obj:
-                continue
-            wall = hb_types.GeoNodeWall(obj)
-            if not wall.has_modifier():
-                continue
-            wall_length = wall.get_input('Length')
-            wm = obj.matrix_world
-            wall_origin = Vector((wm[0][3], wm[1][3]))
-            wall_dir_2d = Vector((wm[0][0], wm[1][0]))
-            if wall_dir_2d.length < 0.0001:
-                continue
-            wall_dir_2d.normalize()
-            # Project cursor onto wall's local X axis, clamped to wall length
-            to_cursor = cursor_xy - wall_origin
-            along = to_cursor.dot(wall_dir_2d)
-            along_clamped = max(0.0, min(wall_length, along))
-            closest = wall_origin + wall_dir_2d * along_clamped
-            dist = (cursor_xy - closest).length
-            if dist < best_dist:
-                best_dist = dist
-                best_wall = obj
-        return best_wall
+        return parede_mais_proxima_xy(bpy.context, self.hit_location, threshold)
 
     # ========== Two-Point Width Mode (D key) ==========
 
