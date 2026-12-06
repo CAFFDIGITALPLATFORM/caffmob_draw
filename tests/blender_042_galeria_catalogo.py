@@ -2,7 +2,7 @@
 
     blender --background --factory-startup --python tests/blender_042_galeria_catalogo.py
 
-O catálogo com 89 armários e as 9 abas (113 itens, 113 implementados); o preset traduz o modelo
+O catálogo com 92 armários e as 9 abas (113 itens, 113 implementados); o preset traduz o modelo
 (altura por modelo, deslizante, canto, misto, bifold, basculante, dupla-face, nicho vazado); cada
 entrada nova monta um módulo válido no construtor v2, com a geometria certa (vão cego, perna em L,
 porta diagonal, folhas deslizantes/bifold/basculante, portas traseiras, LED do vazado); os tampos e
@@ -85,10 +85,10 @@ def script():
 
     # Catálogo e índice das 9 abas.
     todos = galeria_v2.modelos('')
-    check("catálogo tem 89 armários", len(todos) == 89, f"{len(todos)} modelos")
+    check("catálogo tem 92 armários", len(todos) == 92, f"{len(todos)} modelos")
     grupos = galeria_v2.catalogo(ctx)
     total_coz = sum(len(itens) for itens in grupos.values())
-    check("linha COZ tem 82 modelos (15 antigos + 67 novos)", total_coz == 82, f"{total_coz} modelos")
+    check("linha COZ tem 85 modelos (15 antigos + 70 novos)", total_coz == 85, f"{total_coz} modelos")
     check("índice das 9 abas: 113 itens, 113 implementados",
           catalogo_galeria.total_itens() == 113 and catalogo_galeria.total_implementados() == 113,
           f"{catalogo_galeria.total_itens()}/{catalogo_galeria.total_implementados()}")
