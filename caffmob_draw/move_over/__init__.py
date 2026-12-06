@@ -7,6 +7,7 @@ superior e frontal.
 - `ops_drag`: botão, atalho do botão direito e arraste
 - `ops_dialog`: janela com as duas vistas
 - `ops_move_on_wall`: arrastar o módulo só no plano da parede
+- `ops_aereo`: arrastar o armário aéreo grudado na parede (com afastamento por botão direito)
 - `reposition`, `ops_substitute`, `insertion_plane`: Reposicionar da feature 003 (rotação, passo, posições salvas,
   Substituir e plano de inserção)
 """
@@ -14,8 +15,9 @@ superior e frontal.
 
 def _modules():
     # Import tardio: `align` é usado nos testes fora do Blender sem carregar `bpy`.
-    from . import insertion_plane, ops_dialog, ops_drag, ops_front, ops_move_on_wall, ops_substitute, props
-    return (props, ops_dialog, ops_drag, ops_front, ops_move_on_wall, ops_substitute, insertion_plane)
+    from . import insertion_plane, ops_aereo, ops_dialog, ops_drag, ops_front, ops_move_on_wall, ops_substitute, props
+    return (props, ops_dialog, ops_drag, ops_front, ops_move_on_wall, ops_aereo, ops_substitute,
+            insertion_plane)
 
 
 def register():

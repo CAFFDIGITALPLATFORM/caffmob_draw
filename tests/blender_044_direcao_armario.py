@@ -2,18 +2,21 @@
 
     blender --background --factory-startup --python tests/blender_044_direcao_armario.py
 
-1. armário com 1 porta: inverter (operador, com a folha ativa) troca a dobradiça de lado e o sentido, e a folha é
-   remontada do lado certo — lido da geometria gerada, não só das props;
-2. idem para 2 portas (alternada) e para torre (2400 mm, 5 dobradiças por folha);
+1. armário com 1 porta: inverter (operador, com a folha ativa) troca a dobradiça de lado e mantém o
+   sentido, e a folha é remontada do lado certo — lido da geometria gerada, não só das props;
+2. idem para 2 portas (alternada: inverter avisa e não altera nada) e para torre (2400 mm,
+   5 dobradiças por folha);
 3. escolher cada uma das 4 direções remonta a folha do lado/sentido certo (dobradiça, sinal da animação e arco);
 4. a direção sobrevive a regerar o armário (persistência nas props);
 5. o atalho é o mesmo Ctrl+Shift+I das aberturas: o poll passa com a porta de armário ativa e o operador executa;
 6. a porta deslizante não tem dobradiça para inverter: o poll não passa e `definir` avisa sem alterar nada;
 7. o overlay desenha o arco de abertura da porta selecionada e o arco vira junto com a direção;
 8. regressão compacta: a abertura de parede continua funcionando (o 038 cobre o resto).
-9. ilha dupla-face: a traseira espelha o sentido da frente (animação e arco); regerar mantém; inverter volta.
-10. misto: a escolha relativa da dobradiça vence o CTRL+SHIFT+I — no padrão inverte como hoje; com Borda
-    externa/Junto à divisória a folha não se move (nem a dobradiça, nem o giro) e o inverter avisa.
+9. ilha dupla-face: a traseira espelha o sentido da frente (animação e arco); regerar mantém; inverter troca
+   o lado e mantém o sentido.
+10. misto: a escolha relativa da dobradiça vence o CTRL+SHIFT+I — no padrão inverte o lado e mantém o
+    sentido; com Borda externa/Junto à divisória a folha não se move (nem a dobradiça, nem o giro) e o
+    inverter avisa.
 11. ilha dupla-face: cada folha tem as suas dobradiças — a traseira nasce com o braço para dentro (caixa
     espelhada em Y, sem ".001"), resolve para a folha dela (`_porta_da_dobradica`), `ler_da_folha` lê a
     direção efetiva dela (DENTRO_ESQ com a frente em FORA_ESQ) e a dobradiça gira junto com a folha; no
@@ -168,14 +171,14 @@ def script():
     check("1 porta: inverter executa", resultado == {'FINISHED'}, str(resultado))
     check("1 porta: inverter reativa uma folha", folhas_porta(raiz) and ctx.view_layer.objects.active in folhas_porta(raiz),
           str(ctx.view_layer.objects.active))
-    conferir_direcao(raiz, 'DENTRO_DIR', "1 porta, depois de inverter")
+    conferir_direcao(raiz, 'FORA_DIR', "1 porta, depois de inverter")
 
     # 4. Persistência: regerar mantém a direção.
     from caffmob_draw.armario_v2 import ops
     gerou, avisos = ops.gerar_armario(raiz, ctx)
     env.settle()
     check("persistência: regerar gera", gerou, str(avisos))
-    check("persistência: a direção sobrevive ao Gerar", direcao.ler(raiz) == 'DENTRO_DIR', direcao.ler(raiz))
+    check("persistência: a direção sobrevive ao Gerar", direcao.ler(raiz) == 'FORA_DIR', direcao.ler(raiz))
     check("persistência: a dobradiça continua à direita na cena",
           direcao.lado_da_dobradica_na_cena(folhas_porta(raiz)[0]) == 'DIREITA')
 
@@ -205,11 +208,14 @@ def script():
     selecionar(folhas2[1])
     resultado = bpy.ops.caffmob.door_inverter_lado()
     env.settle()
-    check("2 portas: inverter com a folha 2 ativa executa", resultado == {'FINISHED'}, str(resultado))
-    check("2 portas: inverter alternada só vira o sentido (o padrão mantém a fase)",
+    check("2 portas: inverter alternada é recusado (CANCELLED)", resultado == {'CANCELLED'},
+          str(resultado))
+    check("2 portas: inverter alternada não altera nada (o padrão mantém a fase e o sentido)",
           raiz2.btm_armario.porta_dobradica == 'ALTERNADA'
-          and raiz2.btm_armario.porta_sentido == 'DENTRO', f"{raiz2.btm_armario.porta_dobradica}/"
+          and raiz2.btm_armario.porta_sentido == 'FORA', f"{raiz2.btm_armario.porta_dobradica}/"
           f"{raiz2.btm_armario.porta_sentido}")
+    avisos = direcao.inverter(raiz2, context=ctx)
+    check("2 portas: inverter alternada direto avisa", len(avisos) == 1, str(avisos))
     folhas2 = folhas_porta(raiz2)
     check("2 portas: depois de inverter, a folha 1 continua à esquerda",
           direcao.lado_da_dobradica_na_cena(folhas2[0]) == 'ESQUERDA')
@@ -237,7 +243,7 @@ def script():
     resultado = bpy.ops.caffmob.door_inverter_lado()
     env.settle()
     check("torre: inverter executa", resultado == {'FINISHED'}, str(resultado))
-    check("torre: inverter vira DENTRO_DIR", direcao.ler(raiz3) == 'DENTRO_DIR', direcao.ler(raiz3))
+    check("torre: inverter vira FORA_DIR", direcao.ler(raiz3) == 'FORA_DIR', direcao.ler(raiz3))
 
     # 5. O atalho continua sendo o mesmo Ctrl+Shift+I das aberturas (um item só, sem duplicar).
     atalhos = [(item.type, bool(item.ctrl), bool(item.shift), item.idname)
@@ -289,7 +295,8 @@ def script():
     folha5 = folhas_porta(raiz5)[0]
     selecionar(folha5)
     lado_depois, _d = lado_do_arco(folha5)
-    check("overlay: depois de inverter, o arco aponta para dentro", lado_depois == 1, str(lado_depois))
+    check("overlay: depois de inverter, o arco continua apontando para fora", lado_depois == -1,
+          str(lado_depois))
 
     # 9. Ilha dupla-face: a traseira espelha o sentido da frente (animação e arco); regerar mantém; inverter volta.
     raiz6 = montar_armario(largura=800.0, altura=2100.0, profundidade=560.0, folhas=2,
@@ -328,12 +335,13 @@ def script():
     resultado = bpy.ops.caffmob.door_inverter_lado()
     env.settle()
     check("dupla-face: inverter executa", resultado == {'FINISHED'}, str(resultado))
-    check("dupla-face: inverter volta a FORA_DIR", direcao.ler(raiz6) == 'FORA_DIR', direcao.ler(raiz6))
+    check("dupla-face: inverter troca o lado e mantém o sentido (DENTRO_DIR)",
+          direcao.ler(raiz6) == 'DENTRO_DIR', direcao.ler(raiz6))
     frente6, tras6 = folhas_dupla_face(raiz6)
-    check("dupla-face: depois de inverter, a frente abre para fora",
-          all(lado_da_folha_dupla(raiz6, f) == 'FORA' for f in frente6))
-    check("dupla-face: depois de inverter, a traseira abre para fora do lado dela",
-          all(lado_da_folha_dupla(raiz6, f) == 'FORA' for f in tras6))
+    check("dupla-face: depois de inverter, a frente continua abrindo para dentro",
+          all(lado_da_folha_dupla(raiz6, f) == 'DENTRO' for f in frente6))
+    check("dupla-face: depois de inverter, a traseira continua abrindo para dentro do lado dela",
+          all(lado_da_folha_dupla(raiz6, f) == 'DENTRO' for f in tras6))
 
     # 10. Misto: a escolha relativa da dobradiça vence o CTRL+SHIFT+I (Leonardo, 2026-12-05) — às vezes é
     # um caso só para um lado. No padrão o inverter funciona como hoje; com Borda externa/Junto à
@@ -373,8 +381,8 @@ def script():
     resultado = bpy.ops.caffmob.door_inverter_lado()
     env.settle()
     check("misto PADRAO: inverter executa", resultado == {'FINISHED'}, str(resultado))
-    check("misto PADRAO: depois de inverter, a porta inverte como hoje (DIREITA, −95°)",
-          estado_misto(raiz7) == ('DIREITA', 'DIREITA', -95.0, 'DIREITA', 'DENTRO', 'DENTRO_DIR'),
+    check("misto PADRAO: depois de inverter, a porta troca o lado e mantém o sentido (DIREITA, +95°)",
+          estado_misto(raiz7) == ('DIREITA', 'DIREITA', 95.0, 'DIREITA', 'FORA', 'FORA_DIR'),
           str(estado_misto(raiz7)))
 
     base_misto(raiz7, 'EXTERNA')

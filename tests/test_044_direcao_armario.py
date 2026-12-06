@@ -68,14 +68,14 @@ class DirecaoArmarioTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             portas.portas_de_abrir(600.0, 1, sentido='LADO')
 
-    def test_direcao_da_folha_e_inverter_espelham(self):
+    def test_direcao_da_folha_e_inverter_troca_o_lado(self):
         for chave, _r, _i, lado, sentido in direcao.DIRECOES:
             self.assertEqual(direcao.direcao_da_folha(lado, sentido), chave)
             self.assertEqual(direcao.lado_e_sentido(chave), (lado, sentido))
-        self.assertEqual(direcao.inverter_chave('DENTRO_ESQ'), 'FORA_DIR')
-        self.assertEqual(direcao.inverter_chave('FORA_DIR'), 'DENTRO_ESQ')
-        self.assertEqual(direcao.inverter_chave('DENTRO_DIR'), 'FORA_ESQ')
-        self.assertEqual(direcao.inverter_chave('FORA_ESQ'), 'DENTRO_DIR')
+        self.assertEqual(direcao.inverter_chave('DENTRO_ESQ'), 'DENTRO_DIR')
+        self.assertEqual(direcao.inverter_chave('FORA_DIR'), 'FORA_ESQ')
+        self.assertEqual(direcao.inverter_chave('DENTRO_DIR'), 'DENTRO_ESQ')
+        self.assertEqual(direcao.inverter_chave('FORA_ESQ'), 'FORA_DIR')
         self.assertIsNone(direcao.direcao_da_folha('ALTERNADA', 'FORA'))
         self.assertIsNone(direcao.direcao_da_folha('ESQUERDA', 'LADO'))
 

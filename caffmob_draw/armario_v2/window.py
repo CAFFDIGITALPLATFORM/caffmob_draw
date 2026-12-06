@@ -315,10 +315,12 @@ def _podar_selecao(s, root):
 def _adotar_copia_divisao(divisoes, spec, alvo, posicao):
     """(lista, adotou): a cópia vira uma divisão nova no spec.
 
-    Na posição da cópia quando cabe (sem sobrepor a vizinha e dentro do vão, na grade de 5 mm); senão, no maior
-    vão livre — a mesma regra do Duplicar do editor (`vaos.duplicar`). Sem lugar nos dois, não adota: quem chama
-    conta a recusa (`_adotar_edicoes_externas` devolve os nomes) e o preview marca a cópia como descartada no
-    Gerar — sem isso ela sumia em silêncio.
+    Na posição da cópia quando cabe (sem sobrepor a vizinha e dentro do vão, na grade de 5 mm); senão,
+    junto à original com a folga mínima (`FOLGA_MINIMA`, a mesma regra do gesto Duplicar do editor,
+    que nasce ao lado da original em vez de no maior vão livre — a cópia feita fora no lugar, sobre
+    a original, caía no meio do maior vão livre e aparecia "uma mais em cima", no topo). Sem lugar
+    nos dois, não adota: quem chama conta a recusa (`_adotar_edicoes_externas` devolve os nomes) e o
+    preview marca a cópia como descartada no Gerar — sem isso ela sumia em silêncio.
     """
     from . import vaos as vaos_mod
 
@@ -332,7 +334,8 @@ def _adotar_copia_divisao(divisoes, spec, alvo, posicao):
         return list(divisoes) + [nova], True
     except ValueError:
         pass
-    novas, copia, _motivo = vaos_mod.duplicar(divisoes, alvo.uid, spec)
+    novas, copia, _motivo = vaos_mod.duplicar(divisoes, alvo.uid, spec,
+                                              distancia=vaos_mod.FOLGA_MINIMA)
     return novas, copia is not None
 
 
@@ -341,24 +344,36 @@ def _uid_estrutural(root, peca, indice):
     return f"{root.name}/{(peca.get('ferragem') or peca['papel'])}/{indice}"
 
 
-def _objeto_da_peca_existe(root, peca, indice):
-    """O objeto da peça existe na cena, mesmo rodado (fora do mapa de chapas legíveis)?
+def _objeto_da_peca(root, peca, indice):
+    """O objeto da peça na cena (pelo uid estrutural ou pela origem), ou None.
 
-    A correspondência só vê chapas legíveis: a peça rodada some do mapa e pareceria apagada. O uid
-    estrutural e a origem não mudam com a rotação, então conferem-se nos filhos da raiz — o nome distingue
-    a principal das cópias, que herdam uid e origem.
+    A correspondência é por uid/origem, e não pelo nome do spec: a segunda prateleira se chama
+    \"Prateleira.001\" na cena e o nome do spec (\"Prateleira\") é o da primeira — exigir o nome fazia a
+    peça rodada parecer apagada e a sincronização adotava a remoção dela (bug 052: a prateleira rodada
+    fora do editor sumia do spec). A cópia herda uid e origem da original, então ela também vale aqui:
+    para a pergunta \"a peça existe?\", a cópia conta como a peça presente.
     """
     uid = _uid_estrutural(root, peca, indice)
     origem = peca.get('origem_uid') or ''
     for filho in root.children:
         parte = getattr(filho, 'btm_armario_parte', None)
-        if parte is None or filho.name != peca['nome']:
+        if parte is None:
             continue
-        if parte.uid == uid:
-            return True
+        if getattr(parte, 'uid', '') == uid:
+            return filho
         if origem and getattr(parte, 'origem', '') == origem:
-            return True
-    return False
+            return filho
+    return None
+
+
+def _objeto_da_peca_existe(root, peca, indice):
+    """O objeto da peça existe na cena, mesmo rodado (fora do mapa de chapas legíveis)?
+
+    A correspondência só vê chapas legíveis: a peça rodada some do mapa e pareceria apagada. O uid
+    estrutural e a origem não mudam com a rotação, então conferem-se nos filhos da raiz — sem exigir o
+    nome do spec, que a cópia e a segunda peça não têm (bug 052).
+    """
+    return _objeto_da_peca(root, peca, indice) is not None
 
 
 def _ajuste_da_peca_no_spec(root, peca, indice):
@@ -425,6 +440,77 @@ def _vistos_na_assinatura(assinatura):
     return vistos
 
 
+def _girar_externo(root, spec, divisoes, alvo, objeto):
+    """Divisão girada fora do editor (ou None): a tábua rodada 90° troca de eixo (bug 052).
+
+    A tábua rodada some do mapa de chapas legíveis, então a sincronização não a vê como principal — sem
+    isto, o giro era ignorado e o Gerar seguinte desfazia o trabalho fora do editor. O eixo novo sai do
+    eixo fino da tábua no referencial do armário: fino em X é divisória, fino em Z é prateleira (decisão
+    12: o giro preserva a posição e a espessura — uid, tipo e recuos ficam). A posição nova é a da tábua
+    na cena, no eixo novo, na grade de 5 mm e conferida como a do gesto Girar (`_conferir_lugar`): sem
+    lugar, ou com o centro fora do vão, não gira — a peça fica como está, sem sumir (a remoção não é
+    adotada: o objeto existe). A inclinação pequena (0,26 rad, 046) não gira: o eixo fino continua o
+    mesmo. A tábua virada para a frente (fino em Y) não tem eixo no spec e também não gira.
+    """
+    from mathutils import Vector  # type: ignore
+
+    eixo_atual = str(getattr(alvo, 'eixo', '') or '').upper()
+    fino_local = (0.0, 0.0, 1.0) if eixo_atual != vaos_mod.VERTICAL else (1.0, 0.0, 0.0)
+    try:
+        relativa = root.matrix_world.inverted() @ objeto.matrix_world
+        fino = relativa.to_3x3() @ Vector(fino_local)
+        if fino.length < 1e-9:
+            return None
+        fino.normalize()
+    except (AttributeError, ReferenceError, TypeError, ValueError):
+        return None
+    if abs(fino.x) >= 0.9:
+        novo_eixo = vaos_mod.VERTICAL
+    elif abs(fino.z) >= 0.9:
+        novo_eixo = vaos_mod.HORIZONTAL
+    else:
+        return None
+    if novo_eixo == eixo_atual:
+        return None
+    regioes = vaos_mod.regioes(divisoes, spec)
+    regiao = regioes.get(alvo.vao)
+    if regiao is None:
+        return None
+    reg_x, reg_z, reg_largura, reg_altura = regiao
+    try:
+        inversa = root.matrix_world.inverted()
+        cantos = [inversa @ objeto.matrix_world @ Vector(c) for c in objeto.bound_box]
+    except (AttributeError, ReferenceError, TypeError, ValueError):
+        return None
+    largura = float(getattr(spec, 'largura', 0.0) or 0.0)
+    esq = float(getattr(spec, 'espessura_lateral', 0.0) or 0.0) if getattr(spec, 'lateral_esq_ativa', False) else 0.0
+    inf = float(getattr(spec, 'espessura_base_inferior', 0.0) or 0.0) if getattr(spec, 'base_inf_ativa', False) else 0.0
+    x_interno0 = -largura / 2.0 + esq
+    if novo_eixo == vaos_mod.VERTICAL:
+        total = float(reg_largura)
+        origem_eixo = x_interno0 + float(reg_x)
+        valores = [c.x * 1000.0 for c in cantos]
+    else:
+        total = float(reg_altura)
+        origem_eixo = float(inf) + float(reg_z)
+        valores = [c.z * 1000.0 for c in cantos]
+    espessura = float(alvo.espessura)
+    # A caixa vem da matriz (float): arredondar antes da grade, senão 277,5 vira 277,4999... e a grade de
+    # 5 mm cai para 275 em vez de 280 (o mesmo 280 do `trocar_eixo`, que parte do spec exato).
+    posicao = round(min(valores) - origem_eixo, 3)
+    centro = round((min(valores) + max(valores)) / 2.0 - origem_eixo, 3)
+    if centro < -1e-6 or centro > total + 1e-6:
+        return None
+    posicao = vaos_mod._encaixar(posicao, 0.0, max(0.0, total - espessura))
+    try:
+        restante = [d for d in divisoes if d.uid != alvo.uid]
+        vaos_mod._conferir_lugar(restante, alvo.vao, novo_eixo, posicao, espessura, total, "Divisão")
+    except ValueError:
+        return None
+    return vaos_mod.Divisao(alvo.uid, novo_eixo, alvo.vao, posicao, alvo.tipo, espessura,
+                            alvo.recuo_tras, alvo.recuo_frente)
+
+
 def _adotar_edicoes_externas(root, vistos=frozenset()):
     """Adota no spec/`ajustes` o movimento, a duplicata e a remoção feitos fora do editor.
 
@@ -474,7 +560,23 @@ def _adotar_edicoes_externas(root, vistos=frozenset()):
         if principal is None:
             # Peça do spec sem objeto na cena: apagada fora do editor — adota a remoção, salvo se o objeto
             # existir fora do mapa de chapas legíveis (peça rodada) ou se o editor nunca a viu na cena.
-            if _objeto_da_peca_existe(root, _peca, indice):
+            objeto = _objeto_da_peca(root, _peca, indice)
+            if objeto is not None:
+                # A peça existe, mas rodada: o giro de 90° vira troca de eixo (a prateleira rodada vira
+                # divisória, e vice-versa), com a posição lida da tábua — sem isto o giro era ignorado e o
+                # Gerar seguinte desfazia o trabalho fora do editor (bug 052).
+                if origem:
+                    base = divisoes_novas if divisoes_novas is not None else divisoes
+                    alvo = next((d for d in base if d.uid == origem), None)
+                    if alvo is not None:
+                        girada = _girar_externo(root, spec, base, alvo, objeto)
+                        if girada is not None:
+                            if divisoes_novas is None:
+                                divisoes_novas = list(divisoes)
+                            divisoes_novas = [girada if d.uid == girada.uid else d
+                                              for d in divisoes_novas]
+                            divisoes_mudaram = True
+                            posicoes += 1
                 continue
             if origem not in vistos and uid not in vistos:
                 continue
@@ -532,7 +634,10 @@ def _adotar_edicoes_externas(root, vistos=frozenset()):
                     else:
                         delta = (extra.location.x - principal.location.x) * 1000.0
                     if abs(delta) <= EPSILON_ADOCAO_M * 1000.0:
-                        novas, copia, _motivo = vaos_mod.duplicar(divisoes_novas, alvo.uid, spec)
+                        # Cópia no lugar (sobre a original): nasce junto a ela, com a folga mínima —
+                        # no maior vão livre ela aparecia "uma mais em cima", no topo (bug 050).
+                        novas, copia, _motivo = vaos_mod.duplicar(
+                            divisoes_novas, alvo.uid, spec, distancia=vaos_mod.FOLGA_MINIMA)
                         adotou = copia is not None
                     else:
                         novas, adotou = _adotar_copia_divisao(divisoes_novas, spec, alvo,
@@ -542,7 +647,7 @@ def _adotar_edicoes_externas(root, vistos=frozenset()):
                         divisoes_mudaram = True
                         duplicatas += 1
                     else:
-                        # Sem lugar nem na posição da cópia nem no maior vão livre: a cópia não entra no
+                        # Sem lugar nem na posição da cópia nem junto à original: a cópia não entra no
                         # spec e o Gerar seguinte a apaga — quem chama conta a recusa para avisar antes.
                         descartadas.append(extra.name)
             else:

@@ -57,3 +57,53 @@ def url_contribuicao(base_url="https://mobi.caff.digital"):
 
 def url_bug(base_url="https://mobi.caff.digital"):
     return "{}{}".format(str(base_url or "").rstrip("/"), CAMINHO_BUG)
+
+
+def precisa_mostrar_boas_vindas(versao_atual, versao_vista):
+    """True na primeira instalação e quando a versão mudou ('' = nunca vista)."""
+    atual = str(versao_atual or "").strip()
+    vista = str(versao_vista or "").strip()
+    return bool(atual) and atual != vista
+
+
+def extrair_secao_changelog(versao, texto):
+    """Linhas da seção `## <versao>` do CHANGELOG (sem o título); [] quando não há."""
+    versao = str(versao or "").strip()
+    linhas = []
+    dentro = False
+    for linha in (texto or "").splitlines():
+        titulo = linha.strip()
+        if titulo.startswith("## "):
+            if dentro:
+                break
+            if titulo[3:].strip().split(" ")[0] == versao:
+                dentro = True
+            continue
+        if dentro:
+            linhas.append(linha)
+    while linhas and not linhas[0].strip():
+        linhas.pop(0)
+    while linhas and not linhas[-1].strip():
+        linhas.pop()
+    return linhas
+
+
+# Novidades exibidas nas boas-vindas da versão corrente (030, boas-vindas por versão).
+# O pacote instalado NÃO carrega o CHANGELOG.md da raiz (o build só empacota
+# `caffmob_draw/`), então o resumo curto do popup vive aqui; o CHANGELOG.md da
+# raiz continua sendo o registro completo. Ao lançar uma versão, atualize
+# NOVIDADES_VERSAO e NOVIDADES junto com o manifesto e o CHANGELOG.md.
+NOVIDADES_VERSAO = "1.46.0"
+NOVIDADES = (
+    "Servidor MCP embutido com as ferramentas do addon (paredes, portas, armários).",
+    "Arraste de porta e de armário aéreo grudados na parede, com cotas.",
+    "Editor de armário: folha apagada volta, inverter mantém o abrir para fora.",
+    "Atualização sem erro: hot-reload da árvore inteira e traduções idempotentes.",
+)
+
+
+def novidades_da_versao(versao):
+    """Linhas curtas das novidades da versão; [] quando não há resumo para ela."""
+    if str(versao or "").strip() == NOVIDADES_VERSAO:
+        return list(NOVIDADES)
+    return []

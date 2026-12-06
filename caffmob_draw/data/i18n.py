@@ -89,9 +89,19 @@ def translations_dict():
 
 def register():
     import bpy  # type: ignore
+    # Idempotente: no update com a sessão viva o `register()` pode rodar sem o
+    # `unregister()` correspondente (reload do pacote); registrar duas vezes sem
+    # desregistrar levanta "translations message cache already contains some data".
+    try:
+        bpy.app.translations.unregister(__name__)
+    except Exception:  # noqa: BLE001 - ainda não registrado é o caso normal
+        pass
     bpy.app.translations.register(__name__, translations_dict())
 
 
 def unregister():
     import bpy  # type: ignore
-    bpy.app.translations.unregister(__name__)
+    try:
+        bpy.app.translations.unregister(__name__)
+    except Exception:  # noqa: BLE001 - já desregistrado é o caso normal
+        pass

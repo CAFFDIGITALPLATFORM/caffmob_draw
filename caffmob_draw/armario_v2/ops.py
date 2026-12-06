@@ -256,6 +256,10 @@ def snapshot_de(root):
         'spec': _dados(root),
         'gerado': bool(armario.gerado),
         'aberto': bool(armario.aberto),
+        # Marca d'água da porta na última geração: o Cancelar restaura o estado E a marca, senão o Gerar
+        # seguinte veria a porta mudada e restauraria a folha que o instantâneo apagou.
+        'porta_gerada': {'ativa': bool(armario.porta_ativa_gerada),
+                         'folhas': int(armario.porta_folhas_gerado)},
         'divisoes': _itens(armario.divisoes, CAMPOS_DIVISAO),
         'gavetas': _itens(armario.gavetas, CAMPOS_GAVETA),
         'internos': _itens(armario.internos, CAMPOS_INTERNO),
@@ -323,6 +327,12 @@ def aplicar_snapshot(root, texto):
     _repovoar(armario.internos, estado.get('internos'))
     if 'ajustes' in estado:                       # instantâneos antigos não têm ajustes: não mexe nos atuais
         _repovoar(armario.ajustes, estado.get('ajustes'))
+    marca = estado.get('porta_gerada') or {}       # instantâneos antigos não têm a marca: mantém a atual
+    if isinstance(marca, dict):
+        if 'ativa' in marca:
+            armario.porta_ativa_gerada = bool(marca['ativa'])
+        if 'folhas' in marca:
+            armario.porta_folhas_gerado = int(marca['folhas'])
     armario.gerado = bool(estado.get('gerado'))
     armario.aberto = bool(estado.get('aberto', False))
     return estado
@@ -379,6 +389,28 @@ def _e_modulo(obj):
     return plano is not None and getattr(plano, 'object_kind', '') == 'MODULE'
 
 
+def restaurar_portas_apagadas(root):
+    """Limpa `removida` das folhas de porta quando o usuário mudou a porta desde a última geração.
+
+    O uid da peça é posicional (`raiz/PAPEL/índice`, `build.gerar`): apagar a "Porta 1", desligar a porta e
+    ligá-la de novo com 2 folhas recria a "Porta 1" com o MESMO uid, e o Gerar a apaga na hora pelo ajuste
+    velho — só a "Porta 2" (uid novo) sobrevive. A ação explícita sobre a porta (ligar `porta_ativa` ou
+    mudar `porta_folhas`, comparada com a marca d'água da última geração) restaura as folhas apagadas
+    antes do Gerar. Sem mudança na porta nada é restaurado: apagar a folha e gerar de novo mantém a folha
+    apagada (a exclusão externa adotada como remoção, commit 1ee0d56). Devolve quantas folhas restaurou.
+    """
+    armario = root.btm_armario
+    if bool(armario.porta_ativa) == bool(armario.porta_ativa_gerada) \
+            and int(armario.porta_folhas) == int(armario.porta_folhas_gerado):
+        return 0
+    restauradas = 0
+    for ajuste in armario.ajustes:
+        if ajuste.papel == 'PORTA' and ajuste.removida:
+            ajuste.removida = False
+            restauradas += 1
+    return restauradas
+
+
 def gerar_armario(root, context):
     """Confere o contrato e as medidas e refaz as chapas; devolve (gerou, avisos)."""
     spec = spec_do_armario(root)
@@ -402,7 +434,10 @@ def gerar_armario(root, context):
     decisao = conferencia.decidir(lista, contrato, spec.bloquear_chapa)
     if not decisao.gera:
         return False, tuple(decisao.avisos)
+    restaurar_portas_apagadas(root)
     build.gerar(root, spec, divisoes, lista_gavetas, lista_internos)
+    armario.porta_ativa_gerada = bool(armario.porta_ativa)
+    armario.porta_folhas_gerado = int(armario.porta_folhas)
     return True, tuple(decisao.avisos)
 
 

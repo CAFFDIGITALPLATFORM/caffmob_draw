@@ -853,3 +853,71 @@ RESPONDIDO 2026-12-05 ~02:59: sim, pode ser a qualquer momento — aguardando el
 - [ ] "Adicionar gaveta" 2 cliques seguidos no menu, sem re-selecionar a raiz (o poll do operador exige a
   raiz ativa; headless o ativo é limpo pelo despacho do operador — igual no bloco antigo — e o ensaio reativa
   a raiz; confirmar se na UI real o 2º clique funciona direto).
+
+## Editor de armário — branch `fix/editor-porta-aereo` (itens 1–5, 2026-12-06, sem PR/merge)
+
+5 commits, um por item, sobre o master `c3fdd0eb`. Verificação do conjunto: ruff limpo nos arquivos
+tocados (27 erros pré-existentes em `caffmob_draw/` fora do escopo); `check_api.py` OK; suíte pura
+2012 testes com as mesmas 8 falhas + 3 erros do baseline limpo (provado com `git stash`); testes
+Blender novos 048/049/050/051/052 + vizinhos 039/044/046/047 em 5.2 e 5.3.
+
+- [x] Item 1 — folha apagada volta ao ligar a porta ou mudar as folhas (`63936168`). Causa: uid
+  posicional (`raiz/PAPEL/índice`) — ao ligar a porta com 2 folhas, a "Porta 1" recriada herdava o uid
+  da apagada e o Gerar a apagava na hora. Correção: `ops.restaurar_portas_apagadas` limpa `removida`
+  dos ajustes PORTA só na ação explícita (ligar `porta_ativa` ou mudar `porta_folhas`); apagar sem
+  mudar continua apagado (1ee0d56 preservado). Teste 048 (20 checks).
+- [x] Item 2 — arrastar o aéreo grudado na parede (`addf0f26`). Modal gruda o armário v2 na parede mais
+  perto do mouse (inclusive no preview), troca de parede sem soltar, trava/desliza no obstáculo, cabeçalho
+  com as 4 cotas, overlay GPU com 4 linhas de cota; sem afastamento por padrão; botão direito em cima do
+  armário abre o diálogo de afastamento com parser de unidade ("50" = 50 mm, "50 mm", "5 cm", "0,05 m",
+  "0.05 m", "0,5 dm"). Testes 049 (23 checks) + 084 puro (14 testes).
+- [x] Item 3 — duplicata de prateleira fora do editor nasce junto à original (`a68719e7`). Causa: a
+  cópia no lugar (delta ~0) caía em `vaos.duplicar` sem distância — meio do maior vão livre (642,5 mm,
+  "uma mais em cima"). Correção: cópia no lugar nasce junto à original com a folga mínima (20 mm); sem
+  lugar, recusa com aviso em vez de teleportar. Teste 050. Efeito colateral corrigido na verificação
+  final: o cenário "duplicata sem espaço" do 047 usava prateleiras a 100/200/300 — com a regra nova a
+  cópia cabia à esquerda da original (100 mm livres) e era adotada; o cenário passou a usar 50/150/250,
+  sem 95 mm livres de nenhum lado (VAO_LIVRE_MINIMO 80 + 15 de espessura), e a intenção (recusa sem
+  espaço) fica (commit `77c92bb4`).
+- [x] Item 4 — inverter a folha troca só o lado, o sentido se mantém (`8c5225f1`). Causa:
+  `direcao.inverter_chave` trocava o lado E o sentido (FORA_ESQ → DENTRO_DIR) — a porta passava a abrir
+  para dentro; o inverter das aberturas (`openings/direcao.py`) já trocava só o lado, e o docstring do
+  operador diz o mesmo. Correção: `inverter_chave` troca só o lado (FORA_ESQ ↔ FORA_DIR); com ALTERNADA
+  não há um lado só para inverter — avisa e não altera nada (antes virava só o sentido). Testes 051
+  (29 checks; falha no código antigo com 10 falhas) e 044/test_044 atualizados para a nova semântica.
+- [x] Item 5 — prateleira rotacionada e editada fora some (`77c92bb4`). Causa (sonda 052c): a peça
+  rodada sai do mapa de chapas legíveis e o sync a via sem principal; `_objeto_da_peca_existe` exigia o
+  nome do spec ("Prateleira"), mas a segunda prateleira se chama "Prateleira.001" — a peça parecia
+  apagada e o sync adotava a remoção dela (a divisão saía do spec); mesmo sobrevivendo, o giro era
+  ignorado e o Gerar desfazia o trabalho. Correção: a existência casa por uid/origem, sem o nome; a
+  tábua rodada 90° troca de eixo na sincronização (`_girar_externo`, o Girar/Rotacionar do editor,
+  decisão 12: uid, tipo e espessura ficam; posição lida da tábua, na grade de 5 mm, conferida com
+  `_conferir_lugar`). O comprimento da divisória é o do modelo (como no Rotacionar): com outra
+  prateleira no vão, ela vai até a próxima prateleira; sem outra, atravessa o vão inteiro. A inclinação
+  pequena (0,26 rad, 046) não gira, e a peça apagada de verdade continua sendo adotada como remoção.
+  Teste 052 (13 checks; falha no código antigo com 10 falhas).
+
+Pendente — só o Leonardo confirma na UI real (mouse de verdade): item 2 (grudar na parede, troca de
+parede sem soltar, travar no obstáculo, as 4 cotas no cabeçalho e as linhas de cota do overlay GPU,
+botão direito e afastamento); item 4 (Ctrl+Shift+I / botão "Inverter folha" numa porta real, o arco do
+overlay apontando para fora depois de inverter); item 5 (rodar a prateleira na viewport, ajustar as
+pontas no Edit Mode, abrir o editor e ver a divisória no lugar); item 1 (apagar a folha no editor,
+porta off, 2 folhas + porta on, ver as 2 folhas); item 3 (duplicar a prateleira na vista 3D, abrir o
+editor, ver a terceira junto à original).
+
+## Update 1.44.1 → 1.45.0 + boas-vindas (2026-12-06, branch fix/editor-porta-aereo, push 4de1c266)
+- [x] Erro 1 — `cannot import name 'parede_mais_proxima_xy' from '...operators.doors_windows'` (`46fd1f7d`). Causa: a lista manual de hot-reload do `__init__.py` cobria só 50 dos 700 módulos e tinha 18 nomes errados (ex.: `"doors_windows"` em vez de `operators.doors_windows`); no update com o addon habilitado o `__init__.py` novo era re-executado com os submódulos velhos em `sys.modules` (estado misto provado: V2/V3 com `bl_info (1, 45, 0)` e `doors_windows` sem o nome; V6 com o ImportError exato). Correção: `caffmob_draw/recarregar.py` — `recarregar_submodulos()` varre tudo o que está carregado sob o pacote, em duas passadas (a segunda resolve os `from` que apontaram para irmãos velhos), sem abortar num módulo com erro. Prova depois: V2/V3 `doors_windows` com o nome e versão (1, 46, 0); V4 `reload: OK` + `register: OK`; teste Blender 087 (587 módulos recarregados, 0 falhas, funções recriadas) em 5.2 e 5.3. V5 (`reset_all` + enable) continua falhando — provado ser limitação pré-existente do Blender (o controle com a 1.44.1 pura também falha, `already registered as a subclass 'BTM_PG_Part'`); não é o caminho do update pelas Preferências.
+- [x] Erro 2 — `translations message cache already contains some data for addon '...data.i18n'` (`86481f2c`). Causa: `register()` sem `unregister()` correspondente no caminho de reload registrava as traduções duas vezes (reproduzido em V4, `ValueError` exato). Correção: `register()` desregistra antes de registrar e `unregister()` tolera já estar desregistrado. Prova: teste Blender 086 (register 2×, unregister + register, unregister 2×, tudo sem erro) em 5.2 e 5.3.
+- [x] Boas-vindas por versão (`4de1c266`). Na primeira abertura do Blender após instalar/atualizar, a tela inicial (030) abre com "Bem-vindo à versão X" + as novidades (seção do CHANGELOG do pacote, ou o resumo embutido em `onboarding/state.py` — o pacote instalado não carrega o CHANGELOG.md da raiz). A versão vista fica na preferência `versao_boas_vindas`; depois de exibida, não repete. Testes: puro 085 (decisão, extração de seção, novidades) e Blender 085 (decisão + gravação + operador registrado) em 5.2 e 5.3.
+- Verificação: ruff limpo em `caffmob_draw/`; `check_api.py` OK; suíte pura sem regressão vs baseline limpo (77c92bb4): 8 falhas idênticas nos dois lados (i18n coverage, cabecalho, library categories, door_core, smoke_021, packaging) + 3 erros de loader pré-existentes (017 build/corredica, 029 vaos); os 2 erros de packaging do baseline eram artefato do worktree temporário (passam na worktree principal). Vizinhos 039, 048–052, 081/082 OK em 5.2.
+
+Pendente — só o Leonardo confirma na UI real: atualizar 1.44.1 → 1.45.0 (ou a próxima) pelas Preferências com o addon habilitado e ver que não aparece mais nenhum dos dois erros; abrir o Blender após atualizar e ver as boas-vindas com as novidades da versão.
+- [ ] ITEM D — thumbnails 3D reais na lista de armários (prioridade alta; pedido 2026-12-06). Investigar primeiro como as thumbnails são geradas hoje.
+- [ ] ITEM E — nichos (feature 032) na lista de armários, com thumbnail 3D real (pedido 2026-12-06).
+
+## Miniaturas 3D + nichos na lista (2026-12-06, branch fix/editor-porta-aereo, push 40f3f28e)
+- [x] ITEM D — miniaturas 3D reais na lista de armários (`c4ea55e6`). A grade desenhava a frente em traço 2D (`draw._draw_model_front` + `models_core.thumb_shapes`; todo MODEL/PRESET tinha `thumb_file: ""`). Agora `library_panel/thumbs_render.py` monta o modelo pelo mesmo código que o insere (`galeria_v2.inserir`), numa cena temporária, e renderiza em Workbench (MatCap, 256 px, PNG com transparência) — a mesma técnica de `catalog/render_thumbnails.py`, que só servia o catálogo herdado e nunca era chamada. Leve: um PNG por modelo, gerado uma vez, no cache do usuário (`extension_path_user`, pasta `thumbnails`, fora do pacote); a lista só lê o cache (`thumb_file`) e o que falta entra numa fila (um render por vez, fora do desenho, via timer); o traço 2D fica como reserva até o PNG existir. Prova: teste 088 (balcão 1P, aéreo 2P, torre — PNG 256×256, alfa 44%/49%/18%, 31–65 cores distintas, lista resolve o `thumb_file`) em 5.2 e 5.3. Vizinhos 030, 032, 039, 081, 082 OK em 5.2.
+- [x] ITEM E — nichos na lista de armários (`40f3f28e`). Só a ilha vazada com LED existia como nicho no catálogo; o painel deixava virar qualquer armário em nicho, mas não havia preset de nicho na lista. Três presets novos em `data/library_models.json` (nicho_600 sem LED; nicho_led_600 e nicho_led_800 com LED; BASE, sem portas, estrutura `coz_inferior_divisoria`, COZ): entram na lista pelo mesmo caminho dos armários e ganham miniatura 3D pelo pipeline do D (o nicho monta com o sistema LED — perfil, difusor e Area Light). Contagem: 89 → 92 armários (COZ 82 → 85); o índice das 9 abas segue 113 (transcrição da spec, não tocado). Prova: teste 089 (nichos nos modelos COZ e na lista, montam sem portas, LED com difusor+luz, miniatura 256×256 com alfa 51%/51%/62%) em 5.2 e 5.3; teste 042 (puro e Blender) atualizado para 92/85. Limite honesto: o difusor não aparece colorido na miniatura — o render é Workbench MatCap (cinza, como o do catálogo) e a fita fica no rasgo inferior da prateleira, oculta da vista 3/4 de cima; o LED é provado na cena montada, não pela cor do PNG.
+- Verificação D+E: ruff limpo nos arquivos novos (o único erro em `draw.py` é um lambda pré-existente, linha 213, não tocado); `check_api.py` OK; suíte pura sem regressão vs o estado com A/B/C (8 falhas + 3 erros idênticos, todos pré-existentes).
+
+Pendente — só o Leonardo confirma na UI real: abrir a biblioteca e ver as miniaturas 3D dos armários (a primeira abertura gera o cache aos poucos, um modelo por vez, com o traço 2D até cada PNG existir); ver os 3 nichos na lista "Armários" e inserir um nicho com LED para conferir o sistema LED na cena.

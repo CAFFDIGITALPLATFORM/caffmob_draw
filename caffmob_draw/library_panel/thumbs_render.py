@@ -1,0 +1,190 @@
+"""Miniaturas 3D reais da lista de armários (item D).
+
+A grade da biblioteca desenhava a frente do armário em traço 2D (`draw._draw_model_front`
++ `models_core.thumb_shapes`). Aqui a miniatura sai da geometria real: o modelo é montado
+pelo mesmo código que o insere (`galeria_v2.inserir`), numa cena temporária, e renderizado
+em Workbench (MatCap, 256 px, PNG com transparência) — a mesma técnica de
+`catalog/render_thumbnails.py`, adaptada para os modelos da galeria.
+
+Leve: a miniatura é um arquivo por modelo, gerado uma vez e guardado no cache do usuário
+(`extension_path_user`, pasta `thumbnails`); a lista só lê o cache (`draw.block_entries`
+põe o caminho no `thumb_file` quando o arquivo existe). O que ainda não existe entra numa
+fila: um timer renderiza um modelo por vez, fora do desenho da grade, e o desenho 2D fica
+como reserva até o PNG existir.
+"""
+
+import math
+import os
+import time
+
+import bpy  # type: ignore
+from mathutils import Vector
+
+TAMANHO = 256
+_TIMER_INTERVAL = 0.5
+
+# Vista 3/4 da frente-direita, levemente de cima — a mesma convenção do catálogo.
+_AZIMUTE_GRAUS = -45.0
+_ELEVACAO_GRAUS = 25.0
+
+_fila = []
+_na_fila = set()
+_timer = False
+
+
+def _pacote():
+    return (__package__ or 'caffmob_draw.library_panel').rsplit('.', 1)[0]
+
+
+def cache_dir():
+    """Pasta do cache de miniaturas (arquivos do usuário, fora do pacote)."""
+    return bpy.utils.extension_path_user(_pacote(), path='thumbnails', create=True)
+
+
+def caminho(modelo_id):
+    """Caminho do PNG em cache do modelo."""
+    return os.path.join(cache_dir(), '{}.png'.format(modelo_id))
+
+
+def tem_miniatura(modelo_id):
+    """True quando o PNG em cache do modelo já existe."""
+    return os.path.isfile(caminho(modelo_id))
+
+
+def _caixa(raiz, view_layer):
+    """(centro, maior dimensão) da caixa das malhas visíveis sob a raiz, ou None."""
+    minimo = Vector((float('inf'),) * 3)
+    maximo = Vector((float('-inf'),) * 3)
+    achou = False
+    for obj in [raiz] + list(raiz.children_recursive):
+        if obj.type != 'MESH' or not obj.visible_get(view_layer=view_layer):
+            continue
+        achou = True
+        for canto in obj.bound_box:
+            mundo = obj.matrix_world @ Vector(canto)
+            for i in range(3):
+                minimo[i] = min(minimo[i], mundo[i])
+                maximo[i] = max(maximo[i], mundo[i])
+    if not achou or minimo[0] == float('inf'):
+        return None
+    tamanho = max(maximo[i] - minimo[i] for i in range(3))
+    if tamanho <= 0:
+        return None
+    return (minimo + maximo) * 0.5, tamanho
+
+
+def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO):
+    """Renderiza a miniatura 3D do modelo e grava o PNG em cache. Devolve o caminho ou None.
+
+    Monta o armário de verdade (o mesmo `inserir` da galeria, com LED quando houver) numa
+    cena temporária e restaura tudo no fim. Roda sem janela (o contexto temporário leva a
+    cena e a camada de vista); sem janela, o chamador é o teste ou o timer da fila.
+    """
+    from ..armario_v2 import galeria_v2
+
+    cena_miniatura = bpy.data.scenes.new('_caffmob_miniatura')
+    try:
+        with context.temp_override(scene=cena_miniatura, view_layer=cena_miniatura.view_layers[0]):
+            ctx = bpy.context
+            ctx.scene.cursor.location = (0.0, 0.0, 0.0)
+            raiz, gerou, _avisos = galeria_v2.inserir(ctx, modelo_id, linha)
+            if raiz is None or not gerou:
+                return None
+            ctx.view_layer.update()
+            caixa = _caixa(raiz, ctx.view_layer)
+            if caixa is None:
+                return None
+            centro, tamanho_caixa = caixa
+            az = math.radians(_AZIMUTE_GRAUS)
+            el = math.radians(_ELEVACAO_GRAUS)
+            distancia = tamanho_caixa * 2.0
+            deslocamento = Vector((
+                distancia * math.cos(el) * math.sin(az),
+                distancia * math.cos(el) * (-math.cos(az)),
+                distancia * math.sin(el),
+            ))
+            dados_cam = bpy.data.cameras.new('_caffmob_miniatura_cam')
+            dados_cam.lens = 50.0
+            cam = bpy.data.objects.new('_caffmob_miniatura_cam', dados_cam)
+            ctx.scene.collection.objects.link(cam)
+            cam.location = centro + deslocamento
+            cam.rotation_mode = 'QUATERNION'
+            cam.rotation_quaternion = (centro - cam.location).to_track_quat('-Z', 'Y')
+            ctx.scene.camera = cam
+            ctx.scene.render.engine = 'BLENDER_WORKBENCH'
+            ctx.scene.render.resolution_x = tamanho
+            ctx.scene.render.resolution_y = tamanho
+            ctx.scene.render.resolution_percentage = 100
+            ctx.scene.render.film_transparent = True
+            ctx.scene.render.image_settings.file_format = 'PNG'
+            ctx.scene.render.image_settings.color_mode = 'RGBA'
+            sombra = ctx.scene.display.shading
+            sombra.light = 'MATCAP'
+            sombra.studio_light = 'basic_grey.exr'
+            sombra.show_cavity = True
+            sombra.cavity_type = 'BOTH'
+            sombra.show_object_outline = False
+            saida = caminho(modelo_id)
+            ctx.scene.render.filepath = saida
+            bpy.ops.render.render(write_still=True)
+            return saida if os.path.isfile(saida) else None
+    finally:
+        if cena_miniatura.name in bpy.data.scenes:
+            bpy.data.scenes.remove(cena_miniatura, do_unlink=True)
+
+
+def enfileirar(modelo_id, linha='COZ'):
+    """Põe o modelo na fila de renderização (uma vez só) e garante o timer."""
+    if tem_miniatura(modelo_id) or modelo_id in _na_fila:
+        return False
+    _na_fila.add(modelo_id)
+    _fila.append((modelo_id, linha))
+    _garantir_timer()
+    return True
+
+
+def _redesenhar():
+    try:
+        for janela in bpy.context.window_manager.windows:
+            for area in janela.screen.areas:
+                if area.type == 'VIEW_3D':
+                    area.tag_redraw()
+    except (AttributeError, ReferenceError):
+        pass
+
+
+def _tick():
+    inicio = time.perf_counter()
+    while _fila:
+        modelo_id, linha = _fila.pop(0)
+        _na_fila.discard(modelo_id)
+        try:
+            render_modelo(bpy.context, modelo_id, linha)
+        except Exception as erro:  # noqa: BLE001 - um modelo com erro não trava a fila
+            print('[CAFFMob] miniatura 3D falhou em {}: {}'.format(modelo_id, erro))
+        _redesenhar()
+        if time.perf_counter() - inicio >= _TIMER_INTERVAL:
+            break
+    if _fila:
+        return _TIMER_INTERVAL
+    global _timer
+    _timer = False
+    return None
+
+
+def _garantir_timer():
+    global _timer
+    if _timer or getattr(bpy.app, 'background', False):
+        return
+    _timer = True
+    bpy.app.timers.register(_tick, first_interval=0.0)
+
+
+def free():
+    """Para o timer e esvazia a fila (chamado no `unregister`)."""
+    global _timer
+    if _timer and bpy.app.timers.is_registered(_tick):
+        bpy.app.timers.unregister(_tick)
+    _timer = False
+    _fila.clear()
+    _na_fila.clear()

@@ -1,7 +1,7 @@
 """042 — Catálogo integral da galeria (Pacote E): dados, spec, cantos, peças avulsas e BOM.
 
 Teste puro, sem `bpy` (o `bpy` falso só existe para o import tardio de `build` em `cantos._peca`,
-como em `test_032_nicho_led.py`): o catálogo com 82 armários sem avisos, a altura por modelo, os novos
+como em `test_032_nicho_led.py`): o catálogo com 92 armários sem avisos, a altura por modelo, os novos
 `door_swing` (SLIDE/BIFOLD) e `corner_kind` (CR), a validação do spec de canto, as folhas bifold, a
 orientação do puxador, a espessura parametrizada do rodapé, os itens de BOM (pistão, bifold, borda de
 alumínio), a geometria de canto (prisma em L, oblíquo, faixa da frente, testa) e as peças avulsas.
@@ -71,10 +71,15 @@ def _quadro(spec):
 
 
 class CatalogoTest(unittest.TestCase):
-    def test_catalogo_tem_89_armarios_sem_avisos(self):
+    def test_catalogo_tem_92_armarios_sem_avisos(self):
         cabs, _openings, warnings = mc.parse_all(mc.CATALOG.read_text(encoding='utf-8'))
         self.assertEqual(warnings, [])
-        self.assertEqual(len(cabs), 89)
+        self.assertEqual(len(cabs), 92)
+        por_id = {m.id: m for m in cabs}
+        for nicho in ('nicho_600', 'nicho_led_600', 'nicho_led_800'):
+            self.assertIn(nicho, por_id)
+            self.assertEqual(por_id[nicho].door_swing, 'NONE')
+            self.assertEqual(por_id[nicho].cabinet_type, 'BASE')
 
     def test_altura_por_modelo_nos_sup(self):
         cabs, _avisos = mc.load_all_cabinets()
