@@ -35,65 +35,11 @@
        "bump": null
       },
       {
-       "id": "arauco/colecao-realce/anis-2",
-       "name": "Anis 2",
-       "file": "arauco/Colecao Realce/Anis_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/arauco/colecao-realce/anis-2.png",
-       "px": [
-        1200,
-        1200
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "fe6f5d0252267a51682b1eb6f117b3ceebbf49f4957a3d3729afe910b67045ae",
-       "bytes": 28861,
-       "bump": null
-      },
-      {
        "id": "arauco/colecao-realce/cravo",
        "name": "Cravo",
        "file": "arauco/Colecao Realce/Cravo.jpg",
        "ext": "jpg",
        "thumb": "thumbs/arauco/colecao-realce/cravo.png",
-       "px": [
-        1200,
-        1200
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "9302074a85636d781a14ff5263387e9b136a3dac88c91b42f7629cd108a828b2",
-       "bytes": 207453,
-       "bump": null
-      },
-      {
-       "id": "arauco/colecao-realce/cravo-2",
-       "name": "Cravo 2",
-       "file": "arauco/Colecao Realce/Cravo_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/arauco/colecao-realce/cravo-2.png",
-       "px": [
-        1200,
-        1200
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "9302074a85636d781a14ff5263387e9b136a3dac88c91b42f7629cd108a828b2",
-       "bytes": 207453,
-       "bump": null
-      },
-      {
-       "id": "arauco/colecao-realce/cravo-3",
-       "name": "Cravo 3",
-       "file": "arauco/Colecao Realce/Cravo_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/arauco/colecao-realce/cravo-3.png",
        "px": [
         1200,
         1200
@@ -125,47 +71,11 @@
        "bump": null
       },
       {
-       "id": "arauco/colecao-realce/ginger-2",
-       "name": "Ginger 2",
-       "file": "arauco/Colecao Realce/Ginger_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/arauco/colecao-realce/ginger-2.png",
-       "px": [
-        1200,
-        1200
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "69c9115f48a241dcb4083e66d02c0189af7315655955ec354ca27887e4998826",
-       "bytes": 51888,
-       "bump": null
-      },
-      {
        "id": "arauco/colecao-realce/moscada",
        "name": "Moscada",
        "file": "arauco/Colecao Realce/Moscada.jpg",
        "ext": "jpg",
        "thumb": "thumbs/arauco/colecao-realce/moscada.png",
-       "px": [
-        1200,
-        1200
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "370b4a7f38e790fb281aa4f3c96862a738ce5808fbdb676f8fceff596c125d23",
-       "bytes": 28861,
-       "bump": null
-      },
-      {
-       "id": "arauco/colecao-realce/moscada-2",
-       "name": "Moscada 2",
-       "file": "arauco/Colecao Realce/Moscada_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/arauco/colecao-realce/moscada-2.png",
        "px": [
         1200,
         1200
@@ -197,65 +107,11 @@
        "bump": null
       },
       {
-       "id": "arauco/colecao-realce/pimenta-rosa-duetto-2",
-       "name": "Pimenta Rosa Duetto 2",
-       "file": "arauco/Colecao Realce/Pimenta Rosa Duetto_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/arauco/colecao-realce/pimenta-rosa-duetto-2.png",
-       "px": [
-        1200,
-        1200
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "a24d0e748edff841975fe14a173a9c6c53fc86fd73b058eb9e958494ab789a08",
-       "bytes": 184436,
-       "bump": null
-      },
-      {
-       "id": "arauco/colecao-realce/pimenta-rosa-duetto-3",
-       "name": "Pimenta Rosa Duetto 3",
-       "file": "arauco/Colecao Realce/Pimenta Rosa Duetto_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/arauco/colecao-realce/pimenta-rosa-duetto-3.png",
-       "px": [
-        1200,
-        1200
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "a24d0e748edff841975fe14a173a9c6c53fc86fd73b058eb9e958494ab789a08",
-       "bytes": 184436,
-       "bump": null
-      },
-      {
        "id": "arauco/colecao-realce/pimenta-rosa-matt",
        "name": "Pimenta Rosa Matt",
        "file": "arauco/Colecao Realce/Pimenta Rosa Matt.jpg",
        "ext": "jpg",
        "thumb": "thumbs/arauco/colecao-realce/pimenta-rosa-matt.png",
-       "px": [
-        1200,
-        1200
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "62f25b8ed78cf55cb2cfe5c380cba4a239b8bc1f1d259139cbd15ccbcfd6669c",
-       "bytes": 28861,
-       "bump": null
-      },
-      {
-       "id": "arauco/colecao-realce/pimenta-rosa-matt-2",
-       "name": "Pimenta Rosa Matt 2",
-       "file": "arauco/Colecao Realce/Pimenta Rosa Matt_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/arauco/colecao-realce/pimenta-rosa-matt-2.png",
        "px": [
         1200,
         1200
@@ -3653,65 +3509,11 @@
        "bump": null
       },
       {
-       "id": "duratex/colecao-recanto/bege-papiro-2",
-       "name": "Bege-Papiro 2",
-       "file": "duratex/Coleção Recanto/Bege-Papiro_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/duratex/colecao-recanto/bege-papiro-2.png",
-       "px": [
-        2560,
-        2560
-       ],
-       "size-mm": [
-        2560.0,
-        2560.0
-       ],
-       "sha256": "21b1eccfa3bfc8050ee55c5f8f4c3daf4380396bf16b295cb497eec027c4b7e5",
-       "bytes": 108722,
-       "bump": null
-      },
-      {
        "id": "duratex/colecao-recanto/carvalho-brun",
        "name": "Carvalho-Brun",
        "file": "duratex/Coleção Recanto/Carvalho-Brun.jpg",
        "ext": "jpg",
        "thumb": "thumbs/duratex/colecao-recanto/carvalho-brun.png",
-       "px": [
-        2500,
-        2500
-       ],
-       "size-mm": [
-        2500.0,
-        2500.0
-       ],
-       "sha256": "1057d9b4bd3f9668b17167be409309ec03d53a8a5ba224c22e073892b04989c4",
-       "bytes": 368674,
-       "bump": null
-      },
-      {
-       "id": "duratex/colecao-recanto/carvalho-brun-2",
-       "name": "Carvalho-Brun 2",
-       "file": "duratex/Coleção Recanto/Carvalho-Brun_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/duratex/colecao-recanto/carvalho-brun-2.png",
-       "px": [
-        2500,
-        2500
-       ],
-       "size-mm": [
-        2500.0,
-        2500.0
-       ],
-       "sha256": "1057d9b4bd3f9668b17167be409309ec03d53a8a5ba224c22e073892b04989c4",
-       "bytes": 368674,
-       "bump": null
-      },
-      {
-       "id": "duratex/colecao-recanto/carvalho-brun-3",
-       "name": "Carvalho-Brun 3",
-       "file": "duratex/Coleção Recanto/Carvalho-Brun_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/duratex/colecao-recanto/carvalho-brun-3.png",
        "px": [
         2500,
         2500
@@ -3743,24 +3545,6 @@
        "bump": null
       },
       {
-       "id": "duratex/colecao-recanto/hibisco-2",
-       "name": "Hibisco 2",
-       "file": "duratex/Coleção Recanto/Hibisco_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/duratex/colecao-recanto/hibisco-2.png",
-       "px": [
-        2560,
-        2560
-       ],
-       "size-mm": [
-        2560.0,
-        2560.0
-       ],
-       "sha256": "92348bad9ea715f601267edee2a5e07d90de4745fc7607292161e44fcfdc41e7",
-       "bytes": 103318,
-       "bump": null
-      },
-      {
        "id": "duratex/colecao-recanto/marrom-retro",
        "name": "Marrom-Retro",
        "file": "duratex/Coleção Recanto/Marrom-Retro.jpg",
@@ -3779,65 +3563,11 @@
        "bump": null
       },
       {
-       "id": "duratex/colecao-recanto/marrom-retro-2",
-       "name": "Marrom-Retro 2",
-       "file": "duratex/Coleção Recanto/Marrom-Retro_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/duratex/colecao-recanto/marrom-retro-2.png",
-       "px": [
-        2560,
-        2560
-       ],
-       "size-mm": [
-        2560.0,
-        2560.0
-       ],
-       "sha256": "ee6c10a190f0cababd9fc94531e971133cdfaeab74c4893327931482a501f5c2",
-       "bytes": 103797,
-       "bump": null
-      },
-      {
        "id": "duratex/colecao-recanto/timborana-silvestre",
        "name": "Timborana-Silvestre",
        "file": "duratex/Coleção Recanto/Timborana-Silvestre.jpg",
        "ext": "jpg",
        "thumb": "thumbs/duratex/colecao-recanto/timborana-silvestre.png",
-       "px": [
-        2500,
-        2500
-       ],
-       "size-mm": [
-        2500.0,
-        2500.0
-       ],
-       "sha256": "9cb0390887475cbc554b4659e3c2be1f746f8418b216cc6dd7309b25de44dc6c",
-       "bytes": 503973,
-       "bump": null
-      },
-      {
-       "id": "duratex/colecao-recanto/timborana-silvestre-2",
-       "name": "Timborana-Silvestre 2",
-       "file": "duratex/Coleção Recanto/Timborana-Silvestre_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/duratex/colecao-recanto/timborana-silvestre-2.png",
-       "px": [
-        2500,
-        2500
-       ],
-       "size-mm": [
-        2500.0,
-        2500.0
-       ],
-       "sha256": "9cb0390887475cbc554b4659e3c2be1f746f8418b216cc6dd7309b25de44dc6c",
-       "bytes": 503973,
-       "bump": null
-      },
-      {
-       "id": "duratex/colecao-recanto/timborana-silvestre-3",
-       "name": "Timborana-Silvestre 3",
-       "file": "duratex/Coleção Recanto/Timborana-Silvestre_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/duratex/colecao-recanto/timborana-silvestre-3.png",
        "px": [
         2500,
         2500
@@ -8843,24 +8573,6 @@
        "bump": null
       },
       {
-       "id": "floraplac/instantes-da-floresta/alvorecer-2",
-       "name": "Alvorecer 2",
-       "file": "Floraplac/Instantes da Floresta/Alvorecer_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/instantes-da-floresta/alvorecer-2.png",
-       "px": [
-        1500,
-        2230
-       ],
-       "size-mm": [
-        403.6,
-        600.0
-       ],
-       "sha256": "c49fe2a7c2cfb093b27428b5510abc9674446adf9e7acc200732252880c2d0e0",
-       "bytes": 730974,
-       "bump": null
-      },
-      {
        "id": "floraplac/instantes-da-floresta/anoitecer",
        "name": "Anoitecer",
        "file": "Floraplac/Instantes da Floresta/Anoitecer.jpg",
@@ -8897,65 +8609,11 @@
        "bump": null
       },
       {
-       "id": "floraplac/instantes-da-floresta/bruma-2",
-       "name": "Bruma 2",
-       "file": "Floraplac/Instantes da Floresta/Bruma_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/instantes-da-floresta/bruma-2.png",
-       "px": [
-        1500,
-        2230
-       ],
-       "size-mm": [
-        403.6,
-        600.0
-       ],
-       "sha256": "a3f583808b9a074647755f164072f3a72f990e85b14c8ea977fc81ea16b1df80",
-       "bytes": 63246,
-       "bump": null
-      },
-      {
        "id": "floraplac/instantes-da-floresta/carvalho-amanhecer",
        "name": "Carvalho Amanhecer",
        "file": "Floraplac/Instantes da Floresta/Carvalho_Amanhecer.jpg",
        "ext": "jpg",
        "thumb": "thumbs/floraplac/instantes-da-floresta/carvalho-amanhecer.png",
-       "px": [
-        1500,
-        2230
-       ],
-       "size-mm": [
-        403.6,
-        600.0
-       ],
-       "sha256": "5e89c13b930888d5694798f99d5f698850545a78c762b2d28d32b03cfd11e726",
-       "bytes": 782716,
-       "bump": null
-      },
-      {
-       "id": "floraplac/instantes-da-floresta/carvalho-amanhecer-2",
-       "name": "Carvalho Amanhecer 2",
-       "file": "Floraplac/Instantes da Floresta/Carvalho_Amanhecer_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/instantes-da-floresta/carvalho-amanhecer-2.png",
-       "px": [
-        1500,
-        2230
-       ],
-       "size-mm": [
-        403.6,
-        600.0
-       ],
-       "sha256": "5e89c13b930888d5694798f99d5f698850545a78c762b2d28d32b03cfd11e726",
-       "bytes": 782716,
-       "bump": null
-      },
-      {
-       "id": "floraplac/instantes-da-floresta/carvalho-amanhecer-3",
-       "name": "Carvalho Amanhecer 3",
-       "file": "Floraplac/Instantes da Floresta/Carvalho_Amanhecer_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/instantes-da-floresta/carvalho-amanhecer-3.png",
        "px": [
         1500,
         2230
@@ -8987,24 +8645,6 @@
        "bump": null
       },
       {
-       "id": "floraplac/instantes-da-floresta/crepusculo-2",
-       "name": "Crepusculo 2",
-       "file": "Floraplac/Instantes da Floresta/Crepusculo_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/instantes-da-floresta/crepusculo-2.png",
-       "px": [
-        1500,
-        2230
-       ],
-       "size-mm": [
-        403.6,
-        600.0
-       ],
-       "sha256": "d84432c8cc0caa4adde5476b2b669a71b89c9fe20cb51be62800ace9ba42621a",
-       "bytes": 61956,
-       "bump": null
-      },
-      {
        "id": "floraplac/instantes-da-floresta/jequitiba-poente",
        "name": "Jequitiba Poente",
        "file": "Floraplac/Instantes da Floresta/Jequitiba_Poente.jpg",
@@ -9023,83 +8663,11 @@
        "bump": null
       },
       {
-       "id": "floraplac/instantes-da-floresta/jequitiba-poente-2",
-       "name": "Jequitiba Poente 2",
-       "file": "Floraplac/Instantes da Floresta/Jequitiba_Poente_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/instantes-da-floresta/jequitiba-poente-2.png",
-       "px": [
-        1500,
-        2230
-       ],
-       "size-mm": [
-        403.6,
-        600.0
-       ],
-       "sha256": "09a617523d3af43201a9c66314abe7455dd56ef4fbc6bfa4c4ea25d4de0022c7",
-       "bytes": 658372,
-       "bump": null
-      },
-      {
-       "id": "floraplac/instantes-da-floresta/jequitiba-poente-3",
-       "name": "Jequitiba Poente 3",
-       "file": "Floraplac/Instantes da Floresta/Jequitiba_Poente_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/instantes-da-floresta/jequitiba-poente-3.png",
-       "px": [
-        1500,
-        2230
-       ],
-       "size-mm": [
-        403.6,
-        600.0
-       ],
-       "sha256": "09a617523d3af43201a9c66314abe7455dd56ef4fbc6bfa4c4ea25d4de0022c7",
-       "bytes": 658372,
-       "bump": null
-      },
-      {
        "id": "floraplac/instantes-da-floresta/tauari-zenite",
        "name": "Tauari Zenite",
        "file": "Floraplac/Instantes da Floresta/Tauari_Zenite.jpg",
        "ext": "jpg",
        "thumb": "thumbs/floraplac/instantes-da-floresta/tauari-zenite.png",
-       "px": [
-        1500,
-        2230
-       ],
-       "size-mm": [
-        403.6,
-        600.0
-       ],
-       "sha256": "5d8b47c6e71a3e6fea6d2b4ddd7bae617e03720d5817fd81bd6e59dfff85baa4",
-       "bytes": 669024,
-       "bump": null
-      },
-      {
-       "id": "floraplac/instantes-da-floresta/tauari-zenite-2",
-       "name": "Tauari Zenite 2",
-       "file": "Floraplac/Instantes da Floresta/Tauari_Zenite_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/instantes-da-floresta/tauari-zenite-2.png",
-       "px": [
-        1500,
-        2230
-       ],
-       "size-mm": [
-        403.6,
-        600.0
-       ],
-       "sha256": "5d8b47c6e71a3e6fea6d2b4ddd7bae617e03720d5817fd81bd6e59dfff85baa4",
-       "bytes": 669024,
-       "bump": null
-      },
-      {
-       "id": "floraplac/instantes-da-floresta/tauari-zenite-3",
-       "name": "Tauari Zenite 3",
-       "file": "Floraplac/Instantes da Floresta/Tauari_Zenite_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/instantes-da-floresta/tauari-zenite-3.png",
        "px": [
         1500,
         2230
@@ -9227,155 +8795,11 @@
        "bump": null
       },
       {
-       "id": "floraplac/natura/barcelona-2",
-       "name": "Barcelona 2",
-       "file": "Floraplac/Natura/Barcelona_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/barcelona-2.png",
-       "px": [
-        462,
-        1000
-       ],
-       "size-mm": [
-        277.2,
-        600.0
-       ],
-       "sha256": "6c2e8d7a6845c41c19b5148428bacc5145583854eef3671763cb7e232fc26afb",
-       "bytes": 241618,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/barcelona-3",
-       "name": "Barcelona 3",
-       "file": "Floraplac/Natura/Barcelona_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/barcelona-3.png",
-       "px": [
-        462,
-        1000
-       ],
-       "size-mm": [
-        277.2,
-        600.0
-       ],
-       "sha256": "6c2e8d7a6845c41c19b5148428bacc5145583854eef3671763cb7e232fc26afb",
-       "bytes": 241618,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/barcelona-4",
-       "name": "Barcelona 4",
-       "file": "Floraplac/Natura/Barcelona_4.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/barcelona-4.png",
-       "px": [
-        462,
-        1000
-       ],
-       "size-mm": [
-        277.2,
-        600.0
-       ],
-       "sha256": "6c2e8d7a6845c41c19b5148428bacc5145583854eef3671763cb7e232fc26afb",
-       "bytes": 241618,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/barcelona-ok",
-       "name": "Barcelona ok",
-       "file": "Floraplac/Natura/Barcelona_ok.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/barcelona-ok.png",
-       "px": [
-        462,
-        1000
-       ],
-       "size-mm": [
-        277.2,
-        600.0
-       ],
-       "sha256": "6c2e8d7a6845c41c19b5148428bacc5145583854eef3671763cb7e232fc26afb",
-       "bytes": 241618,
-       "bump": null
-      },
-      {
        "id": "floraplac/natura/carvalho-europeo",
        "name": "CARVALHO EUROPEO",
        "file": "Floraplac/Natura/CARVALHO EUROPEO.jpg",
        "ext": "jpg",
        "thumb": "thumbs/floraplac/natura/carvalho-europeo.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "a16c486b7702407323a9dc3231c5f54dba2a04c6520aa39103573d9afd6e2740",
-       "bytes": 430189,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/carvalho-europeo-2",
-       "name": "CARVALHO EUROPEO 2",
-       "file": "Floraplac/Natura/CARVALHO EUROPEO_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/carvalho-europeo-2.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "a16c486b7702407323a9dc3231c5f54dba2a04c6520aa39103573d9afd6e2740",
-       "bytes": 430189,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/carvalho-europeo-3",
-       "name": "CARVALHO EUROPEO 3",
-       "file": "Floraplac/Natura/CARVALHO EUROPEO_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/carvalho-europeo-3.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "a16c486b7702407323a9dc3231c5f54dba2a04c6520aa39103573d9afd6e2740",
-       "bytes": 430189,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/carvalho-europeo-4",
-       "name": "CARVALHO EUROPEO 4",
-       "file": "Floraplac/Natura/CARVALHO EUROPEO_4.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/carvalho-europeo-4.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "a16c486b7702407323a9dc3231c5f54dba2a04c6520aa39103573d9afd6e2740",
-       "bytes": 430189,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/carvalho-europeo-ok",
-       "name": "CARVALHO EUROPEO ok",
-       "file": "Floraplac/Natura/CARVALHO EUROPEO_ok.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/carvalho-europeo-ok.png",
        "px": [
         500,
         1000
@@ -9407,155 +8831,11 @@
        "bump": null
       },
       {
-       "id": "floraplac/natura/copenhagen-2",
-       "name": "Copenhagen 2",
-       "file": "Floraplac/Natura/Copenhagen_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/copenhagen-2.png",
-       "px": [
-        467,
-        1000
-       ],
-       "size-mm": [
-        280.2,
-        600.0
-       ],
-       "sha256": "07bdab277b4fbf009829ddf028037c3c21b8a25d452525b66d9a656006fe0b28",
-       "bytes": 554006,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/copenhagen-3",
-       "name": "Copenhagen 3",
-       "file": "Floraplac/Natura/Copenhagen_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/copenhagen-3.png",
-       "px": [
-        467,
-        1000
-       ],
-       "size-mm": [
-        280.2,
-        600.0
-       ],
-       "sha256": "07bdab277b4fbf009829ddf028037c3c21b8a25d452525b66d9a656006fe0b28",
-       "bytes": 554006,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/copenhagen-4",
-       "name": "Copenhagen 4",
-       "file": "Floraplac/Natura/Copenhagen_4.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/copenhagen-4.png",
-       "px": [
-        467,
-        1000
-       ],
-       "size-mm": [
-        280.2,
-        600.0
-       ],
-       "sha256": "07bdab277b4fbf009829ddf028037c3c21b8a25d452525b66d9a656006fe0b28",
-       "bytes": 554006,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/copenhagen-ok",
-       "name": "Copenhagen ok",
-       "file": "Floraplac/Natura/Copenhagen_ok.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/copenhagen-ok.png",
-       "px": [
-        467,
-        1000
-       ],
-       "size-mm": [
-        280.2,
-        600.0
-       ],
-       "sha256": "07bdab277b4fbf009829ddf028037c3c21b8a25d452525b66d9a656006fe0b28",
-       "bytes": 554006,
-       "bump": null
-      },
-      {
        "id": "floraplac/natura/delicato",
        "name": "Delicato",
        "file": "Floraplac/Natura/Delicato.jpg",
        "ext": "jpg",
        "thumb": "thumbs/floraplac/natura/delicato.png",
-       "px": [
-        600,
-        1000
-       ],
-       "size-mm": [
-        360.0,
-        600.0
-       ],
-       "sha256": "12324993fab434276238133a40a3172a99211fa8398ae4f17b98f2190f51907f",
-       "bytes": 127625,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/delicato-2",
-       "name": "Delicato 2",
-       "file": "Floraplac/Natura/Delicato_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/delicato-2.png",
-       "px": [
-        600,
-        1000
-       ],
-       "size-mm": [
-        360.0,
-        600.0
-       ],
-       "sha256": "12324993fab434276238133a40a3172a99211fa8398ae4f17b98f2190f51907f",
-       "bytes": 127625,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/delicato-3",
-       "name": "Delicato 3",
-       "file": "Floraplac/Natura/Delicato_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/delicato-3.png",
-       "px": [
-        600,
-        1000
-       ],
-       "size-mm": [
-        360.0,
-        600.0
-       ],
-       "sha256": "12324993fab434276238133a40a3172a99211fa8398ae4f17b98f2190f51907f",
-       "bytes": 127625,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/delicato-4",
-       "name": "Delicato 4",
-       "file": "Floraplac/Natura/Delicato_4.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/delicato-4.png",
-       "px": [
-        600,
-        1000
-       ],
-       "size-mm": [
-        360.0,
-        600.0
-       ],
-       "sha256": "12324993fab434276238133a40a3172a99211fa8398ae4f17b98f2190f51907f",
-       "bytes": 127625,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/delicato-ok",
-       "name": "Delicato ok",
-       "file": "Floraplac/Natura/Delicato_ok.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/delicato-ok.png",
        "px": [
         600,
         1000
@@ -9587,155 +8867,11 @@
        "bump": null
       },
       {
-       "id": "floraplac/natura/ebano-carbone-2",
-       "name": "EBANO CARBONE 2",
-       "file": "Floraplac/Natura/EBANO_CARBONE_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/ebano-carbone-2.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "a25aff2b3298a4cc96d6ec4629711a75f49116fdd7796c94c5cf5f1be5fe64e9",
-       "bytes": 448673,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/ebano-carbone-3",
-       "name": "EBANO CARBONE 3",
-       "file": "Floraplac/Natura/EBANO_CARBONE_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/ebano-carbone-3.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "a25aff2b3298a4cc96d6ec4629711a75f49116fdd7796c94c5cf5f1be5fe64e9",
-       "bytes": 448673,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/ebano-carbone-4",
-       "name": "EBANO CARBONE 4",
-       "file": "Floraplac/Natura/EBANO_CARBONE_4.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/ebano-carbone-4.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "a25aff2b3298a4cc96d6ec4629711a75f49116fdd7796c94c5cf5f1be5fe64e9",
-       "bytes": 448673,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/ebano-carbone-ok",
-       "name": "EBANO CARBONE ok",
-       "file": "Floraplac/Natura/EBANO_CARBONE_ok.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/ebano-carbone-ok.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "a25aff2b3298a4cc96d6ec4629711a75f49116fdd7796c94c5cf5f1be5fe64e9",
-       "bytes": 448673,
-       "bump": null
-      },
-      {
        "id": "floraplac/natura/fasano",
        "name": "Fasano",
        "file": "Floraplac/Natura/Fasano.jpg",
        "ext": "jpg",
        "thumb": "thumbs/floraplac/natura/fasano.png",
-       "px": [
-        752,
-        1000
-       ],
-       "size-mm": [
-        451.2,
-        600.0
-       ],
-       "sha256": "7b3d3ef7adf5c83e6a100c18c29b97af18f6b7e4249979c40051df4c3bcaf9a2",
-       "bytes": 528418,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/fasano-2",
-       "name": "Fasano 2",
-       "file": "Floraplac/Natura/Fasano_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/fasano-2.png",
-       "px": [
-        752,
-        1000
-       ],
-       "size-mm": [
-        451.2,
-        600.0
-       ],
-       "sha256": "7b3d3ef7adf5c83e6a100c18c29b97af18f6b7e4249979c40051df4c3bcaf9a2",
-       "bytes": 528418,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/fasano-3",
-       "name": "Fasano 3",
-       "file": "Floraplac/Natura/Fasano_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/fasano-3.png",
-       "px": [
-        752,
-        1000
-       ],
-       "size-mm": [
-        451.2,
-        600.0
-       ],
-       "sha256": "7b3d3ef7adf5c83e6a100c18c29b97af18f6b7e4249979c40051df4c3bcaf9a2",
-       "bytes": 528418,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/fasano-4",
-       "name": "Fasano 4",
-       "file": "Floraplac/Natura/Fasano_4.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/fasano-4.png",
-       "px": [
-        752,
-        1000
-       ],
-       "size-mm": [
-        451.2,
-        600.0
-       ],
-       "sha256": "7b3d3ef7adf5c83e6a100c18c29b97af18f6b7e4249979c40051df4c3bcaf9a2",
-       "bytes": 528418,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/fasano-5",
-       "name": "Fasano 5",
-       "file": "Floraplac/Natura/Fasano_5.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/fasano-5.png",
        "px": [
         752,
         1000
@@ -9767,155 +8903,11 @@
        "bump": null
       },
       {
-       "id": "floraplac/natura/frassino-chiaro-2",
-       "name": "FRASSINO CHIARO 2",
-       "file": "Floraplac/Natura/FRASSINO_CHIARO_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/frassino-chiaro-2.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "21a089ad47a1bb15dbf3001fc9671a3d4883b83ef238b67a75e9d33e67d6f4c1",
-       "bytes": 513779,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/frassino-chiaro-3",
-       "name": "FRASSINO CHIARO 3",
-       "file": "Floraplac/Natura/FRASSINO_CHIARO_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/frassino-chiaro-3.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "21a089ad47a1bb15dbf3001fc9671a3d4883b83ef238b67a75e9d33e67d6f4c1",
-       "bytes": 513779,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/frassino-chiaro-4",
-       "name": "FRASSINO CHIARO 4",
-       "file": "Floraplac/Natura/FRASSINO_CHIARO_4.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/frassino-chiaro-4.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "21a089ad47a1bb15dbf3001fc9671a3d4883b83ef238b67a75e9d33e67d6f4c1",
-       "bytes": 513779,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/frassino-chiaro-ok",
-       "name": "FRASSINO CHIARO ok",
-       "file": "Floraplac/Natura/FRASSINO CHIARO_ok.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/frassino-chiaro-ok.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "21a089ad47a1bb15dbf3001fc9671a3d4883b83ef238b67a75e9d33e67d6f4c1",
-       "bytes": 513779,
-       "bump": null
-      },
-      {
        "id": "floraplac/natura/fresno-camurca",
        "name": "Fresno Camurca",
        "file": "Floraplac/Natura/Fresno_Camurca.jpg",
        "ext": "jpg",
        "thumb": "thumbs/floraplac/natura/fresno-camurca.png",
-       "px": [
-        600,
-        1000
-       ],
-       "size-mm": [
-        360.0,
-        600.0
-       ],
-       "sha256": "90b7e5286f4be47b0b6d7283f03f05449daafe275555f707b1c95d0c35c0313a",
-       "bytes": 403090,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/fresno-camurca-2",
-       "name": "Fresno Camurca 2",
-       "file": "Floraplac/Natura/Fresno_Camurca_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/fresno-camurca-2.png",
-       "px": [
-        600,
-        1000
-       ],
-       "size-mm": [
-        360.0,
-        600.0
-       ],
-       "sha256": "90b7e5286f4be47b0b6d7283f03f05449daafe275555f707b1c95d0c35c0313a",
-       "bytes": 403090,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/fresno-camurca-3",
-       "name": "Fresno Camurca 3",
-       "file": "Floraplac/Natura/Fresno_Camurca_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/fresno-camurca-3.png",
-       "px": [
-        600,
-        1000
-       ],
-       "size-mm": [
-        360.0,
-        600.0
-       ],
-       "sha256": "90b7e5286f4be47b0b6d7283f03f05449daafe275555f707b1c95d0c35c0313a",
-       "bytes": 403090,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/fresno-camurca-4",
-       "name": "Fresno Camurca 4",
-       "file": "Floraplac/Natura/Fresno_Camurca_4.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/fresno-camurca-4.png",
-       "px": [
-        600,
-        1000
-       ],
-       "size-mm": [
-        360.0,
-        600.0
-       ],
-       "sha256": "90b7e5286f4be47b0b6d7283f03f05449daafe275555f707b1c95d0c35c0313a",
-       "bytes": 403090,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/fresno-camurca-ok",
-       "name": "Fresno Camurca ok",
-       "file": "Floraplac/Natura/Fresno Camurca_ok.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/fresno-camurca-ok.png",
        "px": [
         600,
         1000
@@ -9965,155 +8957,11 @@
        "bump": null
       },
       {
-       "id": "floraplac/natura/milano-2",
-       "name": "Milano 2",
-       "file": "Floraplac/Natura/Milano_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/milano-2.png",
-       "px": [
-        469,
-        1000
-       ],
-       "size-mm": [
-        281.4,
-        600.0
-       ],
-       "sha256": "b03651a9bcf1a43e877597bc1a51ccd7d8658617ba48791d92d46db425d0aa93",
-       "bytes": 361822,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/milano-3",
-       "name": "Milano 3",
-       "file": "Floraplac/Natura/Milano_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/milano-3.png",
-       "px": [
-        469,
-        1000
-       ],
-       "size-mm": [
-        281.4,
-        600.0
-       ],
-       "sha256": "b03651a9bcf1a43e877597bc1a51ccd7d8658617ba48791d92d46db425d0aa93",
-       "bytes": 361822,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/milano-4",
-       "name": "Milano 4",
-       "file": "Floraplac/Natura/Milano_4.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/milano-4.png",
-       "px": [
-        469,
-        1000
-       ],
-       "size-mm": [
-        281.4,
-        600.0
-       ],
-       "sha256": "b03651a9bcf1a43e877597bc1a51ccd7d8658617ba48791d92d46db425d0aa93",
-       "bytes": 361822,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/milano-ok",
-       "name": "Milano ok",
-       "file": "Floraplac/Natura/Milano_ok.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/milano-ok.png",
-       "px": [
-        469,
-        1000
-       ],
-       "size-mm": [
-        281.4,
-        600.0
-       ],
-       "sha256": "b03651a9bcf1a43e877597bc1a51ccd7d8658617ba48791d92d46db425d0aa93",
-       "bytes": 361822,
-       "bump": null
-      },
-      {
        "id": "floraplac/natura/nogal-amendoado",
        "name": "NOGAL AMENDOADO",
        "file": "Floraplac/Natura/NOGAL AMENDOADO.jpg",
        "ext": "jpg",
        "thumb": "thumbs/floraplac/natura/nogal-amendoado.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "74c579b3c982e9fde5cd59da6c59729b92781f9f5ad46d6dec89a53190907f07",
-       "bytes": 408963,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/nogal-amendoado-2",
-       "name": "NOGAL AMENDOADO 2",
-       "file": "Floraplac/Natura/NOGAL AMENDOADO_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/nogal-amendoado-2.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "74c579b3c982e9fde5cd59da6c59729b92781f9f5ad46d6dec89a53190907f07",
-       "bytes": 408963,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/nogal-amendoado-3",
-       "name": "NOGAL AMENDOADO 3",
-       "file": "Floraplac/Natura/NOGAL AMENDOADO_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/nogal-amendoado-3.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "74c579b3c982e9fde5cd59da6c59729b92781f9f5ad46d6dec89a53190907f07",
-       "bytes": 408963,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/nogal-amendoado-4",
-       "name": "NOGAL AMENDOADO 4",
-       "file": "Floraplac/Natura/NOGAL AMENDOADO_4.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/nogal-amendoado-4.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "74c579b3c982e9fde5cd59da6c59729b92781f9f5ad46d6dec89a53190907f07",
-       "bytes": 408963,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/nogal-amendoado-ok",
-       "name": "NOGAL AMENDOADO ok",
-       "file": "Floraplac/Natura/NOGAL AMENDOADO_ok.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/nogal-amendoado-ok.png",
        "px": [
         500,
         1000
@@ -10145,155 +8993,11 @@
        "bump": null
       },
       {
-       "id": "floraplac/natura/roble-amaro-2",
-       "name": "ROBLE AMARO 2",
-       "file": "Floraplac/Natura/ROBLE_AMARO_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/roble-amaro-2.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "3ed8dbb01b8db514935b3058d45d8312e7131ca66bccf067568db555e3f54e1d",
-       "bytes": 444189,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/roble-amaro-3",
-       "name": "ROBLE AMARO 3",
-       "file": "Floraplac/Natura/ROBLE_AMARO_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/roble-amaro-3.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "3ed8dbb01b8db514935b3058d45d8312e7131ca66bccf067568db555e3f54e1d",
-       "bytes": 444189,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/roble-amaro-4",
-       "name": "ROBLE AMARO 4",
-       "file": "Floraplac/Natura/ROBLE_AMARO_4.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/roble-amaro-4.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "3ed8dbb01b8db514935b3058d45d8312e7131ca66bccf067568db555e3f54e1d",
-       "bytes": 444189,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/roble-amaro-ok",
-       "name": "ROBLE AMARO ok",
-       "file": "Floraplac/Natura/ROBLE AMARO_ok.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/roble-amaro-ok.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "3ed8dbb01b8db514935b3058d45d8312e7131ca66bccf067568db555e3f54e1d",
-       "bytes": 444189,
-       "bump": null
-      },
-      {
        "id": "floraplac/natura/savanna",
        "name": "SAVANNA",
        "file": "Floraplac/Natura/SAVANNA.jpg",
        "ext": "jpg",
        "thumb": "thumbs/floraplac/natura/savanna.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "e2026caf2fdfbc4f85d457d6f9b8f8d7150d62f75c4796b645727fa9b88d8be6",
-       "bytes": 522875,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/savanna-2",
-       "name": "SAVANNA 2",
-       "file": "Floraplac/Natura/SAVANNA_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/savanna-2.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "e2026caf2fdfbc4f85d457d6f9b8f8d7150d62f75c4796b645727fa9b88d8be6",
-       "bytes": 522875,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/savanna-3",
-       "name": "SAVANNA 3",
-       "file": "Floraplac/Natura/SAVANNA_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/savanna-3.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "e2026caf2fdfbc4f85d457d6f9b8f8d7150d62f75c4796b645727fa9b88d8be6",
-       "bytes": 522875,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/savanna-4",
-       "name": "SAVANNA 4",
-       "file": "Floraplac/Natura/SAVANNA_4.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/savanna-4.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "e2026caf2fdfbc4f85d457d6f9b8f8d7150d62f75c4796b645727fa9b88d8be6",
-       "bytes": 522875,
-       "bump": null
-      },
-      {
-       "id": "floraplac/natura/savanna-ok",
-       "name": "SAVANNA ok",
-       "file": "Floraplac/Natura/SAVANNA_ok.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/natura/savanna-ok.png",
        "px": [
         500,
         1000
@@ -10811,47 +9515,11 @@
        "bump": null
       },
       {
-       "id": "floraplac/texturizado/bra-nor-ok-2",
-       "name": "Bra Nor ok 2",
-       "file": "Floraplac/Texturizado/Bra_Nor_ok_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/texturizado/bra-nor-ok-2.png",
-       "px": [
-        687,
-        500
-       ],
-       "size-mm": [
-        600.0,
-        436.7
-       ],
-       "sha256": "45bfcdea9548074bc01a67b675a7f7ccfe0987d303ab85f12e959f76c3f3d5ce",
-       "bytes": 14316,
-       "bump": null
-      },
-      {
        "id": "floraplac/texturizado/branco-aspro-ok",
        "name": "Branco Aspro ok",
        "file": "Floraplac/Texturizado/Branco_Aspro_ok.jpg",
        "ext": "jpg",
        "thumb": "thumbs/floraplac/texturizado/branco-aspro-ok.png",
-       "px": [
-        550,
-        400
-       ],
-       "size-mm": [
-        600.0,
-        436.4
-       ],
-       "sha256": "12bfe75cb7702971848a24c01ffcf22f7c5e8cf47f5cf4c3c08517e610436475",
-       "bytes": 8424,
-       "bump": null
-      },
-      {
-       "id": "floraplac/texturizado/branco-aspro-ok-2",
-       "name": "Branco Aspro ok 2",
-       "file": "Floraplac/Texturizado/Branco_Aspro_ok_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/texturizado/branco-aspro-ok-2.png",
        "px": [
         550,
         400
@@ -10883,65 +9551,11 @@
        "bump": null
       },
       {
-       "id": "floraplac/texturizado/ok-metallon",
-       "name": "ok METALLON",
-       "file": "Floraplac/Texturizado/ok_METALLON.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/texturizado/ok-metallon.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "9bf4fec6dc50c5f81ab8a6bb28cbca950a24f5bce7131d87ee444fe61c75846b",
-       "bytes": 14884,
-       "bump": null
-      },
-      {
-       "id": "floraplac/texturizado/ok-metallon-2",
-       "name": "ok METALLON 2",
-       "file": "Floraplac/Texturizado/ok_METALLON_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/texturizado/ok-metallon-2.png",
-       "px": [
-        500,
-        1000
-       ],
-       "size-mm": [
-        300.0,
-        600.0
-       ],
-       "sha256": "9bf4fec6dc50c5f81ab8a6bb28cbca950a24f5bce7131d87ee444fe61c75846b",
-       "bytes": 14884,
-       "bump": null
-      },
-      {
        "id": "floraplac/texturizado/ok-preto-natura",
        "name": "ok PRETO NATURA",
        "file": "Floraplac/Texturizado/ok_PRETO NATURA.jpg",
        "ext": "jpg",
        "thumb": "thumbs/floraplac/texturizado/ok-preto-natura.png",
-       "px": [
-        368,
-        400
-       ],
-       "size-mm": [
-        552.0,
-        600.0
-       ],
-       "sha256": "c081d9ebb50bd73a21c9b8d682190a42e347d9ed61938407785ec4467e02ea7e",
-       "bytes": 9419,
-       "bump": null
-      },
-      {
-       "id": "floraplac/texturizado/ok-preto-natura-2",
-       "name": "ok PRETO NATURA 2",
-       "file": "Floraplac/Texturizado/ok_PRETO NATURA_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/texturizado/ok-preto-natura-2.png",
        "px": [
         368,
         400
@@ -11129,83 +9743,11 @@
        "bump": null
       },
       {
-       "id": "floraplac/wood-grain/capuccino-light-2",
-       "name": "CAPUCCINO LIGHT 2",
-       "file": "Floraplac/Wood Grain/CAPUCCINO LIGHT_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/wood-grain/capuccino-light-2.png",
-       "px": [
-        1000,
-        1000
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "14422f3b51a893b5dc160a7de7d2b840b2bd6d750537e83e5661a00f13814cd4",
-       "bytes": 199454,
-       "bump": null
-      },
-      {
-       "id": "floraplac/wood-grain/capuccino-light-3",
-       "name": "CAPUCCINO LIGHT 3",
-       "file": "Floraplac/Wood Grain/CAPUCCINO LIGHT_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/wood-grain/capuccino-light-3.png",
-       "px": [
-        1000,
-        1000
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "14422f3b51a893b5dc160a7de7d2b840b2bd6d750537e83e5661a00f13814cd4",
-       "bytes": 199454,
-       "bump": null
-      },
-      {
        "id": "floraplac/wood-grain/castanea",
        "name": "Castanea",
        "file": "Floraplac/Wood Grain/Castanea.jpg",
        "ext": "jpg",
        "thumb": "thumbs/floraplac/wood-grain/castanea.png",
-       "px": [
-        752,
-        1000
-       ],
-       "size-mm": [
-        451.2,
-        600.0
-       ],
-       "sha256": "bbfb59c742a355d429cc648e12aa7d804c85777b0fc1be6fa45fef76991983fc",
-       "bytes": 739281,
-       "bump": null
-      },
-      {
-       "id": "floraplac/wood-grain/castanea-2",
-       "name": "Castanea 2",
-       "file": "Floraplac/Wood Grain/Castanea_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/wood-grain/castanea-2.png",
-       "px": [
-        752,
-        1000
-       ],
-       "size-mm": [
-        451.2,
-        600.0
-       ],
-       "sha256": "bbfb59c742a355d429cc648e12aa7d804c85777b0fc1be6fa45fef76991983fc",
-       "bytes": 739281,
-       "bump": null
-      },
-      {
-       "id": "floraplac/wood-grain/castanea-3",
-       "name": "Castanea 3",
-       "file": "Floraplac/Wood Grain/Castanea_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/wood-grain/castanea-3.png",
        "px": [
         752,
         1000
@@ -11237,83 +9779,11 @@
        "bump": null
       },
       {
-       "id": "floraplac/wood-grain/nogueira-imperial-2",
-       "name": "NOGUEIRA IMPERIAL 2",
-       "file": "Floraplac/Wood Grain/NOGUEIRA IMPERIAL_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/wood-grain/nogueira-imperial-2.png",
-       "px": [
-        1000,
-        1000
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "9052c7106063f2a42dd4e7fc6e29c1115c2739336d4a05930680c949a5ee4a09",
-       "bytes": 246420,
-       "bump": null
-      },
-      {
-       "id": "floraplac/wood-grain/nogueira-imperial-3",
-       "name": "NOGUEIRA IMPERIAL 3",
-       "file": "Floraplac/Wood Grain/NOGUEIRA IMPERIAL_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/wood-grain/nogueira-imperial-3.png",
-       "px": [
-        1000,
-        1000
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "9052c7106063f2a42dd4e7fc6e29c1115c2739336d4a05930680c949a5ee4a09",
-       "bytes": 246420,
-       "bump": null
-      },
-      {
        "id": "floraplac/wood-grain/wengue-suprema",
        "name": "WENGUE SUPREMA",
        "file": "Floraplac/Wood Grain/WENGUE SUPREMA.jpg",
        "ext": "jpg",
        "thumb": "thumbs/floraplac/wood-grain/wengue-suprema.png",
-       "px": [
-        1000,
-        1000
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "61424becf04fad400cd66e105fa27be303b698c9fb993089649e6b5170b55ad3",
-       "bytes": 350723,
-       "bump": null
-      },
-      {
-       "id": "floraplac/wood-grain/wengue-suprema-2",
-       "name": "WENGUE SUPREMA 2",
-       "file": "Floraplac/Wood Grain/WENGUE SUPREMA_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/wood-grain/wengue-suprema-2.png",
-       "px": [
-        1000,
-        1000
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "61424becf04fad400cd66e105fa27be303b698c9fb993089649e6b5170b55ad3",
-       "bytes": 350723,
-       "bump": null
-      },
-      {
-       "id": "floraplac/wood-grain/wengue-suprema-3",
-       "name": "WENGUE SUPREMA 3",
-       "file": "Floraplac/Wood Grain/WENGUE SUPREMA_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/floraplac/wood-grain/wengue-suprema-3.png",
        "px": [
         1000,
         1000
@@ -13655,65 +12125,11 @@
        "bump": null
       },
       {
-       "id": "greenplac/casas/arenza-2",
-       "name": "ARENZA 2",
-       "file": "Greenplac/Casas/ARENZA_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/casas/arenza-2.png",
-       "px": [
-        576,
-        1250
-       ],
-       "size-mm": [
-        276.5,
-        600.0
-       ],
-       "sha256": "1fc5da5f1fabb9da596d5e2c66bd078b5ef4ef207bfc3f605b1918c527b5e8cd",
-       "bytes": 14955,
-       "bump": null
-      },
-      {
        "id": "greenplac/casas/carvalho-catedral",
        "name": "CARVALHO CATEDRAL",
        "file": "Greenplac/Casas/CARVALHO CATEDRAL.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/casas/carvalho-catedral.png",
-       "px": [
-        576,
-        1250
-       ],
-       "size-mm": [
-        276.5,
-        600.0
-       ],
-       "sha256": "27747f92c660ac5dd76aa3d1b8a9861c480e0cb54b0718b26ca0836ca8ae5a48",
-       "bytes": 199573,
-       "bump": null
-      },
-      {
-       "id": "greenplac/casas/carvalho-catedral-2",
-       "name": "CARVALHO CATEDRAL 2",
-       "file": "Greenplac/Casas/CARVALHO CATEDRAL_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/casas/carvalho-catedral-2.png",
-       "px": [
-        576,
-        1250
-       ],
-       "size-mm": [
-        276.5,
-        600.0
-       ],
-       "sha256": "27747f92c660ac5dd76aa3d1b8a9861c480e0cb54b0718b26ca0836ca8ae5a48",
-       "bytes": 199573,
-       "bump": null
-      },
-      {
-       "id": "greenplac/casas/carvalho-catedral-3",
-       "name": "CARVALHO CATEDRAL 3",
-       "file": "Greenplac/Casas/CARVALHO CATEDRAL_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/casas/carvalho-catedral-3.png",
        "px": [
         576,
         1250
@@ -13745,42 +12161,6 @@
        "bump": null
       },
       {
-       "id": "greenplac/casas/freijo-nacional-2",
-       "name": "FREIJO NACIONAL 2",
-       "file": "Greenplac/Casas/FREIJO NACIONAL_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/casas/freijo-nacional-2.png",
-       "px": [
-        576,
-        1250
-       ],
-       "size-mm": [
-        276.5,
-        600.0
-       ],
-       "sha256": "3d0c0eea9d93ee41e1b95c4ae701440c6fdfb6207961275ea77e8e0d97f39b1f",
-       "bytes": 152765,
-       "bump": null
-      },
-      {
-       "id": "greenplac/casas/freijo-nacional-3",
-       "name": "FREIJO NACIONAL 3",
-       "file": "Greenplac/Casas/FREIJO NACIONAL_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/casas/freijo-nacional-3.png",
-       "px": [
-        576,
-        1250
-       ],
-       "size-mm": [
-        276.5,
-        600.0
-       ],
-       "sha256": "3d0c0eea9d93ee41e1b95c4ae701440c6fdfb6207961275ea77e8e0d97f39b1f",
-       "bytes": 152765,
-       "bump": null
-      },
-      {
        "id": "greenplac/casas/moccato",
        "name": "MOCCATO",
        "file": "Greenplac/Casas/MOCCATO.jpg",
@@ -13799,47 +12179,11 @@
        "bump": null
       },
       {
-       "id": "greenplac/casas/moccato-2",
-       "name": "MOCCATO 2",
-       "file": "Greenplac/Casas/MOCCATO_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/casas/moccato-2.png",
-       "px": [
-        576,
-        1250
-       ],
-       "size-mm": [
-        276.5,
-        600.0
-       ],
-       "sha256": "98bacfe1b29f3832902cba21a01b3a001164810dba9ea9de01b2a861ae999991",
-       "bytes": 14955,
-       "bump": null
-      },
-      {
        "id": "greenplac/casas/plie",
        "name": "Plie",
        "file": "Greenplac/Casas/Plie.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/casas/plie.png",
-       "px": [
-        576,
-        1250
-       ],
-       "size-mm": [
-        276.5,
-        600.0
-       ],
-       "sha256": "a173ceb15e7574921685210a907fe9ad5fcc868eae900456ec230f04be386cfd",
-       "bytes": 14956,
-       "bump": null
-      },
-      {
-       "id": "greenplac/casas/plie-2",
-       "name": "Plie 2",
-       "file": "Greenplac/Casas/Plie_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/casas/plie-2.png",
        "px": [
         576,
         1250
@@ -14081,47 +12425,11 @@
        "bump": null
       },
       {
-       "id": "greenplac/decore/nox-2",
-       "name": "Nox 2",
-       "file": "Greenplac/Decore/Nox_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/decore/nox-2.png",
-       "px": [
-        216,
-        215
-       ],
-       "size-mm": [
-        600.0,
-        597.2
-       ],
-       "sha256": "5c11a88b5c1855843718fb2b999ad25ba17bd80a5ab697cc2d630e7f9a7fad05",
-       "bytes": 26022,
-       "bump": null
-      },
-      {
        "id": "greenplac/decore/pietra-bronze",
        "name": "Pietra Bronze",
        "file": "Greenplac/Decore/Pietra_Bronze.JPG",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/decore/pietra-bronze.png",
-       "px": [
-        991,
-        606
-       ],
-       "size-mm": [
-        600.0,
-        366.9
-       ],
-       "sha256": "3b0d90f9804f001e52ba50a202035c0372ebc2d1827d0463b355832dbec0214a",
-       "bytes": 442108,
-       "bump": null
-      },
-      {
-       "id": "greenplac/decore/pietra-bronze-2",
-       "name": "Pietra Bronze 2",
-       "file": "Greenplac/Decore/Pietra_Bronze_2.JPG",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/decore/pietra-bronze-2.png",
        "px": [
         991,
         606
@@ -14171,24 +12479,6 @@
        "bump": null
       },
       {
-       "id": "greenplac/decore/seline-frizzo-2-2",
-       "name": "Seline Frizzo 2",
-       "file": "Greenplac/Decore/Seline_Frizzo_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/decore/seline-frizzo-2-2.png",
-       "px": [
-        1850,
-        2750
-       ],
-       "size-mm": [
-        1850.0,
-        2750.0
-       ],
-       "sha256": "aedfdd8e09af6d28fc5b369b8837ae57a6be226caa6f3af8f6a36f7a04a1851d",
-       "bytes": 662006,
-       "bump": null
-      },
-      {
        "id": "greenplac/decore/toquio-frizzo",
        "name": "TOQUIO FRIZZO",
        "file": "Greenplac/Decore/TOQUIO FRIZZO.png",
@@ -14212,24 +12502,6 @@
        "file": "Greenplac/Decore/Toquio_Frizzo.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/decore/toquio-frizzo-2.png",
-       "px": [
-        1850,
-        2750
-       ],
-       "size-mm": [
-        1850.0,
-        2750.0
-       ],
-       "sha256": "40ce4cd4df4524aeb8b2186f0d20ca71600dc1499d38566bc45cde6bbb8f267d",
-       "bytes": 511570,
-       "bump": null
-      },
-      {
-       "id": "greenplac/decore/toquio-frizzo-2-2",
-       "name": "Toquio Frizzo 2",
-       "file": "Greenplac/Decore/Toquio_Frizzo_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/decore/toquio-frizzo-2-2.png",
        "px": [
         1850,
         2750
@@ -14272,24 +12544,6 @@
        "file": "Greenplac/Essenziale/Araton_2.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/essenziale/araton-2.png",
-       "px": [
-        600,
-        1250
-       ],
-       "size-mm": [
-        288.0,
-        600.0
-       ],
-       "sha256": "9340d80b4354bf947ebaf2fa2b5e3bedcc76424700770a200b024a5a58298792",
-       "bytes": 596364,
-       "bump": null
-      },
-      {
-       "id": "greenplac/essenziale/araton-3",
-       "name": "Araton 3",
-       "file": "Greenplac/Essenziale/Araton_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/essenziale/araton-3.png",
        "px": [
         600,
         1250
@@ -14416,42 +12670,6 @@
        "file": "Greenplac/Essenziale/Caput.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/essenziale/caput.png",
-       "px": [
-        584,
-        1250
-       ],
-       "size-mm": [
-        280.3,
-        600.0
-       ],
-       "sha256": "ae7196a6bbe324fabe3ad547b5766ac4c3ba16e9d00e45dcb1174f57fa36263d",
-       "bytes": 599391,
-       "bump": null
-      },
-      {
-       "id": "greenplac/essenziale/caput-2",
-       "name": "Caput 2",
-       "file": "Greenplac/Essenziale/Caput_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/essenziale/caput-2.png",
-       "px": [
-        584,
-        1250
-       ],
-       "size-mm": [
-        280.3,
-        600.0
-       ],
-       "sha256": "ae7196a6bbe324fabe3ad547b5766ac4c3ba16e9d00e45dcb1174f57fa36263d",
-       "bytes": 599391,
-       "bump": null
-      },
-      {
-       "id": "greenplac/essenziale/caput-3",
-       "name": "Caput 3",
-       "file": "Greenplac/Essenziale/Caput_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/essenziale/caput-3.png",
        "px": [
         584,
         1250
@@ -14663,42 +12881,6 @@
        "bump": null
       },
       {
-       "id": "greenplac/essenziale/garanza-2",
-       "name": "Garanza 2",
-       "file": "Greenplac/Essenziale/Garanza_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/essenziale/garanza-2.png",
-       "px": [
-        577,
-        1250
-       ],
-       "size-mm": [
-        277.0,
-        600.0
-       ],
-       "sha256": "f6167c88c5044f0fce77f2b300e319354cf1c8d2e9c58faebfe008b4de3daca6",
-       "bytes": 612638,
-       "bump": null
-      },
-      {
-       "id": "greenplac/essenziale/garanza-3",
-       "name": "Garanza 3",
-       "file": "Greenplac/Essenziale/Garanza_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/essenziale/garanza-3.png",
-       "px": [
-        577,
-        1250
-       ],
-       "size-mm": [
-        277.0,
-        600.0
-       ],
-       "sha256": "f6167c88c5044f0fce77f2b300e319354cf1c8d2e9c58faebfe008b4de3daca6",
-       "bytes": 612638,
-       "bump": null
-      },
-      {
        "id": "greenplac/essenziale/nogueira-romani",
        "name": "Nogueira Romani",
        "file": "Greenplac/Essenziale/Nogueira_Romani.jpg",
@@ -14789,42 +12971,6 @@
        "bump": null
       },
       {
-       "id": "greenplac/essenziale/pale-2",
-       "name": "Pale 2",
-       "file": "Greenplac/Essenziale/Pale_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/essenziale/pale-2.png",
-       "px": [
-        584,
-        1250
-       ],
-       "size-mm": [
-        280.3,
-        600.0
-       ],
-       "sha256": "d1194e200b35006fc039067105afde9deb00abed0ffaa9ca35eef20be5e5c1e3",
-       "bytes": 606024,
-       "bump": null
-      },
-      {
-       "id": "greenplac/essenziale/pale-3",
-       "name": "Pale 3",
-       "file": "Greenplac/Essenziale/Pale_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/essenziale/pale-3.png",
-       "px": [
-        584,
-        1250
-       ],
-       "size-mm": [
-        280.3,
-        600.0
-       ],
-       "sha256": "d1194e200b35006fc039067105afde9deb00abed0ffaa9ca35eef20be5e5c1e3",
-       "bytes": 606024,
-       "bump": null
-      },
-      {
        "id": "greenplac/essenziale/prussian",
        "name": "Prussian",
        "file": "Greenplac/Essenziale/Prussian.jpg",
@@ -14861,83 +13007,11 @@
        "bump": null
       },
       {
-       "id": "greenplac/essenziale/raven-2",
-       "name": "Raven 2",
-       "file": "Greenplac/Essenziale/Raven_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/essenziale/raven-2.png",
-       "px": [
-        611,
-        1250
-       ],
-       "size-mm": [
-        293.3,
-        600.0
-       ],
-       "sha256": "ba8e39ac34c19f533866e05639986e9191f74e57ae828cb7e1bc3ca63f0fbf64",
-       "bytes": 733012,
-       "bump": null
-      },
-      {
-       "id": "greenplac/essenziale/raven-3",
-       "name": "Raven 3",
-       "file": "Greenplac/Essenziale/Raven_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/essenziale/raven-3.png",
-       "px": [
-        611,
-        1250
-       ],
-       "size-mm": [
-        293.3,
-        600.0
-       ],
-       "sha256": "ba8e39ac34c19f533866e05639986e9191f74e57ae828cb7e1bc3ca63f0fbf64",
-       "bytes": 733012,
-       "bump": null
-      },
-      {
        "id": "greenplac/essenziale/siena",
        "name": "Siena",
        "file": "Greenplac/Essenziale/Siena.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/essenziale/siena.png",
-       "px": [
-        606,
-        1250
-       ],
-       "size-mm": [
-        290.9,
-        600.0
-       ],
-       "sha256": "c862a2ecd4f67e3815369faeb78d3630155620cff5c45be0a3dbc5f88fef53e8",
-       "bytes": 690150,
-       "bump": null
-      },
-      {
-       "id": "greenplac/essenziale/siena-2",
-       "name": "Siena 2",
-       "file": "Greenplac/Essenziale/Siena_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/essenziale/siena-2.png",
-       "px": [
-        606,
-        1250
-       ],
-       "size-mm": [
-        290.9,
-        600.0
-       ],
-       "sha256": "c862a2ecd4f67e3815369faeb78d3630155620cff5c45be0a3dbc5f88fef53e8",
-       "bytes": 690150,
-       "bump": null
-      },
-      {
-       "id": "greenplac/essenziale/siena-3",
-       "name": "Siena 3",
-       "file": "Greenplac/Essenziale/Siena_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/essenziale/siena-3.png",
        "px": [
         606,
         1250
@@ -14975,47 +13049,11 @@
        "bump": null
       },
       {
-       "id": "greenplac/matiz/cascais-2",
-       "name": "Cascais 2",
-       "file": "Greenplac/Matiz/Cascais_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/matiz/cascais-2.png",
-       "px": [
-        1996,
-        1996
-       ],
-       "size-mm": [
-        1996.0,
-        1996.0
-       ],
-       "sha256": "6fbde67910d97aa0bfd35a9ba6078918a7e83aff8c88f353615b86addbf3571b",
-       "bytes": 55920,
-       "bump": null
-      },
-      {
        "id": "greenplac/matiz/londres",
        "name": "LONDRES",
        "file": "Greenplac/Matiz/LONDRES.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/matiz/londres.png",
-       "px": [
-        2000,
-        2000
-       ],
-       "size-mm": [
-        2000.0,
-        2000.0
-       ],
-       "sha256": "c039a234e630f58a05393aa1a250ddd70e94013273afcdacb8d3287deba00459",
-       "bytes": 53345,
-       "bump": null
-      },
-      {
-       "id": "greenplac/matiz/londres-2",
-       "name": "Londres 2",
-       "file": "Greenplac/Matiz/Londres_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/matiz/londres-2.png",
        "px": [
         2000,
         2000
@@ -15047,24 +13085,6 @@
        "bump": null
       },
       {
-       "id": "greenplac/matiz/luanda3",
-       "name": "LUANDA3",
-       "file": "Greenplac/Matiz/LUANDA3.JPG",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/matiz/luanda3.png",
-       "px": [
-        1722,
-        1722
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "a9c5b5f4eca3a7acbfef42126cdb0fdbaa1b4f7a5215f994630557ee3f3dc123",
-       "bytes": 418146,
-       "bump": null
-      },
-      {
        "id": "greenplac/matiz/toquio",
        "name": "TOQUIO",
        "file": "Greenplac/Matiz/TOQUIO.jpeg",
@@ -15083,47 +13103,11 @@
        "bump": null
       },
       {
-       "id": "greenplac/matiz/toquio-2",
-       "name": "Toquio 2",
-       "file": "Greenplac/Matiz/Toquio_2.jpeg",
-       "ext": "jpeg",
-       "thumb": "thumbs/greenplac/matiz/toquio-2.png",
-       "px": [
-        861,
-        861
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "29b9fcf171655e573f0f7b99c3fdfd5b11426d9718d9e29c821858c0380adf27",
-       "bytes": 34034,
-       "bump": null
-      },
-      {
        "id": "greenplac/matiz/verona",
        "name": "VERONA",
        "file": "Greenplac/Matiz/VERONA.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/matiz/verona.png",
-       "px": [
-        1686,
-        1686
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "9f8245d1f10a69d4ef4cc7837bf21f1134cd65d329a32fba4ef15e5e4134bcc2",
-       "bytes": 40320,
-       "bump": null
-      },
-      {
-       "id": "greenplac/matiz/verona-2",
-       "name": "Verona 2",
-       "file": "Greenplac/Matiz/Verona_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/matiz/verona-2.png",
        "px": [
         1686,
         1686
@@ -15179,47 +13163,11 @@
        "bump": null
       },
       {
-       "id": "greenplac/moderno/duo-2",
-       "name": "Duo 2",
-       "file": "Greenplac/Moderno/Duo_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/moderno/duo-2.png",
-       "px": [
-        877,
-        1250
-       ],
-       "size-mm": [
-        421.0,
-        600.0
-       ],
-       "sha256": "3c8618b47f4fe15ff5360ef9d06e739e1de85ec61168bff6eaf18ccd3095866c",
-       "bytes": 190790,
-       "bump": null
-      },
-      {
        "id": "greenplac/moderno/inova",
        "name": "Inova",
        "file": "Greenplac/Moderno/Inova.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/moderno/inova.png",
-       "px": [
-        883,
-        1250
-       ],
-       "size-mm": [
-        423.8,
-        600.0
-       ],
-       "sha256": "f3b36e359c43956465e17ba4b198b618b4a8f6d93cec8bfc209774b1ee0248e3",
-       "bytes": 368854,
-       "bump": null
-      },
-      {
-       "id": "greenplac/moderno/inova-2",
-       "name": "Inova 2",
-       "file": "Greenplac/Moderno/Inova_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/moderno/inova-2.png",
        "px": [
         883,
         1250
@@ -15383,24 +13331,6 @@
        "bump": null
       },
       {
-       "id": "greenplac/natural/bali-2",
-       "name": "Bali 2",
-       "file": "Greenplac/Natural/Bali_2.JPG",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/bali-2.png",
-       "px": [
-        430,
-        928
-       ],
-       "size-mm": [
-        278.0,
-        600.0
-       ],
-       "sha256": "36b287a188fcc95da98ce4cba9cddaa5eb9753c9e9c24bd3984fc32396589f1c",
-       "bytes": 77401,
-       "bump": null
-      },
-      {
        "id": "greenplac/natural/bamboo-reserva",
        "name": "Bamboo Reserva",
        "file": "Greenplac/Natural/Bamboo_Reserva.jpg",
@@ -15424,24 +13354,6 @@
        "file": "Greenplac/Natural/Bamboo_Reserva_2.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/natural/bamboo-reserva-2.png",
-       "px": [
-        1850,
-        2750
-       ],
-       "size-mm": [
-        1850.0,
-        2750.0
-       ],
-       "sha256": "22318e68bd2cd7511468f40685323047b4944d831030aca0b1ef8b7d622ed2d1",
-       "bytes": 998248,
-       "bump": null
-      },
-      {
-       "id": "greenplac/natural/bamboo-reserva-3",
-       "name": "Bamboo Reserva 3",
-       "file": "Greenplac/Natural/Bamboo_Reserva_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/bamboo-reserva-3.png",
        "px": [
         1850,
         2750
@@ -15491,47 +13403,11 @@
        "bump": null
       },
       {
-       "id": "greenplac/natural/freijo-amazonas-2",
-       "name": "Freijo Amazonas 2",
-       "file": "Greenplac/Natural/Freijo_Amazonas_2.JPG",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/freijo-amazonas-2.png",
-       "px": [
-        1001,
-        601
-       ],
-       "size-mm": [
-        600.0,
-        360.2
-       ],
-       "sha256": "44131214c4bf5f9a11a586aa8f8182ce875494a0385a4fb168f509f3847cc195",
-       "bytes": 149317,
-       "bump": null
-      },
-      {
        "id": "greenplac/natural/ipe-guarani",
        "name": "Ipe Guarani",
        "file": "Greenplac/Natural/Ipe_Guarani.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/natural/ipe-guarani.png",
-       "px": [
-        1850,
-        2751
-       ],
-       "size-mm": [
-        403.5,
-        600.0
-       ],
-       "sha256": "0a3f37ffa40913ad6f1adeb89cd6fa60d61e6290e07416924b59893bf2f6c949",
-       "bytes": 771759,
-       "bump": null
-      },
-      {
-       "id": "greenplac/natural/ipe-guarani-2",
-       "name": "Ipe Guarani 2",
-       "file": "Greenplac/Natural/Ipe_Guarani_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/ipe-guarani-2.png",
        "px": [
         1850,
         2751
@@ -15563,42 +13439,6 @@
        "bump": null
       },
       {
-       "id": "greenplac/natural/jade-2",
-       "name": "jade 2",
-       "file": "Greenplac/Natural/jade_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/jade-2.png",
-       "px": [
-        584,
-        1250
-       ],
-       "size-mm": [
-        280.3,
-        600.0
-       ],
-       "sha256": "76597ff2ca367ba2688ccce80c0ba02df1743b0ad49f91fa932279d992df9651",
-       "bytes": 533872,
-       "bump": null
-      },
-      {
-       "id": "greenplac/natural/jade-3",
-       "name": "jade 3",
-       "file": "Greenplac/Natural/jade_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/jade-3.png",
-       "px": [
-        584,
-        1250
-       ],
-       "size-mm": [
-        280.3,
-        600.0
-       ],
-       "sha256": "76597ff2ca367ba2688ccce80c0ba02df1743b0ad49f91fa932279d992df9651",
-       "bytes": 533872,
-       "bump": null
-      },
-      {
        "id": "greenplac/natural/jequitiba-silvestre",
        "name": "Jequitiba Silvestre",
        "file": "Greenplac/Natural/Jequitiba_Silvestre.jpg",
@@ -15617,65 +13457,11 @@
        "bump": null
       },
       {
-       "id": "greenplac/natural/jequitiba-silvestre-2",
-       "name": "Jequitiba Silvestre 2",
-       "file": "Greenplac/Natural/Jequitiba_Silvestre_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/jequitiba-silvestre-2.png",
-       "px": [
-        1850,
-        2750
-       ],
-       "size-mm": [
-        1850.0,
-        2750.0
-       ],
-       "sha256": "e7d1acd472d1df8726d2374234edf1bb714df7c7be873b6d9a971df60f311d5f",
-       "bytes": 935061,
-       "bump": null
-      },
-      {
        "id": "greenplac/natural/malaga",
        "name": "Malaga",
        "file": "Greenplac/Natural/Malaga.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/natural/malaga.png",
-       "px": [
-        884,
-        1250
-       ],
-       "size-mm": [
-        424.3,
-        600.0
-       ],
-       "sha256": "1566acb80df4bd982205a02645892ceab423f6c6960a7540bd818ccedc00935a",
-       "bytes": 424547,
-       "bump": null
-      },
-      {
-       "id": "greenplac/natural/malaga-2",
-       "name": "Malaga 2",
-       "file": "Greenplac/Natural/Malaga_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/malaga-2.png",
-       "px": [
-        884,
-        1250
-       ],
-       "size-mm": [
-        424.3,
-        600.0
-       ],
-       "sha256": "1566acb80df4bd982205a02645892ceab423f6c6960a7540bd818ccedc00935a",
-       "bytes": 424547,
-       "bump": null
-      },
-      {
-       "id": "greenplac/natural/malaga-3",
-       "name": "Malaga 3",
-       "file": "Greenplac/Natural/Malaga_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/malaga-3.png",
        "px": [
         884,
         1250
@@ -15743,65 +13529,11 @@
        "bump": null
       },
       {
-       "id": "greenplac/natural/nilo-3",
-       "name": "Nilo 3",
-       "file": "Greenplac/Natural/Nilo_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/nilo-3.png",
-       "px": [
-        1650,
-        2452
-       ],
-       "size-mm": [
-        403.8,
-        600.0
-       ],
-       "sha256": "5f0b918ea05399f50bd63c4c5800c81f4d70ee2aa6f6d82086177835b67e84c1",
-       "bytes": 924206,
-       "bump": null
-      },
-      {
        "id": "greenplac/natural/noronha",
        "name": "Noronha",
        "file": "Greenplac/Natural/Noronha.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/natural/noronha.png",
-       "px": [
-        576,
-        1250
-       ],
-       "size-mm": [
-        276.5,
-        600.0
-       ],
-       "sha256": "2bc8168356f4d43c0cb2c3dc558804356a9f19bf2be7ec65e048fc4fa22ec381",
-       "bytes": 860308,
-       "bump": null
-      },
-      {
-       "id": "greenplac/natural/noronha-2",
-       "name": "Noronha 2",
-       "file": "Greenplac/Natural/Noronha_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/noronha-2.png",
-       "px": [
-        576,
-        1250
-       ],
-       "size-mm": [
-        276.5,
-        600.0
-       ],
-       "sha256": "2bc8168356f4d43c0cb2c3dc558804356a9f19bf2be7ec65e048fc4fa22ec381",
-       "bytes": 860308,
-       "bump": null
-      },
-      {
-       "id": "greenplac/natural/noronha-3",
-       "name": "Noronha 3",
-       "file": "Greenplac/Natural/Noronha_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/noronha-3.png",
        "px": [
         576,
         1250
@@ -15833,42 +13565,6 @@
        "bump": null
       },
       {
-       "id": "greenplac/natural/veredas-2",
-       "name": "Veredas 2",
-       "file": "Greenplac/Natural/Veredas_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/veredas-2.png",
-       "px": [
-        1830,
-        2735
-       ],
-       "size-mm": [
-        1830.0,
-        2735.0
-       ],
-       "sha256": "ec30a49ad2e0837c19c82820211cbd5deb79ee7e2104a875c27ab8d44ac06478",
-       "bytes": 820049,
-       "bump": null
-      },
-      {
-       "id": "greenplac/natural/veredas-3",
-       "name": "Veredas 3",
-       "file": "Greenplac/Natural/Veredas_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/veredas-3.png",
-       "px": [
-        1830,
-        2735
-       ],
-       "size-mm": [
-        1830.0,
-        2735.0
-       ],
-       "sha256": "ec30a49ad2e0837c19c82820211cbd5deb79ee7e2104a875c27ab8d44ac06478",
-       "bytes": 820049,
-       "bump": null
-      },
-      {
        "id": "greenplac/natural/versalhes",
        "name": "Versalhes",
        "file": "Greenplac/Natural/Versalhes.jpg",
@@ -15887,83 +13583,11 @@
        "bump": null
       },
       {
-       "id": "greenplac/natural/versalhes-2",
-       "name": "Versalhes 2",
-       "file": "Greenplac/Natural/Versalhes_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/versalhes-2.png",
-       "px": [
-        615,
-        1250
-       ],
-       "size-mm": [
-        295.2,
-        600.0
-       ],
-       "sha256": "63dd05535ec712c7300ef65036df816aa1af38e3167116551017798a9621d8cd",
-       "bytes": 658165,
-       "bump": null
-      },
-      {
-       "id": "greenplac/natural/versalhes-3",
-       "name": "Versalhes 3",
-       "file": "Greenplac/Natural/Versalhes_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/versalhes-3.png",
-       "px": [
-        615,
-        1250
-       ],
-       "size-mm": [
-        295.2,
-        600.0
-       ],
-       "sha256": "63dd05535ec712c7300ef65036df816aa1af38e3167116551017798a9621d8cd",
-       "bytes": 658165,
-       "bump": null
-      },
-      {
        "id": "greenplac/natural/villandry",
        "name": "Villandry",
        "file": "Greenplac/Natural/Villandry.jpg",
        "ext": "jpg",
        "thumb": "thumbs/greenplac/natural/villandry.png",
-       "px": [
-        884,
-        1250
-       ],
-       "size-mm": [
-        424.3,
-        600.0
-       ],
-       "sha256": "7800939553d2f55148fe517c96209a5c6c3f4a292bd98691b3a3ce8b26f23902",
-       "bytes": 461716,
-       "bump": null
-      },
-      {
-       "id": "greenplac/natural/villandry-2",
-       "name": "Villandry 2",
-       "file": "Greenplac/Natural/Villandry_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/villandry-2.png",
-       "px": [
-        884,
-        1250
-       ],
-       "size-mm": [
-        424.3,
-        600.0
-       ],
-       "sha256": "7800939553d2f55148fe517c96209a5c6c3f4a292bd98691b3a3ce8b26f23902",
-       "bytes": 461716,
-       "bump": null
-      },
-      {
-       "id": "greenplac/natural/villandry-3",
-       "name": "Villandry 3",
-       "file": "Greenplac/Natural/Villandry_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/greenplac/natural/villandry-3.png",
        "px": [
         884,
         1250
@@ -16709,24 +14333,6 @@
        "bump": null
       },
       {
-       "id": "guararapes/colors/doce-de-leite-2",
-       "name": "Doce de Leite 2",
-       "file": "Guararapes/Colors/Doce de Leite_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/guararapes/colors/doce-de-leite-2.png",
-       "px": [
-        1293,
-        1921
-       ],
-       "size-mm": [
-        403.9,
-        600.0
-       ],
-       "sha256": "01d4768e18e8eddcae7bd51b34392df4f56696f6aaa005fe05a11b6ec072b5cc",
-       "bytes": 49740,
-       "bump": null
-      },
-      {
        "id": "guararapes/colors/grafite",
        "name": "Grafite",
        "file": "Guararapes/Colors/Grafite.jpg",
@@ -16858,24 +14464,6 @@
        "file": "Guararapes/Colors/Marrom Sepia.jpg",
        "ext": "jpg",
        "thumb": "thumbs/guararapes/colors/marrom-sepia.png",
-       "px": [
-        1293,
-        1921
-       ],
-       "size-mm": [
-        403.9,
-        600.0
-       ],
-       "sha256": "4602f894f3e8679a7c9db16a49363a4aef5ab4d0306b2764d317b7e65ccaeabc",
-       "bytes": 157182,
-       "bump": null
-      },
-      {
-       "id": "guararapes/colors/marrom-sepia-2",
-       "name": "Marrom Sepia 2",
-       "file": "Guararapes/Colors/Marrom Sepia_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/guararapes/colors/marrom-sepia-2.png",
        "px": [
         1293,
         1921
@@ -17038,24 +14626,6 @@
        "file": "Guararapes/Colors/Verde Oliva.jpg",
        "ext": "jpg",
        "thumb": "thumbs/guararapes/colors/verde-oliva.png",
-       "px": [
-        1293,
-        1920
-       ],
-       "size-mm": [
-        404.1,
-        600.0
-       ],
-       "sha256": "f03196fbb71e6bc5b1b5b22418a80c9095aac9866eb8badf19ea1329c139c649",
-       "bytes": 49335,
-       "bump": null
-      },
-      {
-       "id": "guararapes/colors/verde-oliva-2",
-       "name": "Verde Oliva 2",
-       "file": "Guararapes/Colors/Verde Oliva_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/guararapes/colors/verde-oliva-2.png",
        "px": [
         1293,
         1920
@@ -18041,42 +15611,6 @@
        "bump": null
       },
       {
-       "id": "guararapes/madeiras-do-mundo/carvalho-nordico-2",
-       "name": "Carvalho Nordico 2",
-       "file": "Guararapes/Madeiras do Mundo/Carvalho Nordico_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/guararapes/madeiras-do-mundo/carvalho-nordico-2.png",
-       "px": [
-        1293,
-        1921
-       ],
-       "size-mm": [
-        403.9,
-        600.0
-       ],
-       "sha256": "dbd843773350781b749689f82beb43e952259798f421ff5bee67aae3a7298608",
-       "bytes": 469102,
-       "bump": null
-      },
-      {
-       "id": "guararapes/madeiras-do-mundo/carvalho-nordico-3",
-       "name": "Carvalho Nordico 3",
-       "file": "Guararapes/Madeiras do Mundo/Carvalho Nordico_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/guararapes/madeiras-do-mundo/carvalho-nordico-3.png",
-       "px": [
-        1293,
-        1921
-       ],
-       "size-mm": [
-        403.9,
-        600.0
-       ],
-       "sha256": "dbd843773350781b749689f82beb43e952259798f421ff5bee67aae3a7298608",
-       "bytes": 469102,
-       "bump": null
-      },
-      {
        "id": "guararapes/madeiras-do-mundo/fresno-acores",
        "name": "Fresno Acores",
        "file": "Guararapes/Madeiras do Mundo/Fresno_Acores.jpg",
@@ -18136,42 +15670,6 @@
        "file": "Guararapes/Madeiras do Mundo/Fresno Douro.jpg",
        "ext": "jpg",
        "thumb": "thumbs/guararapes/madeiras-do-mundo/fresno-douro.png",
-       "px": [
-        1293,
-        1921
-       ],
-       "size-mm": [
-        403.9,
-        600.0
-       ],
-       "sha256": "7766e940e9f4fa41e440fca1e0844b641c0840ffed29670f37736feccad1444d",
-       "bytes": 380806,
-       "bump": null
-      },
-      {
-       "id": "guararapes/madeiras-do-mundo/fresno-douro-2",
-       "name": "Fresno Douro 2",
-       "file": "Guararapes/Madeiras do Mundo/Fresno Douro_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/guararapes/madeiras-do-mundo/fresno-douro-2.png",
-       "px": [
-        1293,
-        1921
-       ],
-       "size-mm": [
-        403.9,
-        600.0
-       ],
-       "sha256": "7766e940e9f4fa41e440fca1e0844b641c0840ffed29670f37736feccad1444d",
-       "bytes": 380806,
-       "bump": null
-      },
-      {
-       "id": "guararapes/madeiras-do-mundo/fresno-douro-3",
-       "name": "Fresno Douro 3",
-       "file": "Guararapes/Madeiras do Mundo/Fresno Douro_3.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/guararapes/madeiras-do-mundo/fresno-douro-3.png",
        "px": [
         1293,
         1921
@@ -20045,24 +17543,6 @@
        "bump": null
       },
       {
-       "id": "placas-do-brasil/colecao-botanica/alocacia-2",
-       "name": "Alocacia 2",
-       "file": "Placas_do_Brasil/Coleção Botanica/Alocacia_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/placas-do-brasil/colecao-botanica/alocacia-2.png",
-       "px": [
-        1797,
-        2700
-       ],
-       "size-mm": [
-        399.3,
-        600.0
-       ],
-       "sha256": "81414ab422e7b1f39db6ba86b9694b46dff086b2eca0576ec133101cd5423458",
-       "bytes": 734258,
-       "bump": null
-      },
-      {
        "id": "placas-do-brasil/colecao-botanica/azul-atlantico",
        "name": "Azul Atlantico",
        "file": "Placas_do_Brasil/Coleção Botanica/Azul Atlantico.jpg",
@@ -20099,24 +17579,6 @@
        "bump": null
       },
       {
-       "id": "placas-do-brasil/colecao-botanica/carvalho-angra-2",
-       "name": "Carvalho Angra 2",
-       "file": "Placas_do_Brasil/Coleção Botanica/Carvalho Angra_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/placas-do-brasil/colecao-botanica/carvalho-angra-2.png",
-       "px": [
-        1797,
-        2700
-       ],
-       "size-mm": [
-        399.3,
-        600.0
-       ],
-       "sha256": "7713e94d791fc8ad1e4952d1d4b0ef5c3c970eab3a0ac5c6dcb8e26273adface",
-       "bytes": 471845,
-       "bump": null
-      },
-      {
        "id": "placas-do-brasil/colecao-botanica/carvalho-costeiro",
        "name": "Carvalho Costeiro",
        "file": "Placas_do_Brasil/Coleção Botanica/Carvalho Costeiro.jpg",
@@ -20135,47 +17597,11 @@
        "bump": null
       },
       {
-       "id": "placas-do-brasil/colecao-botanica/carvalho-costeiro-2",
-       "name": "Carvalho Costeiro 2",
-       "file": "Placas_do_Brasil/Coleção Botanica/Carvalho Costeiro_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/placas-do-brasil/colecao-botanica/carvalho-costeiro-2.png",
-       "px": [
-        1797,
-        2700
-       ],
-       "size-mm": [
-        399.3,
-        600.0
-       ],
-       "sha256": "6642f38b99405fcabfe3421428d612a80698ddde1f732ff29b1c7b9a8f1ab9df",
-       "bytes": 578538,
-       "bump": null
-      },
-      {
        "id": "placas-do-brasil/colecao-botanica/ipe-dourado",
        "name": "Ipe Dourado",
        "file": "Placas_do_Brasil/Coleção Botanica/Ipe Dourado.jpg",
        "ext": "jpg",
        "thumb": "thumbs/placas-do-brasil/colecao-botanica/ipe-dourado.png",
-       "px": [
-        1797,
-        2700
-       ],
-       "size-mm": [
-        399.3,
-        600.0
-       ],
-       "sha256": "62ac05fb26904391957b910d23911e165a05f57fb38c55e086a4692d5c68cb16",
-       "bytes": 492880,
-       "bump": null
-      },
-      {
-       "id": "placas-do-brasil/colecao-botanica/ipe-dourado-2",
-       "name": "Ipe Dourado 2",
-       "file": "Placas_do_Brasil/Coleção Botanica/Ipe Dourado_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/placas-do-brasil/colecao-botanica/ipe-dourado-2.png",
        "px": [
         1797,
         2700
@@ -20212,24 +17638,6 @@
        "file": "Placas_do_Brasil/Coleção Botanica/Tauari Solar.jpg",
        "ext": "jpg",
        "thumb": "thumbs/placas-do-brasil/colecao-botanica/tauari-solar.png",
-       "px": [
-        1797,
-        2700
-       ],
-       "size-mm": [
-        399.3,
-        600.0
-       ],
-       "sha256": "f358ce2fd904b7b9455f79a53b893215538cf4eb1e296d421239b60fff9f8a41",
-       "bytes": 376368,
-       "bump": null
-      },
-      {
-       "id": "placas-do-brasil/colecao-botanica/tauari-solar-2",
-       "name": "Tauari Solar 2",
-       "file": "Placas_do_Brasil/Coleção Botanica/Tauari Solar_2.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/placas-do-brasil/colecao-botanica/tauari-solar-2.png",
        "px": [
         1797,
         2700
@@ -20764,24 +18172,6 @@
        "file": "Placas_do_Brasil/Madeira Brasileira/Freijo Ripado.jpg",
        "ext": "jpg",
        "thumb": "thumbs/placas-do-brasil/madeira-brasileira/freijo-ripado.png",
-       "px": [
-        1000,
-        1000
-       ],
-       "size-mm": [
-        600.0,
-        600.0
-       ],
-       "sha256": "cb5e1ac44b92cc0e5613d2d3406d590402656c5c60dd546d4dc0ac5c95f953c2",
-       "bytes": 422292,
-       "bump": null
-      },
-      {
-       "id": "placas-do-brasil/madeira-brasileira/freijo-ripado-2",
-       "name": "Freijo Ripado",
-       "file": "Placas_do_Brasil/Madeira Brasileira/Freijo_Ripado.jpg",
-       "ext": "jpg",
-       "thumb": "thumbs/placas-do-brasil/madeira-brasileira/freijo-ripado-2.png",
        "px": [
         1000,
         1000
