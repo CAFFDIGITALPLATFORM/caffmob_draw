@@ -782,6 +782,64 @@ que o `find_nearest_wall_to_cursor` passou a usar.
   outra parede; digitação do valor exato + TAB; Esc e botão direito; contorno
   laranja do conjunto ao entrar no modal.
 
+## Servidor MCP embutido (decisão do Leonardo, 2026-12-06)
+
+- [x] Servidor MCP dentro do addon, branch `feat/mcp-server-incluso` (a partir da master `7647ddba`,
+  1.44.1), commit `4ce8479c`, push feito, sem PR/merge. Protocolo da skill mcp-blender v2 escrito do zero (licença limpa, GPL-3.0):
+  TCP 127.0.0.1, porta padrão 9877, JSON + byte nulo, resposta `{"status": "ok", "result": {},
+  "stdout": ""}`. Módulo `caffmob_draw/mcp_server/` (`protocolo.py` puro, `servidor.py`,
+  `__init__.py` com o modelo de segurança no docstring).
+- [x] DESLIGADO POR PADRÃO (opt-in): toggle "Servidor MCP" + porta nas preferências do addon
+  (`Edit → Preferences → Add-ons → CAFFMob Draw`, caixa "Servidor MCP"); liga/desliga no toggle,
+  troca de porta reinicia, `unregister()` sempre para o servidor. Execução no thread principal
+  (thread daemon do socket + fila + `bpy.app.timers`); erro de um comando vira resposta de erro
+  sem derrubar o servidor; helper `recarregar_addon()` (sys.path + reload + register, agendado
+  por timer, cliente reconecta depois).
+- [x] Testes: puros `tests/test_081_mcp_protocolo.py` (15/15); Blender
+  `tests/blender_081_mcp_servidor.py` (27 checagens OK em 5.2.0 e 5.3.0: nasce desligado, só
+  escuta em 127.0.0.1, execute cria o cubo e devolve o nome, erro não derruba, tipo desconhecido,
+  lote, API, toggle, porta fechada recusa). Ruff limpo; check_api OK.
+- [x] Expansão (pedido do Leonardo, 2026-12-06): o servidor ENTENDE o addon — catálogo de 14
+  ferramentas em `caffmob_draw/mcp_server/ferramentas.py` (`criar_parede`, `editar_parede`,
+  `listar_paredes`, `inserir_porta`, `inserir_janela`, `arrastar_porta`, `inverter_sentido_porta`,
+  `listar_aberturas`, `listar_materiais`, `ler_material`, `aplicar_material`, `listar_armarios`,
+  `listar_modelos_armario`, `inserir_armario`), cada uma com descrição em PT-BR, esquema JSON e
+  handler que chama o código real do addon. Protocolo estendido (mesmo framing JSON + byte nulo):
+  `{"type": "tools/list"}` devolve o catálogo + instruções (PT-BR e EN: para qualquer operação do
+  addon o cliente USA OBRIGATORIAMENTE as ferramentas; o `execute` só vale para Python fora do
+  addon); `{"type": "tools/call", "name": "...", "arguments": {...}}` executa. O `execute`
+  continua como está (compatibilidade com a skill mcp-blender).
+- [x] Entrega B: o campo da porta fica NA MESMA LINHA do toggle "Servidor MCP" nas preferências
+  (uma `row` só); a porta continua só editável com o servidor ligado e a troca com ele ligado
+  continua reiniciando o servidor. Prova: teste puro de layout (`test_082`) + funcional no
+  Blender (`blender_082`, §10).
+- [x] Bug do addon achado pela expansão e corrigido no mesmo commit
+  (`caffmob_draw/openings/transfer_core.py`): `destination` lia End Height 0 como altura literal
+  do fim da parede e recusava a transferência de porta ("A região é mais alta que a parede") em
+  qualquer parede plana criada pelo addon — 0 == plana é a convenção do operador de parede
+  (`operators/walls.py`). Agora 0/None é plano; inclinação de verdade continua recusando porta
+  alta no fim baixo. Prova: `tests/test_083_transferencia_parede_plana.py` (5/5) + a troca de
+  parede do `blender_082`.
+- [x] Testes da expansão: puros `tests/test_082_mcp_ferramentas.py` (16/16: registro, esquemas,
+  erros, layout da entrega B) + `test_083` (5/5); Blender `tests/blender_082_mcp_ferramentas.py`
+  (51 checagens OK em 5.2.0 e 5.3.0: tools/list, parede, porta com vão cortado e folha montada,
+  arraste, inversão, troca de parede, janela, materiais, armário, erros claros, toggle/porta).
+  Prova com `git stash`: sem a implementação os testes puros falham (2 falhas + 1 erro) e o
+  Blender falha desde o `tools/list`. Suíte pura: 1998 testes (1977 + 21 novos), mesmas 13
+  falhas pré-existentes do baseline limpo (nomes idênticos), zero regressão. Ruff limpo;
+  check_api OK. Commit novo na mesma branch `feat/mcp-server-incluso`, push feito, sem PR/merge.
+- [ ] Pendências da expansão (não inventadas nesta rodada): fluxos modais interativos que precisam
+  de mouse (colocação/arraste com raycast, "Mover para outra parede" com prévia) ficam fora do
+  catálogo; `aplicar_material` no armário v2 recusa com erro claro (o armário v2 não tem papéis
+  de acabamento do `customize/finish` — o acabamento dele é outro sistema, por spec/rebuild);
+  medidas/cutlist ainda não expostas como ferramenta.
+- [ ] Manual (só o Leonardo, na UI real): ligar o toggle nas preferências, conectar um cliente
+  MCP de verdade na porta 9877 (ex.: a skill mcp-blender), executar um comando e desligar;
+  confirmar que o servidor não liga sozinho ao abrir o Blender.
+- [ ] Manual (só o Leonardo, na UI real): confirmar que o campo da porta aparece AO LADO do
+  toggle "Servidor MCP" nas preferências; e que um cliente MCP usa as ferramentas do addon
+  (ex.: `tools/list` → `criar_parede` → `inserir_porta`) em vez do `execute` cru.
+
 ## Testes manuais — só o Leonardo pode fazer (headless não cobre)
 
 RESPONDIDO 2026-12-05 ~02:59: sim, pode ser a qualquer momento — aguardando ele.
