@@ -156,6 +156,7 @@ class BTM_OT_MoverAereoNaParede(bpy.types.Operator):
         self._regiao = getattr(context, 'region', None)
         self._rv3d = getattr(context, 'region_data', None)
         self._handle = None
+        self._z_agarrada = None     # deslocamento da pegada no z (só no primeiro MOUSEMOVE)
         ponto, objeto = self._raio(context, event)
         parede = self._parede_sob_mouse(context, ponto, objeto)
         if parede is None:
@@ -278,11 +279,30 @@ class BTM_OT_MoverAereoNaParede(bpy.types.Operator):
         self._raiz.matrix_world = mundo
         self._raiz.rotation_euler = (0.0, 0.0, 0.0)
 
-    def _colocacao_atual(self):
+    def _colocacao_atual(self, z0=None):
         """Placement atual do armário no referencial da parede (X centrado na raiz)."""
         raiz = self._raiz
         return cotas.Placement(float(raiz.location.x) - self._largura / 2.0, self._largura,
-                               float(raiz.location.z), self._altura, float(raiz.location.y))
+                               z0 if z0 is not None else float(raiz.location.z), self._altura,
+                               float(raiz.location.y))
+
+    def _z_alvo(self, parede, ponto):
+        """Altura da base (m) a partir do ponto do mouse, com o deslocamento da pegada.
+
+        O z do ponto no referencial da parede menos a base de então na hora de agarrar: o
+        armário só sobe/desce quando o mouse sobe/desce em relação à pegada. Preso a
+        [0, teto - altura do armário] e em múltiplos de 5 mm. None sem ponto ou parede.
+        """
+        if ponto is None or parede is None:
+            return None
+        z_local = (parede.matrix_world.inverted() @ Vector(ponto)).z
+        if getattr(self, '_z_agarrada', None) is None:
+            self._z_agarrada = float(z_local) - float(self._raiz.location.z)
+        teto = _teto(bpy.context.scene, parede)
+        maximo = max(0.0, teto - self._altura)
+        z = max(0.0, min(maximo, float(z_local) - self._z_agarrada))
+        # O snap é conveniência; o limite é duro: arredondar para cima não pode furar o teto.
+        return max(0.0, min(maximo, round(z / 0.005) * 0.005))
 
     def _mover(self, context, ponto, objeto):
         """Gruda o armário na parede sob o mouse; troca de parede sem soltar quando o mouse muda."""
@@ -300,12 +320,15 @@ class BTM_OT_MoverAereoNaParede(bpy.types.Operator):
             return
         centro_alvo = self._centro_inicio + (x_local - self._grab_x)
         x0_alvo = centro_alvo - self._largura / 2.0
-        obstaculos = _obstaculos(parede, {self._raiz}, float(self._raiz.location.z), self._altura)
-        atual = self._colocacao_atual()
+        z_alvo = self._z_alvo(parede, ponto)
+        if z_alvo is None:
+            z_alvo = float(self._raiz.location.z)
+        obstaculos = _obstaculos(parede, {self._raiz}, z_alvo, self._altura)
+        atual = self._colocacao_atual(z_alvo)
         x0 = cotas.slide(atual, obstaculos, self._comprimento, x0_alvo)
-        x0 = aereo_core.desviar_sobreposicao(x0, self._largura, float(self._raiz.location.z),
+        x0 = aereo_core.desviar_sobreposicao(x0, self._largura, z_alvo,
                                              self._altura, obstaculos, self._comprimento)
-        self._aplicar(context, parede, x0, float(self._raiz.location.z))
+        self._aplicar(context, parede, x0, z_alvo)
 
     def _trocar_de_parede(self, context, parede, ponto):
         """Re-hospeda o armário na parede sob o mouse, no x do impacto (como o arraste da porta)."""
@@ -322,16 +345,19 @@ class BTM_OT_MoverAereoNaParede(bpy.types.Operator):
             return
         # Sem posição atual na parede nova (teleporte): a chegada sobre o obstáculo desliza para o
         # lado livre mais próximo, em vez de ficar por cima dele.
-        obstaculos = _obstaculos(parede, {self._raiz}, float(self._raiz.location.z), self._altura)
+        z_alvo = self._z_alvo(parede, ponto)
+        if z_alvo is None:
+            z_alvo = float(self._raiz.location.z)
+        obstaculos = _obstaculos(parede, {self._raiz}, z_alvo, self._altura)
         teto = _teto(context.scene, parede)
         resultado = aereo_core.grudar_na_parede((ponto[0], ponto[1]), _origem, _direcao, comprimento,
                                                 self._largura, self._altura,
-                                                float(self._raiz.location.z), self._afastamento,
+                                                z_alvo, self._afastamento,
                                                 obstaculos, teto)
         if resultado is None:
             return
         colocacao, _cotas = resultado
-        self._aplicar(context, parede, colocacao.x0, float(self._raiz.location.z))
+        self._aplicar(context, parede, colocacao.x0, z_alvo)
         self._grab_x = x_local
         self._centro_inicio = float(self._raiz.location.x)
 

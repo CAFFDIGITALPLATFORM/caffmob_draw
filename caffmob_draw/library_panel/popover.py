@@ -145,6 +145,15 @@ class BTM_OT_LibraryInsertModel(bpy.types.Operator):
                 other.select_set(False)
             root.select_set(True)
             context.view_layer.objects.active = root
+            # A porta/janela da biblioteca nasce solta no piso: sem parede por perto ela fica
+            # onde caiu; sobre uma parede (ou perto dela, 0,3 m) ela é hospedada nela — pai,
+            # direção, espessura e corte — para o arraste e o vão funcionarem como nas portas
+            # do construtor de paredes (a porta solta era arrastada pelo G nativo até o meio
+            # do cômodo, sem corte e fora da espessura).
+            from ..operators import doors_windows as dw
+            parede = dw.parede_mais_proxima_xy(context, context.scene.cursor.location)
+            if parede is not None:
+                dw.hospedar_abertura_na_parede(context, parede, root, context.scene.cursor.location)
             return {'FINISHED'}
 
         kwargs = dict(cabinet_type=model.cabinet_type, line=self.line if self.line in categories_core.LINES else 'COZ',

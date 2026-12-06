@@ -47,6 +47,7 @@ class TypingTarget(Enum):
     OFFSET_X = auto()       # X offset from left side
     OFFSET_RIGHT = auto()   # X offset from right side
     OFFSET_Y = auto()       # Y offset (depth)
+    OFFSET_Z = auto()       # Z offset from floor (base height of a wall opening)
     WIDTH = auto()          # Object width
     HEIGHT = auto()         # Object height
     DEPTH = auto()          # Object depth
@@ -308,6 +309,7 @@ class PlacementMixin:
             TypingTarget.LENGTH: "Comprimento",
             TypingTarget.OFFSET_X: "Afastamento (←)",
             TypingTarget.OFFSET_RIGHT: "Afastamento (→)",
+            TypingTarget.OFFSET_Z: "Altura da base",
             TypingTarget.WIDTH: "Largura",
             TypingTarget.HEIGHT: "Altura",
             TypingTarget.DEPTH: "Profundidade",

@@ -82,7 +82,7 @@ def modal_falso():
     classe = aereo_mod.BTM_OT_MoverAereoNaParede
     for nome in ('invoke', 'modal', '_parede_sob_mouse', '_trocar_de_parede', '_mover', '_aplicar',
                  '_header', '_sair', '_acertou_armario', '_re_hospedar', '_colocacao_atual',
-                 '_x_local'):
+                 '_x_local', '_z_alvo'):
         setattr(falso, nome, types.MethodType(getattr(classe, nome), falso))
 
     def _injetar(_contexto, _evento):
@@ -211,6 +211,36 @@ def main():
     check('o clique confirma e mantém a posição',
           resultado == {'FINISHED'} and abs(raiz.location.x - 0.8) < 1e-6,
           f'{resultado} {tuple(raiz.location)}')
+
+    # Altura (cima/baixo) dentro dos limites: o mouse sobe e o aéreo sobe junto, preso ao teto.
+    # O teto aqui é o pé-direito da cena (2,4384 m = 8 pés, do contrato semeado), não a altura
+    # da parede (2,5 m): a base máxima é 2,4384 - 0,8 = 1,6384 m.
+    falso = modal_falso()
+    PONTO['hit_location'] = Vector((0.8, 0.0, 1.4))
+    PONTO['hit_object'] = parede_a
+    falso.invoke(contexto, evento('LEFTMOUSE', 'PRESS'))
+    mover((0.8, 0.0, 1.9), parede_a)
+    check('a primeira subida só marca a pegada (z fica 1,4 m)',
+          abs(raiz.location.z - 1.4) < 1e-6, str(raiz.location.z))
+    mover((0.8, 0.0, 1.6), parede_a)
+    check('o mouse para cima sobe o aéreo (z 1,1 m)',
+          abs(raiz.location.z - 1.1) < 1e-6, str(raiz.location.z))
+    check('o cabeçalho mostra a cota inferior nova',
+          'Inferior 1100 mm' in contexto.cabecalho, contexto.cabecalho)
+    mover((0.8, 0.0, 2.2), parede_a)
+    check('a altura prende no teto da cena (2,4384 - 0,8 = 1,6384 m)',
+          abs(raiz.location.z - 1.6384) < 1e-6, str(raiz.location.z))
+    check('o cabeçalho mostra a cota superior zerada no teto',
+          'Inferior 1638,4 mm' in contexto.cabecalho and 'Superior 0 mm' in contexto.cabecalho,
+          contexto.cabecalho)
+    mover((0.8, 0.0, 3.0), parede_a)
+    check('a altura continua presa no teto',
+          abs(raiz.location.z - 1.6384) < 1e-6, str(raiz.location.z))
+    mover((0.8, 0.0, 0.5), parede_a)
+    check('a altura prende no piso (z 0)', abs(raiz.location.z) < 1e-6, str(raiz.location.z))
+    resultado = falso.modal(contexto, evento('ESC', 'PRESS'))
+    check('o Esc volta a altura de antes', abs(raiz.location.z - 1.4) < 1e-6,
+          str(raiz.location.z))
 
     # Botão direito em cima do armário: não cancela (abre o afastamento); fora, cancela.
     falso = modal_falso()

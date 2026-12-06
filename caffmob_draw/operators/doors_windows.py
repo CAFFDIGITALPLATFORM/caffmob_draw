@@ -320,8 +320,67 @@ def dims_do_vao(abertura):
                 return largura, espessura, altura
     except Exception:
         pass
+    # Biblioteca (popover.py): a raiz é um Empty sem entrada de Geometry Nodes, mas guarda as
+    # medidas do vão (`btm_opening_w`/`btm_opening_h`); a espessura é a da parede hospedeira
+    # (ou 0,15 m, a da construção, sem parede ainda). Sem isso o cortador nascia com as medidas
+    # padrão (0,8 × 0,15 × 2,1) e a porta do vídeo (800 × 196 × 2157 mm) furava errado.
+    try:
+        largura = float(abertura.get('btm_opening_w') or 0.0)
+        altura = float(abertura.get('btm_opening_h') or 0.0)
+        if largura > 0.0 and altura > 0.0:
+            espessura = 0.15
+            try:
+                parede = abertura.btm_opening_real.host_wall
+                if parede is not None:
+                    espessura = float(hb_types.GeoNodeWall(parede).get_input('Thickness'))
+            except Exception:
+                pass
+            return largura, espessura, altura
+    except Exception:
+        pass
     dims = tuple(float(valor) for valor in abertura.dimensions)
     return (dims[0] or 0.8), (dims[1] or 0.15), (dims[2] or 2.1)
+
+
+def hospedar_abertura_na_parede(context, parede, abertura, ponto_mundo):
+    """Hospeda a raiz de uma porta/janela da biblioteca na parede e abre o corte nela.
+
+    A porta da biblioteca nasce solta no piso (popover.py): sem pai, sem corte e com rotação 0 —
+    o arraste nativo a leva para o meio do cômodo e o modal de arraste nem engaja (o poll pede
+    parede e flag). Hospedar é: virar filha da parede, alinhar à direção dela (rotação local 0),
+    ficar dentro da espessura (y local 0) e abrir o vão (`cut_wall`, com o cortador `Corte_<uid>`
+    e o booleano na parede). A base fica onde estava (piso para a porta, peitoril para a janela).
+    Sem parede válida devolve False e a abertura fica solta como antes.
+    """
+    from .. import hb_types
+    try:
+        largura, _espessura, _altura = dims_do_vao(abertura)
+        geo = hb_types.GeoNodeWall(parede)
+        if not geo.has_modifier():
+            return False
+        comprimento = float(geo.get_input('Length'))
+    except Exception:
+        return False
+    local = parede.matrix_world.inverted() @ Vector(ponto_mundo)
+    margem = largura / 2.0
+    maximo = max(margem, comprimento - margem)
+    x = max(margem, min(maximo, float(local.x)))
+    x = round(x / 0.005) * 0.005
+    try:
+        z_mundo = float(abertura.location.z)
+        z_parede = float(parede.matrix_world.translation.z)
+    except (AttributeError, ReferenceError):
+        z_mundo, z_parede = 0.0, 0.0
+    abertura.parent = parede
+    abertura.location = (x, 0.0, z_mundo - z_parede)
+    abertura.rotation_euler = (0.0, 0.0, 0.0)
+    try:
+        janela = abertura.btm_opening.opening_type == 'WINDOW'
+    except (AttributeError, ReferenceError):
+        janela = False
+    abertura['IS_WINDOW_BP' if janela else 'IS_ENTRY_DOOR_BP'] = True
+    cut_wall(parede, abertura)
+    return True
 
 
 def boolean_da_abertura(wall_obj, opening):

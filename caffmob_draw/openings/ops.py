@@ -273,6 +273,48 @@ def _prender_x(x, comprimento, margem):
     return round(x / 0.005) * 0.005
 
 
+def _prender_z(z, altura_parede, altura_abertura):
+    """z da base preso a [0, altura da parede - altura da abertura] e em múltiplos de 5 mm."""
+    maximo = max(0.0, altura_parede - altura_abertura)
+    z = max(0.0, min(maximo, float(z)))
+    # O snap é conveniência; o limite é duro: arredondar para cima não pode furar o teto.
+    return max(0.0, min(maximo, round(z / 0.005) * 0.005))
+
+
+def _altura_da_parede(parede):
+    """Altura (m) da parede: a entrada Height, ou o pé-direito da cena."""
+    try:
+        from .. import hb_types
+        return float(hb_types.GeoNodeWall(parede).get_input('Height'))
+    except Exception:
+        pass
+    try:
+        from ..measure import scene_cotas
+        return float(scene_cotas.ceiling_height(bpy.context.scene, parede))
+    except Exception:
+        return 2.6
+
+
+def abertura_alvo(obj):
+    """Raiz da abertura (porta/janela) que contém `obj`, ou None.
+
+    Vale a caixa do sistema de paredes (`IS_ENTRY_DOOR_BP`/`IS_WINDOW_BP`) e a raiz da
+    biblioteca (`btm_plane.object_kind == 'OPENING'` com as medidas do vão guardadas): a porta
+    da biblioteca nasce sem a flag e sem parede, e o arraste a hospeda na parede mais próxima.
+    """
+    while obj is not None:
+        if obj.get('IS_ENTRY_DOOR_BP') or obj.get('IS_WINDOW_BP'):
+            return obj
+        try:
+            if (obj.btm_plane.object_kind == 'OPENING'
+                    and obj.get('btm_opening_w') is not None):
+                return obj
+        except (AttributeError, ReferenceError):
+            pass
+        obj = obj.parent
+    return None
+
+
 def _x_no_raio(origem_local, direcao_local, comprimento, margem):
     """x (m) onde o raio atinge o plano médio da parede (y=0), preso e com snap de 5 mm.
 
@@ -334,16 +376,11 @@ class BTM_OT_DoorArrastar(bpy.types.Operator, hb_placement.PlacementMixin):
 
     @classmethod
     def poll(cls, context):
-        alvo = getattr(context, 'active_object', None)
-        while alvo is not None and not (alvo.get('IS_ENTRY_DOOR_BP') or alvo.get('IS_WINDOW_BP')):
-            alvo = alvo.parent
-        return alvo is not None and alvo.parent is not None and alvo.parent.get('IS_WALL_BP')
+        return abertura_alvo(getattr(context, 'active_object', None)) is not None
 
     def invoke(self, context, event):
-        alvo = context.active_object
-        while alvo is not None and not (alvo.get('IS_ENTRY_DOOR_BP') or alvo.get('IS_WINDOW_BP')):
-            alvo = alvo.parent
-        if alvo is None or alvo.parent is None:
+        alvo = abertura_alvo(context.active_object)
+        if alvo is None:
             return {'CANCELLED'}
         # Arraste direto pela folha (GAP-ARRASTE-03): o atalho é CLICK_DRAG com o botão
         # esquerdo; só entra no modal quando o raio acerta a folha da porta — fora dela o
@@ -352,16 +389,32 @@ class BTM_OT_DoorArrastar(bpy.types.Operator, hb_placement.PlacementMixin):
         if por_arraste and not self._acertou_a_folha(context, event, alvo):
             return {'PASS_THROUGH'}
         from .. import hb_types
-        parede = alvo.parent
+        parede = alvo.parent if alvo.parent is not None and alvo.parent.get('IS_WALL_BP') else None
+        if parede is None:
+            # Porta da biblioteca solta (ou sem parede): hospeda na parede mais próxima
+            # (0,3 m) e o arraste segue nela; longe de qualquer parede o evento passa
+            # adiante e o G nativo continua valendo (a porta fica solta como antes).
+            parede = parede_mais_proxima_xy(context, alvo.matrix_world.translation)
+            if parede is None:
+                return {'PASS_THROUGH'}
+            from ..operators.doors_windows import hospedar_abertura_na_parede
+            if not hospedar_abertura_na_parede(context, parede, alvo,
+                                               alvo.matrix_world.translation):
+                return {'PASS_THROUGH'}
         self._cage = alvo
         self._parede = parede
         self._por_arraste = por_arraste
         self._comprimento = float(hb_types.GeoNodeWall(parede).get_input('Length'))
-        self._largura = float(hb_types.GeoNodeCage(alvo).get_input('Dim X'))
-        self._margem = self._largura / 2.0
+        largura, espessura, altura = dims_do_vao(alvo)
+        self._largura = largura
+        self._margem = largura / 2.0
         self._inicio_x = float(alvo.location.x)          # GAP-ARRASTE-02: a posição da porta,
+        self._inicio_z = float(alvo.location.z)          # não a do Cursor 3D (x e z)
         self._parede_inicio = parede                     # não a do Cursor 3D
-        self._espessura_inicio = float(hb_types.GeoNodeCage(alvo).get_input('Dim Y'))
+        self._espessura_inicio = espessura
+        self._altura_abertura = altura
+        self._altura_parede = _altura_da_parede(parede)
+        self._z_agarrada = None        # deslocamento da pegada no z (só no primeiro MOUSEMOVE)
         try:
             self.init_placement(context)
         except Exception:
@@ -446,16 +499,33 @@ class BTM_OT_DoorArrastar(bpy.types.Operator, hb_placement.PlacementMixin):
         Sem janela (fundo) devolve None — os testes injetam o impacto direto e o ensaio ao
         vivo cobre o raio de verdade.
         """
+        x, _z = self._posicao_e_altura_pelo_mouse(context, event)
+        return x
+
+    def _posicao_e_altura_pelo_mouse(self, context, event):
+        """(x, z) na parede a partir do mouse, com um só raio (raycast → impacto → local).
+
+        O x é o da colocação; o z é a altura do impacto no plano da parede, com o
+        deslocamento da pegada (o z do impacto na hora de agarrar menos a base de então),
+        para a porta não pular para a altura do mouse no primeiro movimento — e preso a
+        [0, altura da parede - altura da abertura], em múltiplos de 5 mm. Sem janela
+        (fundo) devolve (None, None).
+        """
         escondidos = self._esconder_para_o_raio(True)
         try:
             self.update_snap(context, event)
         except Exception:
-            return None
+            return None, None
         finally:
             self._esconder_para_o_raio(False, escondidos)
-        if getattr(self, 'hit_location', None) is None:
-            return None
-        return _x_do_hit(self._parede, self.hit_location, self._comprimento, self._margem)
+        if getattr(self, 'hit_location', None) is None or self._parede is None:
+            return None, None
+        x = _x_do_hit(self._parede, self.hit_location, self._comprimento, self._margem)
+        local = self._parede.matrix_world.inverted() @ Vector(self.hit_location)
+        if getattr(self, '_z_agarrada', None) is None:
+            self._z_agarrada = float(local.z) - float(self._cage.location.z)
+        z = _prender_z(float(local.z) - self._z_agarrada, self._altura_parede, self._altura_abertura)
+        return x, z
 
     def _parede_sob_mouse(self, context):
         """Parede sob o mouse: a do objeto atingido pelo raio, ou a mais próxima na planta.
@@ -493,15 +563,16 @@ class BTM_OT_DoorArrastar(bpy.types.Operator, hb_placement.PlacementMixin):
         self._cage.rotation_euler = (0.0, 0.0, 0.0)
         geo = hb_types.GeoNodeWall(nova_parede)
         self._comprimento = float(geo.get_input('Length'))
+        self._altura_parede = _altura_da_parede(nova_parede)
         try:
             hb_types.GeoNodeCage(self._cage).set_input('Dim Y', float(geo.get_input('Thickness')))
         except Exception:
-            pass
+            pass        # porta da biblioteca: a espessura segue a parede hospedeira (`dims_do_vao`)
         self._parede = nova_parede
         cut_wall(nova_parede, self._cage)
 
     def _avisar(self, context):
-        """Cabeçalho: distância do início e do fim da parede, ou o valor digitado (GAP-ARRASTE-05)."""
+        """Cabeçalho: distância do início e do fim da parede e altura da base, ou o valor digitado."""
         from ..data import i18n
         if getattr(self, 'placement_state', None) is hb_placement.PlacementState.TYPING:
             texto = i18n.tr("{} | Enter confirma | Esc cancela a digitação").format(
@@ -509,8 +580,9 @@ class BTM_OT_DoorArrastar(bpy.types.Operator, hb_placement.PlacementMixin):
         else:
             do_inicio = self._cage.location.x * 1000.0
             do_fim = (self._comprimento - (self._cage.location.x + self._largura)) * 1000.0
-            texto = i18n.tr("Arraste a porta pela parede | {:.0f} mm do início | {:.0f} mm do fim | Esc cancela").format(
-                do_inicio, do_fim)
+            base = self._cage.location.z * 1000.0
+            texto = i18n.tr("Arraste a porta pela parede | {:.0f} mm do início | {:.0f} mm do fim | "
+                            "base {:.0f} mm | Esc cancela").format(do_inicio, do_fim, base)
         hb_placement.draw_header_text(context, texto)
 
     def get_default_typing_target(self):
@@ -518,10 +590,12 @@ class BTM_OT_DoorArrastar(bpy.types.Operator, hb_placement.PlacementMixin):
         return hb_placement.TypingTarget.OFFSET_X
 
     def get_next_typing_target(self):
-        """TAB alterna entre a distância do início e a do fim (GAP-ARRASTE-05)."""
+        """TAB alterna entre a distância do início, a do fim e a altura da base."""
         atual = getattr(self, 'typing_target', hb_placement.TypingTarget.OFFSET_X)
         if atual is hb_placement.TypingTarget.OFFSET_X:
             return hb_placement.TypingTarget.OFFSET_RIGHT
+        if atual is hb_placement.TypingTarget.OFFSET_RIGHT:
+            return hb_placement.TypingTarget.OFFSET_Z
         return hb_placement.TypingTarget.OFFSET_X
 
     def on_typed_value_changed(self):
@@ -539,12 +613,15 @@ class BTM_OT_DoorArrastar(bpy.types.Operator, hb_placement.PlacementMixin):
         self.stop_typing()
 
     def _aplicar_distancia(self, valor_m):
-        """Move a porta para a distância `valor_m` do início (OFFSET_X) ou do fim (OFFSET_RIGHT)."""
+        """Move a porta para a distância `valor_m` do início (OFFSET_X), do fim (OFFSET_RIGHT)
+        ou a base para a altura `valor_m` (OFFSET_Z, presa ao pé-direito do vão)."""
         if getattr(self, 'typing_target', None) is hb_placement.TypingTarget.OFFSET_RIGHT:
             x = self._comprimento - self._largura - valor_m
+            self._cage.location.x = _prender_x(x, self._comprimento, self._margem)
+        elif getattr(self, 'typing_target', None) is hb_placement.TypingTarget.OFFSET_Z:
+            self._cage.location.z = _prender_z(valor_m, self._altura_parede, self._altura_abertura)
         else:
-            x = valor_m
-        self._cage.location.x = _prender_x(x, self._comprimento, self._margem)
+            self._cage.location.x = _prender_x(valor_m, self._comprimento, self._margem)
 
     def _sair(self, context, confirmar):
         """Sai do modal: confirmar mantém a posição; cancelar volta à parede e à posição de antes."""
@@ -554,6 +631,7 @@ class BTM_OT_DoorArrastar(bpy.types.Operator, hb_placement.PlacementMixin):
                 self._trocar_de_parede(context, self._parede_inicio, self._inicio_x)
             else:
                 self._cage.location.x = self._inicio_x
+            self._cage.location.z = self._inicio_z
         self.placement_state = hb_placement.PlacementState.PLACING
         self.typing_target = hb_placement.TypingTarget.NONE
         self.typed_value = ""
@@ -566,7 +644,7 @@ class BTM_OT_DoorArrastar(bpy.types.Operator, hb_placement.PlacementMixin):
         if event.type == 'MOUSEMOVE':
             if getattr(self, 'placement_state', None) is hb_placement.PlacementState.TYPING:
                 return {'RUNNING_MODAL'}          # digitando: o valor digitado manda, não o mouse
-            x = self._posicao_pelo_mouse(context, event)
+            x, z = self._posicao_e_altura_pelo_mouse(context, event)
             if x is None:
                 return {'RUNNING_MODAL'}
             parede = self._parede_sob_mouse(context)
@@ -575,8 +653,12 @@ class BTM_OT_DoorArrastar(bpy.types.Operator, hb_placement.PlacementMixin):
                 x_novo = _x_do_hit(parede, self.hit_location, comprimento, self._margem)
                 if x_novo is not None:
                     self._trocar_de_parede(context, parede, x_novo)
+                    if z is not None:
+                        self._cage.location.z = z
             elif parede is not None:
                 self._cage.location.x = x
+                if z is not None:
+                    self._cage.location.z = z
             # Sem parede válida sob o mouse a porta fica onde está (GAP-ARRASTE-04).
             self._avisar(context)
             return {'RUNNING_MODAL'}
