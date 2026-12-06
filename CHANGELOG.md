@@ -1,5 +1,13 @@
 # Changelog do CAFFMob Draw
 
+## 1.45.0 — 2026-12-06
+
+### Servidor MCP embutido e arraste de porta sem gaps
+
+- **Servidor MCP embutido** (`caffmob_draw/mcp_server/`): opt-in, escuta só em `127.0.0.1:9877`, mensagens JSON terminadas por byte nulo. Expõe `tools/list` e `tools/call` com as ferramentas do addon (paredes, portas, janelas, armário, materiais e texturas) e `execute` para Python fora do addon. Nasce desligado; o toggle “Servidor MCP” e a porta ficam nas preferências, na mesma linha; `unregister()` sempre para o servidor. Nenhum processo externo é necessário.
+- **Arrastar porta**: os 7 gaps resolvidos — a porta segue o mouse, Esc devolve a posição, arraste direto, troca de parede com prévia, sem seleção por caixa, Esc restaura a parede anterior e o conjunto fica destacado em laranja durante o modal. O ensaio `blender_039_arraste.py` cobre 41 checagens.
+- **Testes novos**: protocolo e ferramentas MCP puros, ensaios Blender do servidor e das ferramentas (27 e 51 checagens) e a transferência de parede plana.
+
 ## 1.44.1 — 2026-12-06
 
 ### Correção de empacotamento do manifesto
