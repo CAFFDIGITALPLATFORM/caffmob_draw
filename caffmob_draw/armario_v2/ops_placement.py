@@ -199,8 +199,25 @@ class BTM_OT_ArmarioV2PlaceChoose(bpy.types.Operator):
             return
         ponto = placement.chao(self._region, self._rv3d, event.mouse_x - self._region.x,
                                event.mouse_y - self._region.y)
-        if ponto is not None:
-            self._cage.location = ponto
+        if ponto is None:
+            return
+        # Prévia grudada na parede (049): perto de uma parede, a caixa de arame gruda nela (travada
+        # no obstáculo, afastamento 0) em vez de flutuar no piso; longe, segue no piso como antes.
+        try:
+            from ..move_over import ops_aereo as aereo_mod
+
+            largura, _prof, altura = placement.caixa(ops_v2.spec_do_armario(self._root))
+            grudado = aereo_mod.posicao_grudada_para_previsao(
+                context, ponto, largura, altura, float(self._cage.location.z),
+                excluir=(self._root, self._cage))
+        except Exception:
+            grudado = None
+        if grudado is not None:
+            local, yaw, _parede = grudado
+            self._cage.location = local
+            self._cage.rotation_euler.z = yaw
+            return
+        self._cage.location = ponto
 
     def _limpar(self):
         if self._cage is not None:
