@@ -16,6 +16,7 @@ _submodule_names = [
     "ops_obstacles", "export", "ops_stairs", "scene_navigator",
     "viewport_hud", "ops_general", "closets", "face_frame",
     "frameless", "wood_hoods", "molding", "hb_layouts", "hb_assets", "mesh_measure",
+    "mcp_server",
     "selection.overlap_core", "selection.overlap_select",
     "onboarding", "premium"
 ]
@@ -55,6 +56,7 @@ from . import texture_library
 from . import mobi
 from . import updater  # feature 029: verificação de atualização uma vez por sessão
 from . import onboarding  # feature 030: tela inicial, contribuição e bug
+from . import mcp_server  # servidor MCP embutido: agentes externos operam o Blender pelo addon
 from . import promob  # feature 071: projeto do Promob no Blender
 from . import stairs  # feature 071: editor de escadas
 from . import drawers  # feature 072: construtor de gavetas
@@ -145,6 +147,28 @@ def _update_mobi_url(self, context):
     auth.cancel_login()
     downloads.shutdown()
     auth.reload()
+
+
+def _update_mcp_server(self, context):
+    """Toggle do servidor MCP: liga na porta da preferência ou desliga de vez."""
+    from . import mcp_server
+    try:
+        if self.mcp_server_ativo:
+            mcp_server.iniciar(porta=int(self.mcp_server_porta))
+        else:
+            mcp_server.parar()
+    except Exception as erro:  # noqa: BLE001 — a preferência nunca pode quebrar por causa do MCP
+        print("[CAFFMob MCP] falha ao aplicar a preferência do servidor:", erro)
+
+
+def _update_mcp_server_porta(self, context):
+    """Porta trocada com o servidor ligado: reinicia o servidor na porta nova."""
+    from . import mcp_server
+    try:
+        if self.mcp_server_ativo and mcp_server.esta_ativo():
+            mcp_server.iniciar(porta=int(self.mcp_server_porta))
+    except Exception as erro:  # noqa: BLE001 — a preferência nunca pode quebrar por causa do MCP
+        print("[CAFFMob MCP] falha ao trocar a porta do servidor:", erro)
 
 
 class BTM_AddonPreferences(bpy.types.AddonPreferences):
@@ -295,6 +319,24 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
         update=_update_mobi_url,
     )  # type: ignore
 
+    # Servidor MCP embutido: desligado por padrão (opt-in). Ligado, qualquer programa
+    # no mesmo computador pode executar código Python dentro do Blender por TCP local
+    # (127.0.0.1, porta abaixo) — ligue só enquanto for usar.
+    mcp_server_ativo: bpy.props.BoolProperty(
+        name="Servidor MCP",
+        description=("Liga o servidor MCP embutido: agentes externos operam o Blender por TCP local "
+                     "(127.0.0.1). Com ele ligado, qualquer programa no seu computador pode executar "
+                     "código Python dentro do Blender — ligue só enquanto for usar"),
+        default=False,
+        update=_update_mcp_server,
+    )  # type: ignore
+    mcp_server_porta: bpy.props.IntProperty(
+        name="Porta do servidor MCP",
+        description="Porta TCP local do servidor MCP (padrão 9877, igual à skill mcp-blender)",
+        default=9877, min=1024, max=65535,
+        update=_update_mcp_server_porta,
+    )  # type: ignore
+
     # Feature 030: tela inicial e estado premium local.
     mostrar_tela_inicial: bpy.props.BoolProperty(
         name="Mostrar tela inicial ao abrir",
@@ -359,6 +401,16 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
             box.prop(updater_prefs, "verificar_no_startup")
             box.prop(updater_prefs, "canal")
             box.operator("caffmob.updater_check", text=tr("Verificar agora"), icon='FILE_REFRESH')
+
+        box = layout.box()
+        box.label(text="Servidor MCP", icon='CONSOLE')
+        box.label(text="Agentes externos operam o Blender por TCP local (127.0.0.1).")
+        box.label(text="Ligado, qualquer programa no seu computador pode executar")
+        box.label(text="código Python dentro do Blender — ligue só enquanto for usar.")
+        box.prop(self, "mcp_server_ativo")
+        sub = box.row(align=True)
+        sub.active = self.mcp_server_ativo
+        sub.prop(self, "mcp_server_porta")
 
         layout.separator()
 
@@ -462,6 +514,7 @@ def register():
     mesh_measure.register()  # feature 027: janela de medição de malha
     updater.register()  # feature 029 onda 2: preferências, diálogo e reinício
     onboarding.register()  # feature 030: tela inicial, contribuição e bug
+    mcp_server.register()  # servidor MCP embutido: só liga se o toggle estiver salvo ligado
 
     # Register legacy UI
     view3d_sidebar.register()
@@ -495,6 +548,9 @@ def register():
 
 
 def unregister():
+    # O servidor MCP para primeiro: nada de rede depois que o addon começa a sair.
+    mcp_server.unregister()
+
     if load_file_post in bpy.app.handlers.load_post:
         try:
             bpy.app.handlers.load_post.remove(load_file_post)
