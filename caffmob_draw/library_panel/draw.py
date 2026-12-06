@@ -20,7 +20,7 @@ import gpu  # type: ignore
 
 from ..data.i18n import N_, tr
 from ..hb_gpu_draw import get_visible_window_bounds
-from . import categories, categories_core, detail_core, draw_kit as kit, grid_core, layout_core, models_core, style, thumbs_gpu
+from . import categories, categories_core, detail_core, draw_kit as kit, grid_core, layout_core, models_core, style, thumbs_gpu, thumbs_render
 
 FONT_SIZE = 11
 # A janela própria do MAX é um Image Editor (revisão 2026-12-04): o painel desenha na viewport (MIN/OPEN) e na
@@ -253,6 +253,14 @@ def _model_size(line, cabinet_type):
     return size
 
 
+def _thumb_modelo(modelo_id):
+    """PNG 3D em cache do modelo, ou '' (a célula cai no desenho 2D e enfileira o render)."""
+    try:
+        return thumbs_render.caminho(modelo_id) if thumbs_render.tem_miniatura(modelo_id) else ""
+    except Exception:  # noqa: BLE001 - sem cache, a grade segue com o desenho 2D
+        return ""
+
+
 def block_entries(state):
     """Blocos da categoria aberta (T040 + feature 078): modelos prontos, presets, aberturas e módulos salvos."""
     name = state.category
@@ -289,14 +297,14 @@ def block_entries(state):
             for m in models:
                 width, height, z = _model_size(line, m.cabinet_type)
                 entries.append({"id": "BLK:MODEL:" + m.id, "name": tr(m.label), "kind": 'MODEL', "model": m.id,
-                                "line": line, "thumb_file": "", "cabinet_type": m.cabinet_type,
+                                "line": line, "thumb_file": _thumb_modelo(m.id), "cabinet_type": m.cabinet_type,
                                 "door_swing": m.door_swing, "shelves": m.shelves,
                                 "size_mm": (m.width_mm or width, height, z)})
             presets, _pw = models_core.load_presets()
             for m in presets:
                 width, height, z = _model_size(line, m.cabinet_type)
                 entries.append({"id": "BLK:PRESET:" + m.id, "name": tr(m.label), "kind": 'PRESET',
-                                "model": m.id, "line": line, "thumb_file": "", "cabinet_type": m.cabinet_type,
+                                "model": m.id, "line": line, "thumb_file": _thumb_modelo(m.id), "cabinet_type": m.cabinet_type,
                                 "door_swing": m.door_swing, "shelves": m.shelves, "drawers": m.drawers,
                                 "corner_kind": m.corner_kind, "right_width_mm": m.right_width_mm,
                                 "size_mm": (m.width_mm or width, height, z)})
@@ -306,7 +314,7 @@ def block_entries(state):
             for m in models:
                 width, height, z = _model_size(line, m.cabinet_type)
                 entries.append({"id": "BLK:MODEL:" + m.id, "name": tr(m.label), "kind": 'MODEL', "model": m.id,
-                                "line": line, "thumb_file": "", "cabinet_type": m.cabinet_type,
+                                "line": line, "thumb_file": _thumb_modelo(m.id), "cabinet_type": m.cabinet_type,
                                 "door_swing": m.door_swing, "shelves": m.shelves,
                                 "size_mm": (m.width_mm or width, height, z)})
             presets, _pw = models_core.load_presets()
@@ -314,7 +322,7 @@ def block_entries(state):
             for m in presets:
                 width, height, z = _model_size(line, m.cabinet_type)
                 entries.append({"id": "BLK:PRESET:" + m.id, "name": tr(m.label), "kind": 'PRESET',
-                                "model": m.id, "line": line, "thumb_file": "", "cabinet_type": m.cabinet_type,
+                                "model": m.id, "line": line, "thumb_file": _thumb_modelo(m.id), "cabinet_type": m.cabinet_type,
                                 "door_swing": m.door_swing, "shelves": m.shelves, "drawers": m.drawers,
                                 "corner_kind": m.corner_kind, "right_width_mm": m.right_width_mm,
                                 "size_mm": (m.width_mm or width, height, z)})
@@ -626,6 +634,9 @@ def _draw_block_cell(entry, rect, hovered, viewport, s):
     if tex is not None:
         kit.image(tex, x, ty, side, side)
     elif entry["kind"] in ('MODEL', 'PRESET', 'DOOR', 'WINDOW'):    # modelo pronto/abertura em escala (BUG-20261014-RWU2)
+        if entry["kind"] in ('MODEL', 'PRESET'):
+            # Sem PNG em cache: enfileira o render 3D (um por vez, fora do desenho); o traço 2D fica até ele existir.
+            thumbs_render.enfileirar(entry["model"], entry.get("line", "COZ"))
         _draw_model_front(entry, (x, ty, side, side), viewport, s)
     else:                                               # sem miniatura: o desenho de um módulo em traço
         m = side / 140.0
@@ -844,6 +855,7 @@ def unregister():
         _handle[1] = None
     _cache.clear()
     thumbs_gpu.free()
+    thumbs_render.free()
     if _font['loaded'] and _font['title']:
         blf.unload(SORA_PATH)
     _font.update(title=0, loaded=False)
