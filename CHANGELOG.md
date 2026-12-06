@@ -1,5 +1,15 @@
 # Changelog do CAFFMob Draw
 
+## 1.44.0 — 2026-12-05
+
+### Ferragens 031, dobradiça 4-barras, galeria 113/113 e correções de campo
+
+- **Catálogo de ferragens (031)** (`armario_v2/ferragens.py`, `assets/ferragens.json`): 11 modelos de corrediça e dobradiça (reta/curva/supercurva 105/110, 155/165, 95 canto falso, 135, 30/45/±30/±45), soft-close/tip-on, caneco Ø35/Ø26, validação RF03, furação (caneco Ø35 → 12,8 mm; linha 32: 1º furo 37 mm, passo 32 mm) e BOM por modelo. Malhas Hettich (Sensys/Quadro V6) no repo com `NOTICE` CC BY-ND 4.0; `null` mantém o fallback procedural.
+- **Dobradiça procedural 4-barras** (`armario_v2/quatro_barras.py`, `anim.py`): cinemática de 4 barras com elos 20,25/16,62/12,65/6,65 mm, 5 peças por dobradiça (placa, copo, braço, elo 2, elo 3), erro ~0,01 mm a 95° (antes ~9 mm no modelo de 2 pinos). A articulada de 3 partes fica no histórico, superada pela 4-barras; Hettich continua rígida. Nenhuma geometria Blum entrou no repo — só as medidas verificadas, por licença.
+- **Galeria 113/113 e relevo CNC** (`armario_v2/relevo.py`): 21 itens P3 resolvidos, relevo nas frentes perfiladas com geometria e usinagem (fresa Ø12, rebaixo 5 mm), tampos côncavos, componentes curvo/côncavo, inferiores/superiores côncavos, pedra/metal, Bicolor e Country.
+- **Correções de campo**: espessura decimal (`FloatProperty` + migração `VERSAO_ATUAL` 2), Girar/Rotacionar preservam posição e espessura, substituir reto estreito → canto L/CR auto-ajusta com aviso de 5 s, misto com dobradiça relativa não inverte a folha, portas traseiras da ilha espelham o sentido, RN01 2100 mm, LED com `hide_select` a 30 mm da frente e seleção do vão/porta.
+- **Testes e limites**: suíte Blender 5.2 sob xvfb **254 PASS / 2 FAIL** (só os dois MOBI sem backend), 4-barras 95 checagens, editor simulado 047 com 77 checagens; compatibilidade 5.3 coberta. Limites conhecidos: armário v2 fora da maquinaria de medidas reais (080), ângulo 110°/165° ainda não alimenta `curso_mm` e os dois ensaios MOBI dependem do backend real.
+
 ## 1.43.0 — 2026-12-04
 
 ### Abertura de porta no dia a dia: direção nos quatro lados, arraste e seleção do conjunto
