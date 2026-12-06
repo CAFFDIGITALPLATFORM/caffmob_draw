@@ -315,10 +315,12 @@ def _podar_selecao(s, root):
 def _adotar_copia_divisao(divisoes, spec, alvo, posicao):
     """(lista, adotou): a cópia vira uma divisão nova no spec.
 
-    Na posição da cópia quando cabe (sem sobrepor a vizinha e dentro do vão, na grade de 5 mm); senão, no maior
-    vão livre — a mesma regra do Duplicar do editor (`vaos.duplicar`). Sem lugar nos dois, não adota: quem chama
-    conta a recusa (`_adotar_edicoes_externas` devolve os nomes) e o preview marca a cópia como descartada no
-    Gerar — sem isso ela sumia em silêncio.
+    Na posição da cópia quando cabe (sem sobrepor a vizinha e dentro do vão, na grade de 5 mm); senão,
+    junto à original com a folga mínima (`FOLGA_MINIMA`, a mesma regra do gesto Duplicar do editor,
+    que nasce ao lado da original em vez de no maior vão livre — a cópia feita fora no lugar, sobre
+    a original, caía no meio do maior vão livre e aparecia "uma mais em cima", no topo). Sem lugar
+    nos dois, não adota: quem chama conta a recusa (`_adotar_edicoes_externas` devolve os nomes) e o
+    preview marca a cópia como descartada no Gerar — sem isso ela sumia em silêncio.
     """
     from . import vaos as vaos_mod
 
@@ -332,7 +334,8 @@ def _adotar_copia_divisao(divisoes, spec, alvo, posicao):
         return list(divisoes) + [nova], True
     except ValueError:
         pass
-    novas, copia, _motivo = vaos_mod.duplicar(divisoes, alvo.uid, spec)
+    novas, copia, _motivo = vaos_mod.duplicar(divisoes, alvo.uid, spec,
+                                              distancia=vaos_mod.FOLGA_MINIMA)
     return novas, copia is not None
 
 
@@ -532,7 +535,10 @@ def _adotar_edicoes_externas(root, vistos=frozenset()):
                     else:
                         delta = (extra.location.x - principal.location.x) * 1000.0
                     if abs(delta) <= EPSILON_ADOCAO_M * 1000.0:
-                        novas, copia, _motivo = vaos_mod.duplicar(divisoes_novas, alvo.uid, spec)
+                        # Cópia no lugar (sobre a original): nasce junto a ela, com a folga mínima —
+                        # no maior vão livre ela aparecia "uma mais em cima", no topo (bug 050).
+                        novas, copia, _motivo = vaos_mod.duplicar(
+                            divisoes_novas, alvo.uid, spec, distancia=vaos_mod.FOLGA_MINIMA)
                         adotou = copia is not None
                     else:
                         novas, adotou = _adotar_copia_divisao(divisoes_novas, spec, alvo,
@@ -542,7 +548,7 @@ def _adotar_edicoes_externas(root, vistos=frozenset()):
                         divisoes_mudaram = True
                         duplicatas += 1
                     else:
-                        # Sem lugar nem na posição da cópia nem no maior vão livre: a cópia não entra no
+                        # Sem lugar nem na posição da cópia nem junto à original: a cópia não entra no
                         # spec e o Gerar seguinte a apaga — quem chama conta a recusa para avisar antes.
                         descartadas.append(extra.name)
             else:
