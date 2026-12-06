@@ -19,12 +19,13 @@ mesma aresta em X nos dois lados; só o sentido do giro espelha.
 
 Comportamento por tipo de porta:
 
-- **Giro (porta de abrir, com dobradiça):** as quatro direções valem; inverter **espelha** a folha — troca o lado
-  da dobradiça E o sentido (DENTRO_ESQ ↔ FORA_DIR, DENTRO_DIR ↔ FORA_ESQ), então o sinal do giro se mantém e a
-  folha passa para a outra borda. Com `ALTERNADA` o padrão mantém a fase (dobradiças nas bordas externas) e só o
-  sentido vira: não há valor de spec para a fase alternada invertida. No misto lado a lado com a dobradiça fixada
-  na borda escolhida (Borda externa/Junto à divisória, Leonardo 2026-12-05), a escolha relativa vence: o inverter
-  não move a folha e avisa, porque espelhar trocaria a borda.
+- **Giro (porta de abrir, com dobradiça):** as quatro direções valem; inverter troca o lado da
+  dobradiça e **mantém o sentido** (FORA_ESQ ↔ FORA_DIR, DENTRO_ESQ ↔ DENTRO_DIR) — o giro inverte
+  (horário ↔ anti-horário) porque a dobradiça foi para o outro lado, mas a folha continua abrindo
+  para o mesmo lado do armário, como o inverter das aberturas (`openings/direcao.py`). Com
+  `ALTERNADA` não há um lado só para inverter, então o inverter avisa e não altera nada. No misto
+  lado a lado com a dobradiça fixada na borda escolhida (Borda externa/Junto à divisória, Leonardo
+  2026-12-05), a escolha relativa vence: o inverter não move a folha e avisa.
 - **Correr (porta deslizante):** não tem dobradiça para inverter nem giro para escolher — `definir` e `inverter`
   avisam e **não alteram nada**, em vez de fingir que trocaram.
 - **Basculante / bifold:** não existem no motor v2. A ponte do editor antigo converte a basculante em porta de
@@ -82,9 +83,14 @@ def lado_e_sentido(chave):
 
 
 def inverter_chave(chave):
-    """A direção espelhada: troca o lado da dobradiça E o sentido (o sinal do giro se mantém)."""
-    return {'DENTRO_ESQ': 'FORA_DIR', 'DENTRO_DIR': 'FORA_ESQ',
-            'FORA_ESQ': 'DENTRO_DIR', 'FORA_DIR': 'DENTRO_ESQ'}.get(chave, PADRAO)
+    """A direção invertida: troca o lado da dobradiça, mantendo o sentido de abertura.
+
+    O giro inverte (horário ↔ anti-horário, −95° ↔ +95°) porque a dobradiça foi para o outro lado,
+    mas a folha continua abrindo para o mesmo lado do armário — como o inverter das aberturas
+    (`openings/direcao.py`), que usa o mesmo mapa.
+    """
+    return {'DENTRO_ESQ': 'DENTRO_DIR', 'DENTRO_DIR': 'DENTRO_ESQ',
+            'FORA_ESQ': 'FORA_DIR', 'FORA_DIR': 'FORA_ESQ'}.get(chave, PADRAO)
 
 
 def sinal_de_giro(lado, sentido=FORA):
@@ -342,12 +348,13 @@ def definir(raiz, chave, context=None):
 
 
 def inverter(raiz, folha=None, context=None):
-    """Espelha a folha: troca o lado da dobradiça E o sentido; devolve os avisos.
+    """Inverte a folha: troca o lado da dobradiça, mantendo o sentido; devolve os avisos.
 
-    Com `ALTERNADA` só o sentido vira — o padrão alternado mantém a fase (dobradiças nas bordas externas), porque
-    não há valor de spec para a fase alternada invertida. No misto lado a lado com a dobradiça fixada na borda
-    escolhida (Borda externa/Junto à divisória, Leonardo 2026-12-05), a escolha relativa vence: espelhar
-    trocaria a borda, então o inverter não move a folha e avisa (como na deslizante).
+    Com `ALTERNADA` não há um lado só para inverter — o padrão alternado não tem valor de spec para a
+    fase invertida — então o inverter avisa e não altera nada (virar só o sentido faria a porta abrir
+    para dentro, que é o que o inverter não deve fazer). No misto lado a lado com a dobradiça fixada
+    na borda escolhida (Borda externa/Junto à divisória, Leonardo 2026-12-05), a escolha relativa
+    vence: inverter trocaria a borda, então o inverter não move a folha e avisa (como na deslizante).
     """
     if raiz is None:
         return ["O armário não foi encontrado"]
@@ -368,7 +375,6 @@ def inverter(raiz, folha=None, context=None):
     if atual is None:
         return ["O armário não tem porta de abrir para inverter"]
     if str(getattr(armario, 'porta_dobradica', '') or '').upper() == 'ALTERNADA':
-        sentido_atual = str(getattr(armario, 'porta_sentido', FORA) or FORA).upper()
-        armario.porta_sentido = DENTRO if sentido_atual != DENTRO else FORA
-        return _regenerar(raiz, context)
+        return [tr("A porta alternada não tem um lado só para inverter: "
+                   "escolha ESQUERDA ou DIREITA na direção")]
     return definir(raiz, inverter_chave(atual), context)
