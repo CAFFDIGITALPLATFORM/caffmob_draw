@@ -23,8 +23,19 @@ def _base(context):
     return getattr(prefs, 'mobi_url', 'https://mobi.caff.digital') or 'https://mobi.caff.digital'
 
 
-def desenhar_menu(layout, context):
+def desenhar_menu(layout, context, boas_vindas=None):
     estado = store.carregar(context)
+    if boas_vindas is not None:
+        versao, linhas = boas_vindas
+        layout.label(text=tr("Bem-vindo ao CAFFMob Draw {}!".format(versao)), icon='INFO')
+        for linha in linhas[:8]:
+            texto = linha.strip()
+            if not texto:
+                continue
+            if len(texto) > 90:
+                texto = texto[:89] + "…"
+            layout.label(text=texto)
+        layout.separator()
     layout.label(text=ui.resumo(estado), icon='INFO')
     if not estado.ativo:
         layout.label(text=tr(state.MENSAGEM_GRATUITO))
@@ -45,8 +56,15 @@ class BTM_OT_Onboarding(bpy.types.Operator):
     bl_idname = 'caffmob.onboarding'
     bl_label = 'CAFFMob Draw'
 
+    versao_novidades: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})  # type: ignore
+    changelog_novidades: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})  # type: ignore
+
     def invoke(self, context, event):
-        context.window_manager.popup_menu(lambda menu, ctx: desenhar_menu(menu.layout, ctx), title=tr('CAFFMob Draw'))
+        boas_vindas = None
+        if self.versao_novidades:
+            boas_vindas = (self.versao_novidades, self.changelog_novidades.splitlines())
+        context.window_manager.popup_menu(
+            lambda menu, ctx: desenhar_menu(menu.layout, ctx, boas_vindas), title=tr('CAFFMob Draw'))
         return {'FINISHED'}
 
 
@@ -137,6 +155,51 @@ def unregister():
             bpy.utils.unregister_class(cls)
 
 
+def versao_atual():
+    """Versão do manifesto instalado (a mesma que o updater compara)."""
+    from ..updater import versao_local
+
+    return versao_local()
+
+
+def novidades_da_versao(versao):
+    """Linhas das novidades da versão: seção do CHANGELOG do pacote, ou o resumo embutido."""
+    import os
+
+    caminho = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'CHANGELOG.md')
+    try:
+        with open(caminho, encoding='utf-8') as arquivo:
+            linhas = state.extrair_secao_changelog(versao, arquivo.read())
+    except OSError:
+        linhas = []
+    if linhas:
+        return [linha for linha in linhas if linha.strip()][:8]
+    return state.novidades_da_versao(versao)
+
+
+def verificar_boas_vindas(context):
+    """(mostrar, versão, linhas): decide se as boas-vindas aparecem nesta abertura.
+
+    Separado da abertura do popup e da gravação para ser testável sem janela: o
+    teste cobre a decisão; a abertura em si é a UI real do Leonardo.
+    """
+    prefs = _prefs(context)
+    if prefs is None:
+        return False, '', []
+    versao = versao_atual()
+    vista = getattr(prefs, 'versao_boas_vindas', '')
+    if not state.precisa_mostrar_boas_vindas(versao, vista):
+        return False, versao, []
+    return True, versao, novidades_da_versao(versao)
+
+
+def registrar_boas_vindas(context, versao):
+    """Grava a versão como já vista (chamado depois que o popup abriu)."""
+    prefs = _prefs(context)
+    if prefs is not None and versao:
+        prefs.versao_boas_vindas = versao
+
+
 def agendar_startup():
     """Abre a tela inicial uma vez por sessão, se a preferência estiver ligada."""
     global _TIMER
@@ -146,6 +209,19 @@ def agendar_startup():
     def _abrir():
         global _TIMER
         _TIMER = None
+        try:
+            mostrar, versao, linhas = verificar_boas_vindas(bpy.context)
+        except Exception as erro:  # noqa: BLE001 - startup nunca pode falhar por causa disso
+            print('[CAFFMob] não foi possível verificar as boas-vindas:', erro)
+            mostrar, versao, linhas = False, '', []
+        if mostrar:
+            try:
+                bpy.ops.caffmob.onboarding('INVOKE_DEFAULT', versao_novidades=versao,
+                                           changelog_novidades="\n".join(linhas))
+                registrar_boas_vindas(bpy.context, versao)
+            except Exception as erro:  # noqa: BLE001 - startup nunca pode falhar por causa do menu
+                print('[CAFFMob] não foi possível abrir as boas-vindas:', erro)
+            return None
         prefs = _prefs(bpy.context)
         if prefs is not None and getattr(prefs, 'mostrar_tela_inicial', True):
             try:

@@ -332,6 +332,11 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
         description="Exibe a tela de contribuição, bug e chave premium uma vez por sessão",
         default=True,
     )  # type: ignore
+    versao_boas_vindas: bpy.props.StringProperty(
+        name="Versão das boas-vindas",
+        description="Última versão cujas boas-vindas já foram exibidas ao abrir o Blender",
+        default="",
+    )  # type: ignore
     premium_ativo: bpy.props.BoolProperty(name="Premium ativo", default=False)  # type: ignore
     chave_premium: bpy.props.StringProperty(name="Chave premium", default="")  # type: ignore
     premium_validado_em: bpy.props.StringProperty(name="Premium validado em", default="")  # type: ignore
