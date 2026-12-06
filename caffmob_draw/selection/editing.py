@@ -99,6 +99,15 @@ def get_dimension(info, field):
             value = None
         if value is not None:
             return _door_leaf(info, field, value, to_hole=False)
+    if info.kind in (classify.ROOM_DOOR, classify.WINDOW):
+        # Porta/janela da biblioteca: a raiz é um Empty (dimensões 0) e guarda as medidas do
+        # vão (`btm_opening_w`/`btm_opening_h`); sem isso o aviso na viewport dizia 0 × 0 × 0.
+        try:
+            from ..operators import doors_windows as dw
+            largura, espessura, altura = dw.dims_do_vao(obj)
+            return {'width': largura, 'depth': espessura, 'height': altura}[field]
+        except Exception:
+            pass
     d = obj.dimensions
     return {'width': d.x, 'depth': d.y, 'height': d.z}[field]
 

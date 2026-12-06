@@ -151,11 +151,12 @@ def _modal_falso(classe):
     Método ausente vira FALHA com nome: é assim que o ensaio prova que o código antigo não
     passa (o modal antigo não tem `_x_no_raio`, `_parede_sob_mouse`, `_trocar_de_parede`)."""
     falso = types.SimpleNamespace()
-    for nome in ('invoke', 'modal', '_avisar', '_posicao_pelo_mouse', '_parede_sob_mouse',
-                 '_trocar_de_parede', '_sair', '_aplicar_distancia', '_esconder_para_o_raio',
-                 '_acertou_a_folha', 'handle_typing_event', 'get_default_typing_target',
-                 'get_next_typing_target', 'on_typed_value_changed', 'apply_typed_value',
-                 'parse_typed_distance', 'stop_typing', 'start_typing', 'get_typed_display_string'):
+    for nome in ('invoke', 'modal', '_avisar', '_posicao_pelo_mouse', '_posicao_e_altura_pelo_mouse',
+                 '_parede_sob_mouse', '_trocar_de_parede', '_sair', '_aplicar_distancia',
+                 '_esconder_para_o_raio', '_acertou_a_folha', 'handle_typing_event',
+                 'get_default_typing_target', 'get_next_typing_target', 'on_typed_value_changed',
+                 'apply_typed_value', 'parse_typed_distance', 'stop_typing', 'start_typing',
+                 'get_typed_display_string'):
         metodo = getattr(classe, nome, None)
         if metodo is None:
             check('método ' + nome + ' existe no modal', False, 'ausente no código antigo')
