@@ -1,5 +1,13 @@
 # Changelog do CAFFMob Draw
 
+## 1.46.1 — 2026-12-06
+
+### Porta da biblioteca na parede e catálogo de texturas limpo
+
+- **Porta da biblioteca grudada na parede** (`openings/ops.py`, `operators/doors_windows.py`, `library_panel/popover.py`): soltar a porta perto de uma parede a hospeda nela, alinhada, com o corte aberto e a direção preservada; o arraste move x e z, com a base presa entre 0 e o pé-direito, snap de 5 mm, TAB para digitar a altura e Esc devolvendo x/z. O aéreo (`move_over/ops_aereo.py`) também sobe e desce, inclusive na troca de parede, com os obstáculos calculados na altura-alvo.
+- **Catálogo de texturas sem duplicatas** (`textures/catalog.json`): removidos 145 itens sem sentido — 144 cópias exatas (mesmo sha256, mesmo nome-base, thumb idêntico) e a base `floraplac/texturizado/ok-metallon` (nome de metal com thumb marrom chapada). O catálogo passa de 1209 para 1064 itens; os thumbs órfãos foram removidos junto.
+- **Testes**: `blender_090_porta_na_parede.py`, `blender_039_arraste.py`, `blender_049_aereo_na_parede.py` e `blender_texture_grid.py` com `exit=0` no Blender 5.2.2; 7 testes puros de texturas OK; `check_api.py` em 702 arquivos.
+
 ## 1.46.0 — 2026-12-06
 
 ### Miniaturas 3D, nichos na lista, boas-vindas e hot-reload do pacote
