@@ -407,8 +407,9 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
         box.label(text="Agentes externos operam o Blender por TCP local (127.0.0.1).")
         box.label(text="Ligado, qualquer programa no seu computador pode executar")
         box.label(text="código Python dentro do Blender — ligue só enquanto for usar.")
-        box.prop(self, "mcp_server_ativo")
-        sub = box.row(align=True)
+        linha = box.row(align=True)
+        linha.prop(self, "mcp_server_ativo")
+        sub = linha.row(align=True)
         sub.active = self.mcp_server_ativo
         sub.prop(self, "mcp_server_porta")
 

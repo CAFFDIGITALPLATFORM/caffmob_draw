@@ -13,6 +13,13 @@ Modelo de segurança:
   Python arbitrário dentro do Blender — é o propósito do servidor, não um
   acidente. Ligue só enquanto for usar e desligue depois.
 
+Ferramentas do addon (`mcp_server/ferramentas.py`): o cliente descobre com
+`{"type": "tools/list"}` — que devolve o catálogo + as instruções de uso
+obrigatório — e chama com `{"type": "tools/call", "name": "...",
+"arguments": {...}}`. Para qualquer operação do addon (parede, porta, janela,
+armário, material, textura), o cliente USA OBRIGATORIAMENTE essas ferramentas;
+o `execute` só vale para Python fora do addon.
+
 Uso pelo cliente (a partir de outro programa)::
 
     import socket, json

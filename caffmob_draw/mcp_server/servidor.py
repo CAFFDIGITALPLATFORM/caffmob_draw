@@ -19,6 +19,11 @@ Arquitetura (`bpy` só roda no thread principal — regra do Blender):
   `TEMPO_ESPERA_SEGUNDOS` e o devolve na mesma conexão;
 - sem janela (Blender em segundo plano) o timer não dispara sozinho: o
   `bombear()` é público justamente para o teste headless drenar a fila à mão.
+
+Tipos de mensagem (`_processar_pedido`): `execute` (código Python, como a
+skill), `tools/list` (o catálogo de ferramentas do addon + as instruções de
+uso obrigatório) e `tools/call` (executa uma ferramenta do catálogo, que chama
+o código real do addon — `mcp_server/ferramentas.py`).
 """
 
 import contextlib
@@ -51,6 +56,40 @@ class _Pedido:
         self.mensagem = mensagem
         self.evento = threading.Event()
         self.resposta = None
+
+
+def _processar_pedido(mensagem):
+    """Despacha o pedido no thread principal: `execute`, `tools/list` ou `tools/call`.
+
+    O `tools/list` devolve o catálogo de ferramentas do addon + as instruções de
+    uso obrigatório; o `tools/call` executa uma ferramenta do catálogo (o handler
+    chama o código real do addon). Erro de ferramenta vira resposta de erro — o
+    servidor nunca cai por causa do pedido.
+    """
+    tipo = mensagem.get("type")
+    if tipo == "execute":
+        return _executar_no_principal(mensagem)
+    if tipo == "tools/list":
+        from . import ferramentas
+        try:
+            resultado = serializar_resultado(ferramentas.listar(), True)
+        except ValueError as erro:
+            return resposta_erro(str(erro))
+        return resposta_ok(resultado)
+    if tipo == "tools/call":
+        from . import ferramentas
+        try:
+            resultado = ferramentas.chamar(mensagem.get("name"), mensagem.get("arguments", {}))
+        except ValueError as erro:
+            return resposta_erro(str(erro))
+        except Exception as erro:  # noqa: BLE001 — erro de ferramenta nunca derruba o servidor
+            return resposta_erro(f"{type(erro).__name__}: {erro}")
+        try:
+            resultado = serializar_resultado(resultado, True)
+        except ValueError as erro:
+            return resposta_erro(str(erro))
+        return resposta_ok(resultado)
+    return resposta_erro(f"tipo de mensagem desconhecido: {tipo!r}")
 
 
 def _executar_no_principal(mensagem):
@@ -170,7 +209,7 @@ class ServidorMCP:
                 pedido = self._fila.get_nowait()
             except queue.Empty:
                 return feitos
-            pedido.resposta = _executar_no_principal(pedido.mensagem)
+            pedido.resposta = _processar_pedido(pedido.mensagem)
             pedido.evento.set()
             feitos += 1
 
@@ -231,7 +270,7 @@ class ServidorMCP:
             mensagem = decodificar_mensagem(bruta)
         except ValueError as erro:
             return resposta_erro(str(erro))
-        if mensagem.get("type") != "execute":
+        if mensagem.get("type") not in ("execute", "tools/list", "tools/call"):
             return resposta_erro(f"tipo de mensagem desconhecido: {mensagem.get('type')!r}")
         pedido = _Pedido(mensagem)
         self._fila.put(pedido)
