@@ -28,8 +28,10 @@ def destination(start, end, wall_height, width, height, reference='START', dista
     corner = reference_corner(start, end, reference, chosen)
     x = local_x(start, end, corner, distance, width)
     length = dist(start, end)
-    if end_height is not None and length > 0:
-        # Portal retangular: a menor altura do topo sobre as duas bordas é o teto permitido.
+    if end_height is not None and end_height != 0.0 and length > 0:
+        # End Height 0 == parede plana (a parede segue a altura; convenção do
+        # operador de parede em operators/walls.py): sem inclinação, o teto é
+        # a altura. Só uma End Height diferente de zero é inclinação de verdade.
         slope = (end_height - wall_height) / length
         wall_height = min(wall_height + slope * x, wall_height + slope * (x + width))
     return region_core.fit(x, x + width, 0.0, height, length, wall_height, 'DOOR', others)
