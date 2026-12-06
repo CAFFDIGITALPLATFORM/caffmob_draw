@@ -2,6 +2,7 @@
 
 Desde BUG-20261023-EIAR (#153) a navegação é sempre local: conectar não troca o catálogo nem pede páginas, fabricantes
 ou miniaturas à conta; a conta só entra ao aplicar ou soltar a textura (`resolve`)."""
+import json
 import shutil
 import unicodedata
 import sys
@@ -18,6 +19,25 @@ sys.path.insert(0, str(ROOT))
 import caffmob_draw as addon
 from caffmob_draw.library_panel import draw
 from caffmob_draw.texture_library import auth, catalog, downloads, apply, handlers, downloader
+
+# Total do catálogo embarcado (1209 na 1.1.2; 1064 após a remoção das cópias
+# exatas e do ok-metallon, auditoria 2026-12-06): lido do arquivo, não
+# fixado no teste, para a próxima curadoria não quebrar o teste.
+TOTAL_EMBUTIDO = sum(len(c['items']) for m in json.loads(
+    (ROOT / 'caffmob_draw' / 'textures' / 'catalog.json').read_text(encoding='utf-8')
+)['manufacturers'] for c in m['collections'])
+
+
+def _itens_da_colecao(fabricante, colecao):
+    """Quantos itens a coleção tem no catálogo embarcado (lido do arquivo)."""
+    dados = json.loads((ROOT / 'caffmob_draw' / 'textures' / 'catalog.json').read_text(encoding='utf-8'))
+    for man in dados['manufacturers']:
+        if man['id'] != fabricante:
+            continue
+        for col in man['collections']:
+            if col['id'] == colecao:
+                return len(col['items'])
+    return 0
 
 ITEM = {'id': 'uuid-grade', 'fabricante': 'Fabricante', 'linha': 'Linha', 'nome': 'Madeira',
         'largura': 1200, 'altura': 1200, 'formato': 'jpeg', 'sha256_trabalho': 'a' * 64,
@@ -78,7 +98,8 @@ class Grade(unittest.TestCase):
         for _ in range(4):
             self.tick()
         self.assertIn('arauco', [m[0] for m in catalog.manufacturers()])
-        self.assertEqual(len(draw.texture_items(self.state)), 14)
+        self.assertEqual(len(draw.texture_items(self.state)),
+                         _itens_da_colecao('arauco', 'colecao-realce'))
         self.assertEqual((self.state.manufacturer, self.state.collection), ('arauco', 'colecao-realce'))
         self.assertFalse(self.pending, 'Navegar não chama a conta')
         self.assertFalse(self.images, 'As miniaturas são as do catálogo local')
@@ -95,13 +116,13 @@ class Grade(unittest.TestCase):
         with patch.object(auth, 'signed_in', return_value=False):
             self.tick()
             items = [i for i in draw.texture_items(self.state) if not i.get('pbr')]   # 073: PBR tem fabricante próprio
-            self.assertEqual(len(items), 1209)
+            self.assertEqual(len(items), TOTAL_EMBUTIDO)
             self.assertTrue(draw.texture_tree())
             self.assertTrue(all(Path(catalog.thumb_path(i)).is_file() for i in items))
             self.assertFalse(self.pending)
             self.assertFalse(self.images)
             self.state.manufacturer = 'arauco'
-            self.assertLess(len([i for i in draw.texture_items(self.state) if not i.get('pbr')]), 1209)
+            self.assertLess(len([i for i in draw.texture_items(self.state) if not i.get('pbr')]), TOTAL_EMBUTIDO)
             self.assertFalse(catalog.has_more())
 
     def test_08_slug_resolve_uuid_e_metadados_atuais(self):
@@ -145,7 +166,7 @@ class Grade(unittest.TestCase):
     def test_10_ligacao_nfc_e_item_ausente_no_mobi(self):
         with patch.object(auth, 'signed_in', return_value=False):
             items = [i for i in draw.texture_items(self.state) if not i.get('pbr')]
-        self.assertEqual(len({i['mobi_id'] for i in items}), 1209)
+        self.assertEqual(len({i['mobi_id'] for i in items}), TOTAL_EMBUTIDO)
         for entry in items:
             nfc = unicodedata.normalize('NFC', entry['file'])
             self.assertEqual(entry['mobi_id'], str(uuid.uuid5(catalog.NAMESPACE, nfc)))
