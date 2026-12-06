@@ -713,6 +713,75 @@ rebaixo 5 mm (tabela 4–6), quadro 60 mm (tabela 45–80), almofada/colonial 70
   (alturas 400/700/1050 mm), carcaça com arco côncavo (raio 250 mm, travado em `min(largura, right_width) −
   profundidade − 20`, mín. 50 mm) e porta curva em setor anular; porta medida na cena (y_max 0,250 m).
 
+## Arrastar de porta — 7 gaps (GAP-ARRASTE-01…07) — RESOLVIDOS (2026-12-06)
+
+Elicitação: `_reversa_forward/elicitacao-requisitos-completa-cline.md` §3. Branch
+`fix/arrastar-porta-gaps` (a partir da master `7647ddba`, 1.44.1), commit `2651d049`,
+push feito, sem PR/merge. O arraste agora REUSA o mecanismo da janela (o modal de
+colocação `_PlaceWallObjectBase`): raycast → `update_snap` → `hit_location` →
+`local.x` (+ snap e detecção de parede) — nada de caminho matemático paralelo; o
+helper comum extraído foi `parede_mais_proxima_xy` (`operators/doors_windows.py`),
+que o `find_nearest_wall_to_cursor` passou a usar.
+
+- [x] GAP-01 (a porta não seguia o mouse): `_posicao_pelo_mouse` (`openings/ops.py`)
+  intersectava o plano x=0 e lia `local.x` (identicamente zero). Agora chama o
+  `update_snap` real e lê o `local.x` do impacto (`_x_do_hit`); x preso ao
+  comprimento, em múltiplos de 5 mm. Prova: `blender_039_arraste` (a porta vai a
+  3,0 m) + ensaio ao vivo MCP (vai a 2,985 m — 1 pixel na vista).
+- [x] GAP-02 (o Esc não voltava): guardava o X do Cursor 3D; agora guarda
+  `_inicio_x`/`_parede_inicio`/`_espessura_inicio` no `invoke` e restaura no
+  cancelamento (`_sair`). Prova: 039 (Esc e botão direito voltam a 1,5 m) + MCP.
+- [x] GAP-03 (sem arraste direto pela maçaneta): atalho LEFTMOUSE CLICK_DRAG na
+  3D View (`register()` em `openings/ops.py`, com dedup); o `invoke` só entra no
+  modal quando o raio acerta a folha (`_acertou_a_folha`), fora dela devolve
+  PASS_THROUGH (a seleção por caixa do Blender continua valendo); no arraste o
+  PRESS não confirma, só o RELEASE. O G do Blender NÃO foi sequestrado.
+  Achado do ensaio ao vivo: `_acertou_a_folha` passava as coordenadas da janela
+  (`mouse_x/y`) ao `region_2d_to_origin_3d`, que espera coordenadas da região —
+  com a região em y=97 o raio saía ~97 px acima e errava a folha; agora usa
+  `mouse_region_x/y` (mesmo commit). Limite honesto: um arraste de caixa que
+  comece exatamente sobre a folha de uma porta já selecionada vira arraste de
+  porta em vez de seleção por caixa.
+- [x] GAP-04 (sem troca de parede): o MOUSEMOVE re-hospeda a abertura na parede
+  sob o mouse (`_parede_sob_mouse` + `_trocar_de_parede`: reparent, location.x do
+  impacto, Dim Y = espessura da parede nova, `cut_wall` reutiliza a caixa
+  `Corte_<uid8>` — o cortador não duplica); o vão da parede antiga fecha (o
+  boolean sai); sem parede válida a porta fica onde está; o Esc volta a porta
+  para a parede de antes. Prova: 039 (volumes) + MCP.
+- [x] GAP-05 (cabeçalho só com a distância do início): mostra as duas distâncias
+  (`3000 mm do início | 1200 mm do fim`) e aceita digitar o valor exato durante
+  o arraste (PlacementMixin: OFFSET_X padrão, TAB alterna para OFFSET_RIGHT,
+  prévia ao vivo, Enter aplica). Prova: 039 (digitação "1500" → 1,5 m; "500" do
+  fim → 3,7 m).
+- [x] GAP-06 (o modal não tinha teste): `tests/blender_039_arraste.py` alimenta o
+  modal real com eventos sintéticos (padrão 047): 49 checagens (8 do handler +
+  41 do modal) OK em 5.2.0 e 5.3.0. Prova com git stash: 27 FALHAS no código
+  antigo (GAP-01: a porta fica em 1,5; GAP-02: o Esc põe x=0,0; digitação não
+  funciona) e 0 no novo.
+- [x] GAP-07 (overlay): ao entrar no modal o conjunto fica destacado em laranja
+  (`component_overlay.definir_destaque_forcado` + `_destaque_forcado`); sai ao
+  confirmar ou cancelar. O visual (desenho por GPU) só se confirma na UI real.
+- [x] Ensaio ao vivo via MCP (adendo do Leonardo, 2026-12-06): a skill enviada
+  NÃO traz o addon servidor (só SKILL.md) — escrevi um servidor MCP mínimo
+  (`_reversa_forward/teste-ui-real/servidor_mcp_minimo.py`, ~60 linhas, TCP
+  127.0.0.1:9877, JSON + byte nulo, execução na thread principal por timer; a
+  thread do socket nunca toca `bpy`). O ensaio (`ensaio_mcp_arraste.py`,
+  `driver_mcp_arraste.py`) sobe o Blender 5.2.0 com janela (Xvfb), registra o
+  addon e guia o modal real com o raio de verdade: **20/20 OK em duas voltas**
+  (`evidencia_mcp_arraste.json`). Dois bugs o ensaio achou e o commit corrige:
+  o das coordenadas da janela (acima) e o do driver que órfã o Blender
+  (`terminate()` só no xvfb-run deixava o Blender com a porta 9877 — a volta
+  seguinte falava com o Blender velho; agora mata o grupo de processos e
+  recusa rodar com a porta ocupada). Limite honesto: o operador do Blender não
+  se instancia direto por Python (TypeError provado) — o ensaio usa os métodos
+  emprestados (padrão 047/039) com o contexto vivo; só o registo no
+  `window_manager` fica por conta de um stub. E NÃO há xdotool aqui — o mouse
+  de verdade (mover/clicar/soltar com a mão) continua sendo só o Leonardo.
+- [ ] Manual (só o Leonardo, na UI real): mouse de verdade arrastando a porta;
+  gesto da maçaneta (CLICK_DRAG sobre a folha); troca de parede soltando sobre
+  outra parede; digitação do valor exato + TAB; Esc e botão direito; contorno
+  laranja do conjunto ao entrar no modal.
+
 ## Testes manuais — só o Leonardo pode fazer (headless não cobre)
 
 RESPONDIDO 2026-12-05 ~02:59: sim, pode ser a qualquer momento — aguardando ele.
