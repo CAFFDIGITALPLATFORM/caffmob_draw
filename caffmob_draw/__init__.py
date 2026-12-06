@@ -1,29 +1,18 @@
-# O hot-reload precisa ocorrer antes das importações dos submódulos.
+# O hot-reload precisa ocorrer antes das importações dos submódulos: recarrega a
+# árvore inteira do pacote (recarregar.py) — a lista manual anterior cobria só 50
+# dos 700 módulos e deixava o addon num estado misto no update (topo novo,
+# submódulos velhos; ver recarregar.py).
 # ruff: noqa: E402
-import sys
 import importlib
 import bpy  # type: ignore
 from bpy.app.handlers import persistent  # type: ignore
 
-# Hot-reload submodules during active development
-_submodule_names = [
-    "compat", "data", "standards", "geometry", "cutting", "inspection", "move_over", "walls2d", "geometry_free", "customize", "armario_v2", "aggregates", "stick", "collision", "cabinet_editor",
-    "compat_identity", "target",
-    "ui", "overlays",
-    "hb_props", "hb_project", "hb_props_obstacles", "ops",
-    "view3d_sidebar", "menu_apend", "menus",
-    "walls", "doors_windows", "layouts", "rooms", "details",
-    "ops_obstacles", "export", "ops_stairs", "scene_navigator",
-    "viewport_hud", "ops_general", "closets", "face_frame",
-    "frameless", "wood_hoods", "molding", "hb_layouts", "hb_assets", "mesh_measure",
-    "mcp_server",
-    "selection.overlap_core", "selection.overlap_select",
-    "onboarding", "premium"
-]
-for _mod_name in _submodule_names:
-    _full_name = f"{__name__}.{_mod_name}"
-    if _full_name in sys.modules:
-        importlib.reload(sys.modules[_full_name])
+from . import recarregar as _recarregar
+try:
+    importlib.reload(_recarregar)
+    _recarregar.recarregar_submodulos(__name__)
+except Exception as _erro_recarregar:  # noqa: BLE001 - o hot-reload nunca pode impedir o carregamento
+    print("[CAFFMob] hot-reload não executado:", _erro_recarregar)
 
 # Import modern modules
 from . import compat as compat
