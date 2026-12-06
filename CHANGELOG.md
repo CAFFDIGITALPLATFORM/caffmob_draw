@@ -1,5 +1,11 @@
 # Changelog do CAFFMob Draw
 
+## 1.44.1 — 2026-12-06
+
+### Correção de empacotamento do manifesto
+
+- Remove a seção `[build.generated]` do manifesto de origem; o Blender a recusa no build (`reserved value`). A 1.44.0 não chegou a ser publicada — o conteúdo funcional desta versão é o mesmo da 1.44.0.
+
 ## 1.44.0 — 2026-12-05
 
 ### Ferragens 031, dobradiça 4-barras, galeria 113/113 e correções de campo

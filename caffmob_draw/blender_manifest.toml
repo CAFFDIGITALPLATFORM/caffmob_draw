@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "caffmob_draw"
-version = "1.44.0"
+version = "1.44.1"
 name = "CAFFMob Draw"
 tagline = "Parametric cabinetry and interior design CAD tools for Blender"
 maintainer = "TheLeoInfo"
@@ -44,11 +44,3 @@ paths_exclude_pattern = [".impeccable/", "__pycache__/", "catalog/"]
 [permissions]
 files = "Save projects and export cut plans, PDFs and layouts"
 network = "Sync environments, models and textures with CAFF MOBI"
-
-
-# BEGIN GENERATED CONTENT.
-# This must not be included in source manifests.
-[build.generated]
-platforms = ["windows-x64"]
-wheels = ["./wheels/defusedxml-0.7.1-py2.py3-none-any.whl", "./wheels/mapbox_earcut-2.1.0-cp313-cp313-win_amd64.whl", "./wheels/openskp-1.3.0-py3-none-any.whl", "./wheels/shapely-2.2.0-cp313-cp313-win_amd64.whl"]
-# END GENERATED CONTENT.
