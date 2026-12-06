@@ -1,5 +1,16 @@
 # Changelog do CAFFMob Draw
 
+## 1.46.0 — 2026-12-06
+
+### Miniaturas 3D, nichos na lista, boas-vindas e hot-reload do pacote
+
+- **Miniaturas 3D reais na lista de armários** (`library_panel/thumbs_render.py`): o modelo é montado pelo mesmo código que o insere e renderizado em Workbench (MatCap, 256 px, PNG com transparência); o cache fica no diretório do usuário, a fila renderiza um por vez e o traço 2D continua como reserva até o PNG existir. Entram também **3 presets de nicho** na lista (nicho 600, nicho LED 600 e 800), com o sistema LED montado.
+- **Boas-vindas com novidades** (`onboarding/state.py`, `onboarding/ops.py`): na primeira abertura de cada versão, a tela inicial mostra as novidades e permite seguir para o addon.
+- **Hot-reload do pacote inteiro** (`recarregar.py`): o update com o addon habilitado recarrega todos os módulos carregados em duas passadas, em vez da lista manual incompleta; corrige o estado misto 1.44.1/1.45.0 e o `ImportError` de `doors_windows`. As traduções ficam idempotentes no `register`/`unregister`.
+- **Arrastar o aéreo grudado na parede** (`move_over/aereo.py`, `ops_aereo.py`): modal com troca de parede, cotas dos quatro cantos, afastamento digitado com unidade e limite por aberturas/obstáculos; Esc volta à posição anterior.
+- **Correções do editor**: folha apagada volta ao ligar a porta ou mudar as folhas; inverter troca só o lado e mantém o sentido; duplicata de prateleira fora do editor nasce junto à original; prateleira rodada fora do editor vira divisória em vez de sumir.
+- **Testes**: 90 testes puros dos módulos atualizados e 10 ensaios Blender novos/atualizados (`048`–`052`, `085`–`089`) com `exit=0` no Blender 5.2.2; `check_api.py` em 702 arquivos.
+
 ## 1.45.0 — 2026-12-06
 
 ### Servidor MCP embutido e arraste de porta sem gaps
