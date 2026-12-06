@@ -42,3 +42,11 @@ Watch items **W001–W025** em [`regression-watch.md`](../../_reversa_forward/02
 - [`regression-watch.md`](../../_reversa_forward/029-interacao-editor-e-atualizacao/regression-watch.md)
 - [`interfaces/mobi-index.md`](../../_reversa_forward/029-interacao-editor-e-atualizacao/interfaces/mobi-index.md)
 - [`onboarding.md`](../../_reversa_forward/029-interacao-editor-e-atualizacao/onboarding.md)
+
+## Atualização 2026-12-05 — publicação 1.41.0
+
+**Publicação:** o addon **1.41.0** foi publicado no MOBI a partir do merge `5260d48b` (PR #47) e da tag `1.41.0`. Os cinco pacotes (`linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`, `windows-x64`) foram aceitos, e o índice público lista todos na versão 1.41.0.
+
+**Conferência:** `linux_x64` e `windows_x64` foram baixados e conferidos por versão, tamanho, SHA-256 e manifesto interno; a segunda execução do publicador respondeu “Sem lote novo; nada mudou.” O link de arraste em `/draw` passou a apontar para `caffmob_draw-1.41.0-linux_x64.zip` após recarregar a página.
+
+**Observação:** na primeira carga após a publicação, o service worker pode entregar o índice 1.40.0 em cache; a recarga atualiza para 1.41.0. Esta atualização é operacional e não acrescenta impacto novo à extração além dos já registrados; **W001–W025** continuam sob vigilância.
