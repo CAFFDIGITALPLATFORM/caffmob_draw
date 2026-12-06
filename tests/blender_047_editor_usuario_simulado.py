@@ -591,12 +591,15 @@ def ensaio_limites_sincronizacao():
           f'{getattr(prat1, "location", None)} / {getattr(ajuste, "dx", None)}')
     window.encerrar_sessao()
 
-    # 3. Duplicata sem espaço: aparece no preview, mas não é adotada — e o Gerar não a recria.
+    # 3. Duplicata sem espaço: aparece no preview, mas não é adotada — e o Gerar não a recria. As
+    # prateleiras a cada 100 mm (50/150/250) não deixam 95 mm livres de nenhum lado da original
+    # (VAO_LIVRE_MINIMO 80 + 15 de espessura), então a cópia no lugar não tem onde nascer junto a ela
+    # (item 3: com espaço, a cópia nasce junto à original; sem espaço, recusa com aviso).
     raiz, sessao, modal = abrir_editor(
         largura=600.0, altura=400.0, profundidade=150.0,
-        divisoes=[vaos.Divisao('prat-1', vaos.HORIZONTAL, 's0', 100.0, vaos.MOVEL, 15.0),
-                  vaos.Divisao('prat-2', vaos.HORIZONTAL, 's0', 200.0, vaos.MOVEL, 15.0),
-                  vaos.Divisao('prat-3', vaos.HORIZONTAL, 's0', 300.0, vaos.MOVEL, 15.0)])
+        divisoes=[vaos.Divisao('prat-1', vaos.HORIZONTAL, 's0', 50.0, vaos.MOVEL, 15.0),
+                  vaos.Divisao('prat-2', vaos.HORIZONTAL, 's0', 150.0, vaos.MOVEL, 15.0),
+                  vaos.Divisao('prat-3', vaos.HORIZONTAL, 's0', 250.0, vaos.MOVEL, 15.0)])
     prat1 = objeto_por_origem(raiz, 'prat-1')
     copia = prat1.copy()
     copia.data = prat1.data.copy()
