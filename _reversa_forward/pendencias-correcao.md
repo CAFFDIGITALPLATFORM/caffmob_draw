@@ -713,6 +713,133 @@ rebaixo 5 mm (tabela 4–6), quadro 60 mm (tabela 45–80), almofada/colonial 70
   (alturas 400/700/1050 mm), carcaça com arco côncavo (raio 250 mm, travado em `min(largura, right_width) −
   profundidade − 20`, mín. 50 mm) e porta curva em setor anular; porta medida na cena (y_max 0,250 m).
 
+## Arrastar de porta — 7 gaps (GAP-ARRASTE-01…07) — RESOLVIDOS (2026-12-06)
+
+Elicitação: `_reversa_forward/elicitacao-requisitos-completa-cline.md` §3. Branch
+`fix/arrastar-porta-gaps` (a partir da master `7647ddba`, 1.44.1), commit `2651d049`,
+push feito, sem PR/merge. O arraste agora REUSA o mecanismo da janela (o modal de
+colocação `_PlaceWallObjectBase`): raycast → `update_snap` → `hit_location` →
+`local.x` (+ snap e detecção de parede) — nada de caminho matemático paralelo; o
+helper comum extraído foi `parede_mais_proxima_xy` (`operators/doors_windows.py`),
+que o `find_nearest_wall_to_cursor` passou a usar.
+
+- [x] GAP-01 (a porta não seguia o mouse): `_posicao_pelo_mouse` (`openings/ops.py`)
+  intersectava o plano x=0 e lia `local.x` (identicamente zero). Agora chama o
+  `update_snap` real e lê o `local.x` do impacto (`_x_do_hit`); x preso ao
+  comprimento, em múltiplos de 5 mm. Prova: `blender_039_arraste` (a porta vai a
+  3,0 m) + ensaio ao vivo MCP (vai a 2,985 m — 1 pixel na vista).
+- [x] GAP-02 (o Esc não voltava): guardava o X do Cursor 3D; agora guarda
+  `_inicio_x`/`_parede_inicio`/`_espessura_inicio` no `invoke` e restaura no
+  cancelamento (`_sair`). Prova: 039 (Esc e botão direito voltam a 1,5 m) + MCP.
+- [x] GAP-03 (sem arraste direto pela maçaneta): atalho LEFTMOUSE CLICK_DRAG na
+  3D View (`register()` em `openings/ops.py`, com dedup); o `invoke` só entra no
+  modal quando o raio acerta a folha (`_acertou_a_folha`), fora dela devolve
+  PASS_THROUGH (a seleção por caixa do Blender continua valendo); no arraste o
+  PRESS não confirma, só o RELEASE. O G do Blender NÃO foi sequestrado.
+  Achado do ensaio ao vivo: `_acertou_a_folha` passava as coordenadas da janela
+  (`mouse_x/y`) ao `region_2d_to_origin_3d`, que espera coordenadas da região —
+  com a região em y=97 o raio saía ~97 px acima e errava a folha; agora usa
+  `mouse_region_x/y` (mesmo commit). Limite honesto: um arraste de caixa que
+  comece exatamente sobre a folha de uma porta já selecionada vira arraste de
+  porta em vez de seleção por caixa.
+- [x] GAP-04 (sem troca de parede): o MOUSEMOVE re-hospeda a abertura na parede
+  sob o mouse (`_parede_sob_mouse` + `_trocar_de_parede`: reparent, location.x do
+  impacto, Dim Y = espessura da parede nova, `cut_wall` reutiliza a caixa
+  `Corte_<uid8>` — o cortador não duplica); o vão da parede antiga fecha (o
+  boolean sai); sem parede válida a porta fica onde está; o Esc volta a porta
+  para a parede de antes. Prova: 039 (volumes) + MCP.
+- [x] GAP-05 (cabeçalho só com a distância do início): mostra as duas distâncias
+  (`3000 mm do início | 1200 mm do fim`) e aceita digitar o valor exato durante
+  o arraste (PlacementMixin: OFFSET_X padrão, TAB alterna para OFFSET_RIGHT,
+  prévia ao vivo, Enter aplica). Prova: 039 (digitação "1500" → 1,5 m; "500" do
+  fim → 3,7 m).
+- [x] GAP-06 (o modal não tinha teste): `tests/blender_039_arraste.py` alimenta o
+  modal real com eventos sintéticos (padrão 047): 49 checagens (8 do handler +
+  41 do modal) OK em 5.2.0 e 5.3.0. Prova com git stash: 27 FALHAS no código
+  antigo (GAP-01: a porta fica em 1,5; GAP-02: o Esc põe x=0,0; digitação não
+  funciona) e 0 no novo.
+- [x] GAP-07 (overlay): ao entrar no modal o conjunto fica destacado em laranja
+  (`component_overlay.definir_destaque_forcado` + `_destaque_forcado`); sai ao
+  confirmar ou cancelar. O visual (desenho por GPU) só se confirma na UI real.
+- [x] Ensaio ao vivo via MCP (adendo do Leonardo, 2026-12-06): a skill enviada
+  NÃO traz o addon servidor (só SKILL.md) — escrevi um servidor MCP mínimo
+  (`_reversa_forward/teste-ui-real/servidor_mcp_minimo.py`, ~60 linhas, TCP
+  127.0.0.1:9877, JSON + byte nulo, execução na thread principal por timer; a
+  thread do socket nunca toca `bpy`). O ensaio (`ensaio_mcp_arraste.py`,
+  `driver_mcp_arraste.py`) sobe o Blender 5.2.0 com janela (Xvfb), registra o
+  addon e guia o modal real com o raio de verdade: **20/20 OK em duas voltas**
+  (`evidencia_mcp_arraste.json`). Dois bugs o ensaio achou e o commit corrige:
+  o das coordenadas da janela (acima) e o do driver que órfã o Blender
+  (`terminate()` só no xvfb-run deixava o Blender com a porta 9877 — a volta
+  seguinte falava com o Blender velho; agora mata o grupo de processos e
+  recusa rodar com a porta ocupada). Limite honesto: o operador do Blender não
+  se instancia direto por Python (TypeError provado) — o ensaio usa os métodos
+  emprestados (padrão 047/039) com o contexto vivo; só o registo no
+  `window_manager` fica por conta de um stub. E NÃO há xdotool aqui — o mouse
+  de verdade (mover/clicar/soltar com a mão) continua sendo só o Leonardo.
+- [ ] Manual (só o Leonardo, na UI real): mouse de verdade arrastando a porta;
+  gesto da maçaneta (CLICK_DRAG sobre a folha); troca de parede soltando sobre
+  outra parede; digitação do valor exato + TAB; Esc e botão direito; contorno
+  laranja do conjunto ao entrar no modal.
+
+## Servidor MCP embutido (decisão do Leonardo, 2026-12-06)
+
+- [x] Servidor MCP dentro do addon, branch `feat/mcp-server-incluso` (a partir da master `7647ddba`,
+  1.44.1), commit `4ce8479c`, push feito, sem PR/merge. Protocolo da skill mcp-blender v2 escrito do zero (licença limpa, GPL-3.0):
+  TCP 127.0.0.1, porta padrão 9877, JSON + byte nulo, resposta `{"status": "ok", "result": {},
+  "stdout": ""}`. Módulo `caffmob_draw/mcp_server/` (`protocolo.py` puro, `servidor.py`,
+  `__init__.py` com o modelo de segurança no docstring).
+- [x] DESLIGADO POR PADRÃO (opt-in): toggle "Servidor MCP" + porta nas preferências do addon
+  (`Edit → Preferences → Add-ons → CAFFMob Draw`, caixa "Servidor MCP"); liga/desliga no toggle,
+  troca de porta reinicia, `unregister()` sempre para o servidor. Execução no thread principal
+  (thread daemon do socket + fila + `bpy.app.timers`); erro de um comando vira resposta de erro
+  sem derrubar o servidor; helper `recarregar_addon()` (sys.path + reload + register, agendado
+  por timer, cliente reconecta depois).
+- [x] Testes: puros `tests/test_081_mcp_protocolo.py` (15/15); Blender
+  `tests/blender_081_mcp_servidor.py` (27 checagens OK em 5.2.0 e 5.3.0: nasce desligado, só
+  escuta em 127.0.0.1, execute cria o cubo e devolve o nome, erro não derruba, tipo desconhecido,
+  lote, API, toggle, porta fechada recusa). Ruff limpo; check_api OK.
+- [x] Expansão (pedido do Leonardo, 2026-12-06): o servidor ENTENDE o addon — catálogo de 14
+  ferramentas em `caffmob_draw/mcp_server/ferramentas.py` (`criar_parede`, `editar_parede`,
+  `listar_paredes`, `inserir_porta`, `inserir_janela`, `arrastar_porta`, `inverter_sentido_porta`,
+  `listar_aberturas`, `listar_materiais`, `ler_material`, `aplicar_material`, `listar_armarios`,
+  `listar_modelos_armario`, `inserir_armario`), cada uma com descrição em PT-BR, esquema JSON e
+  handler que chama o código real do addon. Protocolo estendido (mesmo framing JSON + byte nulo):
+  `{"type": "tools/list"}` devolve o catálogo + instruções (PT-BR e EN: para qualquer operação do
+  addon o cliente USA OBRIGATORIAMENTE as ferramentas; o `execute` só vale para Python fora do
+  addon); `{"type": "tools/call", "name": "...", "arguments": {...}}` executa. O `execute`
+  continua como está (compatibilidade com a skill mcp-blender).
+- [x] Entrega B: o campo da porta fica NA MESMA LINHA do toggle "Servidor MCP" nas preferências
+  (uma `row` só); a porta continua só editável com o servidor ligado e a troca com ele ligado
+  continua reiniciando o servidor. Prova: teste puro de layout (`test_082`) + funcional no
+  Blender (`blender_082`, §10).
+- [x] Bug do addon achado pela expansão e corrigido no mesmo commit
+  (`caffmob_draw/openings/transfer_core.py`): `destination` lia End Height 0 como altura literal
+  do fim da parede e recusava a transferência de porta ("A região é mais alta que a parede") em
+  qualquer parede plana criada pelo addon — 0 == plana é a convenção do operador de parede
+  (`operators/walls.py`). Agora 0/None é plano; inclinação de verdade continua recusando porta
+  alta no fim baixo. Prova: `tests/test_083_transferencia_parede_plana.py` (5/5) + a troca de
+  parede do `blender_082`.
+- [x] Testes da expansão: puros `tests/test_082_mcp_ferramentas.py` (16/16: registro, esquemas,
+  erros, layout da entrega B) + `test_083` (5/5); Blender `tests/blender_082_mcp_ferramentas.py`
+  (51 checagens OK em 5.2.0 e 5.3.0: tools/list, parede, porta com vão cortado e folha montada,
+  arraste, inversão, troca de parede, janela, materiais, armário, erros claros, toggle/porta).
+  Prova com `git stash`: sem a implementação os testes puros falham (2 falhas + 1 erro) e o
+  Blender falha desde o `tools/list`. Suíte pura: 1998 testes (1977 + 21 novos), mesmas 13
+  falhas pré-existentes do baseline limpo (nomes idênticos), zero regressão. Ruff limpo;
+  check_api OK. Commit novo na mesma branch `feat/mcp-server-incluso`, push feito, sem PR/merge.
+- [ ] Pendências da expansão (não inventadas nesta rodada): fluxos modais interativos que precisam
+  de mouse (colocação/arraste com raycast, "Mover para outra parede" com prévia) ficam fora do
+  catálogo; `aplicar_material` no armário v2 recusa com erro claro (o armário v2 não tem papéis
+  de acabamento do `customize/finish` — o acabamento dele é outro sistema, por spec/rebuild);
+  medidas/cutlist ainda não expostas como ferramenta.
+- [ ] Manual (só o Leonardo, na UI real): ligar o toggle nas preferências, conectar um cliente
+  MCP de verdade na porta 9877 (ex.: a skill mcp-blender), executar um comando e desligar;
+  confirmar que o servidor não liga sozinho ao abrir o Blender.
+- [ ] Manual (só o Leonardo, na UI real): confirmar que o campo da porta aparece AO LADO do
+  toggle "Servidor MCP" nas preferências; e que um cliente MCP usa as ferramentas do addon
+  (ex.: `tools/list` → `criar_parede` → `inserir_porta`) em vez do `execute` cru.
+
 ## Testes manuais — só o Leonardo pode fazer (headless não cobre)
 
 RESPONDIDO 2026-12-05 ~02:59: sim, pode ser a qualquer momento — aguardando ele.
