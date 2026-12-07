@@ -1,6 +1,6 @@
 """Botão direito na porta: submenu "Portas" com só Abrir/Fechar, animado.
 
-    blender --background --factory-startup --python tests/blender_091_menu_portas.py
+    blender --background --factory-startup --python tests/blender_092_menu_portas.py
 
 Antes, a folha do armário v2 tinha o Abrir/Fechar avulso no menu de contexto (sem a entrada "Portas") e a
 porta de ambiente da biblioteca não tinha menu nenhum (sem MENU_ID e sem frente resolvida). Agora a porta (giro
@@ -156,7 +156,7 @@ def alternar_e_assentar(alvo):
 
 def main():
     from caffmob_draw.armario_v2 import anim, direcao
-    print("== 091 menu Portas ==", flush=True)
+    print("== 092 menu Portas ==", flush=True)
     check("menu BTM_MT_ArmarioV2Portas registrado", hasattr(bpy.types, MENU_ID))
 
     # 1-2. Porta de giro fechada: "Portas" no menu, só "Abrir" dentro; abrir anima até o curso.
@@ -269,16 +269,16 @@ def main():
     check("sem curso: sem 'Portas'", not tem_menu(itens_nc), str(itens_nc))
     check("sem curso: sem o alternar avulso", not tem_alternar_avulso(itens_nc), str(itens_nc))
 
-    print("091: %d falha(s)" % len(FAILURES), flush=True)
+    print("092: %d falha(s)" % len(FAILURES), flush=True)
     if FAILURES:
         print("FALHAS: " + ", ".join(FAILURES), flush=True)
         sys.exit(1)
-    print("blender_091_menu_portas: OK", flush=True)
+    print("blender_092_menu_portas: OK", flush=True)
 
 
 try:
     main()
 except Exception:
     traceback.print_exc()
-    print("blender_091_menu_portas: FALHOU", flush=True)
+    print("blender_092_menu_portas: FALHOU", flush=True)
     sys.exit(1)
