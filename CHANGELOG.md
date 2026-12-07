@@ -1,5 +1,16 @@
 # Changelog do CAFFMob Draw
 
+## 1.46.2 — 2026-12-07
+
+### Preview da galeria, porta OFF e menu Portas
+
+- **Preview da galeria sem contaminação** (`library_panel/thumbs_render.py`): cada armário agora renderiza isolado na coleção própria `_caffmob_miniatura` e tudo é descartado no fim; a cena principal não é tocada. Acaba o "T" que aparecia ao rolar a galeria — a coleção `Marcenaria` era reutilizada pelo nome e os armários dos renders anteriores sobreviviam como órfãos (11 → 34 → 49 objetos).
+- **Porta OFF esconde de verdade** (`armario_v2/ops_window.py`, `window.py`, `props.py`, `panel_window.py`): o botão alterna a porta de verdade e gera de imediato; OFF tira a porta da cena e da lista de peças do orçamento/plano de corte sem apagar o projeto, e o tipo (giro/deslizante) fica guardado para o ON trazer de volta a mesma porta. Cancelar/ESC ressincroniza o rótulo.
+- **OFF/ON não multiplica prateleiras**: o sync ignora o extra do caminho de reserva do Duplicar, e o Duplicar de reserva cria a divisão na estrutura, sem cópia de objeto. Provado: 4 ciclos de OFF/ON mantêm 1 divisão, 2 prateleiras, 2 divisórias.
+- **Menu Portas no botão direito** (`armario_v2/menu.py`): submenu "Portas" com um único item — porta fechada mostra "Abrir", aberta mostra "Fechar" — animando com o mecanismo que já existia, sem terceira opção e sem operador novo. A gaveta mantém o item avulso; porta sem curso some do menu.
+- **Testes**: `blender_091_miniatura_isolada.py` (25 checagens), `blender_093_porta_off.py` (70 checagens) e `blender_092_menu_portas.py` (34 checagens) com `exit=0` no Blender 5.2 e 5.3.
+- **Limites conhecidos**: o catálogo legado (`catalog/render_thumbnails.py`) tem a mesma forma da contaminação do preview e pode ter o mesmo problema; a porta de ambiente da biblioteca ("Porta de giro lisa") não ganhou o submenu "Portas".
+
 ## 1.46.1 — 2026-12-06
 
 ### Porta da biblioteca na parede e catálogo de texturas limpo
