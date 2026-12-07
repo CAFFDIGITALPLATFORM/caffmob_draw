@@ -5,7 +5,9 @@ pelo armário da seleção: o objeto ativo sobe a hierarquia até quem tem `btm_
 nada.
 
 - **Abrir/Fechar** na gaveta, na folha deslizante e na porta, com o rótulo da ação oposta ao estado (`anim.rotulo`,
-  RN-10). O operador é o de `anim`, então o menu só decide o texto e o ícone.
+  RN-10). O operador é o de `anim`, então o menu só decide o texto e o ícone. Na porta e na folha deslizante o
+  item vive dentro do submenu **"Portas"** (`BTM_MT_ArmarioV2Portas`, só Abrir/Fechar — nada de terceira opção);
+  na gaveta ele continua avulso, como antes.
 - **Duplicar** e **Excluir** só em divisória e prateleira (RN-11). A peça de cena não guarda o `uid` da divisão que a
   gerou: a ligação é feita pelo índice do `uid` da peça na lista de `build.pecas`, contando quantas peças de divisão
   vieram antes dela — as divisões e prateleiras entram antes dos internos, então a contagem para na coleção de
@@ -26,6 +28,7 @@ from . import ops
 from . import vaos as vaos_mod
 
 PAPEIS_DIVISAO = ('DIVISORIA', 'PRATELEIRA')
+PAPEIS_PORTA = ('PORTA', 'FOLHA')          # a porta de giro e a folha deslizante; a gaveta não é porta
 
 
 def _raiz(obj):
@@ -209,10 +212,16 @@ def desenhar_menu(layout, context):
     if peca is not None:
         layout.operator("caffmob.armario_v2_apagar_peca", text=tr("Apagar peça"), icon='TRASH')
     if anim.animavel(peca):
-        aberto = anim.estado(peca)
         layout.separator()
-        layout.operator("caffmob.armario_v2_alternar", text=anim.rotulo(peca),
-                        icon='TRIA_DOWN' if aberto else 'TRIA_RIGHT')
+        if getattr(peca.btm_armario_parte, 'papel', '') in PAPEIS_PORTA:
+            # A porta (giro ou correr) abre/fecha dentro do submenu "Portas": só o item de alternância, com o
+            # rótulo da ação oposta ao estado — sem terceira opção de animação (a animação é o próprio abrir).
+            layout.menu(BTM_MT_ArmarioV2Portas.bl_idname, text=tr("Portas"),
+                        icon='TRIA_DOWN' if anim.estado(peca) else 'TRIA_RIGHT')
+        else:
+            # Gaveta (e o resto animável que não é porta): o item avulso de antes, sem submenu.
+            layout.operator("caffmob.armario_v2_alternar", text=anim.rotulo(peca),
+                            icon='TRIA_DOWN' if anim.estado(peca) else 'TRIA_RIGHT')
     if divisao_da_peca(raiz, peca)[0] is not None:
         layout.separator()
         layout.operator("caffmob.armario_v2_duplicar", text=tr("Duplicar"), icon='DUPLICATE')
@@ -221,12 +230,35 @@ def desenhar_menu(layout, context):
                         icon='LOOP_BACK')
 
 
+class BTM_MT_ArmarioV2Portas(bpy.types.Menu):
+    """Submenu "Portas" do botão direito: só Abrir/Fechar, com o rótulo da ação oposta ao estado.
+
+    Um único item de alternância (`caffmob.armario_v2_alternar`, o mesmo da janela do construtor): porta fechada
+    mostra "Abrir", porta aberta mostra "Fechar", e apertar anima a porta abrindo/fechando — a animação é o
+    próprio abrir, não há opção separada de "animar". Sem porta animável sob a seleção o submenu nem é oferecido
+    (ver `desenhar_menu`); sem curso a porta não anima e o item some em vez de fingir que abriu.
+    """
+
+    bl_idname = "BTM_MT_ArmarioV2Portas"
+    bl_label = "Portas"
+
+    def draw(self, context):
+        layout = self.layout
+        _raiz, peca = _alvo(context)
+        if peca is None or not anim.animavel(peca):
+            return
+        if getattr(peca.btm_armario_parte, 'papel', '') not in PAPEIS_PORTA:
+            return
+        layout.operator("caffmob.armario_v2_alternar", text=anim.rotulo(peca),
+                        icon='TRIA_DOWN' if anim.estado(peca) else 'TRIA_RIGHT')
+
+
 def _menu(self, context):
     desenhar_menu(self.layout, context)
 
 
 classes = (BTM_OT_ArmarioV2Duplicar, BTM_OT_ArmarioV2Excluir, BTM_OT_ArmarioV2Girar,
-           BTM_OT_ArmarioV2ApagarPeca)
+           BTM_OT_ArmarioV2ApagarPeca, BTM_MT_ArmarioV2Portas)
 
 
 def register():
