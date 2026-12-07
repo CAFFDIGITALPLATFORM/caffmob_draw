@@ -132,6 +132,13 @@ PORTA_SENTIDO_ITEMS = [
     ('FORA', "Para fora (ambiente)", ""),
     ('DENTRO', "Para dentro (armário)", ""),
 ]
+# Tipo da porta desligada pelo botão "Portas" do editor (091): OFF guarda o tipo para o ON trazer
+# de volta a mesma porta (giro ou deslizante); 'NENHUMA' = sem porta desligada por esse botão.
+PORTA_OFF_TIPO_ITEMS = [
+    ('NENHUMA', "Nenhuma", "Sem porta desligada pelo botão Portas"),
+    ('GIRO', "Giro", "A porta desligada era de giro"),
+    ('DESLIZANTE', "Deslizante", "A porta desligada era deslizante"),
+]
 # Lado do misto lado a lado (Leonardo, 2026-12-04): a coluna de gavetas fica à direita (padrão) ou à
 # esquerda; as portas ficam na outra coluna. A escolha sobrevive ao Gerar (o spec manda, a estrutura segue).
 MISTO_LADO_ITEMS = [
@@ -483,6 +490,10 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     # `porta_folhas`) restaura as folhas apagadas. Não entra no Spec nem no instantâneo de spec.
     porta_ativa_gerada: bpy.props.BoolProperty(default=False)  # type: ignore
     porta_folhas_gerado: bpy.props.IntProperty(min=1, max=4, default=1)  # type: ignore
+    # Tipo da porta desligada pelo botão "Portas" do editor (091): OFF guarda o tipo para o ON trazer
+    # de volta a mesma porta. Não entra no Spec (como a marca d'água acima): é estado do botão, e o
+    # arquivo antigo carrega 'NENHUMA' (sem porta desligada por esse botão).
+    porta_off_tipo: bpy.props.EnumProperty(items=PORTA_OFF_TIPO_ITEMS, default='NENHUMA')  # type: ignore
     porta_dobradica: bpy.props.EnumProperty(items=DOOR_HINGE_ITEMS, default='ESQUERDA')  # type: ignore
     # Sentido de abertura da porta de giro (044, direção do armário): com `porta_dobradica` dá os quatro lados.
     porta_sentido: bpy.props.EnumProperty(items=PORTA_SENTIDO_ITEMS, default='FORA')  # type: ignore

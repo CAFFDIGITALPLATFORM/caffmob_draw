@@ -198,9 +198,9 @@ class BTM_PT_ArmarioV2WindowToolbar(bpy.types.Panel):
         linha.operator("caffmob.armario_v2_window_zoom", text="", icon="HOME").acao = 'RESET'
 
         cotas = s.mostrar_cotas if s is not None else True
-        # O botão reflete a visibilidade efetiva (bug 043): o flag da sessão sozinho ficava "On" mesmo sem porta
-        # nenhuma no armário. Sem porta no spec, o botão fica desabilitado — Off oculta, On restaura a mesma
-        # porta, sem nunca destruí-la.
+        # O botão reflete a porta de verdade (bug 043, 091): o flag da sessão sozinho ficava "On" mesmo sem porta
+        # nenhuma no armário. Sem porta no spec, o botão fica desabilitado — Off desativa a porta (tira da cena
+        # e do orçamento, sem apagar o projeto dela) e On traz de volta a mesma porta.
         tem_porta = win_mod.portas_do_armario(raiz.btm_armario)
         portas = bool(s.mostrar_portas and tem_porta) if s is not None else tem_porta
         layout.separator()
