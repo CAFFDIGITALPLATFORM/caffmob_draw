@@ -296,6 +296,7 @@ class BTM_OT_ArmarioV2WindowModal(bpy.types.Operator):
                         build.limpar(s.armario_root)
                 except ValueError:
                     pass
+                win_mod.ressincronizar_porta(s, s.armario_root)
         win_mod.close_window(s)
         win_mod.encerrar_sessao()
 
@@ -506,7 +507,7 @@ class BTM_OT_ArmarioV2WindowLimparAjustes(_WindowOperator, bpy.types.Operator):
 
 
 class BTM_OT_ArmarioV2WindowToggle(bpy.types.Operator):
-    """Liga/desliga Cotas ou Mostrar Portas no preview da janela"""
+    """Liga/desliga Cotas no preview ou a porta do armário (091: OFF desativa de verdade)"""
     bl_idname = "caffmob.armario_v2_window_toggle"
     bl_label = "Alternar Exibição"
     bl_options = {'REGISTER'}
@@ -514,7 +515,7 @@ class BTM_OT_ArmarioV2WindowToggle(bpy.types.Operator):
     alvo: bpy.props.EnumProperty(
         name="Alvo",
         items=[('COTAS', "Cotas", "Mostra as cotas das vistas"),
-               ('PORTAS', "Portas", "Mostra as portas no preview")],
+               ('PORTAS', "Portas", "Liga/desliga a porta do armário")],
         default='COTAS')  # type: ignore
 
     def execute(self, context):
@@ -524,12 +525,31 @@ class BTM_OT_ArmarioV2WindowToggle(bpy.types.Operator):
         if self.alvo == 'COTAS':
             s.mostrar_cotas = not s.mostrar_cotas
         else:
-            # Sem porta no spec não há o que esconder (bug 043): o botão fica desabilitado no painel e o operador
-            # recusa, para o "On" nunca mais mentir sobre uma porta que não existe.
-            if not win_mod.portas_do_armario(s.armario_root.btm_armario if s.armario_root is not None else None):
-                self.report({'INFO'}, 'O armário não tem porta para mostrar ou esconder')
+            # Sem porta no spec não há o que ligar/desligar (bug 043): o botão fica desabilitado no
+            # painel e o operador recusa, para o "On" nunca mais mentir sobre uma porta que não existe.
+            root = s.armario_root
+            if root is None or not win_mod.portas_do_armario(root.btm_armario):
+                self.report({'INFO'}, 'O armário não tem porta para ligar ou desligar')
                 return {'CANCELLED'}
-            s.mostrar_portas = not s.mostrar_portas
+            # OFF desativa a porta de verdade (091): o Gerar seguinte tira a porta da cena e do
+            # orçamento, sem apagar o projeto dela; ON traz de volta a mesma porta.
+            armario = root.btm_armario
+            porta_ativa_antes = bool(armario.porta_ativa)
+            deslizante_antes = bool(armario.deslizante_ativa)
+            tipo_antes = str(getattr(armario, 'porta_off_tipo', 'NENHUMA'))
+            ligada = win_mod.alternar_porta(root)
+            s.mostrar_portas = ligada
+            s.suja = True
+            gerou, avisos = ops_v2.gerar_armario(root, context)
+            for aviso in avisos:
+                self.report({'WARNING'}, aviso)
+            if not gerou:
+                # O Gerar recusou: desfaz o toggle para o botão não mentir sobre a porta.
+                armario.porta_ativa = porta_ativa_antes
+                armario.deslizante_ativa = deslizante_antes
+                armario.porta_off_tipo = tipo_antes
+                s.mostrar_portas = not ligada
+                return {'CANCELLED'}
         _janela, area, _region = win_mod._area_da_sessao()
         if area is not None:
             area.tag_redraw()
@@ -759,7 +779,22 @@ class BTM_OT_ArmarioV2WindowDuplicar(_WindowOperator, bpy.types.Operator):
             self.report({'WARNING'}, "Nenhuma peça selecionada")
             return {'CANCELLED'}
         feitas, recusadas = 0, []
+        divisoes = win_mod._divisoes_do_armario(root)
         for obj in alvos:
+            # Divisão sem uid na seleção (ex.: escolhida na viewport): duplica na estrutura, como o
+            # núcleo — a cópia de objeto + `ajuste.duplicada` fazia o Gerar recriar a cópia e o sync
+            # adotá-la como divisão nova a cada ciclo (bug 091: +1 divisão por Gerar+sync).
+            origem = getattr(getattr(obj, 'btm_armario_parte', None), 'origem', '') or ''
+            if origem and any(d.uid == origem for d in divisoes):
+                novas, copia, motivo = vaos_mod.duplicar(divisoes, origem,
+                                                         win_mod.spec_da_sessao(s), distancia=0.0)
+                if copia is None:
+                    recusadas.append(obj.name)
+                    continue
+                win_mod._gravar_divisoes(root, novas)
+                divisoes = novas
+                feitas += 1
+                continue
             deslocamento = win_mod.deslocamento_da_copia(root, obj)
             if deslocamento is None:
                 recusadas.append(obj.name)          # BUG-20261204-CHOC: sem lugar ao lado, não duplica sobre a peça
@@ -1216,6 +1251,7 @@ class BTM_OT_ArmarioV2WindowCancelar(_WindowOperator, bpy.types.Operator):
                 return {'CANCELLED'}
         else:
             build.limpar(root)
+        win_mod.ressincronizar_porta(s, root)
         s.suja = False
         self.report({'INFO'}, "Alterações descartadas: armário voltou ao estado da abertura")
         win_mod.close_window(s)

@@ -625,6 +625,13 @@ def _adotar_edicoes_externas(root, vistos=frozenset()):
             origem = getattr(principal.btm_armario_parte, 'origem', '') or ''
             alvo = next((d for d in divisoes if d.uid == origem), None)
             if alvo is not None:
+                # A cópia é a duplicata gravada (`ajuste.duplicada`): o Gerar a recria a cada geração e
+                # adotá-la como divisão nova multiplicaria a divisão (+1 a cada Gerar+sync, bug 091) — a
+                # duplicata já está registrada, então ela fica como cópia e não vira divisão. Sem o ajuste,
+                # a cópia feita fora vira divisão nova, como antes.
+                ajuste = build._ajuste_da_peca(root, principal)
+                if ajuste is not None and ajuste.duplicada:
+                    continue
                 if divisoes_novas is None:
                     divisoes_novas = list(divisoes)
                 for extra in extras:
@@ -1016,15 +1023,57 @@ def recusa_da_selecao(root, s):
     return motivo or tr("Seleção desatualizada: nenhuma peça da seleção corresponde à estrutura do armário")
 
 
-def portas_do_armario(armario):
-    """True quando o spec tem porta de abrir ou folha deslizante para mostrar/esconder (bug 043).
+def ressincronizar_porta(s, root):
+    """Depois de restaurar um instantâneo, o botão Portas volta a refletir a porta real (091).
 
-    O botão "Portas: On/Off" só oculta no preview e nunca destrói a porta; mas ele lia só o flag da sessão, então
-    ficava "On" mesmo sem porta nenhuma no armário. O estado do botão é o flag E a existência da porta no spec.
+    Sem isto, desligar a porta e Cancelar deixava o rótulo "Off" com a porta ligada (o flag da sessão
+    não voltava) e a marca `porta_off_tipo` velha.
+    """
+    if s is None or root is None:
+        return
+    armario = root.btm_armario
+    ativa = bool(getattr(armario, 'porta_ativa', False) or getattr(armario, 'deslizante_ativa', False))
+    s.mostrar_portas = ativa
+    if ativa:
+        armario.porta_off_tipo = 'NENHUMA'
+
+
+def portas_do_armario(armario):
+    """True quando o armário tem porta para ligar/desligar (bug 043, 091).
+
+    O botão "Portas: On/Off" desativa a porta de verdade (091): OFF esconde e tira do orçamento, ON
+    traz de volta a mesma porta. O botão fica habilitado com a porta ativa OU com uma porta desligada
+    por ele (`porta_off_tipo`); sem porta nenhuma no armário ele continua desabilitado, para o "On"
+    nunca mentir sobre uma porta que não existe.
     """
     if armario is None:
         return False
-    return bool(getattr(armario, 'porta_ativa', False) or getattr(armario, 'deslizante_ativa', False))
+    if getattr(armario, 'porta_ativa', False) or getattr(armario, 'deslizante_ativa', False):
+        return True
+    return getattr(armario, 'porta_off_tipo', 'NENHUMA') != 'NENHUMA'
+
+
+def alternar_porta(root):
+    """Liga/desliga a porta do armário (091): devolve True com a porta ligada.
+
+    OFF não apaga: só desliga o flag (`porta_ativa`/`deslizante_ativa`) e guarda o tipo em
+    `porta_off_tipo` — o projeto da porta (folhas, dobradiça, sentido) continua no armário e o Gerar
+    seguinte tira a porta da cena e do orçamento. ON religa o mesmo tipo. Quem chama gera de novo
+    para a cena acompanhar. A folha apagada de verdade continua apagada até a ação explícita (048):
+    ligar a porta é a ação explícita que a restaura.
+    """
+    armario = root.btm_armario
+    if bool(getattr(armario, 'porta_ativa', False)) or bool(getattr(armario, 'deslizante_ativa', False)):
+        armario.porta_off_tipo = 'DESLIZANTE' if bool(armario.deslizante_ativa) else 'GIRO'
+        armario.porta_ativa = False
+        armario.deslizante_ativa = False
+        return False
+    if getattr(armario, 'porta_off_tipo', 'NENHUMA') == 'DESLIZANTE':
+        armario.deslizante_ativa = True
+    else:
+        armario.porta_ativa = True
+    armario.porta_off_tipo = 'NENHUMA'
+    return True
 
 
 def definir_selecao(s, itens):
