@@ -73,6 +73,53 @@ def _caixa(raiz, view_layer):
     return (minimo + maximo) * 0.5, tamanho
 
 
+def _isolar_armario(cena, raiz):
+    """Move o armário recém-montado para uma coleção própria da miniatura e tira a
+    `Marcenaria` compartilhada da cena temporária; devolve a coleção própria.
+
+    `galeria_v2.inserir` monta o armário na coleção `Marcenaria`, que `layers`
+    reutiliza pelo nome em `bpy.data.collections` — a cena temporária era apagada,
+    mas a coleção órfã sobrevivia com os armários dos renders anteriores, e o próximo
+    render os mostrava dentro do preview (o "T" da galeria: o aéreo renderizado
+    depois da torre mostrava a torre saindo por baixo dele). Cada render passa a ver
+    só o seu armário; a coleção compartilhada não é alterada (só desvinculada da cena
+    temporária), então a cena principal não perde nada.
+    """
+    from ..data import layers
+
+    colecao_propria = bpy.data.collections.new('_caffmob_miniatura')
+    cena.collection.children.link(colecao_propria)
+    for objeto in [raiz] + list(raiz.children_recursive):
+        layers.place(objeto, colecao_propria, cena)
+    marcenaria = cena.collection.children.get('Marcenaria')
+    if marcenaria is not None:
+        cena.collection.children.unlink(marcenaria)
+    return colecao_propria
+
+
+def _descartar_miniatura(colecao_propria, cam, dados_cam):
+    """Apaga o que o render criou e só ele usa: o armário temporário, a coleção própria e a câmera.
+
+    Sem isso cada render deixava a câmera e o armário como órfãos em `bpy.data` (a cena
+    temporária era apagada, mas os objetos dela não). Só apaga o objeto quando ele está
+    exclusivamente na coleção própria — nunca toca em objeto de outra coleção.
+    """
+    if colecao_propria is not None:
+        for objeto in list(colecao_propria.objects):
+            if [c for c in objeto.users_collection] != [colecao_propria]:
+                continue
+            malha = objeto.data if objeto.type == 'MESH' else None
+            bpy.data.objects.remove(objeto, do_unlink=True)
+            if malha is not None and malha.users == 0:
+                bpy.data.meshes.remove(malha)
+        if colecao_propria.name in bpy.data.collections:
+            bpy.data.collections.remove(colecao_propria)
+    if cam is not None and cam.name in bpy.data.objects:
+        bpy.data.objects.remove(cam, do_unlink=True)
+    if dados_cam is not None and dados_cam.users == 0:
+        bpy.data.cameras.remove(dados_cam)
+
+
 def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO):
     """Renderiza a miniatura 3D do modelo e grava o PNG em cache. Devolve o caminho ou None.
 
@@ -83,12 +130,20 @@ def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO):
     from ..armario_v2 import galeria_v2
 
     cena_miniatura = bpy.data.scenes.new('_caffmob_miniatura')
+    colecao_propria = None
+    cam = None
+    dados_cam = None
     try:
         with context.temp_override(scene=cena_miniatura, view_layer=cena_miniatura.view_layers[0]):
             ctx = bpy.context
             ctx.scene.cursor.location = (0.0, 0.0, 0.0)
             raiz, gerou, _avisos = galeria_v2.inserir(ctx, modelo_id, linha)
-            if raiz is None or not gerou:
+            if raiz is None:
+                return None
+            # RESET: o preview sai de uma cena limpa — só o armário deste modelo, sem os
+            # renders anteriores nem os armários da cena principal (ver `_isolar_armario`).
+            colecao_propria = _isolar_armario(cena_miniatura, raiz)
+            if not gerou:
                 return None
             ctx.view_layer.update()
             caixa = _caixa(raiz, ctx.view_layer)
@@ -131,6 +186,7 @@ def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO):
     finally:
         if cena_miniatura.name in bpy.data.scenes:
             bpy.data.scenes.remove(cena_miniatura, do_unlink=True)
+        _descartar_miniatura(colecao_propria, cam, dados_cam)
 
 
 def enfileirar(modelo_id, linha='COZ'):
