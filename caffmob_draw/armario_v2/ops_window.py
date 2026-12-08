@@ -884,10 +884,22 @@ class BTM_MT_ArmarioV2WindowContext(bpy.types.Menu):
         # Peca escolhida: o menu e o DA PECA. Prateleira e divisoria levam o giro (spec 3.1).
         layout.label(text=tr("Peça: {}").format(peca.get('nome')))
         layout.separator()
-        if papel in ('DIVISORIA', 'PRATELEIRA') and uid:
-            layout.operator("caffmob.armario_v2_window_girar", text="Girar (divisória <-> prateleira)",
-                            icon='LOOP_BACK')
+        if papel not in ('DIVISORIA', 'PRATELEIRA') or not uid:
+            # P7: o menu reflete o tipo da peça — a peça da carcaça (porta, lateral, base, fundo: no L,
+            # a porta lateral do canto e as bases em prisma) não leva as ações de divisória (Girar, Mover,
+            # Rotacionar, Redimensionar, Fixar largura), que operam sobre `vaos.Divisao` e ficariam
+            # desabilitadas nela, nem a medida do armário e os "Adicionar" do painel. Só Duplicar,
+            # Espelhar e Apagar valem para qualquer peça. A divisória/prateleira continua com o menu
+            # inteiro, na mesma ordem (pinado pelos testes 029/043).
+            layout.operator("caffmob.armario_v2_window_duplicar", text="Duplicar", icon="DUPLICATE")
             layout.separator()
+            layout.operator("caffmob.armario_v2_window_lote", text="Espelhar",
+                            icon="MOD_MIRROR").acao = 'ESPELHAR'
+            layout.operator("caffmob.armario_v2_window_lote", text="Apagar", icon="TRASH").acao = 'APAGAR'
+            return
+        layout.operator("caffmob.armario_v2_window_girar", text="Girar (divisória <-> prateleira)",
+                        icon='LOOP_BACK')
+        layout.separator()
         layout.operator("caffmob.armario_v2_window_duplicar", text="Duplicar", icon="DUPLICATE")
         layout.operator("caffmob.armario_v2_window_medida", text="Medida do armário", icon="DRIVER_DISTANCE")
         layout.operator("caffmob.armario_v2_window_mover", text="Mover", icon="VIEW_PAN")

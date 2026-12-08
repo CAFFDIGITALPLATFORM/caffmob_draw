@@ -172,6 +172,18 @@ def regioes(divisoes, spec):
     return _varrer(divisoes, spec)[1]
 
 
+def regioes_inteiras(divisoes, spec):
+    """{caminho: (x, z, largura, altura)} do vão INTEIRO de cada caminho (a primeira medida da varredura).
+
+    É o `regiões` da varredura, não o `regioes()` público, que devolve a primeira célula (o primeiro pedaço).
+    As divisórias ocupam o vão inteiro onde estão (P2 da análise do vídeo do editor, 2026-12-08): a prateleira
+    ocupa a largura do vão e a divisória vertical ocupa a altura do vão — com a célula, a prateleira nascia com
+    a largura da primeira coluna e a divisória com a altura da primeira faixa. O conteúdo (gaveta, interno,
+    porta) continua na célula (`regioes()`).
+    """
+    return _varrer(divisoes, spec)[0]
+
+
 def _regiao(divisoes, spec, caminho):
     registro = _varrer(divisoes, spec)[0]
     if caminho not in registro:
