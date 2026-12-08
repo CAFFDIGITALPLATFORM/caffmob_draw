@@ -1,6 +1,6 @@
 """Luzes leves no Blender: "Luzes do Quarto" não empilha e o LED não vaza dados.
 
-    blender --background --factory-startup --python-exit-code 1 --python tests/blender_094_luzes_leves.py
+    blender --background --factory-startup --python-exit-code 1 --python tests/blender_099_luzes_leves.py
 
 Relato do Leonardo (2026-12-08): em Luzes, o sistema adicionava luzes em quantidade excessiva e a cena
 ficava muito pesada. Duas causas provadas na sonda:
@@ -184,5 +184,5 @@ except Exception:
     traceback.print_exc()
     FAILURES.append("exceção no roteiro")
 
-print(f"blender_094_luzes_leves: {'OK' if not FAILURES else 'FALHAS: ' + ', '.join(FAILURES)}", flush=True)
+print(f"blender_099_luzes_leves: {'OK' if not FAILURES else 'FALHAS: ' + ', '.join(FAILURES)}", flush=True)
 os._exit(1 if FAILURES else 0)
