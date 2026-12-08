@@ -11,6 +11,7 @@ O desenho só lê: posição inicial, limites e desvio do HUD são calculados aq
 clique, T030). Layouts em cache por região; o clique (`ops_click`) usa os mesmos layouts.
 """
 
+import math
 import os
 import time
 
@@ -20,7 +21,7 @@ import gpu  # type: ignore
 
 from ..data.i18n import N_, tr
 from ..hb_gpu_draw import get_visible_window_bounds
-from . import categories, categories_core, detail_core, draw_kit as kit, grid_core, layout_core, models_core, style, thumbs_gpu, thumbs_render
+from . import categories, categories_core, detail_core, draw_kit as kit, grid_core, layout_core, models_core, style, technical_core, thumbs_gpu, thumbs_render
 
 FONT_SIZE = 11
 # A janela própria do MAX é um Image Editor (revisão 2026-12-04): o painel desenha na viewport (MIN/OPEN) e na
@@ -55,6 +56,7 @@ BLOCK_STATUS = {
     'DOOR': N_("Porta paramétrica"),
     'WINDOW': N_("Janela paramétrica"),
     'MODULE': N_("Meu módulo"),
+    'TECHNICAL': N_("Item técnico"),
     'HOVER': N_("Arraste para a cena"),
 }
 REPLACE_LABEL = N_("Substituir pelo selecionado")
@@ -267,7 +269,9 @@ def block_entries(state):
     if not name:
         return []
     entries = []
-    if name in ("Portas", "portas_giro", "portas_correr"):
+    if name == "Técnico":
+        entries = technical_core.entries()
+    elif name in ("Portas", "portas_giro", "portas_correr"):
         cat = name if name != "Portas" else None
         openings, _w = models_core.load_openings(kind='DOOR', category=cat)
         for m in openings:
@@ -622,6 +626,28 @@ def _draw_model_front(entry, box, viewport, s):
         kit.circle(hx, hy, max(1.5, 1.8 * s), style.ACCENT)
 
 
+def _circle_outline(cx, cy, radius, color, viewport, s):
+    """Círculo só de contorno (o `kit.circle` é cheio)."""
+    pts = [(cx + radius * math.cos(2 * math.pi * i / 24), cy + radius * math.sin(2 * math.pi * i / 24))
+           for i in range(25)]
+    kit.polyline(pts, color, max(1.0, 1.5 * s), viewport)
+
+
+def _draw_technical_symbol(entry, box, viewport, s):
+    """Símbolo 2D de planta do item técnico na caixa `box` (traço da marca, NBR 5444/NBR 14100)."""
+    shapes = models_core.technical_thumb_shapes(entry.get("obstacle_type", ""), box)
+    for x, y, w, h in shapes["rects"]:
+        kit.outline(x, y, w, h, style.TEXT_MUTED, viewport, 1.0 * s, 1.5)
+    for x, y, w, h in shapes["filled"]:
+        kit.rect(x, y, w, h, style.TEXT)
+    for cx, cy, r in shapes["circles"]:
+        _circle_outline(cx, cy, r, style.TEXT_MUTED, viewport, s)
+    for cx, cy, r in shapes["dots"]:
+        kit.circle(cx, cy, max(1.5, r), style.TEXT)
+    for points in shapes["lines"]:
+        kit.polyline(points, style.TEXT_MUTED, max(1.0, 1.5 * s), viewport)
+
+
 def _draw_block_cell(entry, rect, hovered, viewport, s):
     x, y, w, h = rect
     selected = entry["id"] == _selected['id']
@@ -638,6 +664,8 @@ def _draw_block_cell(entry, rect, hovered, viewport, s):
             # Sem PNG em cache: enfileira o render 3D (um por vez, fora do desenho); o traço 2D fica até ele existir.
             thumbs_render.enfileirar(entry["model"], entry.get("line", "COZ"))
         _draw_model_front(entry, (x, ty, side, side), viewport, s)
+    elif entry["kind"] == 'TECHNICAL':                   # item técnico: símbolo 2D de planta, sem miniatura 3D
+        _draw_technical_symbol(entry, (x, ty, side, side), viewport, s)
     else:                                               # sem miniatura: o desenho de um módulo em traço
         m = side / 140.0
         bx, by, bw, bh = x + 38 * m, ty + 30 * m, 64 * m, 80 * m

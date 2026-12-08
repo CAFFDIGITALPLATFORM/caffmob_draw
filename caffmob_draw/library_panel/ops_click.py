@@ -258,7 +258,8 @@ class BTM_OT_LibraryClick(bpy.types.Operator):
             if self.action == 'CELL' and not self._dragged:
                 try:
                     from . import ops_detail
-                    ops_detail.abrir(context, self.cell)
+                    if not ops_detail.abrir(context, self.cell):
+                        ops_detail.inserir_tecnico(context, self.cell)
                 except Exception:
                     pass
             return {'FINISHED'}

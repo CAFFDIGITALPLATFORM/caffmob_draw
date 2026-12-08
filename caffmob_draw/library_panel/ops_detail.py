@@ -67,6 +67,21 @@ def abrir(context, key):
     return True
 
 
+def inserir_tecnico(context, key):
+    """Insere um item técnico da grade: define o tipo do obstáculo e abre o `place_obstacle` modal de sempre.
+
+    False quando a entrada não é técnica. O `update` da propriedade já ajusta as medidas do tipo; o objeto criado
+    é o mesmo de antes, com `IS_OBSTACLE` e a cor por tipo.
+    """
+    state = context.window_manager.btm_library
+    entry = next((item for item in draw.grid_entries(state) if draw.entry_key(item) == key), None)
+    if entry is None or entry.get('kind') != 'TECHNICAL' or not entry.get('obstacle_type'):
+        return False
+    context.scene.hb_obstacles.obstacle_type = entry['obstacle_type']
+    bpy.ops.caffmob_obstacles.place_obstacle('INVOKE_DEFAULT')
+    return True
+
+
 def fechar(state):
     state.detail_open = False
     state.detail_key = state.detail_model = state.detail_name = ""
