@@ -85,6 +85,16 @@ def _alvo(context):
     return None, None
 
 
+def _poll_biblioteca(context):
+    """A porta da biblioteca solta também inverte (106): a folha de giro vira a dobradiça de lado."""
+    try:
+        from ..inspection.adapters import library_openings as lib_mod
+    except (ImportError, AttributeError):
+        return False
+    ativo = getattr(context, 'active_object', None)
+    return lib_mod.raiz_da_porta_biblioteca(ativo) is not None
+
+
 def _poll_direcao(context):
     """A direção vale para a porta de parede ou para a porta de armário selecionada (044)."""
     return _alvo(context)[0] is not None
@@ -303,13 +313,14 @@ class BTM_OT_DoorInverterLado(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return _poll_direcao(context)
+        if _poll_direcao(context):
+            return True
+        return _poll_biblioteca(context)
 
     def execute(self, context):
         tipo, alvo = _alvo(context)
         if tipo is None:
-            self.report({'WARNING'}, tr("Selecione uma porta"))
-            return {'CANCELLED'}
+            return self._inverter_biblioteca(context)
         if tipo == 'armario':
             from ..armario_v2 import direcao as direcao_armario
             antes = direcao_armario.ler(alvo)
@@ -328,6 +339,45 @@ class BTM_OT_DoorInverterLado(bpy.types.Operator):
                 self.report({'WARNING'}, aviso)
             return {'CANCELLED'}
         self.report({'INFO'}, tr("{} → {}").format(antes, ler(alvo)))
+        return {'FINISHED'}
+
+    def _inverter_biblioteca(self, context):
+        """Inverte a porta da biblioteca solta (106): vira a dobradiça de cada folha de giro.
+
+        A folha vira folha de verdade no primeiro toque (o adaptador converte); a de correr não tem
+        dobradiça para inverter e avisa. A folha fecha antes de virar, como o inverter do armário, que
+        regenera fechado; com o pivô movido à mão (`btm_leaf_manual_base`) o inverter recusa, porque o
+        pivô não acompanharia a dobradiça.
+        """
+        from ..aggregates import apply as apply_mod
+        from ..inspection import fronts as fronts_mod
+        from ..inspection.adapters import library_openings as lib_mod
+        ativo = getattr(context, 'active_object', None)
+        if lib_mod.raiz_da_porta_biblioteca(ativo) is None:
+            self.report({'WARNING'}, tr("Selecione uma porta"))
+            return {'CANCELLED'}
+        frentes = lib_mod.fronts_for_object(ativo, context.scene)
+        if not frentes:
+            self.report({'WARNING'}, tr("Selecione uma porta"))
+            return {'CANCELLED'}
+        if any(frente.kind == fronts_mod.SLIDING for frente in frentes):
+            self.report({'WARNING'}, tr("A porta deslizante não tem dobradiça para inverter"))
+            return {'CANCELLED'}
+        viradas = 0
+        for frente in frentes:
+            folha = frente.obj
+            if getattr(folha.btm_aggregate, 'hinge', '') not in ('LEFT', 'RIGHT'):
+                self.report({'WARNING'}, tr("A folha não tem dobradiça para inverter"))
+                return {'CANCELLED'}
+            if 'btm_leaf_manual_base' in folha:
+                self.report({'WARNING'},
+                            tr("O pivô da folha foi movido à mão: o inverter não move a folha"))
+                return {'CANCELLED'}
+            apply_mod._write(folha, 'open_value', 0.0)          # fecha antes de virar
+            folha.btm_aggregate.hinge = ('RIGHT' if folha.btm_aggregate.hinge == 'LEFT'
+                                         else 'LEFT')          # o update refaz o pivô
+            viradas += 1
+        self.report({'INFO'}, tr("{} folha(s) invertida(s)").format(viradas))
         return {'FINISHED'}
 
 

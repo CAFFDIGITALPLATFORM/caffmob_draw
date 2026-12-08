@@ -1243,3 +1243,70 @@ Pendente — só o Leonardo confirma na UI real: abrir a galeria, ver "Peças So
 tampo, uma perna de mesa e uma prateleira com LED (e ver o LED aceso), inserir as 3 portas e tocar em cada uma
 para ver o movimento devido, e conferir as portas no orçamento/plano de corte.
 
+## Menu de opções da porta no botão direito + clique único para abrir/fechar (2026-12-08, branch fix/menu-porta-opcoes-completo, base master 463a2d5a/1.46.3)
+
+- Pedido do Leonardo (2026-12-08 12:36 e 13:24 -03): ao apertar com o botão direito numa porta na viewport aparece
+  o menu da porta JUNTO com as opções de hoje (não é menu separado); e, com o modo abrir ("Abrir portas e gavetas")
+  apertado, um toque só com o botão esquerdo em QUALQUER parte da porta abre/fecha — folha, marco, maçaneta e
+  dobradiça são parte da porta. Roda em paralelo com a galeria Peças Soltas, sem tocar nela.
+- Investigação: o submenu "Portas" da PR #65 só tinha Abrir/Fechar e só existia na porta do armário v2; a porta de
+  ambiente da biblioteca ("Porta de giro lisa") não tinha menu nenhum — sem `MENU_ID`, nenhum adaptador de Front a
+  resolvia — e o clique no marco dela não abria nada (`front_for_object` no marco de 2 folhas era None e o
+  adaptador v2 não resolvia a dobradiça, irmã da folha). A hospedada na parede era excluída pelo flag
+  `IS_ENTRY_DOOR_BP` em `_eh_abertura_biblioteca`, embora o flag sozinho não distinga a real (feature 010, gaiola
+  com o símbolo de giro `Swing Inside`): a hospedada também o ganha. O inverter do v2 (`inverter_chave`, PR #58)
+  já existia; na biblioteca não havia inverter (a folha vira folha de verdade no primeiro toque, PR #67).
+- Implementado:
+  - Submenu "Portas" generalizado (`armario_v2/menu.py`, mesmo `bl_idname`): as 4 opções na ordem — Inverter folha,
+    Abrir/Fechar, Duplicar porta, Excluir — na porta do armário v2 E na porta da biblioteca (solta ou hospedada).
+    Na porta, o "Apagar peça" genérico some (o "Excluir" é a mesma ação com o nome certo); gaveta e
+    divisória/prateleira intocadas. Abrir/Fechar anima e o rótulo vira; Inverter troca só o lado, mantendo a
+    abertura para fora.
+  - v2: Inverter reutiliza `caffmob.door_inverter_lado`; Abrir/Fechar reutiliza `caffmob.armario_v2_alternar`;
+    Excluir reutiliza `caffmob.armario_v2_apagar_peca` (marca `ajuste.removida` + regenera — apaga de verdade,
+    diferente do OFF, que só desativa). Duplicar é o operador novo `caffmob.armario_v2_duplicar_porta`: copia a
+    folha + puxador, neutraliza os dados v2 da cópia (`curso_mm = 0`, ponteiros do agregado limpos) e a solta como
+    porta da biblioteca ao lado do armário (raiz nova com as props do `popover`) — a cópia não morre no próximo
+    Gerar, porque o mecanismo de duplicata do editor apagaria uma porta de largura cheia.
+  - Biblioteca: operadores novos `caffmob.porta_biblioteca_alternar` (tween de 0,35 s a 60 Hz, como o modo abrir,
+    com `commit` + desfazer no fim), `caffmob.porta_biblioteca_duplicar` (copia a raiz inteira, remapeia pais e
+    ponteiros do agregado, uid novo, solta ao lado sem furar a parede) e `caffmob.porta_biblioteca_excluir`
+    (apaga a raiz + filhos e devolve o volume da parede: tira os booleans do corte e apaga o cortador
+    `Corte_<uid8>`). Inverter estendido em `openings/direcao.py` (`caffmob.door_inverter_lado`, terceira
+    ramificação): vira a dobradiça de cada folha de giro no agregado (fecha antes, o update refaz o pivô);
+    deslizante avisa e não altera; pivô movido à mão recusa.
+  - Clique único: `inspection/fronts.py::fronts_for_object` (lista; o marco de várias folhas traz uma frente por
+    folha) + `fronts_for_object` no adaptador da biblioteca + fallback da dobradiça no adaptador v2
+    (`direcao.folha_da_porta`); o modal `BTM_OT_InspectFronts` e o `scope_fronts` passam a usar a lista.
+    `front_for_object` mantém o contrato de uma frente (marco com 2+ folhas continua None nele).
+  - Correção junto (achado desta frente): `_eh_abertura_biblioteca` excluía a porta hospedada pelo flag
+    `IS_ENTRY_DOOR_BP` — agora só exclui a porta real (gaiola com o símbolo de giro); a hospedada resolve para o
+    menu e o clique. Antes, a hospedada não abria por nenhum adaptador (a real exige o símbolo; a biblioteca
+    exigia não ter o flag).
+- Teste novo `tests/blender_106_menu_porta_opcoes.py` (80 checagens): menu v2 com as 4 opções junto com as de hoje;
+  inverter v2 (FORA_ESQ → FORA_DIR, abre 95°); abrir/fechar v2 anima e o rótulo vira; duplicar v2 (cópia solta ao
+  lado, sobrevive ao Gerar, abre no toque); excluir v2 (some da cena e do orçamento); menu da biblioteca com as 4
+  opções; inverter da biblioteca (ESQUERDA → DIREITA, continua para fora, abre 90°); duplicar da biblioteca
+  (2 portas, as duas abrem, cópia solta); excluir da hospedada (parede volta de 1,998 para 2,25 m³, cortador e
+  booleans somem); clique único no caminho real do modal com o raycast falsificado (folha, marco, maçaneta e
+  dobradiça abrem e fecham; o marco de 2 folhas abre as duas, 0,718 m cada). **OK em 5.2 e 5.3.**
+- Atualizados: `tests/blender_092_menu_portas.py` (o submenu agora tem as 4 opções — os 2 checks de 1 item viraram
+  os 4 itens) e `tests/blender_096_clicar_abrir_janela_deslizante.py` (docstring item 2 + check do marco com 2
+  frentes). Vizinhos OK em 5.2 e 5.3: 092, 096; 093 (porta OFF) e 090 (porta na parede) OK em 5.2. Suíte pura sem
+  regressão vs baseline em worktree limpo de master 463a2d5a (2037 testes: 8 falhas idênticas nos dois lados —
+  i18n, biblioteca, door core, packaging; 3 erros de loader idênticos; os 2 erros a mais do baseline são os flaky
+  de packaging por ENOSPC no /tmp, provados no log do baseline). Ruff limpo nos arquivos tocados; `check_api.py`
+  limpo (709 arquivos).
+- Limites honestos: headless não renderiza os pixels e mouse físico não é testável headless — o teste prova o estado
+  (menu, animação, posição), não a imagem na tela; o raycast de verdade e o clique do mouse só existem na UI real.
+  A cópia da porta v2 mantém os dados da peça inertes (`curso_mm = 0`); a duplicata da porta da biblioteca com a
+  folha já convertida remapeia os ponteiros do agregado para a cópia. A porta de correr camarão continua abrindo
+  como giro (pré-existente, PR #67).
+- Fora do escopo: galeria Peças Soltas (outro agente em paralelo), P1/P3/P4/P6/P8 do vídeo do editor, viewport,
+  guia MCP, arraste.
+- Commit a fazer nesta branch, push feito, SEM PR, SEM merge (PR a abrir pelo agente principal).
+
+Pendente — só o Leonardo confirma na UI real: botão direito na porta v2 e na porta da biblioteca (solta e na
+parede) com as 4 opções; inverter, duplicar e excluir nas duas; um clique em qualquer parte da porta com o modo
+abrir ligado (folha, marco, maçaneta, dobradiça) abre e o próximo fecha.
+

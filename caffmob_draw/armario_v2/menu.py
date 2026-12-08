@@ -6,8 +6,13 @@ nada.
 
 - **Abrir/Fechar** na gaveta, na folha deslizante e na porta, com o rótulo da ação oposta ao estado (`anim.rotulo`,
   RN-10). O operador é o de `anim`, então o menu só decide o texto e o ícone. Na porta e na folha deslizante o
-  item vive dentro do submenu **"Portas"** (`BTM_MT_ArmarioV2Portas`, só Abrir/Fechar — nada de terceira opção);
-  na gaveta ele continua avulso, como antes.
+  item vive dentro do submenu **"Portas"** (`BTM_MT_ArmarioV2Portas`); na gaveta ele continua avulso, como antes.
+- **Portas (106)**: o submenu "Portas" vale para a porta do armário v2 e para a porta de ambiente da biblioteca
+  ("Porta de giro lisa", que não tem `MENU_ID` e por isso nunca ganhou o submenu): **Inverter folha**, **Abrir/Fechar**,
+  **Duplicar porta** e **Excluir**. Inverter troca só o lado, mantendo a abertura para fora (`inverter_chave`); Abrir/Fechar
+  anima e o rótulo vira; Duplicar solta a segunda porta ao lado do armário (a cópia não morre no próximo Gerar);
+  Excluir apaga de verdade (cena + orçamento), diferente do OFF, que só desativa. Na porta, o "Apagar peça" genérico
+  some — o "Excluir" é a mesma ação com o nome certo.
 - **Duplicar** e **Excluir** só em divisória e prateleira (RN-11). A peça de cena não guarda o `uid` da divisão que a
   gerou: a ligação é feita pelo índice do `uid` da peça na lista de `build.pecas`, contando quantas peças de divisão
   vieram antes dela — as divisões e prateleiras entram antes dos internos, então a contagem para na coleção de
@@ -20,7 +25,9 @@ O menu não aparece em móvel da construção antiga: sem `btm_armario` na hiera
 """
 
 import bpy  # type: ignore
+from mathutils import Matrix, Vector
 
+from .. import stable_id
 from ..data.i18n import tr
 from . import anim
 from . import build
@@ -202,20 +209,275 @@ class BTM_OT_ArmarioV2ApagarPeca(bpy.types.Operator):
         return {'FINISHED'}
 
 
+def _porta_biblioteca(context):
+    """Raiz da porta da biblioteca sob a seleção (ou None): a porta de ambiente solta, sem `MENU_ID`."""
+    try:
+        from ..inspection.adapters import library_openings as lib_mod
+    except (ImportError, AttributeError):
+        return None
+    ativo = getattr(context, 'active_object', None)
+    return lib_mod.raiz_da_porta_biblioteca(ativo)
+
+
+_PONTEIROS_AGREGADO = ('pivot', 'parent_ref', 'orig_parent', 'cutter')
+
+
+def _copiar_com_filhos(objetos, colecao):
+    """Copia os objetos (com os dados) e liga as cópias; devolve `{original: cópia}`.
+
+    Os pais são remapeados entre as cópias e os ponteiros do agregado (`pivot`, `parent_ref`, `orig_parent`,
+    `cutter`), do `btm_member.owner` e do `uid` da abertura também — sem isso a cópia continuaria apontando para a
+    folha original e dividiria a chave da frente com ela. Ponteiros para fora do conjunto (a dobradiça do armário,
+    o cortador da parede) ficam como estão e quem usa a cópia os limpa.
+    """
+    copias = {}
+    for original in objetos:
+        copia = original.copy()
+        if original.data is not None:
+            copia.data = original.data.copy()
+        colecao.objects.link(copia)
+        copias[original] = copia
+    por_nome = {original.name: copia for original, copia in copias.items()}
+    for original, copia in copias.items():
+        if original.parent is not None and original.parent.name in por_nome:
+            copia.parent = por_nome[original.parent.name]
+            copia.matrix_parent_inverse = original.matrix_parent_inverse.copy()
+        agregado = getattr(copia, 'btm_aggregate', None)
+        if agregado is not None:
+            for nome in _PONTEIROS_AGREGADO:
+                alvo = getattr(agregado, nome, None)
+                if alvo is not None and alvo.name in por_nome:
+                    setattr(agregado, nome, por_nome[alvo.name])
+        membro = getattr(copia, 'btm_member', None)
+        if membro is not None:
+            if getattr(membro, 'uid', ''):
+                membro.uid = stable_id.new_uid()        # a cópia não divide a chave da frente com a original
+            dono = getattr(membro, 'owner', None)
+            if dono is not None and dono.name in por_nome:
+                membro.owner = por_nome[dono.name]
+        if getattr(copia, 'btm_opening_real', None) is not None \
+                and getattr(copia.btm_plane, 'object_kind', '') == 'OPENING':
+            copia.btm_opening_real.uid = stable_id.new_uid()   # a cópia é uma abertura nova, com uid próprio
+    return copias
+
+
+def _nova_raiz_abertura(colecao, nome, matriz_mundo, largura_m, altura_m, curso_graus):
+    """Raiz de abertura da biblioteca (um vazio, como o `popover` monta): sem gaiola, sem corte na parede."""
+    raiz = bpy.data.objects.new(nome, None)
+    colecao.objects.link(raiz)
+    raiz.matrix_world = matriz_mundo
+    raiz.btm_plane.object_kind = 'OPENING'
+    raiz.btm_opening_real['opening_model'] = ''
+    raiz['btm_opening_w'] = float(largura_m)
+    raiz['btm_opening_h'] = float(altura_m)
+    raiz.btm_opening_real.kind = 'DOOR'
+    raiz.btm_opening.opening_type = 'DOOR'
+    raiz.btm_opening_real.swing_limit = float(curso_graus)
+    stable_id.ensure_uid(raiz.btm_opening_real)
+    return raiz
+
+
+class BTM_OT_ArmarioV2DuplicarPorta(bpy.types.Operator):
+    """Duplica a porta do armário como porta solta da biblioteca, ao lado do armário"""
+
+    bl_idname = "caffmob.armario_v2_duplicar_porta"
+    bl_label = "Duplicar porta"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        _raiz, peca = _alvo(context)
+        return (peca is not None and anim.animavel(peca)
+                and getattr(peca.btm_armario_parte, 'papel', '') in PAPEIS_PORTA)
+
+    def execute(self, context):
+        from ..aggregates import leaf as leaf_mod
+        raiz, folha = _alvo(context)
+        if raiz is None or folha is None:
+            self.report({'WARNING'}, tr("Selecione uma porta do armário"))
+            return {'CANCELLED'}
+        colecao = context.scene.collection
+        curso = float(folha.btm_armario_parte.curso_mm)
+        largura = float(folha.dimensions.x)
+        altura = float(folha.dimensions.z)
+        copias = _copiar_com_filhos([folha] + list(folha.children), colecao)
+        copia_folha = copias[folha]
+        # Neutraliza os dados do armário v2 (106): a cópia é uma porta solta da biblioteca — sem curso ela some do
+        # menu e da inspeção do armário, e o adaptador da biblioteca a converte no primeiro toque. Os ponteiros do
+        # agregado apontavam para o pivô e o pai do armário original e não servem na cópia solta.
+        copia_folha.btm_armario_parte.curso_mm = 0.0
+        for nome in _PONTEIROS_AGREGADO:
+            setattr(copia_folha.btm_aggregate, nome, None)
+        if leaf_mod.REST_KEY in copia_folha:
+            del copia_folha[leaf_mod.REST_KEY]
+        copia_folha.name = "Folha 1"
+        nova_raiz = _nova_raiz_abertura(colecao, f"{folha.name} (cópia)", raiz.matrix_world.copy(),
+                                         largura, altura, curso)
+        # A folha cai no mesmo lugar da original e a raiz nova a empurra para o lado do armário, na largura da
+        # folha mais 10 cm de folga.
+        copia_folha.parent = nova_raiz
+        copia_folha.matrix_parent_inverse = Matrix.Identity(4)
+        copia_folha.matrix_world = folha.matrix_world.copy()
+        nova_raiz.location = nova_raiz.location + raiz.matrix_world.to_3x3() @ Vector((largura + 0.1, 0.0, 0.0))
+        context.view_layer.objects.active = nova_raiz
+        bpy.ops.object.select_all(action='DESELECT')
+        nova_raiz.select_set(True)
+        self.report({'INFO'}, tr("Porta duplicada como porta solta"))
+        return {'FINISHED'}
+
+
+_animacoes_biblioteca = {}      # chave da frente -> função do timer (para bombear no teste e cancelar o anterior)
+
+
+def _animar_frente(frente, abrir):
+    """Abre/fecha a frente da biblioteca com a animação do modo abrir (0,35 s, 60 Hz).
+
+    A pose vem de `front.apply` a cada quadro e o estado persiste no `commit` final, como o `inspect` faz; no último
+    quadro empurra um passo de desfazer. O timer fica em `_animacoes_biblioteca` para o teste bombear (o headless
+    não roda o loop de eventos) e um segundo toque no meio cancela o anterior. Sem movimento, só confirma o estado.
+    """
+    inicio = frente.to_fraction(frente.get())
+    destino = 1.0 if abrir else 0.0
+    if abs(destino - inicio) <= 1e-6:
+        frente.commit(frente.open_value() if abrir else 0.0)
+        return
+    chave = frente.key
+    anterior = _animacoes_biblioteca.pop(chave, None)
+    if anterior is not None:
+        try:
+            bpy.app.timers.unregister(anterior)
+        except ValueError:
+            pass
+    valor_aberto = frente.open_value()
+    estado = {'quadro': 0, 'total': 21}
+
+    def quadro():
+        estado['quadro'] += 1
+        progresso = min(1.0, estado['quadro'] / estado['total'])
+        misto = inicio + (destino - inicio) * progresso
+        frente.apply(valor_aberto * misto)
+        if progresso >= 1.0:
+            frente.commit(valor_aberto if abrir else 0.0)
+            bpy.ops.ed.undo_push(message=tr("Abrir") if abrir else tr("Fechar"))
+            _animacoes_biblioteca.pop(chave, None)
+            return None
+        return 1.0 / 60.0
+
+    _animacoes_biblioteca[chave] = quadro
+    bpy.app.timers.register(quadro, first_interval=0.0)
+
+
+class BTM_OT_BibliotecaAlternar(bpy.types.Operator):
+    """Abre ou fecha a porta da biblioteca selecionada (o marco abre/fecha todas as folhas)"""
+
+    bl_idname = "caffmob.porta_biblioteca_alternar"
+    bl_label = "Abrir / Fechar"
+    bl_options = {'REGISTER'}
+
+    @classmethod
+    def poll(cls, context):
+        return _porta_biblioteca(context) is not None
+
+    def execute(self, context):
+        from ..inspection.adapters import library_openings as lib_mod
+        ativo = getattr(context, 'active_object', None)
+        frentes = lib_mod.fronts_for_object(ativo, context.scene)
+        if not frentes:
+            self.report({'WARNING'}, tr("Selecione uma porta da biblioteca"))
+            return {'CANCELLED'}
+        for frente in frentes:
+            _animar_frente(frente, not frente.is_open())
+        return {'FINISHED'}
+
+
+class BTM_OT_BibliotecaDuplicar(bpy.types.Operator):
+    """Duplica a porta da biblioteca, ao lado da original"""
+
+    bl_idname = "caffmob.porta_biblioteca_duplicar"
+    bl_label = "Duplicar porta"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return _porta_biblioteca(context) is not None
+
+    def execute(self, context):
+        raiz = _porta_biblioteca(context)
+        if raiz is None:
+            self.report({'WARNING'}, tr("Selecione uma porta da biblioteca"))
+            return {'CANCELLED'}
+        # A raiz hospedada na parede vira cópia solta: sem o corte na parede, sem a marca de porta de ambiente e
+        # sem o pai da parede — a cópia nasce ao lado, sem furar nada.
+        copias = _copiar_com_filhos([raiz] + list(raiz.children_recursive), context.scene.collection)
+        copia_raiz = copias[raiz]
+        for marca in ('IS_ENTRY_DOOR_BP', 'IS_WINDOW_BP'):
+            if marca in copia_raiz:
+                del copia_raiz[marca]
+        copia_raiz.btm_opening_real.host_wall = None
+        largura = float(raiz.get('btm_opening_w') or 0.0)
+        copia_raiz.location = copia_raiz.location + raiz.matrix_world.to_3x3() @ Vector((largura + 0.1, 0.0, 0.0))
+        context.view_layer.objects.active = copia_raiz
+        bpy.ops.object.select_all(action='DESELECT')
+        copia_raiz.select_set(True)
+        self.report({'INFO'}, tr("Porta duplicada"))
+        return {'FINISHED'}
+
+
+class BTM_OT_BibliotecaExcluir(bpy.types.Operator):
+    """Exclui a porta da biblioteca de verdade (a parede hospedeira volta a ser inteira)"""
+
+    bl_idname = "caffmob.porta_biblioteca_excluir"
+    bl_label = "Excluir"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return _porta_biblioteca(context) is not None
+
+    def execute(self, context):
+        from ..operators import doors_windows as portas_mod
+        raiz = _porta_biblioteca(context)
+        if raiz is None:
+            self.report({'WARNING'}, tr("Selecione uma porta da biblioteca"))
+            return {'CANCELLED'}
+        parede = raiz.btm_opening_real.host_wall
+        if parede is not None:
+            # Devolve o volume da parede: tira os booleans do corte e apaga o cortador, antes da porta sumir.
+            for modificador in portas_mod.boolean_da_abertura(parede, raiz):
+                parede.modifiers.remove(modificador)
+            cortador = next((obj for obj in context.scene.objects
+                             if obj.get('IS_WALL_CUTTER')
+                             and obj.get('btm_opening_uid') == raiz.btm_opening_real.uid), None)
+            if cortador is not None:
+                bpy.data.objects.remove(cortador, do_unlink=True)
+        for objeto in [raiz] + list(raiz.children_recursive):
+            bpy.data.objects.remove(objeto, do_unlink=True)
+        self.report({'INFO'}, tr("Porta excluída"))
+        return {'FINISHED'}
+
+
 def desenhar_menu(layout, context):
-    """Itens do menu de contexto para a peça sob a seleção; sem armário v2, nada é desenhado."""
+    """Itens do menu de contexto para a peça sob a seleção; sem armário v2 nem porta da biblioteca, nada.
+
+    A porta da biblioteca (a solta, ou a cópia da porta do armário) só ganha o submenu "Portas", junto com as
+    opções de hoje do menu de contexto — sem "Abrir janela do construtor" nem "Apagar peça" do armário.
+    """
+    if _porta_biblioteca(context) is not None:
+        layout.separator()
+        layout.menu(BTM_MT_ArmarioV2Portas.bl_idname, text=tr("Portas"), icon='TRIA_RIGHT')
+        return
     raiz, peca = _alvo(context)
     if raiz is None or peca is None:
         return
     layout.separator()
     layout.operator("caffmob.armario_v2_window_open", text=tr("Abrir janela do construtor"), icon='WINDOW')
-    if peca is not None:
+    # Na porta, o "Excluir" do submenu é a mesma ação com o nome certo — o genérico some.
+    if getattr(peca.btm_armario_parte, 'papel', '') not in PAPEIS_PORTA:
         layout.operator("caffmob.armario_v2_apagar_peca", text=tr("Apagar peça"), icon='TRASH')
     if anim.animavel(peca):
         layout.separator()
         if getattr(peca.btm_armario_parte, 'papel', '') in PAPEIS_PORTA:
-            # A porta (giro ou correr) abre/fecha dentro do submenu "Portas": só o item de alternância, com o
-            # rótulo da ação oposta ao estado — sem terceira opção de animação (a animação é o próprio abrir).
+            # A porta (giro ou correr) abre/fecha dentro do submenu "Portas", com as 4 opções da porta (106).
             layout.menu(BTM_MT_ArmarioV2Portas.bl_idname, text=tr("Portas"),
                         icon='TRIA_DOWN' if anim.estado(peca) else 'TRIA_RIGHT')
         else:
@@ -231,12 +493,18 @@ def desenhar_menu(layout, context):
 
 
 class BTM_MT_ArmarioV2Portas(bpy.types.Menu):
-    """Submenu "Portas" do botão direito: só Abrir/Fechar, com o rótulo da ação oposta ao estado.
+    """Submenu "Portas" do botão direito: as 4 opções da porta, na porta do armário v2 e na da biblioteca (106).
 
-    Um único item de alternância (`caffmob.armario_v2_alternar`, o mesmo da janela do construtor): porta fechada
-    mostra "Abrir", porta aberta mostra "Fechar", e apertar anima a porta abrindo/fechando — a animação é o
-    próprio abrir, não há opção separada de "animar". Sem porta animável sob a seleção o submenu nem é oferecido
-    (ver `desenhar_menu`); sem curso a porta não anima e o item some em vez de fingir que abriu.
+    - **Inverter folha**: troca a dobradiça de lado, mantendo a abertura para fora (`inverter_chave` no v2; a folha
+      da biblioteca vira a dobradiça no agregado).
+    - **Abrir/Fechar**: um único item de alternância com o rótulo da ação oposta ao estado — a animação é o próprio
+      abrir, não há opção separada de "animar". Na biblioteca o marco abre/fecha todas as folhas.
+    - **Duplicar porta**: a segunda porta nasce solta ao lado (no v2, fora do armário, para o próximo Gerar não a
+      apagar; na biblioteca, ao lado da original, sem furar a parede).
+    - **Excluir**: apaga de verdade (cena + orçamento) — diferente do OFF, que só desativa; na biblioteca a parede
+      hospedeira volta a ser inteira.
+    Sem porta animável sob a seleção o submenu nem é oferecido; sem curso a porta não anima e o item some em vez de
+    fingir que abriu.
     """
 
     bl_idname = "BTM_MT_ArmarioV2Portas"
@@ -244,13 +512,29 @@ class BTM_MT_ArmarioV2Portas(bpy.types.Menu):
 
     def draw(self, context):
         layout = self.layout
+        if _porta_biblioteca(context) is not None:
+            from ..inspection.adapters import library_openings as lib_mod
+            ativo = getattr(context, 'active_object', None)
+            frentes = lib_mod.fronts_for_object(ativo, context.scene)
+            layout.operator("caffmob.door_inverter_lado", text=tr("Inverter folha"), icon='LOOP_BACK')
+            if frentes:
+                aberta = any(frente.is_open() for frente in frentes)
+                layout.operator("caffmob.porta_biblioteca_alternar",
+                                text=tr("Fechar") if aberta else tr("Abrir"),
+                                icon='TRIA_DOWN' if aberta else 'TRIA_RIGHT')
+            layout.operator("caffmob.porta_biblioteca_duplicar", text=tr("Duplicar porta"), icon='DUPLICATE')
+            layout.operator("caffmob.porta_biblioteca_excluir", text=tr("Excluir"), icon='X')
+            return
         _raiz, peca = _alvo(context)
         if peca is None or not anim.animavel(peca):
             return
         if getattr(peca.btm_armario_parte, 'papel', '') not in PAPEIS_PORTA:
             return
+        layout.operator("caffmob.door_inverter_lado", text=tr("Inverter folha"), icon='LOOP_BACK')
         layout.operator("caffmob.armario_v2_alternar", text=anim.rotulo(peca),
                         icon='TRIA_DOWN' if anim.estado(peca) else 'TRIA_RIGHT')
+        layout.operator("caffmob.armario_v2_duplicar_porta", text=tr("Duplicar porta"), icon='DUPLICATE')
+        layout.operator("caffmob.armario_v2_apagar_peca", text=tr("Excluir"), icon='X')
 
 
 def _menu(self, context):
@@ -258,7 +542,8 @@ def _menu(self, context):
 
 
 classes = (BTM_OT_ArmarioV2Duplicar, BTM_OT_ArmarioV2Excluir, BTM_OT_ArmarioV2Girar,
-           BTM_OT_ArmarioV2ApagarPeca, BTM_MT_ArmarioV2Portas)
+           BTM_OT_ArmarioV2ApagarPeca, BTM_OT_ArmarioV2DuplicarPorta, BTM_OT_BibliotecaAlternar,
+           BTM_OT_BibliotecaDuplicar, BTM_OT_BibliotecaExcluir, BTM_MT_ArmarioV2Portas)
 
 
 def register():

@@ -45,9 +45,8 @@ def scope_fronts(context, scope):
     roots = {fronts.module_root_of(o) for o in selected} - {None}
     candidates = [f for f in fronts.iter_fronts(scene) if f.module_root in roots] if roots else []
     for obj in selected:
-        front = fronts.front_for_object(obj, scene)
-        if front is not None:
-            candidates.append(front)
+        # O marco de uma porta de várias folhas traz uma frente por folha (106).
+        candidates.extend(fronts.fronts_for_object(obj, scene))
     for front in candidates:
         if front.key not in keys:
             keys.add(front.key)
@@ -253,9 +252,12 @@ class BTM_OT_InspectFronts(bpy.types.Operator):
         if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
             if _click_on_widget(context, event):
                 return {'PASS_THROUGH'}
-            front = fronts.front_for_object(_raycast(context, event), context.scene)
-            if front is not None:
-                self._toggle(context, front)
+            # Qualquer parte da porta abre/fecha a porta (106): a folha, a ferragem, o marco e a
+            # dobradiça resolvem para a frente; o marco de uma porta de várias folhas traz uma por folha.
+            frentes = fronts.fronts_for_object(_raycast(context, event), context.scene)
+            if frentes:
+                for frente in frentes:
+                    self._toggle(context, frente)
                 return {'RUNNING_MODAL'}
             return {'PASS_THROUGH'}
         if event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS':

@@ -1,4 +1,4 @@
-"""Botão direito na porta: submenu "Portas" com só Abrir/Fechar, animado.
+"""Botão direito na porta: submenu "Portas" com as 4 opções da porta, animado.
 
     blender --background --factory-startup --python tests/blender_092_menu_portas.py
 
@@ -7,9 +7,10 @@ porta de ambiente da biblioteca não tinha menu nenhum (sem MENU_ID e sem frente
 ou correr) abre/fecha dentro do submenu "Portas": um único item de alternância, com o rótulo da ação oposta ao
 estado (`anim.rotulo`) e a animação do próprio abrir (`caffmob.armario_v2_alternar`, `anim.alternar`) — sem
 terceira opção de "animar". A gaveta continua com o item avulso de antes, e a porta sem curso some do menu em
-vez de fingir que abriu.
+vez de fingir que abriu. Desde 106 o submenu tem as 4 opções da porta (Inverter folha, Abrir/Fechar, Duplicar
+porta, Excluir) — ver `blender_106_menu_porta_opcoes.py` para a cobertura completa.
 
-1. Menu registrado; folha de giro fechada traz "Portas" (sem o item avulso) e o submenu traz só "Abrir".
+1. Menu registrado; folha de giro fechada traz "Portas" (sem o item avulso) e o submenu traz as 4 opções.
 2. "Abrir" anima a folha até o curso (95°) e o rótulo vira "Fechar"; "Fechar" anima de volta a 0° e vira "Abrir".
 3. Dobradiça procedural 4-barras (RETA 155°): o toggle usa a especificação 'quatro_barras' e chega ao curso da
    folha (95°; o 155° é o máximo da dobradiça, não o curso).
@@ -168,8 +169,11 @@ def main():
     check("giro fechada: menu traz 'Portas'", tem_menu(itens), str(itens))
     check("giro fechada: sem o alternar avulso", not tem_alternar_avulso(itens), str(itens))
     sub = itens_submenu(folha)
-    check("submenu: só 1 item, 'Abrir'", sub == [('operator', 'caffmob.armario_v2_alternar',
-                                                  'Abrir', 'TRIA_RIGHT')], str(sub))
+    check("submenu: as 4 opções, 'Abrir' em 2º (106)",
+          sub == [('operator', 'caffmob.door_inverter_lado', 'Inverter folha', 'LOOP_BACK'),
+                  ('operator', 'caffmob.armario_v2_alternar', 'Abrir', 'TRIA_RIGHT'),
+                  ('operator', 'caffmob.armario_v2_duplicar_porta', 'Duplicar porta', 'DUPLICATE'),
+                  ('operator', 'caffmob.armario_v2_apagar_peca', 'Excluir', 'X')], str(sub))
     check("rótulo fechada é 'Abrir'", anim.rotulo(folha) == 'Abrir')
     alternar_e_assentar(folha)
     check("abrir: folha chega ao curso", abs(angulo(folha, fechada) - curso) <= 2.0,
@@ -179,9 +183,12 @@ def main():
     itens = itens_menu(folha)
     check("aberta: 'Portas' com ícone de aberta",
           any(i[0] == 'menu' and i[3] == 'TRIA_DOWN' for i in itens), str(itens))
-    check("submenu aberta: só 'Fechar'",
-          itens_submenu(folha) == [('operator', 'caffmob.armario_v2_alternar',
-                                    'Fechar', 'TRIA_DOWN')], str(itens_submenu(folha)))
+    check("submenu aberta: as 4 opções, 'Fechar' em 2º",
+          itens_submenu(folha) == [('operator', 'caffmob.door_inverter_lado', 'Inverter folha', 'LOOP_BACK'),
+                                   ('operator', 'caffmob.armario_v2_alternar', 'Fechar', 'TRIA_DOWN'),
+                                   ('operator', 'caffmob.armario_v2_duplicar_porta', 'Duplicar porta', 'DUPLICATE'),
+                                   ('operator', 'caffmob.armario_v2_apagar_peca', 'Excluir', 'X')],
+          str(itens_submenu(folha)))
     alternar_e_assentar(folha)
     check("fechar: folha volta a 0°", angulo(folha, fechada) <= 2.0,
           f"ângulo={angulo(folha, fechada):.1f}°")
