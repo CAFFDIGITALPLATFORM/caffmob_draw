@@ -6,7 +6,7 @@ superior e frontal.
 - `props`: estado do modo (`WindowManager.btm_move_over`)
 - `ops_drag`: botão, atalho do botão direito e arraste
 - `ops_dialog`: janela com as duas vistas
-- `ops_move_on_wall`: arrastar o módulo só no plano da parede
+- `ops_move_on_wall`: arrastar o módulo só no plano da parede, com fantasma verde e cotas ao vivo
 - `ops_aereo`: arrastar o armário aéreo grudado na parede (com afastamento por botão direito)
 - `reposition`, `ops_substitute`, `insertion_plane`: Reposicionar da feature 003 (rotação, passo, posições salvas,
   Substituir e plano de inserção)

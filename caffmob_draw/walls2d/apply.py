@@ -184,6 +184,11 @@ def apply_plan(context, plan, remove_modules=False, project_height=None):
     context.view_layer.update()
     report['openings'], report['opening_errors'] = openings_sync.sync_each(
         context, [cage for cage in openings_sync.openings(context.scene) if cage.btm_opening_real.assembly is not None])
+    # Frente 2: a parede e o piso/teto do plano ganham os materiais gerenciados (branco por padrão); o material
+    # próprio do usuário nunca é substituído aqui.
+    from ..ui import cor_parede
+    cor_parede.aplicar_parede(context, context.scene)
+    cor_parede.aplicar_piso_teto(context.scene)
     return report
 
 

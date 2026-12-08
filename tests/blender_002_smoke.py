@@ -278,15 +278,25 @@ ctx.view_layer.update()
 scene.btm_settings.collision_global = True
 mc = scene_cotas.for_object(moving.obj, scene)
 assert mc is not None and mc.on_wall
-drag = types.SimpleNamespace(mc=mc, start=mc.placement, grab=types.SimpleNamespace(x=2.0, z=0.0))
+drag = types.SimpleNamespace(mc=mc, start=mc.placement, grab=types.SimpleNamespace(x=2.0, z=0.0),
+                            pending=mc.placement, pending_wall=mc.wall, pending_length=mc.wall_length)
 drag._header = lambda c: None
 move = ops_move_on_wall.BTM_OT_MoveOnWall._move.__get__(drag)
+drag._mc_pendente = ops_move_on_wall.BTM_OT_MoveOnWall._mc_pendente.__get__(drag)
+aplicar = ops_move_on_wall.BTM_OT_MoveOnWall._aplicar_pendente.__get__(drag)
+neighbor_end = 0.5 + hb_types.GeoNodeObject(neighbor.obj).get_input('Dim X')
 move(ctx, types.SimpleNamespace(x=2.5, z=0.0), False)
+assert close(moving.obj.location.x, 2.0)                    # o sólido fica; só o fantasma anda
+assert close(drag.pending.x0, 2.5)
+assert close(scene_cotas.for_object(moving.obj, scene).compute().anterior, 2.5 - neighbor_end)
+aplicar(ctx)
 assert close(moving.obj.location.x, 2.5)
 move(ctx, types.SimpleNamespace(x=-5.0, z=0.0), False)
-neighbor_end = 0.5 + hb_types.GeoNodeObject(neighbor.obj).get_input('Dim X')
+assert close(drag.pending.x0, neighbor_end), (drag.pending.x0, neighbor_end)
+aplicar(ctx)
 assert close(moving.obj.location.x, neighbor_end), (moving.obj.location.x, neighbor_end)
 assert close(moving.obj.location.y, 0.0)                    # não se afasta da parede
+scene_cotas.limpar_preview()                                # o modal limpa na saída; aqui, à mão
 
 # 6b. Classificador (frente → módulo) e "Mover Sobre" pela camada de cena: encostar à direita e cancelar.
 info = classify.classify(moving.obj)

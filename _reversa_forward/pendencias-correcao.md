@@ -1084,8 +1084,6 @@ Pendente — só o Leonardo confirma na UI real: abrir um armário em L da galer
 
 Pendente — só o Leonardo confirma na UI real: tocar em "Mostrar tela inicial ao abrir" no Windows e ver a tela inicial abrir sem erro, com "CAFFMob Draw · Gratuito" e o botão de ativar a chave premium.
 
-
-
 ## Guia MCP na janela do addon (2026-12-08, branch feat/guia-mcp-janela-addon, base master 8feb92c3/1.46.3)
 - Pedido do Leonardo (2026-12-08 11:26 -03, fila definida 11:58 -03, frente 1): a janela do
   addon ganha uma guia extra chamada MCP, onde o usuário escolhe uma porta (o addon escolhe
@@ -1133,6 +1131,72 @@ Pendente — só o Leonardo confirma na UI real: abrir a barra lateral, ver a se
 ligar o servidor por ali, trocar a porta com "Usar porta livre", copiar as instruções e colar
 num agente, e ver o agente usar as ferramentas do MCP em vez de Python direto.
 
+## Viewport branco/escuro e cor da parede (2026-12-08, branch fix/viewport-branco-escuro-cor-parede, base master 8feb92c3/1.46.3)
+
+- Frente 2 da fila do Leonardo (11:58 -03), §7 da análise do vídeo Promob: parede creme pálido (#E8EBE0–#F7F8EB) sobre
+  fundo cinza escuro; o creme torna o armário branco legível; branco puro sobre fundo branco some.
+- Causa-raiz medida por sonda: a parede nasce sem material (`wall_material` é None, materiais avaliados `[None]`) e o
+  piso/teto nascem sem material em todos os caminhos — por isso nada da casca da sala mostra cor nem textura, mesmo
+  com a Textura pressionada. O mecanismo de exibição já funcionava (modo Textura → `color_type='TEXTURE'`); faltavam
+  os dados. `hb_types.py::assign_materials` é código morto com nomes de socket errados — não mexido, só anotado aqui.
+- Implementado:
+  - Fundo desatrelado do Linhas: branco por padrão com ou sem Linhas; o Linhas controla só as arestas. Preferência
+    nova `fundo_viewport` (CLARO padrão / ESCURO) em `BTM_AddonPreferences`, com linha na barra lateral
+    (`sidebar_build.draw_view_mode`) e nas preferências; o update reaplica `view_mode.apply()` e o `load_post`
+    passa a sempre aplicar (a preferência vale sobre o fundo salvo no arquivo).
+  - Cor da parede: módulos novos `ui/cor_parede_core.py` (puro: BRANCO (1,1,1); CREME sRGB (0.937, 0.945, 0.898),
+    meio da faixa medida, com conversão sRGB→linear) e `ui/cor_parede.py` (material gerenciado "CAFFMob Parede",
+    `Scene.btm_cor_parede` padrão BRANCO, aplicado via `wall_material` — mesmo caminho do seletor "Wall Material" —
+    e linha ao lado dele no painel de paredes). Material próprio do usuário nunca é substituído, salvo na troca do
+    enum. `load_post` aplica quando há paredes e `wall_material` é None; gancho no fim de `walls2d/apply.py::apply_plan`.
+  - Piso/teto: material gerenciado "CAFFMob Piso" (quase-branco (0.96, 0.96, 0.95), teto compartilha o material),
+    aplicado nos dois operadores de `floor_builder.py`, em `create_floor_mesh`/`create_ceiling_mesh` (`walls.py`) e
+    numa varredura no fim de `apply_plan` para pisos/tetos `IS_FLOOR_BP`/`IS_CEILING_BP` sem material.
+  - Texturas: ao entrar no modo Textura, `view_mode.apply()` chama `mobi.materiais_v2.baixar_pendentes` (import
+    preguiçoso, try/except — nunca quebra o toggle), retomando as texturas do MOBI ainda pendentes (cor chapada até
+    baixar). Material Preview não é derrubado pelo modo de vista (só WIREFRAME/SOLID são forçados a SOLID).
+- Mudança de semântica deliberada (briefing): Linhas desligado NÃO devolve mais o fundo anterior quando o fundo é
+  claro — o branco é o padrão com ou sem Linhas. O retorno ao fundo anterior agora é o caminho do ESCURO. Por isso
+  `tests/blender_094_viewport_branco_linhas.py` e `tests/test_view_mode.py` foram atualizados (o teste puro
+  `test_linhas_desliga_devolve_fundo_anterior` virou `test_fundo_claro_e_branco_com_ou_sem_linhas` +
+  `test_fundo_escuro_devolve_fundo_anterior`).
+- Teste novo `tests/blender_103_viewport_branco_escuro_parede.py` (48 checagens): matriz pura de `core.settings`
+  (CLARO/ESCURO × Linhas × Sólido/Textura); cores lineares; padrão CLARO da preferência; fundo branco com Linhas
+  ligado e desligado e ESCURO voltando ao THEME nas vistas de verdade; parede com o gerenciado após `apply_plan`
+  (avaliada `["CAFFMob Parede"]`, branca), troca para CREME mantendo o ponteiro, material do usuário respeitado e
+  forçado de volta; piso do operador com "CAFFMob Piso" e varredura de piso/teto antigos; textura com imagem em
+  Sólido+TEXTURE e Material Preview preservado, resolver chamado ao entrar em Textura e não ao voltar a Sólido;
+  linhas de fundo e de cor desenhadas nos painéis. **OK em 5.2 e 5.3.**
+- Vizinhos: 094 atualizado OK em 5.2 e 5.3; 010 (xvfb) OK em 5.2; 098 OK em 5.2; 002 OK em 5.2. Suíte pura: 2036
+  testes, só as 8 falhas + 4 erros da baseline — lista idêntica à master limpa (`ecc52c48`/`a0ea360e`), incluindo o
+  `test_zip_tem_manifesto_na_raiz` flaky por ENOSPC no /tmp. Ruff nos arquivos tocados: só 1 erro pré-existente
+  (`generate_floor_mesh` sem uso em `floor_builder.py:9`, não tocado por esta frente). `check_api.py` limpo.
+- Limite honesto (mesmo da #68): headless não renderiza os pixels — o teste prova o estado de shading e a largura,
+  não a imagem na tela. `update_wall_material` não tem guarda para parede sem modificador (pré-existente, mesmo
+  comportamento do seletor "Wall Material"); parede aplicada ("baked") não recebe o material gerenciado.
+- Observado durante a verificação, pré-existente na master limpa (não desta frente): `blender_005_sidebar_inventory`
+  falha com capacidade perdida `['caffmob.geometry_create', 'caffmob_obstacles.place_obstacle']`; o 002 imprime um
+  `ValueError: The "package" does not name an extension` no meio e ainda assim termina OK.
+- Master andou durante o trabalho: PR #74 (editor em L) mergeada (`ecc52c48`) e PR #75 (guia MCP) mergeada
+  (`a0ea360e`); rebase desta branch a critério do Leonardo. Commit a fazer nesta branch, push feito, SEM PR,
+  SEM merge (PR a abrir pelo agente principal).
+
+Pendente — só o Leonardo confirma na UI real: fundo branco com e sem Linhas, fundo escuro, parede branca e creme em
+Sólido e Material Preview, textura aparecendo no modo Textura.
+
+## Arraste na parede com fantasma e cotas ao vivo (2026-12-08, branch fix/arraste-parede-fantasma-cotas, base master a0ea360e/1.46.3)
+- Relato do Leonardo (2026-12-08 11:26 -03, vídeo Promob, análise §6): o arraste do Promob move o módulo no plano da parede em 2D (ao longo + altura), mostra um fantasma verde em wireframe da pegada no destino (o sólido só se move ao soltar), cotas ao vivo no viewport e no painel durante o gesto, grudado na parede e preso aos limites, e o botão direito troca o plano de inserção sem soltar. No nosso arraste (`caffmob.move_on_wall`, T036) faltava o fantasma e a cota ao vivo no viewport; o botão direito cancelava.
+- Investigação: o modal do aéreo (`caffmob.mover_aereo_na_parede`, 049) já tinha as 4 cotas no cabeçalho, linhas de cota no overlay GPU e troca de parede sem soltar (pela proximidade do mouse) — mas move o sólido ao vivo e não tem fantasma. O `move_on_wall` movia o sólido ao vivo, mostrava só 3 cotas no cabeçalho (sem Superior), não prendia a altura no teto (só no piso) e não trocava de parede.
+- Mudança de comportamento intencional (documentada): durante o gesto o sólido fica na posição original e só o fantasma anda; o clique confirma (um passo de desfazer) e o Esc cancela. O teste de fumaça 002 seção 6a foi atualizado para a nova semântica (fantasma + confirmar).
+- Correção: (1) `measure/scene_cotas.py` — prévia do arraste (`definir_preview`/`limpar_preview`/`preview_ativo`, um só arraste por vez): `for_object` devolve as cotas do destino, então o painel de cotas (`ui/object_properties.py`, que lê `for_object(...).compute()`) mostra o destino ao vivo, sem tocar no painel. (2) `move_over/ops_move_on_wall.py` — o modal guarda a colocação pendente (`pending`/`pending_wall`/`pending_length`) e só escreve no sólido ao confirmar (`_aplicar_pendente`, com re-hospedar se a parede trocou, no padrão da porta e do aéreo); altura presa a [0, teto − altura]; botão direito troca a parede sob o mouse (raio, ou a mais próxima na planta — `parede_mais_proxima_xy`, GAP-ARRASTE-04) sem soltar, mantendo altura e afastamento e refazendo a pegada; Esc e `cancel()` restauram pai/posição/rotação/inverso de antes; handler POST_PIXEL desenha o fantasma verde (12 arestas da caixa, `COR_FANTASMA`, 2 px) + as 4 linhas de cota tracejadas com rótulos (o mesmo desenho do aéreo); cabeçalho com parede + 4 cotas + "Botão direito: trocar de parede". Funções puras `arestas_fantasma`/`linhas_cota` (sem `bpy`) para o teste provar a geometria sem renderizar. (3) `overlays/selection_cotas.py` e `overlays/side_cotas.py` — ficam quietos enquanto a prévia está ativa, senão desenhariam as cotas uma segunda vez (as da posição original, no caso do `side_cotas`).
+- Teste novo `tests/blender_104_arraste_parede_fantasma_cotas.py` (44 checks, molde do 049 — modal real com `self` falso, ponto e raio injetados): geometria pura do fantasma (12 arestas, largura/altura/profundidade) e das 4 linhas; modal abre com prévia ativa e handler ligado; fantasma anda e o sólido fica; painel lê a cota anterior do destino; trava no vizinho e no fim da parede; altura sobe, prende no teto e no piso; botão direito sem parede não faz nada; botão direito na parede B troca sem soltar e o clique confirma na B; Esc cancela; `cancel()` (interrupção, 3T7M) devolve o módulo. OK em 5.2 e 5.3.
+- Verificação: ruff limpo nos 7 arquivos; `check_api.py` OK (707 arquivos). Vizinhos OK em 5.2: 002 (5.2 e 5.3), 049, 039, 090, 080, 067_onda1_cotas, 066_clean_viewport, 066_hetero_group, 067_ciclo_vida; puros de cotas (`test_cotas`, `test_side_cotas`, `test_080_cota_token`, `test_measure_expr`): 36 OK. TLCT sob xvfb + `--enable-event-simulate`: OK (3T7M devolve o módulo). Suíte pura sem regressão vs baseline em worktree limpo de master a0ea360e (2036 testes: 8 falhas idênticas nos dois lados — i18n, biblioteca, door core, packaging; 3 erros de loader idênticos nos dois lados; os 2 erros a mais do baseline são os flaky de packaging por ENOSPC no /tmp, provados no log do baseline).
+- Limites honestos: headless prova o estado (fantasma, cotas, posição), não os pixels na tela — o desenho GPU do fantasma e das linhas só o Leonardo confere ao vivo (a espessura de 2 px do fantasma também). Os campos de cota fixa (Medidas laterais, `side_cotas.records`) continuam lendo o sólido, não o destino — só as cotas Anterior/Posterior/Inferior/Superior (RN-04) acompanham o fantasma no painel. Mouse físico não é testável headless.
+- Fora do escopo: galeria Peças Soltas (frente 4), menu da porta no botão direito (pedido separado), P1/P3/P4/P6/P8 do vídeo do editor, viewport e guia MCP. O modal do aéreo (`mover_aereo_na_parede`) não ganhou fantasma — continua movendo o sólido ao vivo, como antes.
+- Commit a fazer nesta branch, push feito, SEM PR, SEM merge (PR a abrir pelo agente principal).
+
+Pendente — só o Leonardo confirma na UI real: arrastar um balcão na parede e ver o fantasma verde no destino com o sólido parado; ver as 4 cotas ao vivo no viewport e no painel durante o gesto; trocar de parede com o botão direito sem soltar; confirmar com o clique e cancelar com o Esc.
+
 ## Galeria — categoria Peças Soltas + portas de armário como itens próprios (2026-12-08, branch feat/galeria-pecas-soltas-portas, base master a0ea360e/1.46.3)
 
 - Categoria fixa "Peças Soltas" na galeria, depois de "Técnico" (`categories_core.SIDEBAR_FIXED`, `loose_core.py`
@@ -1178,3 +1242,4 @@ num agente, e ver o agente usar as ferramentas do MCP em vez de Python direto.
 Pendente — só o Leonardo confirma na UI real: abrir a galeria, ver "Peças Soltas" com os 5 grupos, pegar um
 tampo, uma perna de mesa e uma prateleira com LED (e ver o LED aceso), inserir as 3 portas e tocar em cada uma
 para ver o movimento devido, e conferir as portas no orçamento/plano de corte.
+
