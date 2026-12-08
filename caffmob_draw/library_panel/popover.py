@@ -74,10 +74,11 @@ class BTM_OT_LibraryInsertModel(bpy.types.Operator):
         """Insere pelo construtor v2 quando dá; `False` deixa o caminho da construção antiga seguir.
 
         A galeria nativa monta o mesmo catálogo no motor novo (`armario_v2/galeria_v2.py`), com as medidas do card da
-        biblioteca. Canto em L ou oblíquo não existe no armário v2, então esses continuam na construção antiga, e a
+        biblioteca. O L já existe no armário v2 (`cantos.carcassa_l`, editor de armário em L 2026-12-08), então ele
+        entra no v2; canto reto, oblíquo e côncavo ainda não existem no v2 e continuam na construção antiga, e a
         preferência `converter_galeria_em_v2` desligada devolve o comportamento antigo inteiro.
         """
-        if model.kind != 'MODULE' or model.corner_kind != 'NONE':
+        if model.kind != 'MODULE' or model.corner_kind not in ('NONE', 'L'):
             return False
         from ..armario_v2 import galeria, galeria_v2
         if not galeria.preferencia_ligada():

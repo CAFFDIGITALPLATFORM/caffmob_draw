@@ -88,6 +88,23 @@ def _peca_prisma(papel, nome, pontos_xy, z0, z1, espessura, **kwargs):
                  vertices=vertices, faces=faces, **kwargs)
 
 
+def medida_a(spec):
+    """Medida A do L: extensão da perna principal além do braço (`largura − profundidade`), ≥ 0.
+
+    Regra do editor de L (2026-12-08): o braço (`profundidade`) é fixo e as medidas A/B são as
+    extensões além dele. A regra "total = 400 + perna" do vídeo do Promob NÃO fechou na validação:
+    com Largura 1000 e Medida A 550 o núcleo seria 450, não 400 (o vídeo tem 950/550 e 550/150 com
+    núcleo 400, mas 1000/550 com núcleo 450 — o Promob deixa Largura e Medida A independentes e
+    estica o braço ao editar a Largura). Aqui o braço não estica: editar a Medida A move a Largura.
+    """
+    return max(0.0, float(spec.largura) - float(spec.profundidade))
+
+
+def medida_b(spec):
+    """Medida B do L: extensão da segunda perna além do braço (`right_width_mm − profundidade`), ≥ 0."""
+    return max(0.0, float(getattr(spec, 'right_width_mm', 0.0) or 0.0) - float(spec.profundidade))
+
+
 def pontos_l(largura, right_width, profundidade, lado='ESQ'):
     """Polígono (x, y) do footprint em L: perna principal de `largura` × `profundidade` e segunda perna
     de `profundidade` de largura estendida até `right_width` de profundidade total."""

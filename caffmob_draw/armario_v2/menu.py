@@ -299,14 +299,36 @@ def _texto(texto, x, y, cor, tamanho=11):
     blf.draw(0, texto)
 
 
+ROTULOS_LADO_INLINE = {'esq': 'esq', 'dir': 'dir', 'baixo': 'baixo', 'cima': 'cima'}
+
+
+def _rotulo_inline(edicao):
+    """O que o valor inline mede (P5 da análise do vídeo do editor, 2026-12-08).
+
+    O número sozinho ("120 mm") não diz a referência — e no MOVER ela mudava sem avisar (a distância até a
+    vizinha mais próxima, de um lado ou do outro). O rótulo nomeia a referência: o lado da vizinha no MOVER,
+    a espessura no REDIMENSIONAR, a peça original no DUPLICAR.
+    """
+    modo = str(edicao.get('modo') or '')
+    if modo == 'REDIMENSIONAR':
+        return 'espessura'
+    if modo == 'DUPLICAR':
+        return 'da original'
+    lado = str(edicao.get('lado_min') or '')
+    if lado not in ROTULOS_LADO_INLINE:
+        lado = str(edicao.get('lado') or '')
+    return ROTULOS_LADO_INLINE.get(lado, 'à vizinha')
+
+
 def texto_inline(sessao):
-    """Texto do campo inline do modo corrente, em mm (string vazia sem edição)."""
+    """Texto do campo inline do modo corrente, em mm e com a referência (string vazia sem edição)."""
     edicao = getattr(sessao, 'edicao', None)
     if not edicao:
         return ''
+    rotulo = _rotulo_inline(edicao)
     if edicao.get('campo'):
-        return f"{edicao['campo']} mm"
-    return f"{float(edicao.get('valor', 0.0)):g} mm"
+        return f"{rotulo} {edicao['campo']} mm"
+    return f"{rotulo} {float(edicao.get('valor', 0.0)):g} mm"
 
 
 def desenhar_sobreposicoes(region, sessao):
@@ -322,14 +344,19 @@ def desenhar_sobreposicoes(region, sessao):
         return
     try:
         import gpu  # type: ignore
+        import blf  # type: ignore
     except ImportError:
         return
 
     shader = gpu.shader.from_builtin('UNIFORM_COLOR')
+    # A caixa cresce com o rótulo (P5): "espessura 15 mm" não cabe nos 82 px do número sozinho.
+    blf.size(0, 11)
+    largura_caixa = max(82.0, blf.dimensions(0, valor)[0] + 12.0)
     ancora = _ancora_do_valor(sessao, region)
-    x0 = min(max(MARGEM_MENU, float(ancora[0])), max(MARGEM_MENU, float(region.width) - 90.0))
+    x0 = min(max(MARGEM_MENU, float(ancora[0])),
+             max(MARGEM_MENU, float(region.width) - largura_caixa - 8.0))
     y0 = max(MARGEM_MENU, float(ancora[1]))
-    _retangulo(shader, x0, y0, x0 + 82.0, y0 + 20.0, COR_VALOR_FUNDO)
+    _retangulo(shader, x0, y0, x0 + largura_caixa, y0 + 20.0, COR_VALOR_FUNDO)
     _texto(valor, x0 + 6.0, y0 + 5.0, COR_VALOR_TEXTO)
 
 
