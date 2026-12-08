@@ -1,7 +1,9 @@
 """Lançador do construtor de armário v2 na vista 3D (feature 017, T023; atualizado pelo BUG-20261129-V24Y).
 
-Desde o BUG-20261129-V24Y o painel `View3D > CAFFMob Draw` **não edita** o armário: mostra o estado e o botão que abre a
-janela própria, onde vivem as sete abas. A seleção de um módulo de biblioteca continua abrindo a conversão em armário.
+Desde o item 1 da análise de usabilidade de 2026-12-08 o painel **volta a editar** o armário, inline, sem a janela
+em tela cheia: com o editor inline aberto (`inline.abrir_inline`), este painel desenha as sete abas, o estado e os
+comandos; sem ele, mostra o estado e os dois caminhos de abertura (Editar no 3D, o padrão, e o Editor 2D na janela,
+que guarda o preview 2D). A seleção de um módulo de biblioteca continua abrindo a conversão em armário.
 
 O histórico abaixo descreve o painel anterior e fica como referência das funções que a janela reaproveita:
 
@@ -38,6 +40,7 @@ from . import ops
 from . import ponte
 from . import resumo
 from . import spec as spec_mod
+from . import window as win_mod
 
 CATEGORIA = "CAFFMob Draw"
 
@@ -142,7 +145,6 @@ def _gavetas_da_subaba(armario, subaba):
 
 # Desenho ---------------------------------------------------------------------------------------------------------
 def _cabecalho(layout, context, raiz, spec, contrato):
-    armario = raiz.btm_armario
     violacoes = _violacoes(raiz, spec, contrato)
 
     # Barra de título estilo mockup (título + status de chapa + acesso rápido ao Plano de Corte)
@@ -152,7 +154,7 @@ def _cabecalho(layout, context, raiz, spec, contrato):
     titulo.label(text=tr("Construtor de Armários"), icon='MESH_CUBE')
     linha = topo.row(align=True)
     linha.operator("caffmob.opcut_generate", text=tr("Plano de Corte"), icon='MOD_ARRAY')
-    linha.operator("caffmob.armario_v2_window_open", text=tr("Abrir Janela"), icon='FULLSCREEN_ENTER')
+    linha.operator("caffmob.armario_v2_window_open", text=tr("Editor 2D (janela)"), icon='FULLSCREEN_ENTER')
 
     # Badge de status de chapa + dimensões + montagem
     status = topo.row(align=True)
@@ -231,10 +233,17 @@ def _estrutura(layout, context, raiz):
         caixa.operator("caffmob.armario_v2_semear_contrato", text=tr("Semear do Padrão de Dimensões"),
                        icon='IMPORT')
 
-    caixa = layout.box()
-    caixa.label(text=tr("Dimensões do armário"), icon='FULLSCREEN_ENTER')
-    for campo in ('largura', 'altura', 'profundidade'):
-        caixa.prop(armario, campo)
+    # Em L, as dimensões são as 4 seções do mockup (PR #81): Afastamento/Cotas, Dimensões, Portas e
+    # Visualização, Posição Absoluta. Sem elas, a caixa de dimensões do armário reto.
+    if armario.corner_kind == 'L':
+        from . import panel_window as panel_window_mod
+
+        panel_window_mod._desenhar_l(layout, raiz, armario, inline=True)
+    else:
+        caixa = layout.box()
+        caixa.label(text=tr("Dimensões do armário"), icon='FULLSCREEN_ENTER')
+        for campo in ('largura', 'altura', 'profundidade'):
+            caixa.prop(armario, campo)
     caixa = layout.box()
     caixa.label(text=tr("Espessuras do armário"), icon='MOD_SOLIDIFY')
     grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
@@ -363,9 +372,9 @@ def _estrutura(layout, context, raiz):
     caixa.label(text=tr("Exibição"), icon='HIDE_OFF')
     caixa.prop(armario, 'vista')
 
-    # Alertas inteligentes (spec 8.3): leem o spec e as frentes geradas.
+    # Alertas inteligentes (spec 8.3): leem o spec e as frentes geradas. O `spec_mod` já vem do topo do módulo —
+    # um import local aqui tornaria o nome local da função inteira e quebraria o uso em "Espessuras" acima.
     from . import alertas as alertas_mod
-    from . import spec as spec_mod
     raiz = context.active_object
     while raiz is not None and getattr(raiz, 'btm_armario', None) is None:
         raiz = raiz.parent
@@ -625,9 +634,12 @@ def _acoes(layout, context, raiz):
     coluna.enabled = not motivos
     coluna.operator("caffmob.armario_v2_gerar", text=tr("Gerar"), icon='FILE_REFRESH')
 
+    # Rodapé do editor inline: OK confirma e fecha, Aplicar fixa o ponto de retorno sem fechar, Cancelar
+    # restaura o estado da abertura e fecha — a mesma semântica do rodapé da janela, sem trocar a área.
     linha = layout.row(align=True)
-    linha.operator("caffmob.armario_v2_aplicar", text=tr("Aplicar"), icon='CHECKMARK')
-    linha.operator("caffmob.armario_v2_cancelar", text=tr("Cancelar"), icon='CANCEL')
+    linha.operator("caffmob.armario_v2_inline_ok", text=tr("OK"), icon='CHECKMARK')
+    linha.operator("caffmob.armario_v2_inline_aplicar", text=tr("Aplicar"), icon='FILE_TICK')
+    linha.operator("caffmob.armario_v2_inline_cancelar", text=tr("Cancelar"), icon='CANCEL')
     if raiz.btm_armario.origem:
         layout.operator("caffmob.armario_v2_recriar_do_modulo", text=tr("Recriar do módulo"), icon='LOOP_BACK')
     if motivos:
@@ -636,10 +648,12 @@ def _acoes(layout, context, raiz):
 
 
 def draw_painel(layout, context):
-    """Lançador e estado do armário v2 (BUG-20261129-V24Y).
+    """Editor inline do armário v2 (item 1 da análise de usabilidade de 2026-12-08).
 
-    O editor completo vive na janela própria. Aqui ficam o caminho de abertura, as medidas do armário da cena, a peça
-    escolhida e o vão ativo; sem armário na cena, o painel oferece a conversão de uma peça solta.
+    Com o editor inline aberto para o armário da cena, desenha o editor completo — cabeçalho, 7 abas, estado e
+    ações — sem sair da viewport 3D. Sem ele, fica o lançador: as medidas do armário da cena, a peça escolhida e
+    o vão ativo, com o botão de editar no 3D (o padrão) e o do editor 2D na janela; sem armário na cena, o painel
+    oferece a conversão de uma peça solta.
     """
     raiz = raiz_da_selecao(context)
     modulo = ponte.modulo_da_selecao(context)
@@ -652,8 +666,19 @@ def draw_painel(layout, context):
         caixa.label(text=tr("Este móvel é da construção antiga: recrie pelo construtor novo para editar"),
                     icon='ERROR')
         return
+    sessao = win_mod.sessao()
+    if sessao is not None and win_mod.inline_ativo() and sessao.armario_root is raiz and raiz is not None:
+        spec = ops.spec_do_armario(raiz)
+        contrato = ops.contrato_da_cena(context.scene)
+        _cabecalho(layout, context, raiz, spec, contrato)
+        _subcabecalho(layout, raiz, spec)
+        _desenhar_abas(layout, raiz.btm_armario)
+        ABAS[raiz.btm_armario.aba](layout, context, raiz)
+        _estado(layout, context, raiz, spec, contrato)
+        _acoes(layout, context, raiz)
+        return
     caixa = layout.box()
-    caixa.label(text=tr("O editor do armário v2 abre na janela própria."), icon='WINDOW')
+    caixa.label(text=tr("O editor do armário v2 abre no painel do 3D."), icon='WINDOW')
     spec = contrato = None
     if raiz is not None:
         spec = ops.spec_do_armario(raiz)
@@ -667,7 +692,10 @@ def draw_painel(layout, context):
                                                            f"{contrato.largura_max:g}"), icon='CHECKMARK')
         else:
             caixa.label(text=tr("Contrato de chapas pendente"), icon='INFO')
-    caixa.operator("caffmob.armario_v2_window_open", text=tr("Abrir Janela do Construtor"),
+    linha = caixa.row(align=True)
+    linha.scale_y = 1.3
+    linha.operator("caffmob.armario_v2_inline_abrir", text=tr("Editar no 3D"), icon='MESH_CUBE')
+    linha.operator("caffmob.armario_v2_window_open", text=tr("Editor 2D (janela)"),
                    icon='FULLSCREEN_ENTER')
     if raiz is None:
         caixa.label(text=tr("Sem armário na cena: abrir cria um armário vazio."), icon='INFO')

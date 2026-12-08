@@ -68,6 +68,10 @@ class JanelaSessao:
         self.mostrar_cotas = True
         self.mostrar_portas = True
         self.wireframe = False      # modo Arestas do editor em L (só os contornos, sem preenchimento)
+        self.inline = False         # editor inline no 3D (sem janela própria): a sessão vive na
+        # viewport e o modal é o do inline, não o da janela; `area_ptr` fica 0.
+        self._inline_anterior = None  # assinatura do spec no tique anterior (debounce da regeneração)
+        self._inline_gerada = None    # assinatura do spec da última regeneração ao vivo
         self.vista = 'SPLIT'        # SPLIT, FRONTAL ou LATERAL (toolbar do mockup)
         self.tema = 'LIGHT'         # LIGHT/DARK do preview (o chrome nativo segue o tema do Blender)
         self.apenas_laterais = False
@@ -128,6 +132,12 @@ _sessao = [None]
 def sessao():
     """Devolve a sessão ativa, ou None."""
     return _sessao[0]
+
+
+def inline_ativo():
+    """True quando o editor inline no 3D está aberto (sessão sem janela própria)."""
+    s = _sessao[0]
+    return s is not None and bool(getattr(s, 'inline', False))
 
 
 def iniciar_sessao(s=None):
@@ -795,9 +805,13 @@ def janela_existe(context=None):
 
 
 def descartar_sessao_morta(context=None):
-    """Esquece a sessão cuja janela não existe mais; devolve True quando havia uma órfã."""
+    """Esquece a sessão cuja janela não existe mais; devolve True quando havia uma órfã.
+
+    A sessão inline não é órfã: ela vive sem janela de propósito (o editor é o painel do 3D) —
+    descartá-la aqui mataria o editor inline a cada abertura da janela.
+    """
     s = _sessao[0]
-    if s is None or janela_existe(context):
+    if s is None or getattr(s, 'inline', False) or janela_existe(context):
         return False
     encerrar_sessao()
     return True
