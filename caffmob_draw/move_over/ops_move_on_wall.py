@@ -65,6 +65,14 @@ def _module_cotas(context):
     return mc if mc is not None and mc.on_wall else None
 
 
+def _eh_l(raiz):
+    """O armário é em L (o snap ao canto só vale para ele)."""
+    if raiz is None:
+        return False
+    armario = getattr(raiz, 'btm_armario', None)
+    return armario is not None and str(getattr(armario, 'corner_kind', 'NONE') or 'NONE').upper() == 'L'
+
+
 def _parede_do_objeto(obj):
     """Parede (IS_WALL_BP, com modificador) do objeto ou de um pai dele, ou None."""
     from .. import hb_types
@@ -231,6 +239,14 @@ class BTM_OT_MoveOnWall(bpy.types.Operator):
             target = self.start.x0 + point.x - self.grab.x
             x0 = cotas.slide(self.pending, mc.obstacles(), mc.wall_length, target,
                              PlacementMixin.avoid_overlap(context))
+            # Snap magnético ao canto (mockup do editor em L): perto da ponta esquerda da parede
+            # (x = 0), o armário em L encosta nela. Só quando o `slide` não desviou o alvo (sem
+            # obstáculo nem fim de parede no caminho) — senão o snap pularia para cima do vizinho.
+            # Só no L, para não mudar o arraste dos outros armários.
+            if _eh_l(self.mc.root) and x0 == target:
+                from ..armario_v2 import posicao as posicao_mod
+
+                x0 = posicao_mod.encaixar_no_canto(x0 * 1000.0) / 1000.0
             new = self.pending._replace(x0=x0)
         self.pending = new
         scene_cotas.definir_preview(self.mc.root, self.pending_wall, new, self.pending_length, mc.ceiling)

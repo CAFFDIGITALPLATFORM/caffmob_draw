@@ -507,7 +507,7 @@ class BTM_OT_ArmarioV2WindowLimparAjustes(_WindowOperator, bpy.types.Operator):
 
 
 class BTM_OT_ArmarioV2WindowToggle(bpy.types.Operator):
-    """Liga/desliga Cotas no preview ou a porta do armário (091: OFF desativa de verdade)"""
+    """Liga/desliga Cotas no preview, a porta do armário (091: OFF desativa de verdade) ou o modo Arestas"""
     bl_idname = "caffmob.armario_v2_window_toggle"
     bl_label = "Alternar Exibição"
     bl_options = {'REGISTER'}
@@ -515,7 +515,8 @@ class BTM_OT_ArmarioV2WindowToggle(bpy.types.Operator):
     alvo: bpy.props.EnumProperty(
         name="Alvo",
         items=[('COTAS', "Cotas", "Mostra as cotas das vistas"),
-               ('PORTAS', "Portas", "Liga/desliga a porta do armário")],
+               ('PORTAS', "Portas", "Liga/desliga a porta do armário"),
+               ('WIREFRAME', "Wireframe/Arestas", "Só os contornos das peças, sem preenchimento")],
         default='COTAS')  # type: ignore
 
     def execute(self, context):
@@ -524,6 +525,8 @@ class BTM_OT_ArmarioV2WindowToggle(bpy.types.Operator):
             return {'CANCELLED'}
         if self.alvo == 'COTAS':
             s.mostrar_cotas = not s.mostrar_cotas
+        elif self.alvo == 'WIREFRAME':
+            s.wireframe = not bool(getattr(s, 'wireframe', False))
         else:
             # Sem porta no spec não há o que ligar/desligar (bug 043): o botão fica desabilitado no
             # painel e o operador recusa, para o "On" nunca mais mentir sobre uma porta que não existe.
@@ -550,6 +553,38 @@ class BTM_OT_ArmarioV2WindowToggle(bpy.types.Operator):
                 armario.porta_off_tipo = tipo_antes
                 s.mostrar_portas = not ligada
                 return {'CANCELLED'}
+        _janela, area, _region = win_mod._area_da_sessao()
+        if area is not None:
+            area.tag_redraw()
+        return {'FINISHED'}
+
+
+class BTM_OT_EncostarNoCanto(bpy.types.Operator):
+    """Encosta o armário no canto da parede (X = 0, afastamento = 0), mantendo a altura (mockup do editor em L)"""
+    bl_idname = "caffmob.encostar_no_canto"
+    bl_label = "Encostar no Canto (0, 0)"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        s = win_mod.sessao()
+        root = s.armario_root if s is not None else None
+        if root is None:
+            root = context.active_object
+        if root is None:
+            return {'CANCELLED'}
+        # O canto é o da parede que hospeda o armário: a location da raiz está no referencial dela
+        # (X ao longo da parede, Y o afastamento, Z a altura). Sem parede, não há canto para encostar.
+        from ..move_over import ops_move_on_wall as move_mod
+
+        if move_mod._parede_do_objeto(root) is None:
+            self.report({'WARNING'}, 'O armário não está numa parede — encoste-o primeiro')
+            return {'CANCELLED'}
+        from . import posicao as posicao_mod
+
+        # `posicao_encostada` devolve os dois eixos horizontais (X ao longo da parede direita e o
+        # afastamento, que é o Z ao longo da parede esquerda no mockup); a altura não muda.
+        x_encostado, y_encostado = posicao_mod.posicao_encostada()
+        root.location = (x_encostado, y_encostado, root.location.z)
         _janela, area, _region = win_mod._area_da_sessao()
         if area is not None:
             area.tag_redraw()
@@ -1303,6 +1338,7 @@ classes = (
     BTM_OT_ArmarioV2WindowLimparAjustes,
     BTM_OT_ArmarioV2WindowPedido,
     BTM_OT_ArmarioV2WindowToggle,
+    BTM_OT_EncostarNoCanto,
     BTM_OT_ArmarioV2WindowVista,
     BTM_OT_ArmarioV2WindowTema,
     BTM_OT_ArmarioV2WindowApenasLaterais,

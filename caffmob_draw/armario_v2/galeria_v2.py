@@ -152,7 +152,7 @@ def preset(context, modelo, linha=LINHA_PADRAO):
         folhas = 0                       # gaveteiro tem frente de gaveta, não porta
     if deslizante:
         folhas = 0                       # deslizante tem folhas próprias, não porta de abrir
-    return {
+    dados = {
         'id': modelo.id,
         'label': str(getattr(modelo, 'label', '') or modelo.id),
         'tipo': tipo,
@@ -191,6 +191,21 @@ def preset(context, modelo, linha=LINHA_PADRAO):
         'dobradica_angulo': int(extras.get('dobradica_angulo') or 0),
         'ilha': bool(extras.get('ilha', False)),
     }
+    if str(getattr(modelo, 'corner_kind', 'NONE') or 'NONE').upper() == 'L':
+        # Modelo do mockup (editor em L): o total P é a segunda perna do catálogo e os braços A/B são
+        # a profundidade do Padrão de Dimensões. O "1P/2P" do catálogo antigo (1 ou 2 folhas na frente
+        # + porta lateral) não existe mais — o L tem sempre as duas portas do mockup, uma por braço,
+        # com a dobradiça na ponta externa (DIREITA no ESQ, ESQUERDA no DIR).
+        braco = float(dados['profundidade'])
+        total = float(getattr(modelo, 'right_width_mm', 0) or 0) or braco
+        dados['profundidade'] = total
+        dados['right_width'] = total
+        dados['medida_a'] = braco
+        dados['medida_b'] = braco
+        dados['folhas'] = 2
+        dados['dobradica'] = 'DIREITA' if str(getattr(modelo, 'corner_side', 'ESQ')
+                                               or 'ESQ').upper() == 'ESQ' else 'ESQUERDA'
+    return dados
 
 
 def linha_da_cena(context):
@@ -327,6 +342,10 @@ def montar(raiz, dados):
     armario.corner_kind = dados.get('corner_kind', 'NONE')
     armario.corner_side = dados.get('corner_side', 'ESQ')
     armario.right_width_mm = float(dados.get('right_width', 0.0) or 0.0)
+    if dados.get('corner_kind', 'NONE') == 'L':
+        # Modelo do mockup: os braços A/B vêm do preset (a profundidade do Padrão de Dimensões).
+        armario.medida_a_mm = float(dados.get('medida_a', 0.0) or 0.0)
+        armario.medida_b_mm = float(dados.get('medida_b', 0.0) or 0.0)
     armario.testa_ajuste_mm = float(dados.get('testa', 0.0) or 0.0)
     # Dupla-face e nicho vazado não têm fundo (o vazado é passante; o nicho comum mantém o dele).
     armario.dupla_face = bool(dados.get('dupla_face', False))

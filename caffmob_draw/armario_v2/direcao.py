@@ -112,19 +112,53 @@ def sentido_efetivo(y_min_mm, sentido):
     return sentido
 
 
-def arco_de_abertura(caixa_folha, lado, sentido=FORA, graus=portas_mod.ABERTURA_GRAUS, passos=24):
+def eh_porta_lateral_l(caixa_folha):
+    """A folha é a porta lateral do L (plano YZ, fina em X e longa em Y), ou não.
+
+    A porta do braço da frente e as portas comuns são finas em Y e longas em X; a lateral do L é o
+    contrário (espessura em X, comprimento em Y). O teste é relativo — vale para qualquer braço —
+    e nenhuma porta fora do L tem essa geometria (a diagonal do oblíquo e a curva do côncavo
+    abrangem X e Y ao mesmo tempo).
+    """
+    (x0, y0, _z0), (x1, y1, _z1) = caixa_folha
+    return (x1 - x0) <= 40.0 and (y1 - y0) > (x1 - x0)
+
+
+def arco_de_abertura(caixa_folha, lado, sentido=FORA, graus=portas_mod.ABERTURA_GRAUS, passos=24,
+                     espelhado=False):
     """Arco de abertura da folha no referencial do armário, em milímetros.
 
     `caixa_folha` é ((x0, y0, z0), (x1, y1, z1)) da folha fechada; `lado` é a aresta da dobradiça e `sentido` o
     sentido de abertura. Devolve {'dobradica': (x, y, z), 'pontos': [(x, y, z), ...], 'aberta': (x, y, z)}: o
     pivô na aresta da dobradiça (face da frente, meia altura), os pontos do arco da ponta fechada até a aberta e a
     ponta da folha aberta — o que o overlay desenha e o que prova o lado e o sentido sem animar.
+    A porta lateral do L (mockup) é o plano YZ: a dobradiça fica na ponta externa do braço (y máximo
+    com a dobradiça à direita no ESQ, espelhado no DIR — `espelhado` é o lado do canto DIR) e a folha
+    gira no plano XY em volta dela, abrindo para o vão. O sinal é o cru de `lado`/`sentido`, sem o
+    espelho da traseira (o mesmo da `anim._pivo_e_angulo`).
     """
     (x0, y0, z0), (x1, y1, z1) = caixa_folha
     largura = float(x1 - x0)
     if largura <= 0.0 or float(z1 - z0) <= 0.0:
         return None
     esquerda = str(lado or '').upper() != 'DIREITA'
+    if eh_porta_lateral_l(caixa_folha):
+        lado_efetivo = 'DIREITA' if (not esquerda) != espelhado else 'ESQUERDA'
+        x_frente = float(x0 if espelhado else x1)
+        y_dobradica = float(y1 if lado_efetivo == 'DIREITA' else y0)
+        dobradica = (x_frente, y_dobradica, (float(z0) + float(z1)) / 2.0)
+        comprimento = float(y1 - y0)
+        # Direção fechada, da dobradiça para a borda livre: −Y com a dobradiça atrás, +Y na frente.
+        fechada = (0.0, -1.0) if lado_efetivo == 'DIREITA' else (0.0, 1.0)
+        sinal = sinal_de_giro('ESQUERDA' if esquerda else 'DIREITA', sentido)
+        pontos = []
+        for passo in range(max(1, int(passos)) + 1):
+            angulo = math.radians(float(graus) * sinal * passo / max(1, int(passos)))
+            cosseno, seno = math.cos(angulo), math.sin(angulo)
+            direcao = (fechada[0] * cosseno - fechada[1] * seno, fechada[0] * seno + fechada[1] * cosseno)
+            pontos.append((dobradica[0] + comprimento * direcao[0],
+                           dobradica[1] + comprimento * direcao[1], dobradica[2]))
+        return {'dobradica': dobradica, 'pontos': pontos, 'aberta': pontos[-1]}
     dobradica = (float(x0 if esquerda else x1), float(y0), (float(z0) + float(z1)) / 2.0)
     # Direção fechada, da dobradiça para a borda livre: +X com a dobradiça à esquerda, −X à direita.
     fechada = (1.0, 0.0) if esquerda else (-1.0, 0.0)

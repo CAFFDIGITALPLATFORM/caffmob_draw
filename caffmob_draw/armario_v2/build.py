@@ -146,6 +146,14 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
               'lat_dir': spec.lateral_dir_ativa, 'base_inf': spec.base_inf_ativa,
               'base_sup': spec.base_sup_ativa, 'fundo': spec.fundo_ativo,
               'porta': spec.porta_ativa and not spec.deslizante_ativa}
+    # No L, a frente útil é o braço da frente (y=−A): a carcaça (`carcassa_l`) não usa o `y_frente`
+    # do quadro, mas a testa de ajuste sim — e o resto das seções usa `y_frente_frente` abaixo.
+    # Com a profundidade total P, rodapé, tamponamento, travessas, divisórias, internos e gavetas
+    # sairiam para a sala pelo vão morto.
+    prof_frente = cantos_mod.medida_a(spec) if canto == 'L' else profundidade
+    y_frente_frente = -prof_frente
+    if canto == 'L':
+        quadro['y_frente'] = y_frente_frente
     if canto == 'L':
         itens.extend(cantos_mod.carcassa_l(spec, quadro))
     elif canto == 'OBLIQUE':
@@ -183,11 +191,13 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             itens.append(_peca('FUNDO', "Fundo", _caixa(fx0, fx1, fy1 - t_fundo, fy1, fz0, fz1), t_fundo))
 
     # Base do módulo (spec 1.1): rodapé e sarrafos ficam abaixo de z = 0, então o corpo continua começando em 0.
-    for peca in base_mod.pecas(spec, x0, x1, y_frente, y_tras, altura, x_interno0, dir_):
+    # No L a base fica sob o braço da frente (`y_frente_frente`); a segunda perna fica sem rodapé
+    # (limite conhecido — o mockup é aéreo e não cobre a base do balcão em L).
+    for peca in base_mod.pecas(spec, x0, x1, y_frente_frente, y_tras, altura, x_interno0, dir_):
         itens.append(_peca(peca["papel"], peca["nome"], peca["box"], peca["espessura"]))
 
     # Tamponamento por face (spec 1.2): chapas por fora da caixa, com o avanço frontal do spec.
-    for peca in tamponamento_mod.pecas(spec, x0, x1, y_frente, y_tras, altura):
+    for peca in tamponamento_mod.pecas(spec, x0, x1, y_frente_frente, y_tras, altura):
         itens.append(_peca(peca["papel"], peca["nome"], peca["box"], peca["espessura"],
                            veio="VERTICAL" if peca["papel"] == "ENG_LAT" else "HORIZONTAL",
                            fitas=FITA_FRENTE))
@@ -209,7 +219,7 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
         else:
             dy, dz = medidas['altura'], t_travessa
         if na_frente:
-            py0 = y_frente + puxadores_mod.recuo_travessa(spec)     # spec 5: a gola recua a travessa
+            py0 = y_frente_frente + puxadores_mod.recuo_travessa(spec)     # spec 5: a gola recua a travessa
         else:
             py0 = y_tras - (spec.espessura_fundo if spec.fundo_ativo else 0.0) - dy
         itens.append(_peca(papel, nome, _caixa(x_interno0, x1 - dir_, py0, py0 + dy,
@@ -221,7 +231,7 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     # vertical, a altura do vão. O conteúdo (internos, gavetas, portas) continua na primeira célula.
     # Oblíquo (032, Pacote E): prateleiras, divisórias e internos recuam o chanfro para não furar a
     # porta diagonal.
-    y_frente_util = y_frente + (cantos_mod.corte_do_obliquo(spec) if canto == 'OBLIQUE' else 0.0)
+    y_frente_util = y_frente_frente + (cantos_mod.corte_do_obliquo(spec) if canto == 'OBLIQUE' else 0.0)
     regioes = vaos_mod.regioes(divisoes, spec)
     vaos_inteiros = vaos_mod.regioes_inteiras(divisoes, spec)
     for divisao in divisoes:
@@ -242,13 +252,24 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             # porque o `ops.divisoes_do_armario` zera os recuos gravados e a prateleira encostaria no perfil.
             if getattr(spec, 'nicho', False):
                 posicao_led = spec.led_posicao if getattr(spec, 'led_ativo', False) else nicho_mod.PRAT_FRENTE
-                py0 = (y_frente + max(divisao.recuo_frente, nicho_mod.recuo_frontal_minimo(posicao_led))
+                py0 = (y_frente_frente + max(divisao.recuo_frente, nicho_mod.recuo_frontal_minimo(posicao_led))
                        + recuo['DIVISORIA'])
             pz = z_interno0 + reg_z + divisao.posicao
-            itens.append(_peca('PRATELEIRA', "Prateleira",
-                               _caixa(x_interno0 + reg_x, x_interno0 + reg_x + reg_largura, py0, py1,
-                                      pz, pz + divisao.espessura),
-                               divisao.espessura, veio='HORIZONTAL', fitas=FITA_FRENTE, origem_uid=divisao.uid))
+            if canto == 'L':
+                # Prateleira em L do mockup: o prisma recuado (não o retângulo do vão, que furaria o
+                # vão morto e sairia para a sala). A origem é a da divisão (bug 043).
+                pontos_prat = cantos_mod.pontos_prateleira_l(
+                    largura, profundidade, cantos_mod.medida_a(spec), cantos_mod.medida_b(spec),
+                    divisao.espessura, getattr(spec, 'corner_side', 'ESQ'))
+                itens.append(cantos_mod._peca_prisma(
+                    'PRATELEIRA', "Prateleira", pontos_prat, pz, pz + divisao.espessura,
+                    divisao.espessura, veio='HORIZONTAL', fitas=FITA_FRENTE,
+                    origem_uid=divisao.uid))
+            else:
+                itens.append(_peca('PRATELEIRA', "Prateleira",
+                                   _caixa(x_interno0 + reg_x, x_interno0 + reg_x + reg_largura, py0, py1,
+                                          pz, pz + divisao.espessura),
+                                   divisao.espessura, veio='HORIZONTAL', fitas=FITA_FRENTE, origem_uid=divisao.uid))
 
     # Internos: prateleira na altura escolhida dentro do vão (RN-13).
     for interno in lista_internos:
@@ -305,11 +326,11 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
         altura_frente = max(60.0, gaveta.altura - desconto_puxador)
         if not interna:
             itens.append(_peca('FRENTE_GAVETA', f"Frente da gaveta {gaveta.indice + 1}",
-                               _caixa(x_frente, x_frente + largura_frente, y_frente - t_frente + recuo_gaveta,
-                                      y_frente + recuo_gaveta, pz, min(pz + altura_frente, topo)),
+                               _caixa(x_frente, x_frente + largura_frente, y_frente_frente - t_frente + recuo_gaveta,
+                                      y_frente_frente + recuo_gaveta, pz, min(pz + altura_frente, topo)),
                                t_frente, veio='HORIZONTAL', fitas=FITA_FRENTE, movel=True,
-                               curso=profundidade * 0.72, eixo='Y'))
-        fundo = profundidade - recuo_gaveta - (CAIXA_INTERNA_RECUO if interna else 0.0)
+                               curso=prof_frente * 0.72, eixo='Y'))
+        fundo = prof_frente - recuo_gaveta - (CAIXA_INTERNA_RECUO if interna else 0.0)
         itens.extend(_caixa_da_gaveta(gaveta, spec, px0, pz, reg_largura, fundo))
 
     # Módulo misto (spec 3.1): com a opção ligada, as portas de abrir ficam abaixo do bloco de gavetas.
@@ -347,7 +368,10 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     if painel_cego is not None:
         itens.append(_peca('PORTA', "Porta cega (fixa)", painel_cego, spec.espessura_porta,
                            veio='VERTICAL', fitas=SEM_FITA, movel=False))
-    if spec.porta_ativa and not spec.deslizante_ativa:
+    # No L não há portas na face da frente (y=−A): as duas portas do mockup (uma por braço, nas
+    # faces voltadas para o vão) já saíram da `carcassa_l` — a faixa da frente aqui seria porta
+    # sobre o fundo. Bifold, basculante, deslizante e dupla-face também não valem no L.
+    if canto != 'L' and spec.porta_ativa and not spec.deslizante_ativa:
         if getattr(spec, 'bifold', False):
             # Bifold (032): folhas articuladas de largura igual, 180° sobre a vizinha.
             folhas = portas_mod.folhas_bifold(comprimento_frente, spec.porta_folhas,
@@ -423,7 +447,7 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                                  traseira=True,
                                                  sentido=getattr(spec, 'porta_sentido', 'FORA')))
                 cursor += folha.largura
-    elif spec.deslizante_ativa:
+    elif canto != 'L' and spec.deslizante_ativa:
         folhas = portas_mod.folhas_deslizantes(comprimento_frente, spec.deslizante_folhas,
                                                sobreposicao=spec.deslizante_sobreposicao,
                                                material=spec.deslizante_material,

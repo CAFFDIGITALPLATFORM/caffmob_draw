@@ -224,6 +224,78 @@ class BTM_PT_ArmarioV2WindowToolbar(bpy.types.Panel):
         linha.operator("caffmob.armario_v2_window_painel", text="", icon="WINDOW")
 
 
+def _desenhar_l(layout, raiz, armario):
+    """As 4 seções do mockup do editor em L — (a) Afastamento/Cotas, (b) Dimensões, (c) Portas e
+    Visualização, (d) Posição Absoluta — mais a caixa Canto em L (Canto, Lado). Editar regenera
+    ao vivo, como o resto do editor. No canto, o afastamento e o Z da posição são o mesmo valor
+    (ambos são o Y da raiz no referencial da parede) — o mockup os separa, o addon não.
+    """
+    s = win_mod.sessao()
+    # (a) Afastamento/Cotas (mockup): a superior é derivada (teto − inferior − altura) e editar
+    # a superior edita a inferior; o afastamento é o Y da raiz no referencial da parede.
+    box = layout.box()
+    box.label(text="Afastamento/Cotas", icon="DRIVER_DISTANCE")
+    col = box.column(align=True)
+    col.prop(armario, "cota_inferior_mm", text="Cota Inferior")
+    col.prop(armario, "cota_superior_mm", text="Cota Superior")
+    col.prop(armario, "afastamento_mm", text="Afastamento da parede")
+    # (b) Dimensões (mockup): a profundidade é o total P e as medidas A/B são os braços
+    # (A = profundidade do braço da frente, B = largura do braço lateral), não extensões.
+    box = layout.box()
+    box.label(text="Dimensões (mm)", icon="MESH_GRID")
+    col = box.column(align=True)
+    col.prop(armario, "largura")
+    col.prop(armario, "altura")
+    col.prop(armario, "profundidade", text="Profundidade (total)")
+    col.prop(armario, "medida_a_mm", text="Medida A")
+    col.prop(armario, "medida_b_mm", text="Medida B")
+    col.prop(armario, "espessura_lateral_mm", text="Espessura")
+    col.prop(armario, "tipo_montagem")
+    col.label(text="Medida A: profundidade do braço da frente; Medida B: largura do braço lateral.")
+    col.label(text="Planta do L no preview (vista de cima).")
+    # Canto em L (o Canto e o Lado que já existiam).
+    box = layout.box()
+    box.label(text="Canto em L", icon="MESH_GRID")
+    col = box.column(align=True)
+    col.prop(armario, "corner_kind", text="Canto")
+    col.prop(armario, "corner_side", text="Lado")
+    # (c) Portas e Visualização (mockup): os alternadores são os da sessão (como no cabeçalho)
+    # e o slider abre as duas portas do L de 0° a 90° ao vivo, sem passo de desfazer.
+    box = layout.box()
+    box.label(text="Portas e Visualização", icon="MESH_PLANE")
+    tem_porta = win_mod.portas_do_armario(armario)
+    cotas = s.mostrar_cotas if s is not None else True
+    portas = bool(s.mostrar_portas and tem_porta) if s is not None else tem_porta
+    wireframe = bool(getattr(s, 'wireframe', False)) if s is not None else False
+    linha = box.row(align=True)
+    celula = linha.row(align=True)
+    celula.enabled = tem_porta
+    celula.operator("caffmob.armario_v2_window_toggle",
+                    text=tr("Mostrar Portas: {}").format("On" if portas else "Off"),
+                    icon="MESH_PLANE", depress=portas).alvo = 'PORTAS'
+    linha.operator("caffmob.armario_v2_window_toggle",
+                   text=tr("Mostrar Cotas: {}").format("On" if cotas else "Off"),
+                   icon="DRIVER_DISTANCE", depress=cotas).alvo = 'COTAS'
+    col = box.column(align=True)
+    col.prop(armario, "abertura_portas_graus", text="Abrir Portas")
+    linha = box.row(align=True)
+    linha.operator("caffmob.armario_v2_window_toggle",
+                   text=tr("Wireframe/Arestas: {}").format("On" if wireframe else "Off"),
+                   icon="MESH_WIRE", depress=wireframe).alvo = 'WIREFRAME'
+    col.prop(armario, "acabamento", text="Material")
+    # (d) Posição Absoluta (mockup): X ao longo da parede direita, Z ao longo da parede
+    # esquerda, Y a altura do piso (= Cota Inferior) — e o botão que encosta o armário no canto.
+    box = layout.box()
+    box.label(text="Posição Absoluta", icon="ORIENTATION_GLOBAL")
+    col = box.column(align=True)
+    col.prop(armario, "pos_x_mm", text="X (parede direita)")
+    col.prop(armario, "pos_z_mm", text="Z (parede esquerda)")
+    col.prop(armario, "cota_inferior_mm", text="Y (altura do piso)")
+    linha = box.row(align=True)
+    linha.scale_y = 1.3
+    linha.operator("caffmob.encostar_no_canto", text="Encostar no Canto (0, 0)", icon="SNAP_ON")
+
+
 # Estrutura --------------------------------------------------------------------------------------------------------
 
 class BTM_PT_ArmarioV2WindowEstrutura(_AbaPainel, bpy.types.Panel):
@@ -243,34 +315,16 @@ class BTM_PT_ArmarioV2WindowEstrutura(_AbaPainel, bpy.types.Panel):
             return
         armario = raiz.btm_armario
 
-        box = layout.box()
-        box.label(text="Dimensões (mm)", icon="MESH_GRID")
-        col = box.column(align=True)
-        col.prop(armario, "largura")
-        col.prop(armario, "altura")
-        # No L, a profundidade é o braço (a largura das duas pernas); o total da segunda parede é a
-        # segunda perna, na seção do canto — sem isso o usuário lia "Profundidade 950" no vídeo e
-        # "Profundidade 550" aqui para o mesmo módulo.
         if armario.corner_kind == 'L':
-            col.prop(armario, "profundidade", text="Profundidade do braço")
+            _desenhar_l(layout, raiz, armario)
         else:
-            col.prop(armario, "profundidade")
-        col.prop(armario, "tipo_montagem")
-
-        if armario.corner_kind == 'L':
-            # Editor de armário em L (2026-12-08): Medida A e B com a planta no preview, como a seção
-            # "Imagem" do Promob. Editar uma medida move o total; o braço não estica (ver `cantos`).
             box = layout.box()
-            box.label(text="Canto em L", icon="MESH_GRID")
+            box.label(text="Dimensões (mm)", icon="MESH_GRID")
             col = box.column(align=True)
-            col.prop(armario, "corner_kind", text="Canto")
-            col.prop(armario, "corner_side", text="Lado")
-            col.prop(armario, "medida_a_mm", text="Medida A")
-            col.prop(armario, "medida_b_mm", text="Medida B")
-            col.prop(armario, "right_width_mm", text="Segunda perna (total)")
-            # P5: todo número diz a referência — Medida A/B é a extensão da perna além do braço.
-            col.label(text="Medida A/B: extensão da perna além do braço.")
-            col.label(text="Planta do L no preview (vista de cima).")
+            col.prop(armario, "largura")
+            col.prop(armario, "altura")
+            col.prop(armario, "profundidade")
+            col.prop(armario, "tipo_montagem")
 
         box = layout.box()
         box.label(text="Chapas da caixa", icon="FILE_3D")
@@ -304,6 +358,7 @@ class BTM_PT_ArmarioV2WindowEstrutura(_AbaPainel, bpy.types.Panel):
         # Nicho com LED (032): o mesmo painel do N-Panel, desenhado na aba Estrutura da janela.
         from . import panel as panel_mod
         panel_mod.desenhar_led(layout, raiz)
+
 
 
 # Divisões ---------------------------------------------------------------------------------------------------------
