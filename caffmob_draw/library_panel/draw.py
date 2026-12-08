@@ -21,7 +21,8 @@ import gpu  # type: ignore
 
 from ..data.i18n import N_, tr
 from ..hb_gpu_draw import get_visible_window_bounds
-from . import categories, categories_core, detail_core, draw_kit as kit, grid_core, layout_core, models_core, style, technical_core, thumbs_gpu, thumbs_render
+from . import categories, categories_core, detail_core, draw_kit as kit, grid_core, layout_core, loose_core, \
+    models_core, style, technical_core, thumbs_gpu, thumbs_render
 
 FONT_SIZE = 11
 # A janela própria do MAX é um Image Editor (revisão 2026-12-04): o painel desenha na viewport (MIN/OPEN) e na
@@ -57,6 +58,7 @@ BLOCK_STATUS = {
     'WINDOW': N_("Janela paramétrica"),
     'MODULE': N_("Meu módulo"),
     'TECHNICAL': N_("Item técnico"),
+    'LOOSE': N_("Peça solta"),
     'HOVER': N_("Arraste para a cena"),
 }
 REPLACE_LABEL = N_("Substituir pelo selecionado")
@@ -271,6 +273,10 @@ def block_entries(state):
     entries = []
     if name == "Técnico":
         entries = technical_core.entries()
+    elif name == "Peças Soltas":
+        entries = loose_core.entries()
+    elif name in loose_core.group_ids():          # grupo dentro de "Peças Soltas" (Tampos, Pernas de mesa, ...)
+        entries = loose_core.entries(name)
     elif name in ("Portas", "portas_giro", "portas_correr"):
         cat = name if name != "Portas" else None
         openings, _w = models_core.load_openings(kind='DOOR', category=cat)
@@ -345,10 +351,25 @@ def entry_key(entry):
 
 
 def sidebar_tree(state):
-    """Árvore da coluna de filtros: fabricantes e coleções (Texturas) ou categorias (Blocos, chave 'MAN:<nome>')."""
+    """Árvore da coluna de filtros: fabricantes e coleções (Texturas) ou categorias (Blocos, chave 'MAN:<nome>').
+
+    Na aba Blocos, "Peças Soltas" abre os grupos como filhos (chave 'COL:Peças Soltas/<grupo>'), para pegar
+    cada peça solta sem sair da categoria.
+    """
     if state.tab == 'TEXTURES':
         return texture_tree()
-    return [(c.name, tr(c.name) if c.fixed else c.name, 0, []) for c in categories.sidebar_categories()]
+    return [(c.name, tr(c.name) if c.fixed else c.name, 0,
+             [(gid, glabel, 0) for gid, glabel in loose_core.groups()] if c.name == "Peças Soltas" else [])
+            for c in categories.sidebar_categories()]
+
+
+def sidebar_open_id(state):
+    """Categoria aberta na coluna de filtros (Blocos): "Peças Soltas" quando a categoria é ela ou um grupo dela."""
+    if state.tab == 'TEXTURES':
+        return state.manufacturer
+    if state.category == "Peças Soltas" or state.category in loose_core.group_ids():
+        return "Peças Soltas"
+    return ""
 
 
 def texture_state(item):
@@ -477,13 +498,16 @@ def _draw_sidebar(lay, state, mouse, viewport, s):
     kit.text(tr(CATEGORIES if blocks else MANUFACTURERS), x + style.SPACE_MD * s, y + h - 20 * s,
              style.FONT_SMALL * s, style.TEXT_SUBTLE)
     tree = sidebar_tree(state)
-    rows = layout_core.sidebar_rows(lay.sidebar, tree, "" if blocks else state.manufacturer, s)
+    rows = layout_core.sidebar_rows(lay.sidebar, tree, sidebar_open_id(state), s)
     names = {('MAN:' + m): (n, c) for m, n, c, _cols in tree}
     names.update({'COL:{}/{}'.format(m, cid): (cn, cc) for m, _n, _c, cols in tree for cid, cn, cc in cols})
     hovered = layout_core.hit_rows(rows, *mouse)
     selected = 'COL:{}/{}'.format(state.manufacturer, state.collection) if state.collection else ""
     if blocks:
-        selected = 'MAN:' + state.category if state.category else ""
+        if state.category in loose_core.group_ids():
+            selected = 'COL:Peças Soltas/' + state.category
+        else:
+            selected = 'MAN:' + state.category if state.category else ""
     for key, rect, depth in rows:
         name, count = names.get(key, (key, 0))
         rx, ry, rw, rh = rect
@@ -492,7 +516,8 @@ def _draw_sidebar(lay, state, mouse, viewport, s):
         elif key == hovered:
             kit.rect(rx + 6 * s, ry, rw - 12 * s, rh, style.SURFACE_HOVER, style.RADIUS_CONTROL * s)
         if blocks:
-            kit.text_centered_y(name, rect, rx + style.SPACE_MD * s, style.FONT_BODY * s,
+            recuo = (style.INDENT + 8) * s if depth else style.SPACE_MD * s
+            kit.text_centered_y(name, rect, rx + recuo, style.FONT_BODY * s,
                                 style.TEXT if key == selected else style.TEXT_MUTED, max_w=rw - 24 * s)
             continue
         if depth == 0:
@@ -648,6 +673,22 @@ def _draw_technical_symbol(entry, box, viewport, s):
         kit.polyline(points, style.TEXT_MUTED, max(1.0, 1.5 * s), viewport)
 
 
+def _draw_loose_symbol(entry, box, viewport, s):
+    """Frente 2D da peça solta na caixa `box` (traço da marca, como o símbolo técnico)."""
+    shapes = models_core.loose_thumb_shapes(entry.get("loose_id", ""), entry.get("group", ""),
+                                            entry.get("size_mm", (0.0, 0.0, 0.0)), box)
+    for x, y, w, h in shapes["rects"]:
+        kit.outline(x, y, w, h, style.TEXT_MUTED, viewport, 1.0 * s, 1.5)
+    for x, y, w, h in shapes["filled"]:
+        kit.rect(x, y, w, h, style.TEXT)
+    for cx, cy, r in shapes["circles"]:
+        _circle_outline(cx, cy, r, style.TEXT_MUTED, viewport, s)
+    for cx, cy, r in shapes["dots"]:
+        kit.circle(cx, cy, max(1.5, r), style.TEXT)
+    for points in shapes["lines"]:
+        kit.polyline(points, style.TEXT_MUTED, max(1.0, 1.5 * s), viewport)
+
+
 def _draw_block_cell(entry, rect, hovered, viewport, s):
     x, y, w, h = rect
     selected = entry["id"] == _selected['id']
@@ -666,6 +707,8 @@ def _draw_block_cell(entry, rect, hovered, viewport, s):
         _draw_model_front(entry, (x, ty, side, side), viewport, s)
     elif entry["kind"] == 'TECHNICAL':                   # item técnico: símbolo 2D de planta, sem miniatura 3D
         _draw_technical_symbol(entry, (x, ty, side, side), viewport, s)
+    elif entry["kind"] == 'LOOSE':                       # peça solta: frente 2D, sem miniatura 3D
+        _draw_loose_symbol(entry, (x, ty, side, side), viewport, s)
     else:                                               # sem miniatura: o desenho de um módulo em traço
         m = side / 140.0
         bx, by, bw, bh = x + 38 * m, ty + 30 * m, 64 * m, 80 * m

@@ -649,3 +649,94 @@ def technical_thumb_shapes(tipo, box):
     else:
         rects.append((cx - u * 0.25, cy - u * 0.25, u * 0.50, u * 0.50))
     return {"rects": rects, "filled": filled, "circles": circles, "dots": dots, "lines": lines}
+
+
+# Frente 2D da peça solta (galeria, categoria "Peças Soltas") ---------------------------------------------------------
+_LOOSE_L = ('tampo_l', 'tampos_l_rec', 'tampos_concavo', 'tampos_concavo_rec')
+_LOOSE_CORTE = ('tampo_obliquo', 'tampos_obliquo_rec', 'tampo_chanf_esq', 'tampo_chanf_dir', 'tampo_diag_esq',
+                'tampo_diag_dir', 'tampos_diag_esq_2', 'tampos_diag_dir_2', 'tampos_curvo_cant_esq')
+
+
+def loose_thumb_shapes(loose_id, group, size_mm, box):
+    """Frente 2D da peça solta na caixa `box` (x, y, w, h; y para cima), no mesmo formato de
+    `technical_thumb_shapes`: dict com `rects`, `filled`, `circles`, `dots` e `lines`, todo dentro da caixa.
+
+    A frente é esquemática, como o símbolo técnico: o tampo é desenhado em planta (vista de cima — é nela
+    que o L, o oblíquo e a diagonal aparecem), a perna é a barra em pé, a prateleira é a tábua com a fita
+    de LED embaixo (quando tem), a porta é a folha com o puxador (a dupla tem duas folhas, a deslizante tem
+    as folhas sobrepostas e o trilho) e o componente é a barra na orientação da peça.
+    """
+    bx, by, bw, bh = box
+    u = min(bw, bh)
+    cx, cy = bx + bw / 2.0, by + bh / 2.0
+    rects, filled, circles, dots, lines = [], [], [], [], []
+    largura, altura, profundidade = (float(v) for v in (size_mm or (0.0, 0.0, 0.0)))
+    loose_id = str(loose_id or "")
+    grupo = str(group or "")
+
+    def _encaixar(w_mm, h_mm, centro_y=None):
+        """Retângulo (x, y, w, h) da frente `w_mm` × `h_mm` cabendo na caixa, centrado (ou em `centro_y`)."""
+        w_mm, h_mm = max(1.0, w_mm), max(1.0, h_mm)
+        escala = min((bw * 0.8) / w_mm, (bh * 0.8) / h_mm)
+        w, h = w_mm * escala, h_mm * escala
+        y = cy - h / 2.0 if centro_y is None else centro_y - h / 2.0
+        return (cx - w / 2.0, y, w, h)
+
+    if grupo == 'tampos':
+        # Planta (vista de cima): é nela que o L, o oblíquo e a diagonal aparecem. Frente embaixo.
+        escala = min((bw * 0.8) / max(1.0, largura), (bh * 0.8) / max(1.0, profundidade))
+        def _plano(x0_mm, y0_mm, x1_mm, y1_mm):
+            """Retângulo (x, y, w, h) em px do retângulo de planta (x0, y0)–(x1, y1) em mm."""
+            return (cx + x0_mm * escala, cy + (y0_mm + profundidade / 2.0) * escala,
+                    (x1_mm - x0_mm) * escala, (y1_mm - y0_mm) * escala)
+        x0, x1 = -largura / 2.0, largura / 2.0
+        y_frente, y_tras = -profundidade, 0.0
+        if loose_id in _LOOSE_L:
+            # L: perna principal (largura × 600) + segunda perna (600 × 300) atrás, à esquerda.
+            rects.append(_plano(x0, -600.0, x1, y_tras))
+            rects.append(_plano(x0, 0.0, x0 + 600.0, 300.0))
+        elif loose_id in _LOOSE_CORTE:
+            # Contorno com o canto cortado: o retângulo vira polilinha com a diagonal na quina.
+            corte = min(150.0, largura / 4.0, profundidade / 4.0)
+            pts = [(x0, y_frente), (x1, y_frente), (x1, y_tras), (x0, y_tras), (x0, y_frente + corte),
+                   (x0 + corte, y_frente), (x0, y_frente)]
+            lines.append([(cx + px * escala, cy + (py + profundidade / 2.0) * escala) for px, py in pts])
+        else:
+            rects.append(_plano(x0, y_frente, x1, y_tras))
+    elif grupo == 'pernas':
+        x, y, w, h = _encaixar(largura, altura)
+        rects.append((x, y, w, h))
+        lines.append([(x - u * 0.04, y), (x + w + u * 0.04, y)])        # pé no piso
+    elif grupo == 'prateleiras':
+        x, y, w, h = _encaixar(largura, altura)
+        rects.append((x, y, w, h))
+        if loose_id == 'prateleira_led':
+            for i in range(5):                                          # a fita de LED sob a tábua
+                dots.append((x + w * (0.15 + 0.175 * i), y - u * 0.05, u * 0.025))
+    elif grupo == 'portas_armario':
+        if loose_id == 'porta_armario_giro_unica':
+            x, y, w, h = _encaixar(largura, altura)
+            rects.append((x, y, w, h))
+            dots.append((x + w * 0.88, y + h * 0.5, u * 0.03))          # puxador
+            lines.append([(x, y), (x, y + h)])                          # dobradiça
+        elif loose_id == 'porta_armario_giro_dupla':
+            x, y, w, h = _encaixar(largura, altura)
+            metade = (w - u * 0.03) / 2.0
+            rects.append((x, y, metade, h))
+            rects.append((x + metade + u * 0.03, y, metade, h))
+            dots.append((x + metade - u * 0.04, y + h * 0.5, u * 0.03))
+            dots.append((x + metade + u * 0.07, y + h * 0.5, u * 0.03))
+            lines.append([(x, y), (x, y + h)])
+            lines.append([(x + w, y), (x + w, y + h)])
+        else:                                                           # deslizante: folhas sobrepostas + trilho
+            x, y, w, h = _encaixar(largura, altura)
+            metade = w * 0.62
+            rects.append((x, y, metade, h))
+            rects.append((x + w - metade, y, metade, h))
+            lines.append([(x, y + h + u * 0.04), (x + w, y + h + u * 0.04)])
+    else:                                                               # componentes: barra na orientação da peça
+        if largura >= profundidade:
+            rects.append(_encaixar(largura, altura))
+        else:
+            rects.append(_encaixar(profundidade, altura))
+    return {"rects": rects, "filled": filled, "circles": circles, "dots": dots, "lines": lines}

@@ -128,6 +128,9 @@ class BTM_OT_LibraryDrag(bpy.types.Operator):
         elif self.block and self.entry.get("kind") == 'TECHNICAL':
             draw._draw_technical_symbol(self.entry, (x, y, side, side),
                                         (self.region.width, self.region.height), s)
+        elif self.block and self.entry.get("kind") == 'LOOSE':
+            draw._draw_loose_symbol(self.entry, (x, y, side, side),
+                                    (self.region.width, self.region.height), s)
         kit.outline(x, y, side, side, style.ACCENT, (self.region.width, self.region.height), style.RADIUS_CELL * s,
                     2.0)
         if not self.block and not _inside(self.panel, *self.pos):
@@ -210,6 +213,9 @@ class BTM_OT_LibraryDrag(bpy.types.Operator):
         if self.entry.get("kind") == 'TECHNICAL':
             from . import ops_detail
             return {'FINISHED'} if ops_detail.inserir_tecnico(context, self.key) else {'CANCELLED'}
+        if self.entry.get("kind") == 'LOOSE':
+            from . import ops_detail
+            return {'FINISHED'} if ops_detail.inserir_peca_solta(context, self.key) else {'CANCELLED'}
         if self.entry.get("kind") not in ('MODEL', 'PRESET', 'DOOR', 'WINDOW') or point is None:
             self.report({'WARNING'}, tr(EMPTY_DROP))
             return {'CANCELLED'}

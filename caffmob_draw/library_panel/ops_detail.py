@@ -82,6 +82,19 @@ def inserir_tecnico(context, key):
     return True
 
 
+def inserir_peca_solta(context, key):
+    """Insere uma peça solta da grade: resolve a entrada e chama `caffmob.library_insert_loose`.
+
+    False quando a entrada não é peça solta. O cursor 3D é o ponto de inserção (o arraste já o posicionou).
+    """
+    state = context.window_manager.btm_library
+    entry = next((item for item in draw.grid_entries(state) if draw.entry_key(item) == key), None)
+    if entry is None or entry.get('kind') != 'LOOSE' or not entry.get('loose_id'):
+        return False
+    result = bpy.ops.caffmob.library_insert_loose('EXEC_DEFAULT', peca_id=entry['loose_id'])
+    return 'FINISHED' in result
+
+
 def fechar(state):
     state.detail_open = False
     state.detail_key = state.detail_model = state.detail_name = ""
