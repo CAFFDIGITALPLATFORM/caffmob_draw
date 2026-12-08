@@ -1,6 +1,6 @@
-"""Reorganização do painel N (094): Chapas e Peças em categoria própria, Gavetas no construtor, Aberturas = corte.
+"""Reorganização do painel N (098): Chapas e Peças em categoria própria, Gavetas no construtor, Aberturas = corte.
 
-    blender --background --factory-startup --python-exit-code 1 --python tests/blender_094_painel_n.py
+    blender --background --factory-startup --python-exit-code 1 --python tests/blender_098_painel_n.py
 
 - Chapas e Peças sai da seção Construir e ganha a aba própria "Chapas e Peças" da janela do addon, com a Chapa
   e as Geometrias (Placa/Caixa), sem mudar os ids dos grupos;
@@ -174,5 +174,5 @@ try:
 except Exception:
     traceback.print_exc()
     FAILURES.append("exceção no roteiro")
-print(f"blender_094_painel_n: {'OK' if not FAILURES else 'FALHAS: ' + ', '.join(FAILURES)}", flush=True)
+print(f"blender_098_painel_n: {'OK' if not FAILURES else 'FALHAS: ' + ', '.join(FAILURES)}", flush=True)
 os._exit(1 if FAILURES else 0)
