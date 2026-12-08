@@ -3881,6 +3881,29 @@ class home_builder_walls_OT_add_ceiling(bpy.types.Operator):
             return {'CANCELLED'}
 
 
+def _remover_luzes_do_quarto(contexto):
+    """Apaga as luzes do quarto da cena (objetos + dados órfãos) e a coleção vazia.
+
+    Devolve quantas luzes foram apagadas. O botão "Luzes do Quarto" chama isto antes de criar a grade
+    nova: apertar duas vezes recria a grade em vez de empilhar outra por cima (um quarto 4x5 m passava de
+    12 para 24, 36... luzes POINT de 200 W com sombra a cada aperto, e a cena ficava pesada).
+    """
+    cena = contexto.scene
+    luzes = [obj for obj in cena.objects if obj.get('IS_ROOM_LIGHT')]
+    for obj in luzes:
+        dados = obj.data
+        bpy.data.objects.remove(obj, do_unlink=True)
+        if dados is not None and dados.users == 0:
+            bpy.data.lights.remove(dados)
+    for nome in (f"{cena.name} - Lights", "Room Lights"):
+        colecao = bpy.data.collections.get(nome)
+        if colecao is not None and len(colecao.objects) == 0:
+            if colecao.name in cena.collection.children:
+                cena.collection.children.unlink(colecao)
+            bpy.data.collections.remove(colecao)
+    return len(luzes)
+
+
 class home_builder_walls_OT_add_room_lights(bpy.types.Operator):
     bl_idname = "caffmob_walls.add_room_lights"
     bl_label = "Add Room Lights"
@@ -4140,6 +4163,10 @@ class home_builder_walls_OT_add_room_lights(bpy.types.Operator):
 
         total_lights = 0
 
+        # Recriar, não empilhar: sem isto, cada aperto do botão somava outra grade inteira por cima da
+        # anterior (12, 24, 36... luzes num quarto 4x5 m). As luzes antigas saem com os dados órfãos.
+        _remover_luzes_do_quarto(context)
+
         for chain, points in use_chains:
 
             # Get ceiling height from first wall in chain
@@ -4182,28 +4209,11 @@ class home_builder_walls_OT_delete_room_lights(bpy.types.Operator):
     bl_options = {'UNDO'}
 
     def execute(self, context):
-        light_objects = [obj for obj in context.scene.objects if obj.get('IS_ROOM_LIGHT')]
+        count = _remover_luzes_do_quarto(context)
 
-        if not light_objects:
+        if not count:
             self.report({'WARNING'}, "No room lights found")
             return {'CANCELLED'}
-
-        count = len(light_objects)
-        for obj in light_objects:
-            light_data = obj.data
-            bpy.data.objects.remove(obj, do_unlink=True)
-            if light_data and light_data.users == 0:
-                bpy.data.lights.remove(light_data)
-
-        # Remove empty lights collection (check both old and new naming)
-        scene = context.scene
-        for col_name in [f"{scene.name} - Lights", "Room Lights"]:
-            if col_name in bpy.data.collections:
-                col = bpy.data.collections[col_name]
-                if len(col.objects) == 0:
-                    if col.name in scene.collection.children:
-                        scene.collection.children.unlink(col)
-                    bpy.data.collections.remove(col)
 
         self.report({'INFO'}, tr("Deleted {} room light(s)").format(count))
         return {'FINISHED'}

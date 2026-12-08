@@ -7,7 +7,7 @@ prateleiras, fundo ativo, LED a 80% e 3000K. Para cada modo (prateleiras/frente,
 
 1. o Gerar cria a sub-coleção `LED_System_<id>` visível no viewport e fora da seleção direta;
 2. perfil em U (3 faces, `MAT_LED_PERFIL`), difusor (`MAT_LED_DIFUSOR`, cor da temperatura, emissão pela
-   intensidade) e Area Light retangular com shape, size, size_y, spread, energia, sombra e MIS corretos;
+   intensidade) e Area Light retangular com shape, size, size_y, spread, energia, sem sombra e MIS corretos;
 3. a energia é 20 W por metro linear ponderada pela intensidade;
 4. o operador `caffmob.armario_v2_led_aplicar` muda a energia e a emissão juntas (50% e 0%);
 5. o BOM traz o perfil em metros e a prateleira traz a canaleta 17×8 mm na usinagem;
@@ -152,7 +152,8 @@ def conferir_modo(modo, comprimento_m, energia_esperada_w):
         check(f"luz spread 120° ({modo})", abs(dados.spread - math.radians(120.0)) < 0.01, f"{dados.spread}")
         check(f"luz energia 20 W/m a 80% ({modo})", abs(dados.energy - energia_esperada_w) < 0.01,
               f"{dados.energy} != {energia_esperada_w}")
-        check(f"luz com sombra ({modo})", dados.use_shadow)
+        check(f"luz sem sombra ({modo})", not dados.use_shadow,
+              "a fita fica 2 mm abaixo do difusor, dentro do nicho: a sombra só custava um mapa por luz")
         check(f"luz com multiple importance sampling ({modo})",
               bool(getattr(dados.cycles, 'use_multiple_importance_sampling', False)))
     return raiz
