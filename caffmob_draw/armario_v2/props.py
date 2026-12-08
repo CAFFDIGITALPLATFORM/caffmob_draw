@@ -258,6 +258,32 @@ def _espessura_mm_changed(self, context):
             setattr(self, campo, spec_mod.espessura_item(getattr(self, mm)))
 
 
+def _get_medida_a(self):
+    """Medida A do L (largura − profundidade): derivada, sem armazenamento próprio (cantos.medida_a)."""
+    from . import cantos as cantos_mod
+
+    return cantos_mod.medida_a(self)
+
+
+def _set_medida_a(self, valor):
+    """Editar a Medida A move a largura; o braço (`profundidade`) não estica (ver `cantos.medida_a`)."""
+    valor = max(0.0, min(float(valor), 6000.0 - float(self.profundidade)))
+    self.largura = float(self.profundidade) + valor
+
+
+def _get_medida_b(self):
+    """Medida B do L (segunda perna − profundidade): derivada, sem armazenamento próprio."""
+    from . import cantos as cantos_mod
+
+    return cantos_mod.medida_b(self)
+
+
+def _set_medida_b(self, valor):
+    """Editar a Medida B move a segunda perna; o braço (`profundidade`) não estica."""
+    valor = max(0.0, min(float(valor), 6000.0 - float(self.profundidade)))
+    self.right_width_mm = float(self.profundidade) + valor
+
+
 # Coleções do armário ---------------------------------------------------------------------------------------------
 
 
@@ -377,6 +403,12 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                         default="ESQ")  # type: ignore
     right_width_mm: bpy.props.FloatProperty(name="Segunda perna / vão cego (mm)", default=0.0,  # type: ignore
                                             min=0.0, max=6000.0)
+    # Medidas A/B do L (editor de armário em L, 2026-12-08): derivadas de largura/segunda perna menos o
+    # braço (`profundidade`), sem armazenamento próprio — editar uma move o total, nunca o braço.
+    medida_a_mm: bpy.props.FloatProperty(name="Medida A (mm)", get=_get_medida_a, set=_set_medida_a,  # type: ignore
+                                         min=0.0, max=5900.0)
+    medida_b_mm: bpy.props.FloatProperty(name="Medida B (mm)", get=_get_medida_b, set=_set_medida_b,  # type: ignore
+                                         min=0.0, max=5900.0)
     testa_ajuste_mm: bpy.props.FloatProperty(name="Testa de ajuste (mm)", default=0.0,  # type: ignore
                                              min=0.0, max=60.0)
     raio_concavo_mm: bpy.props.FloatProperty(name="Raio do côncavo (mm)", default=250.0,  # type: ignore

@@ -248,8 +248,29 @@ class BTM_PT_ArmarioV2WindowEstrutura(_AbaPainel, bpy.types.Panel):
         col = box.column(align=True)
         col.prop(armario, "largura")
         col.prop(armario, "altura")
-        col.prop(armario, "profundidade")
+        # No L, a profundidade é o braço (a largura das duas pernas); o total da segunda parede é a
+        # segunda perna, na seção do canto — sem isso o usuário lia "Profundidade 950" no vídeo e
+        # "Profundidade 550" aqui para o mesmo módulo.
+        if armario.corner_kind == 'L':
+            col.prop(armario, "profundidade", text="Profundidade do braço")
+        else:
+            col.prop(armario, "profundidade")
         col.prop(armario, "tipo_montagem")
+
+        if armario.corner_kind == 'L':
+            # Editor de armário em L (2026-12-08): Medida A e B com a planta no preview, como a seção
+            # "Imagem" do Promob. Editar uma medida move o total; o braço não estica (ver `cantos`).
+            box = layout.box()
+            box.label(text="Canto em L", icon="MESH_GRID")
+            col = box.column(align=True)
+            col.prop(armario, "corner_kind", text="Canto")
+            col.prop(armario, "corner_side", text="Lado")
+            col.prop(armario, "medida_a_mm", text="Medida A")
+            col.prop(armario, "medida_b_mm", text="Medida B")
+            col.prop(armario, "right_width_mm", text="Segunda perna (total)")
+            # P5: todo número diz a referência — Medida A/B é a extensão da perna além do braço.
+            col.label(text="Medida A/B: extensão da perna além do braço.")
+            col.label(text="Planta do L no preview (vista de cima).")
 
         box = layout.box()
         box.label(text="Chapas da caixa", icon="FILE_3D")

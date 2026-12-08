@@ -341,6 +341,9 @@ def validate(spec):
     if spec.corner_kind == 'L' and float(getattr(spec, 'right_width_mm', 0.0) or 0.0) <= float(spec.profundidade):
         problemas.append(tr("Segunda perna do L precisa passar da profundidade: {} mm").format(
             f"{float(getattr(spec, 'right_width_mm', 0.0) or 0.0):g}"))
+    if spec.corner_kind == 'L' and float(spec.largura) <= float(spec.profundidade):
+        problemas.append(tr("Medida A do L precisa ser maior que zero: largura {} mm, profundidade {} mm").format(
+            f"{float(spec.largura):g}", f"{float(spec.profundidade):g}"))
     if spec.corner_kind == 'CR' and spec.deslizante_ativa:
         problemas.append(tr("Canto cego não tem porta deslizante"))
     if getattr(spec, 'basculante', False) and not spec.porta_ativa:

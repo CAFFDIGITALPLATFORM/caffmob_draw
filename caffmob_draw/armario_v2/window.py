@@ -1395,6 +1395,9 @@ def editar_por_delta(s, delta_mm):
             ed['lado'] = ('esq', 'baixo') if float(delta_mm) < 0.0 else ('dir', 'cima')
         distancias = interacao.distancias_adjacentes(novas, espec, ed['uid'])
         valor = min(distancias.values()) if distancias else 0.0
+        # P5: o valor inline é a distância até a vizinha mais próxima — o lado dela fica gravado para
+        # o rótulo dizer a referência (sem ele o número mudava de referência sem avisar).
+        ed['lado_min'] = min(distancias, key=distancias.get) if distancias else ''
         return _aplicar_edicao(s, novas, valor)
     if ed['modo'] == 'REDIMENSIONAR':
         novas, nova, motivo = vaos_mod.redimensionar(ed['base'], espec, ed['uid'], float(delta_mm))
