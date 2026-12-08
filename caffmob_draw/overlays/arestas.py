@@ -1,9 +1,9 @@
-"""Arestas do viewport: linha preta fina com a espessura da preferência (027, T004/T005).
+"""Arestas do viewport: linha preta engrossada com a espessura da preferência (027, T004/T005).
 
 O interruptor Linhas (`Scene.btm_view_lines`) não usa mais o wireframe do Blender, que sai na cor do tema e com
-espessura fixa: as arestas das malhas passam a ser desenhadas em preto, com a espessura escolhida em
-`BTM_AddonPreferences.espessura_aresta` (padrão 0,2 px). Com o interruptor desligado — "Somente textura" — este
-módulo não desenha nada: sem aresta e sem vértice, a cena fica limpa.
+espessura fixa: as arestas das malhas passam a ser desenhadas em preto, com no mínimo 2 px (linha engrossada) — a
+espessura escolhida em `BTM_AddonPreferences.espessura_aresta` (padrão 2 px) engrossa até 3 px. Com o interruptor
+desligado — "Somente textura" — este módulo não desenha nada: sem aresta e sem vértice, a cena fica limpa.
 
 Os lotes de desenho ficam em cache por objeto (arestas já no mundo). O `depsgraph_update_post` descarta só as
 entradas dos objetos ou malhas que mudaram, então mover um armário não reconstrói a cena inteira, e editar a malha
@@ -12,21 +12,27 @@ não deixa aresta velha na tela.
 
 from bpy.app.handlers import persistent  # type: ignore
 
-ESPESSURA_PADRAO = 0.2
+ESPESSURA_PADRAO = 2.0
+LARGURA_MINIMA_LINHAS = 2.0  # Linhas ligado desenha a aresta engrossada: no mínimo 2 px, em preto.
 _caches = {}            # nome do objeto -> {'mesh', 'matrix', 'verts', 'edges', 'batch'}
 _handler = None
 
 
 def valor(preferencias):
-    """Espessura em pixels a partir das preferências recebidas (0,2 sem valor salvo)."""
+    """Espessura em pixels a partir das preferências recebidas (2,0 sem valor salvo)."""
     try:
         return max(float(getattr(preferencias, 'espessura_aresta', ESPESSURA_PADRAO)), 0.2)
     except (TypeError, ValueError):
         return ESPESSURA_PADRAO
 
 
+def largura_linhas():
+    """Largura em pixels da aresta com o Linhas ligado: a preferência, com o mínimo de 2 px (engrossada)."""
+    return max(espessura(), LARGURA_MINIMA_LINHAS)
+
+
 def espessura():
-    """Espessura da aresta em pixels, das preferências do add-on (0,2 fora do Blender ou sem valor salvo)."""
+    """Espessura da aresta em pixels, das preferências do add-on (2,0 fora do Blender ou sem valor salvo)."""
     import bpy  # type: ignore
 
     addon = bpy.context.preferences.addons.get(__package__.rsplit('.', 1)[0])
@@ -55,7 +61,7 @@ def _desenha(context):
     import gpu  # type: ignore
 
     shader = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
-    largura = espessura()
+    largura = largura_linhas()
     gpu.state.blend_set('ALPHA')
     gpu.state.depth_test_set('LESS_EQUAL')
     shader.bind()
