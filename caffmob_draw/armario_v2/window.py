@@ -67,6 +67,7 @@ class JanelaSessao:
         self.aba = ABA_PADRAO       # aba ativa da janela (persistida por cena, RN-07)
         self.mostrar_cotas = True
         self.mostrar_portas = True
+        self.wireframe = False      # modo Arestas do editor em L (só os contornos, sem preenchimento)
         self.vista = 'SPLIT'        # SPLIT, FRONTAL ou LATERAL (toolbar do mockup)
         self.tema = 'LIGHT'         # LIGHT/DARK do preview (o chrome nativo segue o tema do Blender)
         self.apenas_laterais = False

@@ -345,7 +345,8 @@ class SpecCantoTest(unittest.TestCase):
     def test_cr_sem_vao_cego_e_l_curto_recusam(self):
         problemas = spec_mod.validate(_spec(corner_kind='CR', right_width_mm=0.0))
         self.assertTrue(any('cego' in p for p in problemas))
-        problemas = spec_mod.validate(_spec(corner_kind='L', right_width_mm=500.0))
+        # Modelo do mockup: sem segunda perna (total P em zero) o L recusa com 'Segunda perna'.
+        problemas = spec_mod.validate(_spec(corner_kind='L', right_width_mm=0.0))
         self.assertTrue(any('Segunda perna' in p for p in problemas))
 
     def test_testa_fora_da_faixa_recusa(self):
@@ -480,7 +481,9 @@ class CantosTest(unittest.TestCase):
         self.assertEqual(len(faces), 6)
 
     def test_footprint_l_tem_seis_pontos_e_estende_para_tras(self):
-        pontos = cantos_mod.pontos_l(950.0, 950.0, 560.0, 'ESQ')
+        # Modelo do mockup: W=950, P=950, braços A=B=560 — núcleo 560×560, vão 390×390; o L
+        # estende-se para trás P−A = 390 mm além do braço da frente.
+        pontos = cantos_mod.pontos_l(950.0, 950.0, 560.0, 560.0, 'ESQ')
         self.assertEqual(len(pontos), 6)
         self.assertAlmostEqual(max(y for _x, y in pontos), 390.0)
         self.assertAlmostEqual(min(y for _x, y in pontos), -560.0)
@@ -517,18 +520,22 @@ class CantosTest(unittest.TestCase):
         self.assertIsNone(painel)
 
     def test_carcassa_l_tem_perna_lateral_e_bases_em_prisma(self):
-        spec = _spec(corner_kind='L', corner_side='ESQ', right_width_mm=950.0)
+        spec = _spec(corner_kind='L', corner_side='ESQ', profundidade=950.0, right_width_mm=950.0,
+                     medida_a_mm=560.0, medida_b_mm=560.0)
         pecas = cantos_mod.carcassa_l(spec, _quadro(spec))
         papeis = [p['papel'] for p in pecas]
         self.assertEqual(papeis.count('LATERAL'), 2)
         self.assertEqual(papeis.count('FUNDO'), 2)
-        self.assertEqual(papeis.count('PORTA'), 1)
+        self.assertEqual(papeis.count('PORTA'), 2)
         base_inf = next(p for p in pecas if p['papel'] == 'BASE_INF')
         self.assertIsNotNone(base_inf['vertices'])
         self.assertAlmostEqual(base_inf['box'][1][1], 390.0)
-        lateral = next(p for p in pecas if p['papel'] == 'PORTA')
+        lateral = next(p for p in pecas if p['nome'] == "Porta lateral do canto em L")
         self.assertAlmostEqual(lateral['box'][0][1], 0.0)
         self.assertAlmostEqual(lateral['box'][1][1], 390.0)
+        frente = next(p for p in pecas if p['nome'] == "Porta do braço da frente")
+        self.assertAlmostEqual(frente['box'][0][0], -475.0 + 560.0)
+        self.assertAlmostEqual(frente['box'][1][0], 475.0)
 
     def test_carcassa_obliquo_encurta_a_lateral_e_tem_porta_diagonal(self):
         spec = _spec(corner_kind='OBLIQUE', corner_side='ESQ', right_width_mm=900.0)

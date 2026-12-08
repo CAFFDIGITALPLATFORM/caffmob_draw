@@ -500,12 +500,12 @@ def entra_no_clique(peca, vista):
 
 
 def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), eixo_vertical='z',
-           deslocamento_vertical=0.0, espelhar=False):
+           deslocamento_vertical=0.0, espelhar=False, wireframe=False):
     """Fundo, grade e peças de uma vista; devolve os retângulos desenhados (para o clique escolher a peça).
 
     `eixo` é a horizontal da vista ('x' na frontal e na planta, 'y' nos cortes) e `eixo_vertical` a vertical
     ('z' em todas menos a planta, que desenha a profundidade). `espelhar` rebate a vista no eixo horizontal,
-    para o corte esquerdo.
+    para o corte esquerdo. Com `wireframe`, só os contornos (sem preenchimento) — o modo Arestas do editor.
     """
     x0, y0, largura, altura = caixa
     _retangulo(shader, x0, y0, x0 + largura, y0 + altura, COR_SURFACE)
@@ -537,14 +537,16 @@ def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), e
                 if espelhar:
                     poligono = [(x0 + largura - (px - x0), py) for px, py in poligono]
         if poligono is not None:
-            _poligono(shader, poligono, cor)
+            if not wireframe:
+                _poligono(shader, poligono, cor)
             _contorno_poligono(shader, poligono, COR_WOOD_STROKE)
             px0 = min(p[0] for p in poligono)
             py0 = min(p[1] for p in poligono)
             px1 = max(p[0] for p in poligono)
             py1 = max(p[1] for p in poligono)
         else:
-            _retangulo(shader, px0, py0, px1, py1, cor)
+            if not wireframe:
+                _retangulo(shader, px0, py0, px1, py1, cor)
             _contorno(shader, px0, py0, px1, py1, COR_WOOD_STROKE)
         # A chave é a origem da peça quando há (bug 043): duas prateleiras têm o mesmo nome e o contorno marcava
         # as duas quando só uma estava escolhida.
@@ -654,6 +656,7 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
     spec, pecas = estado_da_raiz(raiz, getattr(sessao, 'identidades_abertura', None))
     if spec is None:
         return
+    eh_l = str(getattr(spec, 'corner_kind', 'NONE') or 'NONE') == 'L'
 
     tema = aplicar_tema(getattr(sessao, 'tema', 'LIGHT'))
     if sessao is not None:
@@ -714,9 +717,14 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
         ox = caixa[0] + (caixa[2] - largura_desenho) / 2.0 + pan[0]
         oy = caixa[1] + (caixa[3] - altura_desenho) / 2.0 + pan[1]
         deslocamento = spec.profundidade if eixo == 'y' else spec.largura / 2.0
+        # A planta do L sobe A (não P): as peças do L vivem em y −A..P−A e a altura da vista é P.
+        deslocamento_vertical = 0.0
+        if vista == 'PLANTA':
+            deslocamento_vertical = cantos_mod.medida_a(spec) if eh_l else spec.profundidade
         hits += _vista(shader, pecas, (ox, oy, largura_desenho, altura_desenho), eixo, deslocamento, escala,
-                       vista, chaves, 'y' if vista == 'PLANTA' else 'z',
-                       spec.profundidade if vista == 'PLANTA' else 0.0, vista == 'ESQUERDA')
+                       vista, chaves, 'y' if vista == 'PLANTA' else 'z', deslocamento_vertical,
+                       vista == 'ESQUERDA',
+                       wireframe=bool(getattr(sessao, 'wireframe', False)) if sessao is not None else False)
         _rotulo(tr(ROTULOS_DE_VISTA.get(vista, vista)), ox, oy + altura_desenho + 5.0, COR_ACCENT, 12)
         if sessao is not None and sessao.mostrar_cotas:
             # Regua do mockup: largura em cima e altura a direita da vista, fora do desenho, e clicavel.
@@ -728,19 +736,21 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
             cotas.append({'campo': campo_v,
                           'rect': _cota(shader, ox + largura_desenho, oy, altura_desenho, altura_vista,
                                         horizontal=False)})
-            if vista == 'PLANTA' and str(getattr(spec, 'corner_kind', 'NONE') or 'NONE') == 'L':
-                # Cotas da planta do L (não clicáveis): Medida A embaixo, Medida B ao lado da
-                # segunda perna — as mesmas medidas que o painel da aba Estrutura edita.
+            if vista == 'PLANTA' and eh_l:
+                # Cotas da planta do L (não clicáveis), como no mockup: Medida A vertical à esquerda
+                # (o braço da frente, y −A..0) e Medida B horizontal embaixo (o braço lateral,
+                # x −W/2..−W/2+B) — as mesmas medidas que o painel da aba Estrutura edita. No DIR,
+                # os braços trocam de lado (A à direita, B embaixo à direita). L e P continuam nas
+                # réguas de cima e da direita.
                 medida_a = cantos_mod.medida_a(spec)
                 medida_b = cantos_mod.medida_b(spec)
-                braco = float(spec.profundidade)
                 lado = str(getattr(spec, 'corner_side', 'ESQ') or 'ESQ').upper()
-                x_a = ox + braco * escala if lado == 'ESQ' else ox
-                _cota(shader, x_a, oy - 40.0, medida_a * escala, medida_a, horizontal=True)
-                _rotulo("Medida A", x_a - 62.0, oy - 21.0, COR_MUTED, 10)
-                x_b = ox - 92.0 if lado == 'ESQ' else ox + largura_desenho + 60.0
-                _cota(shader, x_b, oy + braco * escala, medida_b * escala, medida_b, horizontal=False)
-                _rotulo("Medida B", x_b + 2.0, oy + altura_desenho + 6.0, COR_MUTED, 10)
+                x_a = ox - 92.0 if lado == 'ESQ' else ox + largura_desenho + 60.0
+                _cota(shader, x_a, oy, medida_a * escala, medida_a, horizontal=False)
+                _rotulo("Medida A", x_a + 2.0, oy + altura_desenho + 6.0, COR_MUTED, 10)
+                x_b = ox if lado == 'ESQ' else ox + largura_desenho - medida_b * escala
+                _cota(shader, x_b, oy - 40.0, medida_b * escala, medida_b, horizontal=True)
+                _rotulo("Medida B", x_b - 62.0, oy - 21.0, COR_MUTED, 10)
         rects.append((vista, (ox, oy, ox + largura_desenho, oy + altura_desenho)))
         escalas[vista] = escala
 

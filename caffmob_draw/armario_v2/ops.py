@@ -80,13 +80,21 @@ def _dados(root):
 
 
 def spec_de_dados(dados):
-    """Spec a partir do dicionário de medidas do armário (ou de um instantâneo), em milímetros."""
+    """Spec a partir do dicionário de medidas do armário (ou de um instantâneo), em milímetros.
+
+    O spec em L no modelo antigo (A/B como extensões, `profundidade` = braço) é convertido para o
+    modelo do mockup na leitura (`cantos.migrar_l_antigo`), então o preview, o Gerar e os testes
+    veem o modelo novo mesmo antes de o arquivo ser regravado com as medidas novas.
+    """
     campos = {}
     for campo in spec_mod.Spec.__dataclass_fields__:
         if campo not in dados:
             continue
         valor = dados[campo]
         campos[campo] = float(valor) if campo in spec_mod.THICKNESS_FIELDS else valor
+    from . import cantos as cantos_mod
+
+    campos = cantos_mod.migrar_l_antigo(campos)
     return spec_mod.Spec(**campos)
 
 
@@ -411,8 +419,45 @@ def restaurar_portas_apagadas(root):
     return restauradas
 
 
+def _migrar_l_para_novo(root):
+    """Grava nas props do armário em L as medidas do modelo do mockup (migração/init, uma vez só).
+
+    A mesma conversão pura de `cantos.migrar_l_antigo` que `spec_de_dados` aplica na leitura — aqui
+    ela é persistida nas props, para o painel mostrar os números novos (e não os zeros do spec
+    antigo) depois do primeiro Gerar. Só escreve quando a conversão muda alguma coisa; depois da
+    primeira vez, A/B já estão preenchidos e nada mais é tocado.
+    """
+    armario = getattr(root, 'btm_armario', None)
+    if armario is None or str(getattr(armario, 'corner_kind', 'NONE') or 'NONE').upper() != 'L':
+        return
+    from . import cantos as cantos_mod
+
+    antes = _dados(root)
+    depois = cantos_mod.migrar_l_antigo(antes)
+    for campo in ('profundidade', 'right_width_mm', 'medida_a_mm', 'medida_b_mm', 'porta_dobradica'):
+        if campo in depois and depois[campo] != antes.get(campo):
+            setattr(armario, campo, depois[campo])
+
+
+def _reaplicar_abertura_portas(root):
+    """Repõe o ângulo do slider nas portas do L depois de regenerar (o Gerar recria as folhas fechadas)."""
+    armario = getattr(root, 'btm_armario', None)
+    if armario is None or str(getattr(armario, 'corner_kind', 'NONE') or 'NONE').upper() != 'L':
+        return
+    graus = float(getattr(armario, 'abertura_portas_graus', 0.0) or 0.0)
+    if graus <= 0.0:
+        return
+    from . import anim as anim_mod
+
+    for filho in list(getattr(root, 'children', ()) or ()):
+        parte = getattr(filho, 'btm_armario_parte', None)
+        if parte is not None and parte.papel == 'PORTA' and float(parte.curso_mm) > 0.0:
+            anim_mod.aplicar(filho, graus / float(parte.curso_mm))
+
+
 def gerar_armario(root, context):
     """Confere o contrato e as medidas e refaz as chapas; devolve (gerou, avisos)."""
+    _migrar_l_para_novo(root)
     spec = spec_do_armario(root)
     contrato = contrato_da_cena(context.scene)
     motivos = chapas_mod.pode_gerar(contrato)
@@ -436,6 +481,7 @@ def gerar_armario(root, context):
         return False, tuple(decisao.avisos)
     restaurar_portas_apagadas(root)
     build.gerar(root, spec, divisoes, lista_gavetas, lista_internos)
+    _reaplicar_abertura_portas(root)
     armario.porta_ativa_gerada = bool(armario.porta_ativa)
     armario.porta_folhas_gerado = int(armario.porta_folhas)
     return True, tuple(decisao.avisos)

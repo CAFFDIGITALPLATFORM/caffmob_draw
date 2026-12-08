@@ -4,14 +4,29 @@ Python puro, em milímetros, no referencial do armário (`build.pecas`): X centr
 -profundeidade (frente) a 0 (trás) e Z de 0 (piso do corpo) a altura. A segunda perna do L/obliquo
 estende-se para trás (Y positivo) — é o que o `build._caixa` retangular não faz.
 
+Modelo do L (editor em L pelo mockup, 2026-12-08 — o modelo antigo, com D único e Medida A/B como
+extensões além do núcleo, foi substituído; ver `migrar_l_antigo`):
+
+- Totais: Largura W (ao longo de X) e Profundidade P (ao longo de Y, total); Altura H; espessura t.
+- Medida A = profundidade do braço da frente (o braço ao longo de X tem profundidade A). Medida B =
+  largura do braço da esquerda (o braço ao longo de Y tem largura B). A e B são INDEPENDENTES.
+- Pegada em L (vista de cima, referencial do mockup): (0,0) → (W,0) → (W,A) → (B,A) → (B,P) →
+  (0,P). Núcleo do canto = A×B. Vão morto = (W−B) × (P−A). No referencial do armário (X centrado,
+  Y = mockup z − A): (−W/2,−A) → (W/2,−A) → (W/2,0) → (−W/2+B,0) → (−W/2+B,P−A) → (−W/2,P−A).
+- O L tem DUAS portas, uma por braço, nas faces voltadas para o vão/sala (ver `carcassa_l`): a do
+  braço da frente (plano y=0, dobradiça na ponta externa) e a do braço lateral (plano x=±(W/2−B),
+  dobradiça na ponta externa). Não há portas na face da frente (y=−A): ali fica o fundo.
+- Restrições do mockup: A < P − 50, B < W − 50, A/B ≥ 150; W/P 400–2000; H 300–2400; t 12–36.
+
 Definições confirmadas por Leonardo (2026-12-04):
 
 - "CR" = canto reto: caixa retangular, um vão cego de `right_width_mm` (350 mm nos
   presets) fechado por um painel fixo ("porta cega") e as folhas só na zona aberta, com dobradiça de 95°
   (canto falso, `dobradica.py: ANGULO_CANTO_FALSO`). O vão cego não ganha divisória nem prateleira.
 - "Ct" = canto: o "Gaveteiro Ct" é o gaveteiro de canto.
-- "L Esq" = 1 folha na frente + porta lateral; "L 2P Esq" = 2 folhas na frente + porta lateral
-  (o "2P" acrescenta duas portas; a largura padrão do L 2P nos Sup é 800 mm).
+- "L Esq" / "L Dir" = armário em L com uma porta por braço (a da frente e a lateral); o "2P" do
+  catálogo antigo (2 folhas na frente + porta lateral) não existe mais no modelo do mockup: os dois
+  presets entregam as mesmas duas portas do mockup.
 - "Oblíquo 1P" = 1 porta, largura padrão 400 mm.
 - "Oblíquo": quina frontal cortada a 45° com chanfro de 300 mm por face (porta diagonal de ~424 mm). A
   lateral do lado do chanfro é encurtada e as bases são prismas pentagonais; prateleiras e divisórias
@@ -67,17 +82,19 @@ def caixa_envolvente(pontos_xy, z0, z1):
 
 
 def _peca(papel, nome, box, espessura, *, veio='NONE', fitas=(False, False, False, False),
-          material='CHAPA', movel=False, curso=0.0, eixo='Y', vertices=None, faces=None):
+          material='CHAPA', movel=False, curso=0.0, eixo='Y', vertices=None, faces=None,
+          origem_uid=''):
     """Dict de peça no mesmo formato de `build._peca`, com `vertices`/`faces` opcionais (prisma).
 
     O componente do Padrão de Dimensões sai de `build.COMPONENTES` (import tardio: `build` importa
-    este módulo no topo, então o import aqui não pode ser no topo do arquivo).
+    este módulo no topo, então o import aqui não pode ser no topo do arquivo). `origem_uid` é o `uid`
+    da divisão que gerou a peça (bug 043: duas prateleiras com o mesmo nome só se distinguem por ele).
     """
     from . import build as build_mod
 
     return {'papel': papel, 'componente': build_mod.COMPONENTES.get(papel, 'ESP'), 'nome': nome,
             'box': box, 'espessura': espessura, 'veio': veio, 'fitas': fitas, 'material': material,
-            'movel': movel, 'curso': curso, 'eixo': eixo, 'origem_uid': '', 'vertices': vertices,
+            'movel': movel, 'curso': curso, 'eixo': eixo, 'origem_uid': origem_uid, 'vertices': vertices,
             'faces': faces}
 
 
@@ -89,32 +106,114 @@ def _peca_prisma(papel, nome, pontos_xy, z0, z1, espessura, **kwargs):
 
 
 def medida_a(spec):
-    """Medida A do L: extensão da perna principal além do braço (`largura − profundidade`), ≥ 0.
+    """Medida A do L: profundidade do braço da frente, em milímetros (modelo do mockup).
 
-    Regra do editor de L (2026-12-08): o braço (`profundidade`) é fixo e as medidas A/B são as
-    extensões além dele. A regra "total = 400 + perna" do vídeo do Promob NÃO fechou na validação:
-    com Largura 1000 e Medida A 550 o núcleo seria 450, não 400 (o vídeo tem 950/550 e 550/150 com
-    núcleo 400, mas 1000/550 com núcleo 450 — o Promob deixa Largura e Medida A independentes e
-    estica o braço ao editar a Largura). Aqui o braço não estica: editar a Medida A move a Largura.
+    É o campo armazenado (`medida_a_mm`); sem ele (spec antigo, antes do modelo do mockup), volta a
+    fórmula antiga (`largura − profundidade`) para o chamador não ler zero num arquivo ainda não
+    migrado — a migração de verdade está em `migrar_l_antigo` e em `ops.spec_de_dados`.
     """
+    valor = float(getattr(spec, 'medida_a_mm', 0.0) or 0.0)
+    if valor > 0.0:
+        return valor
     return max(0.0, float(spec.largura) - float(spec.profundidade))
 
 
 def medida_b(spec):
-    """Medida B do L: extensão da segunda perna além do braço (`right_width_mm − profundidade`), ≥ 0."""
+    """Medida B do L: largura do braço lateral, em milímetros (modelo do mockup).
+
+    É o campo armazenado (`medida_b_mm`); sem ele, a fórmula antiga (`right_width_mm − profundidade`).
+    """
+    valor = float(getattr(spec, 'medida_b_mm', 0.0) or 0.0)
+    if valor > 0.0:
+        return valor
     return max(0.0, float(getattr(spec, 'right_width_mm', 0.0) or 0.0) - float(spec.profundidade))
 
 
-def pontos_l(largura, right_width, profundidade, lado='ESQ'):
-    """Polígono (x, y) do footprint em L: perna principal de `largura` × `profundidade` e segunda perna
-    de `profundidade` de largura estendida até `right_width` de profundidade total."""
-    w, r, d = float(largura), float(right_width), float(profundidade)
+# Limites do mockup (editor em L): braço mínimo, folga mínima do vão morto e totais.
+BRACO_MINIMO_MM = 150.0
+FOLGA_VAO_MORTO_MM = 50.0
+LARGURA_MINIMA_MM = 400.0
+LARGURA_MAXIMA_MM = 2000.0
+ALTURA_MINIMA_MM = 300.0
+ALTURA_MAXIMA_MM = 2400.0
+
+
+def migrar_l_antigo(dados):
+    """{campo: valor} do spec em L no modelo novo, a partir do dicionário do modelo antigo.
+
+    Modelo antigo (PR #74): `profundidade` era o braço D (único), `right_width_mm` era o total da
+    segunda perna e Medida A/B eram as extensões além do braço (A = largura − D, B = perna − D).
+    Modelo novo (mockup): `profundidade` é o total P, e Medida A/B são as espessuras dos braços.
+
+    Conversão do antigo (só quando A e B ainda estão em zero e a segunda perna existe): P fica com o
+    total antigo (`right_width_mm`) e A/B ficam com o braço antigo (`profundidade`); `right_width_mm`
+    passa a espelhar o total P. A dobradiça vai para a ponta externa (o padrão do mockup) quando ainda
+    está no padrão antigo (ESQUERDA com perna à esquerda).
+
+    L novo sem medidas (o usuário acabou de trocar o tipo para L, segunda perna ainda em zero):
+    A/B ficam com o braço atual (limitado a 150–600 mm) e o total vira A + 400 mm — um L válido de
+    saída; o usuário ajusta os números no painel. Sem L, ou com A/B já preenchidos, devolve o
+    dicionário como está. Puro e idempotente: rodar duas vezes dá o mesmo resultado.
+    """
+    dados = dict(dados)
+    if str(dados.get('corner_kind', 'NONE') or 'NONE').upper() != 'L':
+        return dados
+    if float(dados.get('medida_a_mm', 0.0) or 0.0) > 0.0 \
+            or float(dados.get('medida_b_mm', 0.0) or 0.0) > 0.0:
+        # Pelo menos uma medida já foi preenchida (o usuário está editando): não reescrever.
+        return dados
+    lado = str(dados.get('corner_side', 'ESQ') or 'ESQ').upper()
+    perna = float(dados.get('right_width_mm', 0.0) or 0.0)
+    braco = float(dados.get('profundidade', 0.0) or 0.0)
+    if perna > 0.0:
+        # Spec antigo: o total era a perna e o braço era a profundidade.
+        total = perna
+        braco_novo = max(BRACO_MINIMO_MM, braco)
+    else:
+        # L novo: o braço atual vira A/B e o total abre 400 mm além do braço.
+        braco_novo = min(600.0, max(BRACO_MINIMO_MM, braco))
+        total = braco_novo + 400.0
+    dados['profundidade'] = total
+    dados['right_width_mm'] = total
+    dados['medida_a_mm'] = braco_novo
+    dados['medida_b_mm'] = braco_novo
+    if str(dados.get('porta_dobradica', 'ESQUERDA') or 'ESQUERDA').upper() == 'ESQUERDA' \
+            and lado == 'ESQ':
+        # Ponta externa do L esquerdo é a DIREITA (ver `anim._pivo_e_angulo`); no direito a
+        # ESQUERDA já é a ponta externa e nada muda.
+        dados['porta_dobradica'] = 'DIREITA'
+    return dados
+
+
+def pontos_l(largura, profundidade, medida_a, medida_b, lado='ESQ'):
+    """Polígono (x, y) do footprint em L, no modelo do mockup: totais W × P e braços A × B.
+
+    Vista de cima, referencial do armário (X centrado, Y = mockup z − A): o braço da frente ocupa
+    y −A..0 em toda a largura e o braço lateral ocupa x −W/2..−W/2+B (ESQ) até y P−A. O vão morto
+    (W−B) × (P−A) fica fora. Assinatura antiga era `(largura, right_width, profundidade)` — quem
+    chamava com o total da segunda perna passa a chamar com (W, P, A, B).
+    """
+    w, p, a, b = float(largura), float(profundidade), float(medida_a), float(medida_b)
     x0, x1 = -w / 2.0, w / 2.0
     if str(lado or 'ESQ').upper() == 'DIR':
-        pontos = [(x1, -d), (x0, -d), (x0, 0.0), (x1 - d, 0.0), (x1 - d, r - d), (x1, r - d)]
+        pontos = [(x0, -a), (x1, -a), (x1, 0.0), (x1 - b, 0.0), (x1 - b, p - a), (x0, p - a)]
     else:
-        pontos = [(x0, -d), (x1, -d), (x1, 0.0), (x0 + d, 0.0), (x0 + d, r - d), (x0, r - d)]
+        pontos = [(x0, -a), (x1, -a), (x1, 0.0), (x0 + b, 0.0), (x0 + b, p - a), (x0, p - a)]
     return _ccw(pontos)
+
+
+def pontos_prateleira_l(largura, profundidade, medida_a, medida_b, espessura, lado='ESQ'):
+    """Polígono (x, y) da prateleira em L recuada do mockup: o L insetado da espessura `t`.
+
+    A prateleira tem W−2t × P−2t com braços A−2t × B−2t, afastada t da parede da frente (y=−A) e t
+    da parede lateral — é o `pontos_l` menor, deslocado t para dentro nas duas paredes.
+    """
+    t = float(espessura)
+    w, p, a, b = float(largura) - 2.0 * t, float(profundidade) - 2.0 * t, \
+        float(medida_a) - 2.0 * t, float(medida_b) - 2.0 * t
+    pontos = pontos_l(w, p, a, b, lado)
+    # `pontos_l` centra o L menor em y −a..p−a; a prateleira recua t da frente e t do fundo.
+    return [(float(x), float(y) - t) for x, y in pontos]
 
 
 def pontos_obliquo(largura, profundidade, corte=CHANFRO_MM, lado='ESQ'):
@@ -217,36 +316,53 @@ def faixa_frente(spec, quadro):
 
 
 def carcassa_l(spec, quadro):
-    """[peças] da carcaça em L: laterais, bases em prisma hexagonal, fundos e porta lateral.
+    """[peças] da carcaça em L no modelo do mockup: bases em prisma, laterais, fundos e duas portas.
 
-    A perna principal é a caixa de `largura` × `profundidade`; a segunda perna é um compartimento separado
-    atrás dela, do lado do canto. A porta lateral fica na face interna da segunda perna, voltada para a
-    sala; a lateral oposta é estendida para fechar o vão morto do canto.
+    Totais W × P e braços A × B (`medida_a_mm`/`medida_b_mm`); a segunda perna fica do lado do canto
+    (ESQ à esquerda, DIR à direita) e o vão morto (W−B) × (P−A) fica fora da carcaça. As laterais:
+    a do lado oposto ao canto tem a profundidade do braço da frente (y −A..0); a do lado da perna é
+    a tampa do fundo do braço lateral, com a largura B dele. Os fundos ficam ao longo das duas
+    paredes: o do braço da frente na parede de trás dele (y=−A) e o da segunda perna na parede
+    lateral (x=−W/2 no ESQ). As portas são as do mockup, uma por braço, nas faces voltadas para o
+    vão/sala — sem porta na face da frente (y=−A), onde fica o fundo: a do braço da frente (plano
+    y=0, de x=B até a ponta externa) e a lateral (plano x=±(W/2−B), de y=0 até o fundo da perna).
+    As duas abrem 0–90° (`curso=90.0`) e a dobradiça fica na ponta externa (ver
+    `anim._pivo_e_angulo`).
     """
     largura = float(spec.largura)
     profundidade = float(spec.profundidade)
-    perna = float(getattr(spec, 'right_width_mm', 0.0) or 0.0)
+    braco_a = medida_a(spec)
+    braco_b = medida_b(spec)
     x0, x1 = quadro['x0'], quadro['x1']
-    y_frente = quadro['y_frente']
     altura = quadro['altura']
     esq, dir_ = quadro['esq'], quadro['dir_']
     inf, sup = quadro['inf'], quadro['sup']
     esp_porta = quadro['esp_porta']
     t_fundo = float(spec.espessura_fundo)
-    recuo_fundo = float(spec.fundo_recuo)
     lado = str(getattr(spec, 'corner_side', 'ESQ') or 'ESQ').upper()
-    y_perna = perna - profundidade
-    pontos = pontos_l(largura, perna, profundidade, lado)
+    y_perna = profundidade - braco_a
+    pontos = pontos_l(largura, profundidade, braco_a, braco_b, lado)
     pecas = []
-    # Laterais: a do lado da perna e a oposta (que fecha o vão morto) vão até o fundo da segunda perna.
-    if quadro.get('lat_esq', True):
-        pecas.append(_peca('LATERAL', "Lateral esquerda",
-                           ((x0, y_frente, 0.0), (x0 + esq, y_perna, altura)), esq,
-                           veio='VERTICAL', fitas=(True, False, False, False)))
-    if quadro.get('lat_dir', True):
-        pecas.append(_peca('LATERAL', "Lateral direita",
-                           ((x1 - dir_, y_frente, 0.0), (x1, y_perna, altura)), dir_,
-                           veio='VERTICAL', fitas=(True, False, False, False)))
+    # Laterais (mockup): a do lado oposto ao canto tem a profundidade do braço da frente (y −A..0);
+    # a do lado da perna é a tampa do fundo do braço lateral, com a largura B dele (y P−A−t..P−A).
+    if lado == 'DIR':
+        if quadro.get('lat_esq', True):
+            pecas.append(_peca('LATERAL', "Lateral esquerda",
+                               ((x0, -braco_a, 0.0), (x0 + esq, 0.0, altura)), esq,
+                               veio='VERTICAL', fitas=(True, False, False, False)))
+        if quadro.get('lat_dir', True):
+            pecas.append(_peca('LATERAL', "Lateral direita",
+                               ((x1 - braco_b, y_perna - dir_, 0.0), (x1, y_perna, altura)), dir_,
+                               veio='VERTICAL', fitas=(True, False, False, False)))
+    else:
+        if quadro.get('lat_esq', True):
+            pecas.append(_peca('LATERAL', "Lateral esquerda",
+                               ((x0, y_perna - esq, 0.0), (x0 + braco_b, y_perna, altura)), esq,
+                               veio='VERTICAL', fitas=(True, False, False, False)))
+        if quadro.get('lat_dir', True):
+            pecas.append(_peca('LATERAL', "Lateral direita",
+                               ((x1 - dir_, -braco_a, 0.0), (x1, 0.0, altura)), dir_,
+                               veio='VERTICAL', fitas=(True, False, False, False)))
     # Bases em prisma hexagonal (o footprint em L inteiro).
     if quadro.get('base_inf', True):
         pecas.append(_peca_prisma('BASE_INF', "Base inferior", pontos, 0.0, inf, inf,
@@ -254,29 +370,36 @@ def carcassa_l(spec, quadro):
     if quadro.get('base_sup', True):
         pecas.append(_peca_prisma('BASE_SUP', "Base superior", pontos, altura - sup, altura, sup,
                                   veio='HORIZONTAL', fitas=(True, False, False, False)))
-    # Fundos: o da perna principal (que também fecha o vão morto) e o da segunda perna.
+    # Fundos ao longo das duas paredes: o do braço da frente na parede de trás dele (y=−A, da parede
+    # lateral até a lateral direita) e o da segunda perna na parede lateral (x=−W/2 no ESQ), do fundo
+    # do braço da frente até a tampa do fundo do braço (sem sobrepor nenhuma chapa).
     if quadro.get('fundo', True):
-        fy1 = -recuo_fundo
-        pecas.append(_peca('FUNDO', "Fundo", ((x0 + esq, fy1 - t_fundo, inf), (x1 - dir_, fy1, altura - sup)),
-                           t_fundo))
         if lado == 'DIR':
+            pecas.append(_peca('FUNDO', "Fundo",
+                               ((x0 + esq, -braco_a, inf), (x1, -braco_a + t_fundo, altura - sup)),
+                               t_fundo))
             pecas.append(_peca('FUNDO', "Fundo da segunda perna",
-                               ((x1 - profundidade, fy1 - t_fundo + y_perna, inf),
-                                (x1 - dir_, y_perna, altura - sup)), t_fundo))
+                               ((x1 - t_fundo, -braco_a + t_fundo, inf),
+                                (x1, y_perna - dir_, altura - sup)), t_fundo))
         else:
+            pecas.append(_peca('FUNDO', "Fundo",
+                               ((x0, -braco_a, inf), (x1 - dir_, -braco_a + t_fundo, altura - sup)),
+                               t_fundo))
             pecas.append(_peca('FUNDO', "Fundo da segunda perna",
-                               ((x0 + esq, fy1 - t_fundo + y_perna, inf),
-                                (x0 + profundidade, y_perna, altura - sup)), t_fundo))
-    # Porta lateral: na face interna da segunda perna (plano x = borda da perna), voltada para a sala.
+                               ((x0, -braco_a + t_fundo, inf), (x0 + t_fundo, y_perna - esq, altura - sup)),
+                               t_fundo))
+    # Portas do mockup, uma por braço, nas faces voltadas para o vão/sala (dobradiça na ponta externa).
     if quadro.get('porta', True):
         if lado == 'DIR':
-            x_porta = x1 - profundidade
-            caixa_porta = ((x_porta - esp_porta, 0.0, inf), (x_porta, y_perna, altura - sup))
+            caixa_frente = ((x0, 0.0, inf), (x1 - braco_b, esp_porta, altura - sup))
+            caixa_lateral = ((x1 - braco_b - esp_porta, 0.0, inf), (x1 - braco_b, y_perna, altura - sup))
         else:
-            x_porta = x0 + profundidade
-            caixa_porta = ((x_porta, 0.0, inf), (x_porta + esp_porta, y_perna, altura - sup))
-        pecas.append(_peca('PORTA', "Porta lateral do canto em L", caixa_porta, esp_porta,
-                           veio='VERTICAL', movel=True, curso=95.0, eixo='GIRO'))
+            caixa_frente = ((x0 + braco_b, 0.0, inf), (x1, esp_porta, altura - sup))
+            caixa_lateral = ((x0 + braco_b, 0.0, inf), (x0 + braco_b + esp_porta, y_perna, altura - sup))
+        pecas.append(_peca('PORTA', "Porta do braço da frente", caixa_frente, esp_porta,
+                           veio='VERTICAL', movel=True, curso=90.0, eixo='GIRO'))
+        pecas.append(_peca('PORTA', "Porta lateral do canto em L", caixa_lateral, esp_porta,
+                           veio='VERTICAL', movel=True, curso=90.0, eixo='GIRO'))
     return pecas
 
 

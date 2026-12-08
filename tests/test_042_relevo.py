@@ -270,10 +270,13 @@ class RelevoUsinagemBomTest(unittest.TestCase):
         self.assertEqual(porta_reta['usinagens'], [])
 
     def test_build_pecas_lateral_do_L_sem_relevo_e_frente_com(self):
-        pecas = build_mod.pecas(_spec(corner_kind='L', right_width_mm=950.0, frente_estilo='FRESADA'))
+        # Modelo do mockup: a porta do braço da frente (fina em Y) recebe o relevo; a lateral
+        # (fina em X, plano YZ) fica sem relevo, como a diagonal do oblíquo.
+        pecas = build_mod.pecas(_spec(corner_kind='L', profundidade=950.0, right_width_mm=950.0,
+                                      medida_a_mm=550.0, medida_b_mm=550.0, frente_estilo='FRESADA'))
         portas = {p['nome']: p for p in pecas if p['papel'] == 'PORTA'}
         self.assertIsNone(portas['Porta lateral do canto em L'].get('vertices'))
-        self.assertEqual(len(portas['Porta 1']['vertices']), 40)
+        self.assertEqual(len(portas['Porta do braço da frente']['vertices']), 40)
 
 
 class CantoConcavoTest(unittest.TestCase):

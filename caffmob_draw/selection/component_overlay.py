@@ -178,8 +178,15 @@ def arco_da_porta(folha):
         lo = tuple(min(p[i] for p in pontos) * 1000.0 for i in range(3))
         hi = tuple(max(p[i] for p in pontos) * 1000.0 for i in range(3))
         # A traseira (ilha dupla-face, Y ≈ 0) espelha o sentido da frente: o arco aponta para fora do lado dela.
-        sentido = direcao_mod.sentido_efetivo(lo[1], sentido)
-        arco = direcao_mod.arco_de_abertura((lo, hi), lado, sentido)
+        # A porta lateral do L não espelha (o plano dela é YZ, não XY) e o arco dela precisa do lado do canto.
+        armario = getattr(raiz, 'btm_armario', None)
+        eh_lateral_l = (str(getattr(armario, 'corner_kind', 'NONE') or 'NONE').upper() == 'L'
+                        and direcao_mod.eh_porta_lateral_l((lo, hi)))
+        espelhado = (str(getattr(armario, 'corner_side', 'ESQ') or 'ESQ').upper() == 'DIR'
+                     if eh_lateral_l else False)
+        if not eh_lateral_l:
+            sentido = direcao_mod.sentido_efetivo(lo[1], sentido)
+        arco = direcao_mod.arco_de_abertura((lo, hi), lado, sentido, espelhado=espelhado)
         if arco is None:
             return None
         matriz = raiz.matrix_world

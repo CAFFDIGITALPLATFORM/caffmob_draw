@@ -161,9 +161,14 @@ class Spec:
     # 'CONCAVO' canto com arco reentrante (raio padrão 250 mm, decisão 13).
     # `right_width_mm` é a segunda perna (L/obliquo/côncavo) ou a largura do vão cego (CR);
     # `testa_ajuste_mm` é a testa lateral de 15–60 mm do oblíquo com ajuste.
+    # No L (modelo do mockup, 2026-12-08): `profundidade` é o total P e `right_width_mm` espelha P;
+    # `medida_a_mm` é a profundidade do braço da frente e `medida_b_mm` a largura do braço lateral
+    # (0 = spec antigo ainda não migrado — ver `cantos.migrar_l_antigo`).
     corner_kind: str = 'NONE'
     corner_side: str = 'ESQ'
     right_width_mm: float = 0.0
+    medida_a_mm: float = 0.0
+    medida_b_mm: float = 0.0
     testa_ajuste_mm: float = 0.0
     raio_concavo_mm: float = 250.0
 
@@ -275,6 +280,10 @@ def validate(spec):
     """Lista dos problemas do spec (vazia = pode gerar). Medidas de faixa, espessuras e exclusividade das portas."""
     problemas = []
     for campo, (lo, hi) in RANGES.items():
+        # No L a profundidade total P vai até 2000 mm (mockup) — a faixa genérica (100–1200) é
+        # substituída pela regra do L abaixo; nas outras medidas a genérica continua valendo.
+        if campo == 'profundidade' and str(getattr(spec, 'corner_kind', 'NONE') or 'NONE').upper() == 'L':
+            continue
         valor = getattr(spec, campo)
         if not lo - 1e-9 <= valor <= hi + 1e-9:
             problemas.append(tr("{} fora da faixa: {} mm (use {}–{} mm)").format(
@@ -338,12 +347,38 @@ def validate(spec):
         segunda = float(getattr(spec, 'right_width_mm', 0.0) or 0.0)
         if segunda <= 0.0:
             problemas.append(tr("Segunda perna do canto fora da faixa: {} mm").format(f"{segunda:g}"))
-    if spec.corner_kind == 'L' and float(getattr(spec, 'right_width_mm', 0.0) or 0.0) <= float(spec.profundidade):
-        problemas.append(tr("Segunda perna do L precisa passar da profundidade: {} mm").format(
-            f"{float(getattr(spec, 'right_width_mm', 0.0) or 0.0):g}"))
-    if spec.corner_kind == 'L' and float(spec.largura) <= float(spec.profundidade):
-        problemas.append(tr("Medida A do L precisa ser maior que zero: largura {} mm, profundidade {} mm").format(
-            f"{float(spec.largura):g}", f"{float(spec.profundidade):g}"))
+    if spec.corner_kind == 'L':
+        # Regras do mockup (editor em L): totais W/P 400–2000, altura 300–2400, braços A/B ≥ 150 e
+        # com 50 mm de folga para o vão morto (A < P − 50, B < W − 50). `right_width_mm` espelha o
+        # total P no modelo novo, então não há mais a regra antiga (perna > profundidade).
+        from . import cantos as cantos_mod
+
+        largura, profundidade, altura = float(spec.largura), float(spec.profundidade), float(spec.altura)
+        medida_a, medida_b = cantos_mod.medida_a(spec), cantos_mod.medida_b(spec)
+        if not cantos_mod.LARGURA_MINIMA_MM <= largura <= cantos_mod.LARGURA_MAXIMA_MM:
+            problemas.append(tr("Largura do L fora da faixa: {} mm (use {}–{} mm)").format(
+                f"{largura:g}", f"{cantos_mod.LARGURA_MINIMA_MM:g}", f"{cantos_mod.LARGURA_MAXIMA_MM:g}"))
+        if not cantos_mod.LARGURA_MINIMA_MM <= profundidade <= cantos_mod.LARGURA_MAXIMA_MM:
+            problemas.append(tr("Profundidade do L fora da faixa: {} mm (use {}–{} mm)").format(
+                f"{profundidade:g}", f"{cantos_mod.LARGURA_MINIMA_MM:g}",
+                f"{cantos_mod.LARGURA_MAXIMA_MM:g}"))
+        if not cantos_mod.ALTURA_MINIMA_MM <= altura <= cantos_mod.ALTURA_MAXIMA_MM:
+            problemas.append(tr("Altura do L fora da faixa: {} mm (use {}–{} mm)").format(
+                f"{altura:g}", f"{cantos_mod.ALTURA_MINIMA_MM:g}", f"{cantos_mod.ALTURA_MAXIMA_MM:g}"))
+        if medida_a < cantos_mod.BRACO_MINIMO_MM:
+            problemas.append(tr("Medida A do L precisa de ao menos {} mm (tem {} mm)").format(
+                f"{cantos_mod.BRACO_MINIMO_MM:g}", f"{medida_a:g}"))
+        if medida_b < cantos_mod.BRACO_MINIMO_MM:
+            problemas.append(tr("Medida B do L precisa de ao menos {} mm (tem {} mm)").format(
+                f"{cantos_mod.BRACO_MINIMO_MM:g}", f"{medida_b:g}"))
+        if medida_a >= profundidade - cantos_mod.FOLGA_VAO_MORTO_MM:
+            problemas.append(tr("Medida A do L precisa deixar {} mm de vão morto: {} mm com profundidade {} mm")
+                             .format(f"{cantos_mod.FOLGA_VAO_MORTO_MM:g}", f"{medida_a:g}",
+                                     f"{profundidade:g}"))
+        if medida_b >= largura - cantos_mod.FOLGA_VAO_MORTO_MM:
+            problemas.append(tr("Medida B do L precisa deixar {} mm de vão morto: {} mm com largura {} mm")
+                             .format(f"{cantos_mod.FOLGA_VAO_MORTO_MM:g}", f"{medida_b:g}",
+                                     f"{largura:g}"))
     if spec.corner_kind == 'CR' and spec.deslizante_ativa:
         problemas.append(tr("Canto cego não tem porta deslizante"))
     if getattr(spec, 'basculante', False) and not spec.porta_ativa:

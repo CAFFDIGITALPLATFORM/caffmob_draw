@@ -258,30 +258,118 @@ def _espessura_mm_changed(self, context):
             setattr(self, campo, spec_mod.espessura_item(getattr(self, mm)))
 
 
-def _get_medida_a(self):
-    """Medida A do L (largura − profundidade): derivada, sem armazenamento próprio (cantos.medida_a)."""
-    from . import cantos as cantos_mod
-
-    return cantos_mod.medida_a(self)
-
-
-def _set_medida_a(self, valor):
-    """Editar a Medida A move a largura; o braço (`profundidade`) não estica (ver `cantos.medida_a`)."""
-    valor = max(0.0, min(float(valor), 6000.0 - float(self.profundidade)))
-    self.largura = float(self.profundidade) + valor
+def _raiz_das_props(self):
+    """Objeto dono do PropertyGroup (a raiz do armário), ou None fora da cena."""
+    try:
+        obj = self.id_data
+    except (AttributeError, ReferenceError):
+        return None
+    return obj if obj is not None and hasattr(obj, 'location') else None
 
 
-def _get_medida_b(self):
-    """Medida B do L (segunda perna − profundidade): derivada, sem armazenamento próprio."""
-    from . import cantos as cantos_mod
+def _localizacao_mm(self):
+    """(X, Y, Z) da raiz em milímetros (0, 0, 0 sem raiz)."""
+    raiz = _raiz_das_props(self)
+    if raiz is None:
+        return (0.0, 0.0, 0.0)
+    return (float(raiz.location.x) * 1000.0, float(raiz.location.y) * 1000.0,
+            float(raiz.location.z) * 1000.0)
 
-    return cantos_mod.medida_b(self)
+
+def _definir_localizacao_mm(self, x_mm=None, y_mm=None, z_mm=None):
+    """Escreve a localização da raiz (mm); o que for None fica como está."""
+    raiz = _raiz_das_props(self)
+    if raiz is None:
+        return
+    if x_mm is not None:
+        raiz.location.x = float(x_mm) / 1000.0
+    if y_mm is not None:
+        raiz.location.y = float(y_mm) / 1000.0
+    if z_mm is not None:
+        raiz.location.z = float(z_mm) / 1000.0
 
 
-def _set_medida_b(self, valor):
-    """Editar a Medida B move a segunda perna; o braço (`profundidade`) não estica."""
-    valor = max(0.0, min(float(valor), 6000.0 - float(self.profundidade)))
-    self.right_width_mm = float(self.profundidade) + valor
+def _teto_mm():
+    """Altura do pé-direito (mm): a da cena, ou 2600 mm sem ela (mockup)."""
+    try:
+        import bpy  # type: ignore
+
+        from ..measure import scene_cotas as scene_cotas_mod
+
+        return float(scene_cotas_mod.ceiling_height(bpy.context.scene)) * 1000.0
+    except Exception:
+        from . import posicao as posicao_mod
+
+        return posicao_mod.TETO_PADRAO_MM
+
+
+def _get_pos_x(self):
+    return _localizacao_mm(self)[0]
+
+
+def _set_pos_x(self, valor):
+    _definir_localizacao_mm(self, x_mm=max(-6000.0, min(6000.0, float(valor))))
+
+
+def _get_pos_z(self):
+    return _localizacao_mm(self)[1]
+
+
+def _set_pos_z(self, valor):
+    _definir_localizacao_mm(self, y_mm=max(-6000.0, min(6000.0, float(valor))))
+
+
+def _get_cota_inferior(self):
+    return _localizacao_mm(self)[2]
+
+
+def _set_cota_inferior(self, valor):
+    _definir_localizacao_mm(self, z_mm=max(0.0, min(6000.0, float(valor))))
+
+
+def _get_cota_superior(self):
+    from . import posicao as posicao_mod
+
+    _x, _y, inferior = _localizacao_mm(self)
+    return posicao_mod.cota_superior_mm(_teto_mm(), inferior, float(self.altura))
+
+
+def _set_cota_superior(self, valor):
+    from . import posicao as posicao_mod
+
+    inferior = posicao_mod.cota_inferior_de_superior_mm(_teto_mm(), float(valor), float(self.altura))
+    _definir_localizacao_mm(self, z_mm=inferior)
+
+
+def _get_afastamento(self):
+    # No canto, o afastamento da parede direita é a posição ao longo da parede esquerda: os dois
+    # são o Y da raiz (ver `posicao.py`). Sem raiz, zero.
+    return _localizacao_mm(self)[1]
+
+
+def _set_afastamento(self, valor):
+    _definir_localizacao_mm(self, y_mm=max(0.0, min(6000.0, float(valor))))
+
+
+def _abertura_portas_changed(self, _context):
+    """Aplica o ângulo do slider às portas do L (pose ao vivo, sem passo de desfazer).
+
+    Só vale no L: nas outras frentes o slider não aparece. A pose é absoluta a partir do repouso
+    (`anim.aplicar`), então arrastar o slider não acumula giro; o Gerar reaplica o valor gravado
+    (`ops.gerar_armario`) para as portas não fecharem na regeneração.
+    """
+    if str(getattr(self, 'corner_kind', 'NONE') or 'NONE').upper() != 'L':
+        return
+    raiz = _raiz_das_props(self)
+    if raiz is None:
+        return
+    from . import anim as anim_mod
+
+    graus = float(getattr(self, 'abertura_portas_graus', 0.0) or 0.0)
+    for filho in list(getattr(raiz, 'children', ()) or ()):
+        parte = getattr(filho, 'btm_armario_parte', None)
+        if parte is not None and parte.papel == 'PORTA' and float(parte.curso_mm) > 0.0:
+            anim_mod.aplicar(filho, graus / float(parte.curso_mm))
 
 
 # Coleções do armário ---------------------------------------------------------------------------------------------
@@ -347,7 +435,8 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     # 1.000.000 mm no campo (achado da sonda da janela 023).
     largura: bpy.props.FloatProperty(default=1000.0, min=100.0, max=6000.0)  # type: ignore
     altura: bpy.props.FloatProperty(default=2400.0, min=100.0, max=3000.0)  # type: ignore
-    profundidade: bpy.props.FloatProperty(default=510.0, min=100.0, max=1200.0)  # type: ignore
+    # Profundidade total P no L (mockup: até 2000 mm); no reto a faixa validada continua 100–1200.
+    profundidade: bpy.props.FloatProperty(default=510.0, min=100.0, max=2000.0)  # type: ignore
     tipo_montagem: bpy.props.EnumProperty(items=MOUNT_ITEMS, default='LATERAL_PASSANTE')  # type: ignore
     orientacao_frente: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
     orientacao_tras: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
@@ -403,12 +492,30 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                         default="ESQ")  # type: ignore
     right_width_mm: bpy.props.FloatProperty(name="Segunda perna / vão cego (mm)", default=0.0,  # type: ignore
                                             min=0.0, max=6000.0)
-    # Medidas A/B do L (editor de armário em L, 2026-12-08): derivadas de largura/segunda perna menos o
-    # braço (`profundidade`), sem armazenamento próprio — editar uma move o total, nunca o braço.
-    medida_a_mm: bpy.props.FloatProperty(name="Medida A (mm)", get=_get_medida_a, set=_set_medida_a,  # type: ignore
+    # Medidas A/B do L (editor de armário em L pelo mockup, 2026-12-08): ARMAZENADAS — a profundidade
+    # do braço da frente (A) e a largura do braço lateral (B), independentes. Zero é "sem medida"
+    # (spec antigo ainda não migrado, ou L novo sem inicializar — ver `cantos.migrar_l_antigo`).
+    medida_a_mm: bpy.props.FloatProperty(name="Medida A (mm)", default=0.0,  # type: ignore
                                          min=0.0, max=5900.0)
-    medida_b_mm: bpy.props.FloatProperty(name="Medida B (mm)", get=_get_medida_b, set=_set_medida_b,  # type: ignore
+    medida_b_mm: bpy.props.FloatProperty(name="Medida B (mm)", default=0.0,  # type: ignore
                                          min=0.0, max=5900.0)
+    # Posição absoluta e cotas do L (mockup, seções Afastamento/Cotas e Posição Absoluta): leem e
+    # escrevem a `location` da raiz (mm), sem entrar no spec — posição não é medida do armário.
+    # X é ao longo da parede direita, Z é ao longo da parede esquerda (o Y da raiz) e Y é a altura
+    # do piso; o afastamento é o Y da raiz (no canto, afastamento e Z coincidem — ver `posicao.py`).
+    pos_x_mm: bpy.props.FloatProperty(name="X (mm)", get=_get_pos_x, set=_set_pos_x,  # type: ignore
+                                      min=-6000.0, max=6000.0)
+    pos_z_mm: bpy.props.FloatProperty(name="Z (mm)", get=_get_pos_z, set=_set_pos_z,  # type: ignore
+                                      min=-6000.0, max=6000.0)
+    cota_inferior_mm: bpy.props.FloatProperty(name="Cota inferior (mm)", get=_get_cota_inferior,  # type: ignore
+                                              set=_set_cota_inferior, min=0.0, max=6000.0)
+    cota_superior_mm: bpy.props.FloatProperty(name="Cota superior (mm)", get=_get_cota_superior,  # type: ignore
+                                              set=_set_cota_superior, min=-6000.0, max=6000.0)
+    afastamento_mm: bpy.props.FloatProperty(name="Afastamento da parede (mm)", get=_get_afastamento,  # type: ignore
+                                            set=_set_afastamento, min=-6000.0, max=6000.0)
+    # Abertura das portas do L em graus (slider 0–90° do mockup): a pose ao vivo das duas portas.
+    abertura_portas_graus: bpy.props.FloatProperty(name="Abrir portas (°)", default=0.0,  # type: ignore
+                                                   min=0.0, max=90.0, update=_abertura_portas_changed)
     testa_ajuste_mm: bpy.props.FloatProperty(name="Testa de ajuste (mm)", default=0.0,  # type: ignore
                                              min=0.0, max=60.0)
     raio_concavo_mm: bpy.props.FloatProperty(name="Raio do côncavo (mm)", default=250.0,  # type: ignore

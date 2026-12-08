@@ -265,12 +265,35 @@ def _caixa_malha(obj, raiz):
             min(p.z for p in pontos), max(p.z for p in pontos))
 
 
+def _porta_lateral_l(folha, raiz):
+    """(caixa da folha em metros, espelhado) quando a folha é a porta lateral do L, ou `None`.
+
+    A porta lateral do L é fina em X e longa em Y (o plano dela é YZ, voltado para o vão); a porta
+    do braço da frente é fina em Y e longa em X e segue a regra comum da dobradiça. O `espelhado` é
+    o lado do canto DIR (o L espelhado: a porta lateral fica à direita e abre para o outro lado).
+    """
+    armario = getattr(raiz, 'btm_armario', None) if raiz is not None else None
+    if armario is None or str(getattr(armario, 'corner_kind', 'NONE') or 'NONE').upper() != 'L':
+        return None
+    caixa = _caixa_malha(folha, raiz)
+    if caixa is None:
+        return None
+    x_min, x_max, y_min, y_max, _z_min, _z_max = caixa
+    if (x_max - x_min) * 1000.0 > 40.0 or (y_max - y_min) * 1000.0 < 100.0:
+        return None
+    espelhado = str(getattr(armario, 'corner_side', 'ESQ') or 'ESQ').upper() == 'DIR'
+    return (x_min, x_max, y_min, y_max), espelhado
+
+
 def _pivo_e_angulo(obj, raiz, graus):
     """(pivô no mundo, ângulo total) da folha dona da dobradiça, ou `(None, None)`.
 
     O pivô é a aresta da dobradiça na face da frente da folha (`_limites` da folha fechada); o sentido vem da
     direção do armário (044): `FORA` é o normal (esquerda −95°, direita +95°) e `DENTRO` inverte — na ilha
     dupla-face a traseira espelha o sentido da frente.
+    A porta lateral do L (mockup) é a exceção: a dobradiça fica na ponta externa do braço (y máximo
+    com a dobradiça à direita no ESQ, espelhado no DIR) e o giro abre para o vão sem o espelho de
+    sentido da traseira, que só vale para a folha de trás da ilha (plano XY) — a lateral é plano YZ.
     """
     folha = _porta_da_dobradica(obj) or obj
     limites = _limites(folha, raiz)
@@ -278,13 +301,25 @@ def _pivo_e_angulo(obj, raiz, graus):
         return None, None
     x_min, x_max, y_min = limites
     esquerda = _lado_da_dobradica(folha, raiz) == portas_mod.ESQUERDA
+    lado = portas_mod.ESQUERDA if esquerda else portas_mod.DIREITA
+    sentido = str(getattr(getattr(raiz, 'btm_armario', None), 'porta_sentido', 'FORA') or 'FORA')
+    lateral = _porta_lateral_l(folha, raiz)
+    if lateral is not None:
+        (lx_min, lx_max, ly_min, ly_max), espelhado = lateral
+        lado_efetivo = 'DIREITA' if (lado == 'DIREITA') != espelhado else 'ESQUERDA'
+        x_face = lx_min if espelhado else lx_max
+        y_borda = ly_max if lado_efetivo == 'DIREITA' else ly_min
+        pivo = Vector((x_face, y_borda, 0.0))
+        try:                                     # pivo do referencial do movel para o mundo
+            pivo = raiz.matrix_world @ pivo
+        except (ReferenceError, AttributeError):
+            pass
+        return pivo, direcao_mod.sinal_de_giro(lado, sentido) * math.radians(float(graus))
     pivo = Vector((x_min if esquerda else x_max, y_min, 0.0))
     try:                                     # pivo do referencial do movel para o mundo
         pivo = raiz.matrix_world @ pivo
     except (ReferenceError, AttributeError):
         pass
-    lado = portas_mod.ESQUERDA if esquerda else portas_mod.DIREITA
-    sentido = str(getattr(getattr(raiz, 'btm_armario', None), 'porta_sentido', 'FORA') or 'FORA')
     sentido = direcao_mod.sentido_efetivo(y_min * 1000.0, sentido)
     return pivo, direcao_mod.sinal_de_giro(lado, sentido) * math.radians(float(graus))
 
