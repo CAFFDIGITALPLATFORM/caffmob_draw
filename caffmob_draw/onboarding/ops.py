@@ -24,7 +24,13 @@ def _base(context):
 
 
 def desenhar_menu(layout, context, boas_vindas=None):
-    estado = store.carregar(context)
+    # `ui` espera um `EstadoInicial` (`.premium`, `.base_url`); o que o disco
+    # guarda é um `EstadoPremium` (`.ativo`). Sem a conversão, `ui.resumo`
+    # levanta `AttributeError: 'EstadoPremium' object has no attribute 'premium'`
+    # ao abrir a tela inicial (o toque em "Mostrar tela inicial ao abrir").
+    premium = store.carregar(context)
+    estado = state.montar_estado(premium=premium.ativo, chave=premium.chave,
+                                 base_url=_base(context))
     if boas_vindas is not None:
         versao, linhas = boas_vindas
         layout.label(text=tr("Bem-vindo ao CAFFMob Draw {}!".format(versao)), icon='INFO')
@@ -37,12 +43,12 @@ def desenhar_menu(layout, context, boas_vindas=None):
             layout.label(text=texto)
         layout.separator()
     layout.label(text=ui.resumo(estado), icon='INFO')
-    if not estado.ativo:
+    if not estado.premium:
         layout.label(text=tr(state.MENSAGEM_GRATUITO))
     layout.separator()
     layout.operator('caffmob.onboarding_contribuir', text=tr('Contribuir'), icon='FUND')
     layout.operator('caffmob.onboarding_bug', text=tr('Relatar um bug'), icon='ERROR')
-    if estado.ativo:
+    if estado.premium:
         layout.label(text=tr('Premium ativo'), icon='CHECKMARK')
     else:
         layout.operator('caffmob.onboarding_premium', text=tr('Ativar chave premium'), icon='KEY_HLT')

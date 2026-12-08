@@ -1038,6 +1038,8 @@ Pendente — só o Leonardo confirma na UI real: apertar "Luzes do Quarto" duas 
 - Numeração: o teste nasceu 094 e foi renumerado para 097 — 094 e 095 e 096 já estavam ocupados por testes paralelos do mesmo dia (luzes, viewport, painel N, clicar-abrir); 097 estava livre em todos os worktrees conferidos.
 - Commit `5ff9cc9c` (branch `fix/editor-pecas-fantasma`, base master `6426aa32`), push feito, SEM PR, SEM merge.
 
+Pendente — só o Leonardo confirma na UI real: abrir o editor de um armário e ver só as peças que estão na cena (apagar uma prateleira na viewport com o editor fechado, abrir o editor e ver que ela sumiu do preview).
+
 ## Editor de armário em L de verdade — duas pernas + núcleo, Medida A/B, planta no preview (2026-12-08, branch fix/editor-armario-em-l, base master 51e1ee96/1.46.3)
 - Relato do Leonardo (2026-12-08 11:26 -03, vídeo Promob + 11:49 -03, vídeo do editor atual): o "L" da galeria era um truque 2D — `library_panel/models_core.py` (`corner_kind='L'`) só desenhava uma marca vertical na quina interna e inflava a largura efetiva em 35% de `right_width_mm`; `library_panel/popover.py:77` recusava o v2 para L ("não existe no armário v2") e o item caía no construtor antigo, que colava uma caixa retangular como segundo braço. A galeria mostrava um armário normal no lugar de um L.
 - Investigação: o construtor v2 JÁ constrói carcaça em L de verdade — `armario_v2/build.py:149-150` chama `cantos_mod.carcassa_l` quando `corner_kind == 'L'`; `cantos.py` tem `pontos_l` (footprint em L), `carcassa_l` (laterais, bases em prisma hexagonal, fundos, porta lateral do canto). O editor vivo NÃO é `cabinet_editor/` (a UI 2D dele foi desregistrada na Feature 017, T027/D-04) — é a janela própria do v2 (`armario_v2/window.py` + `panel_window.py`, 7 abas). `galeria_v2.py` já aceita L. Itens em L no catálogo: 18 (`canto_l_balcao`, `canto_l_aereo`, `canto_l_esq_950`, `canto_l_2p_esq_950`, `canto_l_dir_950`, `canto_l_2p_dir_950`, `sup_baixo_l_*_800`, `sup_medio_l_*_800`, `sup_alto_l_*_800`).
@@ -1051,4 +1053,34 @@ Pendente — só o Leonardo confirma na UI real: apertar "Luzes do Quarto" duas 
 - Limites honestos: segunda perna do L sem prateleiras/divisórias (compartimento vazio com a porta lateral); prateleira no vão raiz cruza a divisória vertical; arco do côncavo aproximado pela corda no polígono da planta (contorno exato); headless prova shading/estado, não os pixels do preview. Fora do escopo: P1/P3/P4/P6/P8 do vídeo do editor (backlog), arraste §6 e cores §7 do vídeo Promob, guia MCP, previews da galeria.
 
 Pendente — só o Leonardo confirma na UI real: abrir um armário em L da galeria e ver as duas pernas de verdade; editar Medida A/B e ver a planta regenerar ao vivo; inserir divisória/prateleira e ver ocupar o vão inteiro.
+
+
+## Tela inicial quebra ao tocar em "Mostrar tela inicial ao abrir" (2026-12-08, branch fix/boas-vindas-estado-premium, base master 51e1ee96/1.46.3)
+- Relato do Leonardo (2026-12-08 11:52 -03, print do Windows, Blender 5.2.0, 1.46.3 do MOBI):
+  ao tocar em "Mostrar tela inicial ao abrir", o popup quebra com
+  `AttributeError: 'EstadoPremium' object has no attribute 'premium'`
+  (traceback: `onboarding/ops.py` linha 66 `popup_menu` → linha 67 lambda →
+  `desenhar_menu` linha 39 `ui.resumo(estado)` → `onboarding/ui.py` linha 44
+  `if estado.premium:`).
+- Causa: dois modelos de estado com nomes diferentes. `ui.py` (`montar_itens`,
+  `emblema`, `resumo`) espera um `EstadoInicial` (`.premium`, `.base_url`) e o
+  teste puro `test_030_tela_inicial.py` testa esse contrato. Mas
+  `ops.py::desenhar_menu` passava direto o `store.carregar(context)`, que
+  devolve um `EstadoPremium` do disco — dataclass com `.ativo`, `.chave`,
+  `.validado_em`, sem `.premium`. O próprio `ops.py` já usava `estado.ativo`
+  nos seus `if`s, então o desenho misturava os dois modelos.
+- Correção (só `caffmob_draw/onboarding/ops.py`, 3 linhas): `desenhar_menu`
+  converte antes de desenhar —
+  `estado = state.montar_estado(premium=premium.ativo, chave=premium.chave, base_url=_base(context))`
+  — e os dois `estado.ativo` viram `estado.premium`. `ui.py`, `state.py` e
+  `store.py` intactos.
+- Teste novo `tests/blender_101_boas_vindas_premium.py` (9 checagens, contexto e
+  layout falsos no molde do 085): menu gratuito, menu premium e cabeçalho de
+  boas-vindas. FALHA no código antigo com o erro exato do usuário (gratuito e
+  premium) e passa no novo, em 5.2 e 5.3. Número 101 porque o 100 já era do
+  editor de armário em L, em andamento em paralelo. Puros 030/085: 29 OK. Ruff
+  e `check_api.py` limpos. Vizinho `blender_085_boas_vindas` OK em 5.2.
+- Commit a fazer nesta branch, push feito, SEM PR, SEM merge (PR a abrir pelo agente principal).
+
+Pendente — só o Leonardo confirma na UI real: tocar em "Mostrar tela inicial ao abrir" no Windows e ver a tela inicial abrir sem erro, com "CAFFMob Draw · Gratuito" e o botão de ativar a chave premium.
 
