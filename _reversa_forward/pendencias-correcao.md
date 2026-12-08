@@ -1197,6 +1197,51 @@ Sólido e Material Preview, textura aparecendo no modo Textura.
 
 Pendente — só o Leonardo confirma na UI real: arrastar um balcão na parede e ver o fantasma verde no destino com o sólido parado; ver as 4 cotas ao vivo no viewport e no painel durante o gesto; trocar de parede com o botão direito sem soltar; confirmar com o clique e cancelar com o Esc.
 
+## Galeria — categoria Peças Soltas + portas de armário como itens próprios (2026-12-08, branch feat/galeria-pecas-soltas-portas, base master a0ea360e/1.46.3)
+
+- Categoria fixa "Peças Soltas" na galeria, depois de "Técnico" (`categories_core.SIDEBAR_FIXED`, `loose_core.py`
+  puro, padrão do Técnico da PR #69): 34 itens em 5 grupos — Tampos (17), Pernas de mesa (2), Prateleiras (2),
+  Portas de armário (3), Componentes (10). Os grupos abrem como filhos na coluna de filtros
+  (`draw.sidebar_tree` + `sidebar_open_id`; o clique no grupo filtra a grade) e a frente 2D de cada peça é
+  desenhada na célula (`models_core.loose_thumb_shapes` + `draw._draw_loose_symbol`; o tampo é desenhado em
+  planta, que é onde o L aparece). Tudo procedural, nenhum modelo externo; a contagem da galeria (113 itens)
+  não muda — `catalogo_galeria.py` intacto.
+- Tampos e componentes espelham `armario_v2/pecas_avulsas.py` (mesmos ids, rótulos e medidas); perna de mesa
+  (quadrada 60×60×720 mm, redonda Ø60×720 mm — altura padrão de mesa, hipótese de trabalho, a spec só lista o
+  nome) e prateleira solta (600×300×18 mm) são tipos novos lá (`PECAS` 27 → 30). A prateleira com LED é a mesma
+  tábua + o sistema LED do nicho (`led.py`: perfil U, difusor e 1 Area Light sem sombra; fita 30 mm da frente,
+  alma encostada na face inferior, luz 2 mm abaixo do difusor). As portas de armário são folhas de verdade
+  (`aggregates/leaf.make_leaf` na inserção, não no primeiro toque): giro única 600×700×18 (dobradiça à
+  esquerda, 90°), giro dupla 1200×700×18 (duas folhas esquerda/direita), deslizante 1200×700×18 (duas folhas,
+  curso de `door_core.door_travel` ≈ 0,529 m) — abrem no toque pelo modo "Abrir Portas e Gavetas" (mecanismo da
+  PR #67) e entram no plano de corte como porta (`btm_armario_parte`, papel PORTA, componente POR, fitas nas
+  4 bordas, lido pelo adaptador ARMARIO_V2). Só as portas entram no corte; tampos/pernas/prateleiras continuam
+  sem BOM, como as peças avulsas de sempre. Rótulos por extenso, sem abreviações.
+- Inserção: clique no card ou arraste para a cena (`ops_detail.inserir_peca_solta` → operador novo
+  `caffmob.library_insert_loose` em `library_panel/ops_loose.py`, registrado em `library_panel/__init__.py`).
+  A profundidade real do componente curvo/côncavo é 95,61 mm (flecha 80 mm + faixa, medida da caixa da
+  geometria) — o 600 mm do `PECAS` é a corda do arco, não a profundidade; o registro carrega 95,61 e o teste
+  cruza com a geometria.
+- Teste novo `tests/blender_105_galeria_pecas_soltas.py` (294 checagens): categoria e grupos, registro cruzado
+  com `pecas_avulsas`, símbolo 2D de cada item dentro da caixa, inserção de cada peça solta com medidas reais,
+  prateleira com LED acesa (1 Area Light sem sombra, coleção `LED_System_<id>`, fita 30 mm da frente, alma na
+  face inferior), giro única 90° no toque e de volta, dupla com as duas folhas a 90°, deslizante 0,529 m sem
+  girar, portas no plano de corte (1/2/2 registros POR). OK em 5.2 e 5.3. Limite honesto: headless não
+  renderiza os pixels — o teste prova geometria, movimento e LED, não a imagem na tela.
+- Verificação: ruff limpo nos arquivos novos/tocados (2 erros pré-existentes em `draw.py:217` e
+  `models_core.py:303`, fora desta frente, não tocados); `check_api.py` OK (709 arquivos, sem referência
+  desconhecida). Vizinhos OK em 5.2: `blender_095_galeria_tecnico` (52), `blender_096_clicar_abrir_janela_deslizante`
+  (29), `blender_092_menu_portas` (35), `blender_093_porta_off` (70); 095 e 096 OK também em 5.3. Suíte pura
+  sem regressão vs baseline em worktree limpo de master a0ea360e (2036 testes: 8 falhas + 3 erros nos dois
+  lados — os 3 testes de categorias desatualizados desde a PR #69, i18n, cabeçalho da biblioteca, door core,
+  paleta, packaging; os 3 erros de loader são `ModuleNotFoundError: bpy` em módulos que importam o `build` da
+  raiz). A única falha nova da branch (`test_peca_desconhecida_devolve_vazio` fixava o catálogo em 27) foi
+  atualizada para 30 em `tests/test_042_galeria_catalogo.py`.
+- Commit a fazer nesta branch, push feito, SEM PR, SEM merge (PR a abrir pelo agente principal).
+
+Pendente — só o Leonardo confirma na UI real: abrir a galeria, ver "Peças Soltas" com os 5 grupos, pegar um
+tampo, uma perna de mesa e uma prateleira com LED (e ver o LED aceso), inserir as 3 portas e tocar em cada uma
+para ver o movimento devido, e conferir as portas no orçamento/plano de corte.
 
 ## Menu de opções da porta no botão direito + clique único para abrir/fechar (2026-12-08, branch fix/menu-porta-opcoes-completo, base master 463a2d5a/1.46.3)
 
@@ -1264,3 +1309,4 @@ Pendente — só o Leonardo confirma na UI real: arrastar um balcão na parede e
 Pendente — só o Leonardo confirma na UI real: botão direito na porta v2 e na porta da biblioteca (solta e na
 parede) com as 4 opções; inverter, duplicar e excluir nas duas; um clique em qualquer parte da porta com o modo
 abrir ligado (folha, marco, maçaneta, dobradiça) abre e o próximo fecha.
+

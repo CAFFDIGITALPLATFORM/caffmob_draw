@@ -578,7 +578,7 @@ class PecasAvulsasTest(unittest.TestCase):
 
     def test_peca_desconhecida_devolve_vazio(self):
         self.assertEqual(pecas_mod.geometria('nao_existe'), [])
-        self.assertEqual(len(pecas_mod.PECAS), 27)
+        self.assertEqual(len(pecas_mod.PECAS), 30)   # 27 + perna de mesa quadrada/redonda e prateleira (105)
 
     def test_tampo_linear_coluna_tem_recorte_em_degrau_no_canto(self):
         pecas = pecas_mod.geometria('tampos_linear_coluna')
