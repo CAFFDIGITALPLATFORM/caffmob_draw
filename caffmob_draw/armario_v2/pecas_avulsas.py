@@ -31,6 +31,10 @@ documentadas em cada item (a spec só lista os nomes):
 - componente linear/lateral em pedra/metal: a mesma chapa 18×100×2100 mm, com material pedra (cinza,
   rugosidade 0,4) ou metal (metálico, rugosidade 0,25) — o material é parâmetro (padrão pedra) e a
   galeria aplica o material procedural na inserção.
+- perna de mesa: pé em pé, seção 60×60 mm e altura 720 mm (altura padrão de mesa, 720–750 mm); a
+  redonda é o mesmo pé em cilindro de Ø60 mm;
+- prateleira: chapa horizontal solta 600×300×18 mm, no piso (o usuário levanta para a altura); a
+  prateleira com LED usa esta mesma tábua e o LED é acrescentado na inserção (`library_panel/ops_loose`).
 """
 
 import math
@@ -46,6 +50,13 @@ CHANFRO_PEQUENO_MM = 150.0
 COMPONENTE_ESPESSURA = 18.0
 COMPONENTE_ALTURA = 100.0
 COMPONENTE_COMPRIMENTO = 2100.0
+# Perna de mesa (hipótese de trabalho: a spec só lista o nome) e prateleira solta.
+PERNA_MESA_LADO_MM = 60.0
+PERNA_MESA_DIAMETRO_MM = 60.0
+PERNA_MESA_ALTURA_MM = 720.0
+PRATELEIRA_LARGURA_MM = 600.0
+PRATELEIRA_PROFUNDIDADE_MM = 300.0
+PRATELEIRA_ESPESSURA_MM = 18.0
 # Arco côncavo do tampo (raio 600 mm) e ombros retos do Rec (100 mm); faixa curva dos componentes:
 # corda 600 mm e flecha 80 mm — o raio sai de R = (flecha² + (corda/2)²) / (2·flecha) = 601,25 mm.
 TAMPO_CONCAVO_RAIO_MM = 600.0
@@ -114,6 +125,16 @@ PECAS = (
      ARCO_CORDA_MM, ARCO_CORDA_MM, 300.0),
     ('componentes_gav_concavo', "Componente Frente de Gaveta Côncava", 'componentes',
      'componentes_gav_concavo', ARCO_CORDA_MM, ARCO_CORDA_MM, 300.0),
+    # Pernas de mesa (galeria, categoria "Peças Soltas"): pé em pé, seção 60×60 mm e altura 720 mm
+    # (altura padrão de mesa, 720–750 mm); a redonda é o mesmo pé em cilindro de Ø60 mm.
+    ('perna_mesa_quadrada', "Perna de Mesa Quadrada", 'pernas', 'perna_mesa_quadrada',
+     PERNA_MESA_LADO_MM, PERNA_MESA_LADO_MM, PERNA_MESA_ALTURA_MM),
+    ('perna_mesa_redonda', "Perna de Mesa Redonda", 'pernas', 'perna_mesa_redonda',
+     PERNA_MESA_DIAMETRO_MM, PERNA_MESA_DIAMETRO_MM, PERNA_MESA_ALTURA_MM),
+    # Prateleira solta (galeria, categoria "Peças Soltas"): chapa horizontal 600×300×18 mm; a
+    # prateleira com LED usa esta mesma tábua e o LED é acrescentado na inserção.
+    ('prateleira', "Prateleira", 'prateleiras', 'prateleira',
+     PRATELEIRA_LARGURA_MM, PRATELEIRA_PROFUNDIDADE_MM, PRATELEIRA_ESPESSURA_MM),
 )
 
 # Parâmetros extras por peça (032, tabelas transcritas): padrões do catálogo; `geometria()` aceita os mesmos
@@ -353,4 +374,20 @@ def _geometria(peca_id, comprimento=None, profundidade=None, espessura=None, **p
         externo = cantos_mod.pontos_arco(0.0, centro_y, raio, a0, a1, 12)
         interno = cantos_mod.pontos_arco(0.0, centro_y, raio - faixa, a1, a0, 12)
         return [_prisma(rotulo, externo + interno, 0.0, esp, faixa)]
+    if tipo in ('perna_mesa_quadrada', 'perna_mesa_redonda'):
+        # Pé de mesa em pé: seção `comp` × `prof` e altura `esp` (720 mm). A quadrada é a caixa; a
+        # redonda é o prisma de 24 lados (o círculo sem vértice duplicado na costura).
+        if tipo == 'perna_mesa_redonda':
+            pontos = _circulo(comp / 2.0)
+            return [_prisma(rotulo, pontos, 0.0, esp, esp)]
+        return [_caixa(rotulo, ((-comp / 2.0, -prof / 2.0, 0.0), (comp / 2.0, prof / 2.0, esp)), esp)]
+    if tipo == 'prateleira':
+        # Chapa horizontal solta no piso (o usuário levanta para a altura): largura × profundidade × 18 mm.
+        return [_caixa(rotulo, ((x0, -prof, 0.0), (x1, 0.0, esp)), esp)]
     return []
+
+
+def _circulo(raio_mm, lados=24):
+    """Polígono do círculo de raio `raio_mm` (sem repetir o primeiro ponto na costura)."""
+    return [(raio_mm * math.cos(2.0 * math.pi * i / lados), raio_mm * math.sin(2.0 * math.pi * i / lados))
+            for i in range(lados)]

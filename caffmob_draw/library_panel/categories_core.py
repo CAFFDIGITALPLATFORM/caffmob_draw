@@ -1,6 +1,6 @@
 """Categorias da Biblioteca CAFFMob (feature 012, T013; D-17, RN-02 a RN-04). Python puro.
 
-As fixas (Armários, Portas, Janelas, Armários autorais, Técnico) vêm do pacote. As linhas/ambientes (Cozinha,
+As fixas (Armários, Portas, Janelas, Armários autorais, Técnico, Peças Soltas) vêm do pacote. As linhas/ambientes (Cozinha,
 Banheiro, Sala, ...) dão a chapa e as medidas do módulo, não são categorias. As do usuário ficam em
 `categories.json` na biblioteca do usuário (`library_panel/categories.py`), com nome e linha. Cada categoria é
 também uma pasta de módulos de `customize/library_io` (pastas que já existiam viram categoria COZ).
@@ -28,9 +28,13 @@ OPENING_CATEGORIES = (
 TECHNICAL_CATEGORIES = (
     Category("Técnico", 'COZ', True),
 )
-# Ordem do documento da Biblioteca: Armários, Portas, Janelas, Armários autorais, Técnico. As linhas/ambientes
-# continuam existindo para o card de detalhe; só a navegação principal mudou.
-SIDEBAR_FIXED = (FIXED[0], OPENING_CATEGORIES[0], OPENING_CATEGORIES[1], FIXED[1], TECHNICAL_CATEGORIES[0])
+LOOSE_CATEGORIES = (
+    Category("Peças Soltas", 'COZ', True),
+)
+# Ordem do documento da Biblioteca: Armários, Portas, Janelas, Armários autorais, Técnico, Peças Soltas. As
+# linhas/ambientes continuam existindo para o card de detalhe; só a navegação principal mudou.
+SIDEBAR_FIXED = (FIXED[0], OPENING_CATEGORIES[0], OPENING_CATEGORIES[1], FIXED[1], TECHNICAL_CATEGORIES[0],
+                 LOOSE_CATEGORIES[0])
 DEFAULT_LINE = 'COZ'
 SCHEMA_VERSION = 1
 

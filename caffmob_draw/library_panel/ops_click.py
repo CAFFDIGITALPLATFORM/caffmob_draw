@@ -156,11 +156,16 @@ def max_click(context, part, lay, mx, my):
             if ctrl and ctrl.startswith('MAT:'):
                 state.opening_material = ctrl[4:]
                 return ""
-        rows = layout_core.sidebar_rows(lay.sidebar, draw.sidebar_tree(state), "" if blocks else state.manufacturer,
-                                        s)
+        rows = layout_core.sidebar_rows(lay.sidebar, draw.sidebar_tree(state),
+                                        draw.sidebar_open_id(state) if blocks else state.manufacturer, s)
         key = layout_core.hit_rows(rows, mx, my)
         if key and blocks:
-            state.category, state.scroll = key[4:], 0.0
+            if key.startswith('COL:'):
+                # Grupo dentro de "Peças Soltas": a categoria vira o grupo (Tampos, Pernas de mesa, ...).
+                state.category = key.split('/', 1)[1]
+            else:
+                state.category = key[4:]
+            state.scroll = 0.0
             found = categories.find(state.category)
             state.line = found.line if found is not None else 'COZ'
         elif key:
@@ -259,7 +264,8 @@ class BTM_OT_LibraryClick(bpy.types.Operator):
                 try:
                     from . import ops_detail
                     if not ops_detail.abrir(context, self.cell):
-                        ops_detail.inserir_tecnico(context, self.cell)
+                        if not ops_detail.inserir_tecnico(context, self.cell):
+                            ops_detail.inserir_peca_solta(context, self.cell)
                 except Exception:
                     pass
             return {'FINISHED'}
