@@ -1039,3 +1039,32 @@ Pendente — só o Leonardo confirma na UI real: apertar "Luzes do Quarto" duas 
 - Commit `5ff9cc9c` (branch `fix/editor-pecas-fantasma`, base master `6426aa32`), push feito, SEM PR, SEM merge.
 
 Pendente — só o Leonardo confirma na UI real: abrir o editor de um armário e ver só as peças que estão na cena (apagar uma prateleira na viewport com o editor fechado, abrir o editor e ver que ela sumiu do preview).
+
+## Tela inicial quebra ao tocar em "Mostrar tela inicial ao abrir" (2026-12-08, branch fix/boas-vindas-estado-premium, base master 51e1ee96/1.46.3)
+- Relato do Leonardo (2026-12-08 11:52 -03, print do Windows, Blender 5.2.0, 1.46.3 do MOBI):
+  ao tocar em "Mostrar tela inicial ao abrir", o popup quebra com
+  `AttributeError: 'EstadoPremium' object has no attribute 'premium'`
+  (traceback: `onboarding/ops.py` linha 66 `popup_menu` → linha 67 lambda →
+  `desenhar_menu` linha 39 `ui.resumo(estado)` → `onboarding/ui.py` linha 44
+  `if estado.premium:`).
+- Causa: dois modelos de estado com nomes diferentes. `ui.py` (`montar_itens`,
+  `emblema`, `resumo`) espera um `EstadoInicial` (`.premium`, `.base_url`) e o
+  teste puro `test_030_tela_inicial.py` testa esse contrato. Mas
+  `ops.py::desenhar_menu` passava direto o `store.carregar(context)`, que
+  devolve um `EstadoPremium` do disco — dataclass com `.ativo`, `.chave`,
+  `.validado_em`, sem `.premium`. O próprio `ops.py` já usava `estado.ativo`
+  nos seus `if`s, então o desenho misturava os dois modelos.
+- Correção (só `caffmob_draw/onboarding/ops.py`, 3 linhas): `desenhar_menu`
+  converte antes de desenhar —
+  `estado = state.montar_estado(premium=premium.ativo, chave=premium.chave, base_url=_base(context))`
+  — e os dois `estado.ativo` viram `estado.premium`. `ui.py`, `state.py` e
+  `store.py` intactos.
+- Teste novo `tests/blender_101_boas_vindas_premium.py` (9 checagens, contexto e
+  layout falsos no molde do 085): menu gratuito, menu premium e cabeçalho de
+  boas-vindas. FALHA no código antigo com o erro exato do usuário (gratuito e
+  premium) e passa no novo, em 5.2 e 5.3. Número 101 porque o 100 já era do
+  editor de armário em L, em andamento em paralelo. Puros 030/085: 29 OK. Ruff
+  e `check_api.py` limpos. Vizinho `blender_085_boas_vindas` OK em 5.2.
+- Commit a fazer nesta branch, push feito, SEM PR, SEM merge (PR a abrir pelo agente principal).
+
+Pendente — só o Leonardo confirma na UI real: tocar em "Mostrar tela inicial ao abrir" no Windows e ver a tela inicial abrir sem erro, com "CAFFMob Draw · Gratuito" e o botão de ativar a chave premium.
