@@ -24,6 +24,18 @@ class ViewModeTest(unittest.TestCase):
     def test_linhas_tambem_no_solido(self):
         self.assertTrue(vm.settings('SOLID', True, 'OBJECT')['edges'])
 
+    def test_linhas_liga_fundo_branco(self):
+        for mode in ('SOLID', 'TEXTURE'):
+            s = vm.settings(mode, True, 'OBJECT')
+            self.assertEqual((s['background_type'], s['background_color']), ('VIEWPORT', (1.0, 1.0, 1.0)))
+
+    def test_linhas_desliga_devolve_fundo_anterior(self):
+        self.assertEqual(vm.settings('SOLID', False, 'OBJECT', 'WORLD')['background_type'], 'WORLD')
+        s = vm.settings('SOLID', False, 'OBJECT', 'VIEWPORT', (1.0, 0.0, 0.0))
+        self.assertEqual((s['background_type'], s['background_color']), ('VIEWPORT', (1.0, 0.0, 0.0)))
+        s = vm.settings('SOLID', False, 'OBJECT')
+        self.assertEqual((s['background_type'], s['background_color']), ('THEME', (0.05, 0.05, 0.05)))
+
     def test_rotulo(self):
         self.assertEqual(vm.label('TEXTURE', True), "Textura com linha")
         self.assertEqual(vm.label('SOLID', False), "Sólido")

@@ -2,7 +2,7 @@
 
     blender --background --factory-startup --python-exit-code 1 --python tests/blender_027_arestas_multiplos.py
 
-- a preferência "Espessura da aresta" existe com 0,2 px e o handler das arestas pretas está registrado (o wireframe do
+- a preferência "Espessura da aresta" existe com 2,0 px e o handler das arestas pretas está registrado (o wireframe do
   Blender fica desligado: as linhas são desenhadas por `overlays/arestas.py`);
 - "Aplicar transformações em todos os selecionados" existe ligada por padrão;
 - três chapas 15/15/18: o painel fica vazio com "?" na espessura, e a confirmação
@@ -48,10 +48,12 @@ def main():
     # O add-on é registrado pelo `_blender_env` fora de `preferences.addons`: o teste lê o RNA da classe.
     props = addon.BTM_AddonPreferences.bl_rna.properties
     check("preferência espessura_aresta existe", props.get('espessura_aresta') is not None)
-    check("espessura padrão 0,2 px", abs(props['espessura_aresta'].default - 0.2) < 1e-6,
+    check("espessura padrão 2,0 px (linha engrossada)", abs(props['espessura_aresta'].default - 2.0) < 1e-6,
           str(props['espessura_aresta'].default))
-    check("arestas.espessura cai no padrão sem preferências salvas", abs(arestas.espessura() - 0.2) < 1e-9,
+    check("arestas.espessura cai no padrão sem preferências salvas", abs(arestas.espessura() - 2.0) < 1e-9,
           str(arestas.espessura()))
+    check("Linhas desenha a aresta engrossada (mínimo 2 px)", arestas.largura_linhas() >= 2.0,
+          str(arestas.largura_linhas()))
     check("espessura ajustável pela preferência", abs(arestas.valor(Preferencias()) - 1.5) < 1e-9,
           str(arestas.valor(Preferencias())))
     check("handler das arestas registrado", arestas._handler is not None)
