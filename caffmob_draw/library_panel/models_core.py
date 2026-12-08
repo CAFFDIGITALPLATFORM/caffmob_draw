@@ -9,6 +9,7 @@ O catálogo é dado (`data/library_models.json`), para crescer sem mudar código
 """
 
 import json
+import math
 from collections import namedtuple
 from pathlib import Path
 
@@ -493,3 +494,158 @@ def thumb_shapes(cabinet_type, width_mm, height_mm, z_mm, door_swing, shelves, b
     shelf_ys = [front_y + front_h * (i + 1) / (rows + 1) for i in range(rows)]
     return {"scale": scale, "floor": (bx + pad * 0.5, floor_y, bx + bw - pad * 0.5), "plinth": plinth,
             "carcass": carcass, "doors": doors, "handles": handles, "shelves": shelf_ys}
+
+
+# Símbolo 2D de planta do item técnico (galeria, categoria "Técnico") -----------------------------------------------
+def technical_thumb_shapes(tipo, box):
+    """Símbolo 2D de planta do item técnico `tipo` na caixa `box` (x, y, w, h; y para cima).
+
+    Devolve dict com `rects` (contornos (x, y, w, h)), `filled` (retângulos cheios), `circles` (contornos
+    (cx, cy, r)), `dots` (círculos cheios (cx, cy, r)) e `lines` (polilinhas, lista de pontos). Todo tipo devolve
+    ao menos uma forma, toda dentro da caixa.
+
+    Desenho no padrão da NBR 5444/1989 (círculo = ponto de luz, interruptor e dispositivo no teto; triângulo
+    equilátero = tomadas; quadrado = elemento no piso; ponto de luz maior que o interruptor) e da NBR 14100
+    (incêndio: detector, sprinkler e acionador manual); grelhas e difusores como retângulos com lamelas e o
+    ventilador de teto como círculo com pás, no uso corrente de planta baixa.
+    """
+    bx, by, bw, bh = box
+    u = min(bw, bh)
+    cx, cy = bx + bw / 2.0, by + bh / 2.0
+    r = u * 0.30
+    rects, filled, circles, dots, lines = [], [], [], [], []
+
+    def triangulo(x, y, s):
+        """Triângulo equilátero (NBR 5444: tomada), fechado, centrado em (x, y) e de lado ~s."""
+        return [(x, y + s * 0.58), (x - s * 0.55, y - s * 0.42), (x + s * 0.55, y - s * 0.42), (x, y + s * 0.58)]
+
+    def grelha(x, y, w, h, lamelas):
+        """Retângulo com lamelas horizontais."""
+        rects.append((x - w / 2.0, y - h / 2.0, w, h))
+        for i in range(1, lamelas + 1):
+            ly = y - h / 2.0 + h * i / (lamelas + 1)
+            lines.append([(x - w / 2.0 + u * 0.03, ly), (x + w / 2.0 - u * 0.03, ly)])
+
+    def cruz(x, y, raio):
+        """X dentro do círculo (ponto de luz embutido)."""
+        d = raio * 0.7
+        lines.append([(x - d, y - d), (x + d, y + d)])
+        lines.append([(x - d, y + d), (x + d, y - d)])
+
+    def pas(x, y, raio, n=4, giro=0.0):
+        """Pás do ventilador: n raios a partir do centro."""
+        for i in range(n):
+            a = giro + 2.0 * math.pi * i / n
+            lines.append([(x, y), (x + raio * math.cos(a), y + raio * math.sin(a))])
+
+    tipo = str(tipo or "")
+    if tipo in ('OUTLET_STANDARD', 'OUTLET_DOUBLE', 'OUTLET_GFCI', 'CABLE_OUTLET'):
+        if tipo == 'OUTLET_DOUBLE':
+            lines.append(triangulo(cx - u * 0.17, cy, u * 0.34))
+            lines.append(triangulo(cx + u * 0.17, cy, u * 0.34))
+        else:
+            lines.append(triangulo(cx, cy, u * 0.52))
+            if tipo == 'OUTLET_GFCI':
+                dots.append((cx, cy - u * 0.05, u * 0.05))
+            elif tipo == 'CABLE_OUTLET':
+                lines.append([(cx, cy - u * 0.30), (cx, cy - u * 0.44)])
+            else:
+                lines.append([(cx - u * 0.07, cy - u * 0.10), (cx - u * 0.07, cy + u * 0.10)])
+                lines.append([(cx + u * 0.07, cy - u * 0.10), (cx + u * 0.07, cy + u * 0.10)])
+    elif tipo in ('SWITCH_SINGLE', 'SWITCH_DOUBLE', 'SWITCH_DIMMER'):
+        circles.append((cx, cy, r * 0.85))
+        lines.append([(cx, cy), (cx + r * 0.6, cy + r * 0.6)])
+        if tipo == 'SWITCH_DOUBLE':
+            lines.append([(cx, cy), (cx - r * 0.6, cy + r * 0.6)])
+        elif tipo == 'SWITCH_DIMMER':
+            lines.append([(cx + r * 0.6, cy + r * 0.6), (cx + r * 0.85, cy + r * 0.35)])
+    elif tipo == 'THERMOSTAT':
+        rects.append((cx - u * 0.28, cy - u * 0.28, u * 0.56, u * 0.56))
+        circles.append((cx, cy, u * 0.14))
+        lines.append([(cx, cy), (cx, cy + u * 0.14)])
+    elif tipo in ('VENT_WALL', 'VENT_WALL_LARGE', 'VENT_RETURN', 'VENT_FLOOR', 'VENT_FLOOR_LARGE', 'VENT_CEILING'):
+        if tipo == 'VENT_WALL_LARGE':
+            grelha(cx, cy, u * 0.84, u * 0.30, 4)
+        elif tipo == 'VENT_RETURN':
+            grelha(cx, cy, u * 0.60, u * 0.60, 3)
+            rects.append((cx - u * 0.24, cy - u * 0.24, u * 0.48, u * 0.48))
+        elif tipo == 'VENT_FLOOR':
+            grelha(cx, cy, u * 0.60, u * 0.30, 3)
+        elif tipo == 'VENT_FLOOR_LARGE':
+            grelha(cx, cy, u * 0.72, u * 0.34, 4)
+        elif tipo == 'VENT_CEILING':
+            grelha(cx, cy, u * 0.62, u * 0.62, 4)
+        else:
+            grelha(cx, cy, u * 0.72, u * 0.34, 3)
+    elif tipo in ('ACCESS_PANEL', 'ACCESS_PANEL_LARGE'):
+        lado = u * 0.72 if tipo == 'ACCESS_PANEL_LARGE' else u * 0.58
+        rects.append((cx - lado / 2.0, cy - lado / 2.0, lado, lado))
+        rects.append((cx - lado * 0.36, cy - lado * 0.36, lado * 0.72, lado * 0.72))
+        dots.append((cx + lado * 0.22, cy, u * 0.03))
+    elif tipo == 'INTERCOM':
+        rects.append((cx - u * 0.20, cy - u * 0.31, u * 0.40, u * 0.62))
+        circles.append((cx, cy + u * 0.12, u * 0.10))
+        lines.append([(cx - u * 0.13, cy - u * 0.08), (cx + u * 0.13, cy - u * 0.08)])
+        lines.append([(cx - u * 0.13, cy - u * 0.18), (cx + u * 0.13, cy - u * 0.18)])
+    elif tipo == 'FIRE_ALARM':
+        rects.append((cx - u * 0.25, cy - u * 0.25, u * 0.50, u * 0.50))
+        dots.append((cx, cy + u * 0.06, u * 0.08))
+        lines.append([(cx, cy - u * 0.06), (cx, cy - u * 0.18)])
+    elif tipo == 'FLOOR_DRAIN':
+        rects.append((cx - u * 0.28, cy - u * 0.28, u * 0.56, u * 0.56))
+        circles.append((cx, cy, u * 0.20))
+        cruz(cx, cy, u * 0.20)
+    elif tipo == 'FLOOR_OUTLET':
+        rects.append((cx - u * 0.31, cy - u * 0.31, u * 0.62, u * 0.62))
+        lines.append(triangulo(cx, cy, u * 0.40))
+    elif tipo == 'FLOOR_BOX':
+        rects.append((cx - u * 0.31, cy - u * 0.31, u * 0.62, u * 0.62))
+        rects.append((cx - u * 0.18, cy - u * 0.18, u * 0.36, u * 0.36))
+    elif tipo in ('LIGHT_RECESSED', 'LIGHT_RECESSED_SMALL', 'LIGHT_SURFACE'):
+        raio = r * 0.7 if tipo == 'LIGHT_RECESSED_SMALL' else r
+        circles.append((cx, cy, raio))
+        if tipo == 'LIGHT_SURFACE':
+            dots.append((cx, cy, u * 0.06))
+        else:
+            cruz(cx, cy, raio)
+    elif tipo in ('CEILING_FAN', 'CEILING_FAN_SMALL'):
+        raio = r * 0.75 if tipo == 'CEILING_FAN_SMALL' else r
+        circles.append((cx, cy, raio))
+        pas(cx, cy, raio * 0.85, n=4, giro=0.785)
+        dots.append((cx, cy, u * 0.05))
+    elif tipo in ('SMOKE_DETECTOR', 'CO_DETECTOR'):
+        circles.append((cx, cy, r))
+        if tipo == 'CO_DETECTOR':
+            circles.append((cx, cy, r * 0.6))
+        dots.append((cx, cy, u * 0.09))
+    elif tipo == 'SPRINKLER':
+        circles.append((cx, cy, u * 0.20))
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            lines.append([(cx + dx * u * 0.20, cy + dy * u * 0.20), (cx + dx * u * 0.32, cy + dy * u * 0.32)])
+        dots.append((cx, cy, u * 0.04))
+    elif tipo == 'EXHAUST_FAN':
+        rects.append((cx - u * 0.28, cy - u * 0.28, u * 0.56, u * 0.56))
+        circles.append((cx, cy, u * 0.18))
+        pas(cx, cy, u * 0.16, n=3, giro=0.0)
+    elif tipo == 'CUSTOM_RECT':
+        rects.append((cx - u * 0.30, cy - u * 0.22, u * 0.60, u * 0.44))
+    elif tipo == 'CUSTOM_CIRCLE':
+        circles.append((cx, cy, u * 0.28))
+    elif tipo == 'PIPE_VERTICAL':
+        circles.append((cx, cy, u * 0.22))
+        dots.append((cx, cy, u * 0.05))
+    elif tipo == 'PIPE_HORIZONTAL':
+        lines.append([(cx - u * 0.30, cy + u * 0.10), (cx + u * 0.30, cy + u * 0.10)])
+        lines.append([(cx - u * 0.30, cy - u * 0.10), (cx + u * 0.30, cy - u * 0.10)])
+        lines.append([(cx - u * 0.30, cy - u * 0.10), (cx - u * 0.30, cy + u * 0.10)])
+        lines.append([(cx + u * 0.30, cy - u * 0.10), (cx + u * 0.30, cy + u * 0.10)])
+    elif tipo == 'COLUMN':
+        filled.append((cx - u * 0.25, cy - u * 0.25, u * 0.50, u * 0.50))
+    elif tipo == 'BEAM':
+        rects.append((cx - u * 0.40, cy - u * 0.14, u * 0.80, u * 0.28))
+        lines.append([(cx - u * 0.40, cy), (cx + u * 0.40, cy)])
+        lines.append([(cx - u * 0.28, cy - u * 0.14), (cx - u * 0.12, cy + u * 0.14)])
+        lines.append([(cx + u * 0.12, cy - u * 0.14), (cx + u * 0.28, cy + u * 0.14)])
+    else:
+        rects.append((cx - u * 0.25, cy - u * 0.25, u * 0.50, u * 0.50))
+    return {"rects": rects, "filled": filled, "circles": circles, "dots": dots, "lines": lines}

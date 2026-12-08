@@ -125,6 +125,9 @@ class BTM_OT_LibraryDrag(bpy.types.Operator):
         tex = thumbs_gpu.texture(self.key, path) if path else None
         if tex is not None:
             kit.image(tex, x, y, side, side, src_size=self.entry.get("px"), dim=0.55)   # prévia fantasma
+        elif self.block and self.entry.get("kind") == 'TECHNICAL':
+            draw._draw_technical_symbol(self.entry, (x, y, side, side),
+                                        (self.region.width, self.region.height), s)
         kit.outline(x, y, side, side, style.ACCENT, (self.region.width, self.region.height), style.RADIUS_CELL * s,
                     2.0)
         if not self.block and not _inside(self.panel, *self.pos):
@@ -204,6 +207,9 @@ class BTM_OT_LibraryDrag(bpy.types.Operator):
         return {'CANCELLED'}                              # o passo de Undo é o da aplicação
 
     def _drop_model(self, context, point):
+        if self.entry.get("kind") == 'TECHNICAL':
+            from . import ops_detail
+            return {'FINISHED'} if ops_detail.inserir_tecnico(context, self.key) else {'CANCELLED'}
         if self.entry.get("kind") not in ('MODEL', 'PRESET', 'DOOR', 'WINDOW') or point is None:
             self.report({'WARNING'}, tr(EMPTY_DROP))
             return {'CANCELLED'}
