@@ -11,7 +11,10 @@ armário (X centrado, Y de −profundidade/frente a 0/trás, Z de 0/piso a altur
 
 O perfil é a calha de alumínio em U (3 faces: alma + duas abas), o difusor é um plano fino de 15 mm de largura e
 a Area Light fica 2 mm abaixo do difusor: shape `RECTANGLE`, `size` = comprimento − 10 mm, `size_y` 0,015 m,
-`spread` 120° (110–130°), energia de 15–25 W por metro linear e sombra ligada. Funciona em Eevee Next e Cycles; a
+`spread` 120° (110–130°), energia de 15–25 W por metro linear e sombra DESLIGADA. A fita tem 15 mm de largura,
+fica 2 mm abaixo do difusor e dentro do nicho: a sombra custava um mapa de sombra por luz no Eevee e não mudava
+quase nada no visual (nada entre a fita e a prateleira de baixo além do próprio difusor, que é emissivo) — o
+brilho do LED continua no difusor e a luz continua iluminando. Funciona em Eevee Next e Cycles; a
 coleção visível mostra o perfil, o difusor e a luz no viewport, sem deixar selecionar nada dela.
 """
 
@@ -78,14 +81,26 @@ def material_difusor(temperatura_k, intensidade_pct):
 
 
 def remover_sistema(raiz):
-    """Apaga a sub-coleção LED do armário e os objetos dela, sem tocar no resto da cena."""
+    """Apaga a sub-coleção LED do armário e os objetos dela, sem tocar no resto da cena.
+
+    Apaga também os blocos de dados órfãos (luz e malhas): sem isto, cada Gerar deixava um bloco por fita
+    em `bpy.data.lights` / `bpy.data.meshes` — um nicho de 6 prateleiras somava 6 luzes órfãs a cada Gerar,
+    sem nunca sumir da sessão.
+    """
     import bpy  # type: ignore
 
     colecao = bpy.data.collections.get(nome_colecao(raiz))
     if colecao is None:
         return
     for objeto in list(colecao.objects):
+        dados = objeto.data
+        tipo = objeto.type
         bpy.data.objects.remove(objeto, do_unlink=True)
+        if dados is not None and dados.users == 0:
+            if tipo == 'LIGHT':
+                bpy.data.lights.remove(dados)
+            elif tipo == 'MESH':
+                bpy.data.meshes.remove(dados)
     bpy.data.collections.remove(colecao)
 
 
@@ -208,7 +223,10 @@ def _criar_luz(nome, colecao, raiz, matriz, comprimento_m, spec):
     dados.spread = math.radians(nicho_mod.LUZ_SPREAD_PADRAO_GRAUS)
     dados.energy = nicho_mod.energia_luz_watts(comprimento_m, getattr(spec, 'led_intensidade', 100.0))
     dados.color = nicho_mod.cor_temperatura_rgb(getattr(spec, 'led_temperatura', 3000))
-    dados.use_shadow = True
+    # Sombra desligada: a fita tem 15 mm de largura, fica 2 mm abaixo do difusor e dentro do nicho — o mapa
+    # de sombra custava um passe de render por luz no Eevee e não mudava quase nada no visual. O brilho do
+    # LED continua no difusor emissivo e a luz continua iluminando a prateleira de baixo.
+    dados.use_shadow = False
     ciclos = getattr(dados, 'cycles', None)
     if ciclos is not None and hasattr(ciclos, 'use_multiple_importance_sampling'):
         ciclos.use_multiple_importance_sampling = True
