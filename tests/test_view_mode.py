@@ -29,11 +29,17 @@ class ViewModeTest(unittest.TestCase):
             s = vm.settings(mode, True, 'OBJECT')
             self.assertEqual((s['background_type'], s['background_color']), ('VIEWPORT', (1.0, 1.0, 1.0)))
 
-    def test_linhas_desliga_devolve_fundo_anterior(self):
-        self.assertEqual(vm.settings('SOLID', False, 'OBJECT', 'WORLD')['background_type'], 'WORLD')
-        s = vm.settings('SOLID', False, 'OBJECT', 'VIEWPORT', (1.0, 0.0, 0.0))
+    def test_fundo_claro_e_branco_com_ou_sem_linhas(self):
+        # Frente 2: o fundo claro (padrão) é branco com ou sem Linhas; o Linhas só controla as arestas.
+        for linhas in (False, True):
+            s = vm.settings('SOLID', linhas, 'OBJECT', 'WORLD', fundo='CLARO')
+            self.assertEqual((s['background_type'], s['background_color']), ('VIEWPORT', (1.0, 1.0, 1.0)))
+
+    def test_fundo_escuro_devolve_fundo_anterior(self):
+        self.assertEqual(vm.settings('SOLID', False, 'OBJECT', 'WORLD', fundo='ESCURO')['background_type'], 'WORLD')
+        s = vm.settings('SOLID', False, 'OBJECT', 'VIEWPORT', (1.0, 0.0, 0.0), fundo='ESCURO')
         self.assertEqual((s['background_type'], s['background_color']), ('VIEWPORT', (1.0, 0.0, 0.0)))
-        s = vm.settings('SOLID', False, 'OBJECT')
+        s = vm.settings('SOLID', False, 'OBJECT', fundo='ESCURO')
         self.assertEqual((s['background_type'], s['background_color']), ('THEME', (0.05, 0.05, 0.05)))
 
     def test_rotulo(self):

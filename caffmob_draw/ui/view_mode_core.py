@@ -2,10 +2,9 @@
 
 `settings` traduz o estado da cena nos valores de `View3DShading` que a vista recebe. Linhas não usa mais o wireframe
 do Blender (cor do tema e espessura fixa): quem desenha as arestas pretas engrossadas é `overlays/arestas.py`, ligado
-pela mesma `Scene.btm_view_lines` — e, com o Linhas ligado, a vista fica com o fundo branco (`background_type`
-VIEWPORT, cor branca). Com o Linhas desligado o fundo volta ao que a vista tinha antes (THEME quando nunca houve
-outro) e nenhuma aresta aparece: nem as nossas nem o wireframe do Blender. Voltar a Sólido devolve o `color_type`
-que a vista tinha antes de Textura.
+pela mesma `Scene.btm_view_lines`. Frente 2: o fundo é branco por padrão com ou sem Linhas (o Linhas controla só as
+arestas); o fundo escuro devolve o fundo que a vista tinha antes (THEME quando nunca houve outro). Voltar a Sólido
+devolve o `color_type` que a vista tinha antes de Textura.
 """
 
 from ..data.i18n import N_, tr
@@ -16,11 +15,17 @@ COR_FUNDO_BRANCO = (1.0, 1.0, 1.0)
 COR_FUNDO_PADRAO = (0.05, 0.05, 0.05)  # fundo do tema do Blender
 
 
-def settings(mode, lines, previous_color, previous_bg_type='', previous_bg_color=None):
+def settings(mode, lines, previous_color, previous_bg_type='', previous_bg_color=None, fundo='CLARO'):
+    """Valores de `SpaceView3D.shading` e `overlay.show_wireframes` para o estado dado.
+
+    `previous_color`/`previous_bg_type`/`previous_bg_color` são o que a vista tinha antes do fundo claro ligar,
+    guardados na cena. `fundo` é a preferência do add-on ('CLARO' ou 'ESCURO').
+    """
     color = 'TEXTURE' if mode == 'TEXTURE' else (previous_color if previous_color and previous_color != 'TEXTURE'
                                                  else 'MATERIAL')
-    # Linhas ligado: fundo branco; desligado, o fundo volta ao que a vista tinha antes.
-    if lines:
+    # Fundo claro: branco com ou sem Linhas (as Linhas só controlam as arestas). Fundo escuro: o fundo volta
+    # ao que a vista tinha antes (THEME quando nunca houve outro).
+    if fundo == 'CLARO':
         bg_type, bg_color = 'VIEWPORT', COR_FUNDO_BRANCO
     else:
         bg_type = previous_bg_type if previous_bg_type else 'THEME'
