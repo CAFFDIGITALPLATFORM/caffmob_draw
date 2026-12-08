@@ -106,8 +106,9 @@ class Front:
 
 
 def _adapters():
-    from .adapters import aggregate_leaf, armario_v2, btm, closets, face_frame, frameless, room_doors
-    return (frameless, face_frame, closets, btm, armario_v2, room_doors, aggregate_leaf)
+    from .adapters import (aggregate_leaf, armario_v2, btm, closets, face_frame, frameless,
+                           library_openings, room_doors)
+    return (frameless, face_frame, closets, btm, armario_v2, room_doors, library_openings, aggregate_leaf)
 
 
 def iter_fronts(scene):
