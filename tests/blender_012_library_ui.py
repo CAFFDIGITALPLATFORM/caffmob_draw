@@ -76,8 +76,9 @@ def script():
         lay = lib_draw.layout(bpy.context, area, region)
     keys = [key for key, _rect in lay.items]
     check("ordem: Criar armário, categorias do documento, Criar categoria",
-          keys[:6] == ['CREATE_CABINET', 'CAT:Armários', 'CAT:Portas', 'CAT:Janelas',
-                       'CAT:Armários autorais', 'CREATE_CATEGORY'] and keys[-1] == 'CREATE_CATEGORY', str(keys))
+          keys[:7] == ['CREATE_CABINET', 'CAT:Armários', 'CAT:Portas', 'CAT:Janelas',
+                       'CAT:Armários autorais', 'CAT:Técnico', 'CREATE_CATEGORY'] and keys[-1] == 'CREATE_CATEGORY',
+          str(keys))
 
     rect = dict(lay.items)['CAT:Armários']
     yield from click(win, *center(region, rect))

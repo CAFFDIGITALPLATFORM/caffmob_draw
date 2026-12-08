@@ -382,16 +382,14 @@ class BTM_PT_EnvironmentBuilder(bpy.types.Panel):
             from ..openings import finish as openings_finish
             openings_finish.draw(box, context)
 
-            # Seção: Módulos & Iluminação
+            # Seção: Módulos & Iluminação (Obstáculos virou item visual da galeria, na categoria Técnico; Placa e
+            # Caixa vivem na categoria própria "Chapas e Peças" da janela do addon).
             box = layout.box()
             box.label(text="Mobiliário & Iluminação", icon='LIGHT')
             grid = box.grid_flow(columns=2, even_columns=True, even_rows=True, align=True)
             grid.operator("caffmob.armario_v2_modulo_rapido", text="Módulo Rápido", icon='OUTLINER_OB_MESH')
             grid.operator("caffmob.standards_configurator", text="Config. Dimensões", icon='PREFERENCES')
             grid.operator("caffmob_walls.add_room_lights", text="Luzes do Quarto", icon='LIGHT')
-            grid.operator("caffmob_obstacles.place_obstacle", text="Inserir Obstáculo", icon='ERROR')
-            grid.operator("caffmob.geometry_create", text="Placa", icon='MESH_PLANE').kind = 'PLACA'
-            grid.operator("caffmob.geometry_create", text="Caixa", icon='MESH_CUBE').kind = 'CAIXA'
 
             # Seção: Inspeção (abrir portas e gavetas, interferência)
             draw_inspection_box(layout, context)
@@ -431,7 +429,7 @@ class BTM_PT_EnvironmentBuilder(bpy.types.Panel):
             if settings.snap_grid:
                 col.prop(settings, "snap_increment", text="Incremento do Snap")
             col.prop(settings, "block_penetration", text="Impedir atravessamento")      # 066, RF-022
-        
+
             # 2. Padrão de Dimensões (Configurador de Dimensões)
             draw_standards_box(layout, context)
 
