@@ -13,6 +13,7 @@ SECTIONS = (
     ('selected', N_("Selecionado"), 'RESTRICT_SELECT_OFF'),
     ('check', N_("Verificar"), 'VIEWZOOM'),
     ('project', N_("Produção/Projeto"), 'FILE_TICK'),
+    ('mcp', N_("MCP"), 'CONSOLE'),
 )
 
 # Ação frequente → (operador, rótulo, ícone).

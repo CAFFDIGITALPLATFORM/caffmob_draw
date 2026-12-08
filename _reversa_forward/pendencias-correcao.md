@@ -1068,3 +1068,50 @@ Pendente — só o Leonardo confirma na UI real: abrir o editor de um armário e
 - Commit a fazer nesta branch, push feito, SEM PR, SEM merge (PR a abrir pelo agente principal).
 
 Pendente — só o Leonardo confirma na UI real: tocar em "Mostrar tela inicial ao abrir" no Windows e ver a tela inicial abrir sem erro, com "CAFFMob Draw · Gratuito" e o botão de ativar a chave premium.
+
+## Guia MCP na janela do addon (2026-12-08, branch feat/guia-mcp-janela-addon, base master 8feb92c3/1.46.3)
+- Pedido do Leonardo (2026-12-08 11:26 -03, fila definida 11:58 -03, frente 1): a janela do
+  addon ganha uma guia extra chamada MCP, onde o usuário escolhe uma porta (o addon escolhe
+  uma porta livre disponível) e abaixo o addon mostra um texto e um botão de copiar com as
+  instruções para o agente controlar o addon através da porta.
+- Requisito central (Leonardo, 2026-12-08 12:05–12:06 -03): o texto copiável tem prompts de
+  trava para o usuário colar no agente — o armário era só um exemplo. Regra geral: sempre
+  que existir uma ferramenta do MCP para o que precisa ser feito, o agente DEVE usar somente
+  as ferramentas do MCP, sem burlar por fora com Python direto no Blender; se NÃO existir
+  determinada ferramenta, aí o agente PODE inventar (e diz o que inventou e por quê).
+- Implementação: a "janela do addon" viva é a barra lateral única (`ui/sidebar.py`) — o painel
+  de abas `BTM_PT_EnvironmentBuilder` (`ui/panels.py`) é código morto (classes = (), não
+  registrado). A guia é a 6ª seção da barra lateral, `MCP`, depois de Produção/Projeto:
+  `ui/sidebar_mcp.py` (desenho + 2 operadores), `('mcp', ...)` em `sidebar_vocab.SECTIONS`,
+  `open_mcp` em `sidebar_props`, `'mcp'` em `sidebar.py::_sections()`, `sidebar_mcp` em
+  `ui/__init__._MODULES`. O ligar/desligar e a porta escrevem nas MESMAS preferências do
+  toggle (o `update` delas liga/desliga/reinicia o servidor) — a guia não tem estado próprio.
+- Texto copiável (`mcp_server/instrucoes.py`, puro, sem `bpy`): montado a partir do catálogo
+  real (`ferramentas.listar()`), então acompanha as ferramentas sozinho. Traz conexão
+  (127.0.0.1:porta real, JSON + byte nulo, tools/list, tools/call, execute), a regra de
+  trava em PT-BR e em EN, as 14 ferramentas com descrição, unidades e o aviso de segurança.
+  `escolher_porta_livre(preferida=9877)`: devolve 9877 quando livre, senão uma porta livre do
+  sistema (1024–65535); porta fora da faixa é recusada.
+- Operadores novos (`caffmob_draw.mcp_usar_porta_livre`, `caffmob_draw.mcp_copiar_instrucoes`):
+  o primeiro grava a porta livre na preferência (o update reinicia o servidor, se ligado);
+  o segundo copia o texto com a porta real (a ativa, senão a da preferência) para
+  `window_manager.clipboard`.
+- Teste novo `tests/blender_102_guia_mcp.py` (32 checagens): seção no vocabulário/estado,
+  operadores registrados, porta livre (9877 livre e ocupada), texto com porta real + 14
+  ferramentas + trava, servidor liga/desliga na porta escolhida, desenho desligado/ligado
+  com e sem preferências, operadores de ponta a ponta. OK em 5.2 e 5.3. Limite honesto
+  provado por sonda: sem janela (Blender em segundo plano) o `clipboard` aceita o valor mas
+  não o devolve na leitura — o teste captura o texto no ponto em que o operador o entrega
+  à área de transferência; com janela, é a área de transferência do sistema.
+- Verificação: ruff limpo nos 7 arquivos; `check_api.py` OK (707 arquivos, sem referência
+  desconhecida). Vizinhos MCP OK em 5.2: `blender_081_mcp_servidor`, `blender_082_mcp_ferramentas`;
+  puros MCP 081/082 + `test_conversao_menu`: 40 OK. Suíte pura sem regressão vs baseline em
+  worktree limpo de master 8feb92c3 (2036 testes: 8 falhas + 4 erros nos dois lados — i18n
+  463 traduções ausentes pré-existentes sem nenhuma string da guia, biblioteca, door core,
+  packaging; os 3 erros de loader são `ModuleNotFoundError: bpy` em módulos que importam o
+  `build` da raiz; o 4º erro é o `test_zip_tem_manifesto_na_raiz` flaky por ENOSPC no /tmp).
+- Commit a fazer nesta branch, push feito, SEM PR, SEM merge (PR a abrir pelo agente principal).
+
+Pendente — só o Leonardo confirma na UI real: abrir a barra lateral, ver a seção MCP por último,
+ligar o servidor por ali, trocar a porta com "Usar porta livre", copiar as instruções e colar
+num agente, e ver o agente usar as ferramentas do MCP em vez de Python direto.

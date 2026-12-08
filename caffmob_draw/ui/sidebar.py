@@ -49,9 +49,9 @@ def empty_state(layout, text, icon='INFO'):
 
 
 def _sections():
-    from . import sidebar_build, sidebar_check, sidebar_insert, sidebar_project, sidebar_selected
+    from . import sidebar_build, sidebar_check, sidebar_insert, sidebar_mcp, sidebar_project, sidebar_selected
     return {'build': sidebar_build.draw, 'insert': sidebar_insert.draw, 'selected': sidebar_selected.draw,
-            'check': sidebar_check.draw, 'project': sidebar_project.draw}
+            'check': sidebar_check.draw, 'project': sidebar_project.draw, 'mcp': sidebar_mcp.draw}
 
 
 def draw_header(layout, context):
