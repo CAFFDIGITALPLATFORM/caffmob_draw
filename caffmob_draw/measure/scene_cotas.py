@@ -67,6 +67,31 @@ def ceiling_height(scene, wall=None):
     return 2.6
 
 
+# Prévia do arraste na parede (`move_on_wall`): enquanto o modal está ativo, o sólido fica na posição original e o
+# fantasma verde mostra o destino. `for_object` devolve as cotas da prévia, para o painel de cotas e o overlay de
+# cotas lerem o destino (e não a posição original) durante o gesto. Um só arraste por vez; o modal limpa a prévia
+# em todas as saídas (confirmar, cancelar e interrupção).
+_PREVIEW = None
+
+
+def definir_preview(raiz, parede, colocacao, comprimento_parede, teto):
+    """Ativa a prévia do arraste para `raiz` (parede, colocação, comprimento da parede e teto do destino)."""
+    global _PREVIEW
+    _PREVIEW = {'raiz': raiz, 'parede': parede, 'colocacao': colocacao,
+                'comprimento_parede': comprimento_parede, 'teto': teto}
+
+
+def limpar_preview():
+    """Desliga a prévia do arraste (o sólido volta a ser a referência das cotas)."""
+    global _PREVIEW
+    _PREVIEW = None
+
+
+def preview_ativo():
+    """True enquanto há uma prévia de arraste ativa (os overlays de cotas ficam quietos nesse caso)."""
+    return _PREVIEW is not None
+
+
 class ModuleCotas:
     """Contexto de cotas de um módulo: lê, calcula e aplica (escreve a posição)."""
 
@@ -86,6 +111,14 @@ class ModuleCotas:
             self.wall_length = None
         self.ceiling = ceiling_height(scene, self.wall)
         self.depth = depth
+        preview = _PREVIEW
+        if preview is not None and preview['raiz'] is root:
+            # Prévia do arraste na parede: o destino (fantasma) é a referência das cotas, não o sólido.
+            self.wall = preview['parede']
+            self.placement = preview['colocacao']
+            self.wall_length = preview['comprimento_parede']
+            self.ceiling = preview['teto']
+            self.on_wall = True
 
     def obstacles(self):
         """Vizinhos na parede pela largura e altura reais (Geometry Nodes, `btm_cabinet` ou caixa, como `_dims`):

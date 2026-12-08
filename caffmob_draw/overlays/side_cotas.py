@@ -293,6 +293,9 @@ def _draw():
         return
     if bpy.app.is_job_running('RENDER'):
         return
+    from ..measure import scene_cotas
+    if scene_cotas.preview_ativo():
+        return          # arraste na parede em curso: o modal desenha o fantasma e as cotas do destino
     if not claims(area.as_pointer(), _alive(context)):
         return
     try:

@@ -76,6 +76,9 @@ def _draw():
     settings = getattr(context.scene, 'btm_settings', None)
     if settings is not None and not settings.show_dimensions:
         return
+    from ..measure import scene_cotas
+    if scene_cotas.preview_ativo():
+        return          # arraste na parede em curso: o modal desenha o fantasma e as cotas do destino
     try:
         specs = _specs(context)
     except (ReferenceError, AttributeError, ValueError):
