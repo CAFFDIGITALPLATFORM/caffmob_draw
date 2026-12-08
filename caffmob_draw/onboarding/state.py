@@ -93,12 +93,14 @@ def extrair_secao_changelog(versao, texto):
 # `caffmob_draw/`), então o resumo curto do popup vive aqui; o CHANGELOG.md da
 # raiz continua sendo o registro completo. Ao lançar uma versão, atualize
 # NOVIDADES_VERSAO e NOVIDADES junto com o manifesto e o CHANGELOG.md.
-NOVIDADES_VERSAO = "1.46.0"
+NOVIDADES_VERSAO = "1.47.0"
 NOVIDADES = (
-    "Servidor MCP embutido com as ferramentas do addon (paredes, portas, armários).",
-    "Arraste de porta e de armário aéreo grudados na parede, com cotas.",
-    "Editor de armário: folha apagada volta, inverter mantém o abrir para fora.",
-    "Atualização sem erro: hot-reload da árvore inteira e traduções idempotentes.",
+    "Editor de armário em L de verdade, com Medida A/B e a planta no preview.",
+    "Guia MCP na janela do addon, com porta livre e texto copiável com a trava.",
+    "Viewport branco por padrão, com opção escuro, e parede branca ou creme.",
+    "Arraste na parede com fantasma verde e cotas ao vivo.",
+    "Galeria Peças Soltas e menu da porta no botão direito.",
+    "Tela inicial não quebra mais ao tocar em Mostrar tela inicial.",
 )
 
 
