@@ -1,5 +1,16 @@
 # Changelog do CAFFMob Draw
 
+## 1.48.0 — 2026-12-08
+
+### Editor em L pelo mockup: modelo W/P/A/B, painel em 4 seções, portas e planta
+
+- **Modelo do L** (`armario_v2/cantos.py`, `spec.py`, `props.py`): o L passa ao modelo do mockup — largura W, profundidade P, Medida A (profundidade do braço frontal) e Medida B (largura do braço esquerdo) independentes, núcleo A×B e vão morto (W−B)×(P−A); o L antigo tem migração.
+- **Painel em 4 seções** (`armario_v2/panel_window.py`): seletor de canto/lado, Medida A, Medida B e segunda perna; “Profundidade do braço”; a planta do L aparece no preview.
+- **Portas e planta** (`build.py`, `preview.py`, `direcao.py`, `anim.py`): duas portas, uma por braço; preview com planta do L, peças com `vertices` e contorno de seleção em segunda passada; cotas Medida A/B na planta.
+- **Posição e arraste** (`armario_v2/posicao.py`, `move_over/ops_move_on_wall.py`, `selection/component_overlay.py`): cota superior derivada, afastamento, ímã de canto de 60 mm e “Encostar no Canto”; cotas ao vivo no arraste.
+- **Galeria** (`armario_v2/galeria_v2.py`): os 18 itens L montam pelo construtor v2.
+- **Testes**: 81 testes puros; `blender_100_editor_armario_em_l.py` (61 checagens) e `blender_107_editor_l_mockup.py` com `exit=0` no Blender 5.2.2; `check_api.py` em 712 arquivos.
+
 ## 1.47.0 — 2026-12-08
 
 ### Editor em L, guia MCP, viewport branco/escuro, arraste com fantasma, galeria Peças Soltas e menu da porta
