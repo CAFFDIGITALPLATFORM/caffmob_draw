@@ -2,10 +2,10 @@
 
     blender --background --factory-startup --python-exit-code 1 --python tests/blender_094_viewport_branco_linhas.py
 
-- Linhas ligado: o fundo de todas as vistas 3D fica branco (`background_type` VIEWPORT, cor branca) e a aresta sai
-  engrossada (no mínimo 2 px, preta, pelo handler próprio; o wireframe do Blender continua desligado);
-- Linhas desligado: o fundo volta ao que a vista tinha antes (THEME, ou o VIEWPORT vermelho do ensaio) e não há
-  nenhuma aresta visível — nem as nossas nem o wireframe do Blender;
+- Frente 2: o fundo é branco por padrão com ou sem Linhas (o Linhas controla só as arestas); com o Linhas ligado
+  a aresta sai engrossada (no mínimo 2 px, preta, pelo handler próprio; o wireframe do Blender continua desligado);
+- com o fundo escuro (preferência), Linhas desligado devolve o fundo que a vista tinha antes (THEME, ou o VIEWPORT
+  vermelho do ensaio) e não há nenhuma aresta visível — nem as nossas nem o wireframe do Blender;
 - trocar o modo (Sólido/Textura) com o Linhas ligado mantém o fundo branco;
 - a barra lateral desenha o controle sem erro.
 """
@@ -19,7 +19,7 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _blender_env as env  # noqa: E402,F401
 from caffmob_draw.overlays import arestas  # noqa: E402
-from caffmob_draw.ui import layout_probe, sidebar_build  # noqa: E402
+from caffmob_draw.ui import layout_probe, sidebar_build, view_mode  # noqa: E402
 
 FAILURES = []
 
@@ -66,8 +66,8 @@ def main():
           all(fundo(s) == ('VIEWPORT', (1.0, 1.0, 1.0)) for s in spaces()))
 
     scene.btm_view_lines = False
-    check("Linhas desligado devolve o fundo anterior (THEME)",
-          all(fundo(s) == ('THEME', (0.05, 0.05, 0.05)) for s in spaces()),
+    check("Linhas desligado mantém o fundo branco (fundo claro é o padrão, com ou sem Linhas)",
+          all(fundo(s) == ('VIEWPORT', (1.0, 1.0, 1.0)) for s in spaces()),
           str([fundo(s) for s in spaces()]))
     check("Linhas desligado não mostra nenhuma aresta",
           not scene.btm_view_lines and not any(s.overlay.show_wireframes for s in spaces()))
@@ -82,8 +82,26 @@ def main():
           and tuple(round(v, 6) for v in scene.btm_view_prev_bg_color) == (1.0, 0.0, 0.0),
           f"{scene.btm_view_prev_bg_type} {tuple(scene.btm_view_prev_bg_color)}")
     scene.btm_view_lines = False
-    check("Linhas desligado devolve o fundo anterior personalizado (vermelho)",
-          all(fundo(s) == ('VIEWPORT', (1.0, 0.0, 0.0)) for s in spaces()),
+    check("Linhas desligado com fundo claro mantém o branco",
+          all(fundo(s) == ('VIEWPORT', (1.0, 1.0, 1.0)) for s in spaces()),
+          str([fundo(s) for s in spaces()]))
+
+    # Frente 2: com o fundo escuro, desligar Linhas devolve o fundo que a vista tinha antes.
+    fundo_real = view_mode._fundo_viewport
+    try:
+        view_mode._fundo_viewport = lambda _ctx: 'ESCURO'
+        scene.btm_view_lines = True
+        scene.btm_view_lines = False
+        check("fundo escuro: Linhas desligado devolve o fundo anterior personalizado (vermelho)",
+              all(fundo(s) == ('VIEWPORT', (1.0, 0.0, 0.0)) for s in spaces()),
+              str([fundo(s) for s in spaces()]))
+        check("fundo escuro: nenhuma aresta do Blender visível",
+              not any(s.overlay.show_wireframes for s in spaces()))
+    finally:
+        view_mode._fundo_viewport = fundo_real
+    view_mode.apply(bpy.context)
+    check("de volta ao fundo claro, a vista fica branca",
+          all(fundo(s) == ('VIEWPORT', (1.0, 1.0, 1.0)) for s in spaces()),
           str([fundo(s) for s in spaces()]))
 
     probe = layout_probe.Probe()

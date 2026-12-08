@@ -118,6 +118,12 @@ def load_file_post(scene):
     viewport_hud.ensure_listener()
 
 
+def _update_fundo_viewport(self, context):
+    """Fundo claro/escuro trocado: reaplica o modo de vista na cena aberta para valer na hora."""
+    from .ui import view_mode
+    view_mode.apply(context)
+
+
 def _update_use_viewport_hud(self, context):
     """Flipping the HUD preference: redraw every 3D viewport so the change shows immediately."""
     if bpy.context.window_manager:
@@ -225,6 +231,18 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
                      "sai engrossada, com no mínimo 2 px; 0,2 é a linha mais fina que a placa de vídeo desenha"),
         default=2.0, min=0.2, max=3.0, precision=2, step=10,
         update=_update_use_viewport_hud,
+    )  # type: ignore
+
+    # Frente 2 (viewport branco/escuro): fundo claro é o padrão, com ou sem Linhas; escuro volta ao fundo
+    # padrão do Blender. A escolha vale ao abrir o arquivo (mesmo caminho do `load_post` da #68).
+    fundo_viewport: bpy.props.EnumProperty(
+        name="Fundo do viewport",
+        description=("Fundo das vistas 3D: claro (branco) ou escuro (padrão do Blender). "
+                     "Com ou sem Linhas, o fundo claro é branco; a escolha vale ao abrir o arquivo."),
+        items=[('CLARO', "Claro (branco)", "Fundo branco nas vistas 3D"),
+               ('ESCURO', "Escuro (Blender)", "Fundo escuro, padrão do Blender")],
+        default='CLARO',
+        update=_update_fundo_viewport,
     )  # type: ignore
 
     # Feature 027 (RF-04): com vários objetos selecionados, editar uma medida pede confirmação e aplica em todos.
@@ -421,6 +439,7 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
 
         layout.prop(self, "exibicao_armario")
         layout.prop(self, "espessura_aresta")
+        layout.prop(self, "fundo_viewport")
         layout.prop(self, "aplicar_em_todos")
         layout.prop(self, "wall_color")
         layout.prop(self, "cabinet_color")

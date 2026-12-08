@@ -20,6 +20,16 @@ def has_walls(scene):
     return bool(hb or layer)
 
 
+def _prefs(context):
+    """Preferências do add-on; None sem a extensão instalada (testes) ou sem contexto real."""
+    try:
+        pacote = __package__.rsplit('.', 1)[0]
+        addon = context.preferences.addons.get(pacote)
+        return getattr(addon, 'preferences', None)
+    except Exception:  # noqa: BLE001 - a linha de fundo some, nunca quebra o painel
+        return None
+
+
 def draw_view_mode(layout, context):
     """Modo de vista (feature 010, D-06): Sólido · Textura e o interruptor Linhas, com o estado escrito."""
     from . import view_mode_core
@@ -29,6 +39,10 @@ def draw_view_mode(layout, context):
     row = layout.row(align=True)
     row.prop(scene, "btm_view_mode", expand=True)
     row.prop(scene, "btm_view_lines", text="", icon='MOD_WIREFRAME', toggle=True)
+    prefs = _prefs(context)
+    if prefs is not None and hasattr(prefs, 'fundo_viewport'):
+        fundo = layout.row(align=True)
+        fundo.prop(prefs, "fundo_viewport", expand=True)
     hint = layout.row()
     hint.active = False
     hint.label(text=tr("Vista: {}").format(view_mode_core.label(scene.btm_view_mode, scene.btm_view_lines)))
