@@ -14,8 +14,9 @@ dela. O segundo toque fecha.
 
 1. Janela da biblioteca (correr 2 folhas): o clique na folha acha a frente SLIDING; o toque desliza o curso
    (0,535 m para 1,2 m de vão) sem girar; o segundo toque fecha; as ferragens andam com a folha.
-2. Janela da biblioteca: o clique nas ferragens da folha 2 abre a folha 2; o clique no marco não abre nada
-   (duas folhas: o marco não sabe qual abrir).
+2. Janela da biblioteca: o clique nas ferragens da folha 2 abre a folha 2; `front_for_object` no marco continua
+   None (duas folhas: o contrato de uma frente não sabe qual abrir), mas `fronts_for_object` devolve uma frente
+   por folha (106: o marco é parte da porta, então o toque nele abre as duas).
 3. Porta da biblioteca (giro lisa, 1 folha): o toque abre 90°; o clique no marco abre a folha única.
 4. Porta da biblioteca de correr (2 folhas): o toque desliza o curso, sem girar.
 5. Folha deslizante do armário v2 no modo de inspeção: desliza 0,400 m sem girar e volta (não é regressão).
@@ -160,6 +161,10 @@ def parte_janela_correr(op, relogio):
           frente2 is not None and frente2.obj is folha2, "")
     check("janela: o clique no marco não abre nada (2 folhas)",
           fronts.front_for_object(filho(raiz, 'Marco'), bpy.context.scene) is None, "")
+    frentes_marco = fronts.fronts_for_object(filho(raiz, 'Marco'), bpy.context.scene)
+    check("janela: o marco traz uma frente por folha (106: o toque no marco abre as duas)",
+          len(frentes_marco) == 2 and {f.obj for f in frentes_marco} == {folha1, folha2},
+          f"n={len(frentes_marco)}")
     check("janela: depois do toque, a frente entra no 'Abrir tudo'",
           any(f.obj is folha1 for f in fronts.iter_fronts(bpy.context.scene)), "")
 

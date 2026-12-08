@@ -51,12 +51,24 @@ def _tipo(raiz):
     return tipo if tipo in ('DOOR', 'WINDOW') else ''
 
 
+def _eh_porta_real(obj):
+    """A abertura é a porta real da feature 010 (gaiola com o símbolo de giro), não a da biblioteca.
+
+    O flag `IS_ENTRY_DOOR_BP` sozinho não distingue: a porta da biblioteca hospedada na parede também o ganha
+    (`hospedar_abertura_na_parede`) — o que distingue a real é o símbolo de giro (`Swing Inside`) da gaiola.
+    """
+    if not (obj.get('IS_ENTRY_DOOR_BP') or obj.get('IS_WINDOW_BP')):
+        return False
+    from ..room_door_leaf import swing_of
+    return swing_of(obj) is not None
+
+
 def _eh_abertura_biblioteca(obj):
-    """Raiz de porta/janela da biblioteca solta: sem gaiola e sem montagem real."""
+    """Raiz de porta/janela da biblioteca solta ou hospedada na parede: sem gaiola e sem montagem real."""
     if obj is None or obj.type != 'EMPTY':
         return False
-    if obj.get('IS_ENTRY_DOOR_BP') or obj.get('IS_WINDOW_BP'):
-        return False                                  # gaiola: é abertura real, não biblioteca solta
+    if _eh_porta_real(obj):
+        return False                                  # gaiola com símbolo de giro: é abertura real
     plano = getattr(obj, 'btm_plane', None)
     if plano is None or getattr(plano, 'object_kind', '') != 'OPENING':
         return False
@@ -141,6 +153,43 @@ def find_fronts(scene):
                 if aggregate_leaf.is_leaf(folha):
                     frentes.append(aggregate_leaf.AggregateLeafFront(folha))
     return frentes
+
+
+def raiz_da_porta_biblioteca(obj):
+    """Raiz da porta da biblioteca dona de `obj`, ou None (janela não é porta).
+
+    Leitura pura (sem converter nada): é o que o menu e o inverter usam no `poll`.
+    """
+    raiz = _raiz_abertura(obj)
+    if raiz is None or _tipo(raiz) != 'DOOR':
+        return None
+    return raiz
+
+
+def fronts_for_object(obj, scene):
+    """Frentes donas do objeto clicado: como `front_for_object`, mas o marco de uma porta/janela de
+    várias folhas devolve uma frente por folha (106: qualquer parte da porta abre a porta — o marco é
+    parte da porta, então um toque nele abre/fecha todas as folhas, não só uma)."""
+    if obj is None:
+        return []
+    raiz = _raiz_abertura(obj)
+    if raiz is None:
+        return []
+    folhas = _folhas(raiz)
+    if not folhas:
+        return []
+    papel, _indice = _papel(obj.name)
+    if papel == 'MARCO':
+        frentes = []
+        for indice in sorted(folhas):
+            try:
+                _converter_folha(raiz, folhas[indice], indice)
+                frentes.append(aggregate_leaf.AggregateLeafFront(folhas[indice]))
+            except Exception as exc:
+                print(f"CAFFMob Draw: folha da biblioteca não convertida ({exc})")
+        return frentes
+    frente = front_for_object(obj, scene)
+    return [frente] if frente is not None else []
 
 
 def front_for_object(obj, scene):

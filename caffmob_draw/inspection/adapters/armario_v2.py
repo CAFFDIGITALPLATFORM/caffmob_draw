@@ -96,12 +96,20 @@ def find_fronts(scene):
 
 
 def front_for_object(obj, scene):
-    """Frente dona do objeto clicado: a própria peça animável, um pai dela ou a frente da mesma gaveta."""
+    """Frente dona do objeto clicado: a própria peça animável, um pai dela ou a frente da mesma gaveta.
+
+    A dobradiça é parte da porta (106: qualquer parte da porta abre a porta): ela é irmã da folha, não
+    filha, então o passeio pelos pais não a acha — a folha dona dela vem de `direcao.folha_da_porta`.
+    """
     atual = obj
     while atual is not None:
         if _animavel(atual):
             return ArmarioV2Front(atual)
         atual = atual.parent
+    from ...armario_v2 import direcao as direcao_mod
+    folha = direcao_mod.folha_da_porta(obj)
+    if folha is not None and _animavel(folha):
+        return ArmarioV2Front(folha)
     # Clique numa peça da caixa (fundo, separador, corrediça): a frente é a irmã com o mesmo sufixo " da gaveta N".
     sufixo = anim._sufixo_da_gaveta(obj) if obj is not None else None
     if sufixo and obj.parent is not None:

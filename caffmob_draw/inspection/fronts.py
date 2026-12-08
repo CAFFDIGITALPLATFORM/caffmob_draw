@@ -134,6 +134,25 @@ def front_for_object(obj, scene):
     return None
 
 
+def fronts_for_object(obj, scene):
+    """Todas as frentes donas de `obj` (106: qualquer parte da porta abre a porta).
+
+    O marco de uma porta/janela de várias folhas é de todas elas — uma frente por folha — então um toque
+    nele abre/fecha a porta inteira; na folha, na ferragem ou no puxador é só a frente dela. Sem frente,
+    lista vazia.
+    """
+    if obj is None:
+        return []
+    for adapter in _adapters():
+        multi = getattr(adapter, 'fronts_for_object', None)
+        if multi is not None:
+            found = multi(obj, scene)
+            if found:
+                return list(found)
+    front = front_for_object(obj, scene)
+    return [front] if front is not None else []
+
+
 def module_root_of(obj):
     """Raiz do módulo que contém `obj`, em qualquer linha."""
     tags = ('IS_FRAMELESS_CABINET_CAGE', 'IS_FACE_FRAME_CABINET_CAGE', 'IS_CLOSET_STARTER_CAGE',
