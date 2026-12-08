@@ -361,6 +361,13 @@ class BTM_PT_ArmarioV2WindowGavetas(_AbaPainel, bpy.types.Panel):
         col.prop(armario, "gaveta_altura", text="Altura da gaveta (mm)")
         layout.operator("caffmob.armario_v2_window_pedido", text="Adicionar gaveta",
                         icon="ADD").acao = 'GAVETA'
+        # Construtor de gavetas (072 onda B, D-21): as ideias de construção de gavetas vivem aqui agora — modelo,
+        # corrediça, quantidade, vãos com Inserir, gaveteiro novo e salvar modelo. O seletor com o mouse não roda
+        # na janela do construtor (Image Editor), então o vão se escolhe na lista; o construtor em si não muda.
+        caixa = layout.box()
+        caixa.label(text=tr("Construtor de gavetas"), icon='MOD_ARRAY')
+        from ..drawers import construtor
+        construtor.draw(caixa, context, raiz=raiz, escolher_espaco=False)
 
 
 # Internos ---------------------------------------------------------------------------------------------------------

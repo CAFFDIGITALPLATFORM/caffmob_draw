@@ -1,4 +1,7 @@
-"""Construtor de gavetas na barra lateral (072 onda B; RF-01, RF-07, RF-08, RF-14, D-20 a D-24).
+"""Construtor de gavetas e gaveteiro (072 onda B; RF-01, RF-07, RF-08, RF-14, D-20 a D-24).
+
+Vive na aba Gavetas do construtor de armário (a seção "Construtor de gavetas" da janela própria); antes vivia no
+grupo "Gavetas" da barra lateral.
 
 - `WindowManager.btm_drawer_builder`: quantidade, modelo ou corrediça, e os campos do gaveteiro novo;
 - `caffmob.gaveta_espaco`: passar o mouse destaca o espaço livre com as medidas; o clique insere ali;
@@ -261,18 +264,31 @@ class CAFFMOB_OT_gaveta_espaco(bpy.types.Operator):
         return {'PASS_THROUGH'}
 
 
-def draw(layout, context):
-    """Grupo "Gavetas" da barra lateral (D-21)."""
+def draw(layout, context, raiz=None, escolher_espaco=True):
+    """Construtor de gavetas e gaveteiro (072 onda B; D-21).
+
+    Vivia no grupo "Gavetas" da barra lateral; agora vive na aba Gavetas do construtor de armário. `raiz` fixa o
+    módulo dos vãos (sem ela, o objeto ativo); com `escolher_espaco=False` o seletor com o mouse não aparece — ele
+    só roda na vista 3D, e na janela do construtor (Image Editor) o vão se escolhe na lista abaixo.
+    """
     b = context.window_manager.btm_drawer_builder
     col = layout.column()
     col.prop(b, 'modelo')
     if b.modelo == 'NENHUM':
         col.prop(b, 'corredica')
     col.prop(b, 'quantidade')
-    col.operator('caffmob.gaveta_espaco', icon='RESTRICT_SELECT_OFF')
-    from ..selection import classify
-    raiz, library = classify.module_root(context.active_object) if context.active_object else (None, None)
-    if raiz is not None and library == 'BTM':
+    if escolher_espaco:
+        col.operator('caffmob.gaveta_espaco', icon='RESTRICT_SELECT_OFF')
+    else:
+        hint = col.row()
+        hint.active = False
+        hint.label(text=tr("Escolha o vão na lista abaixo para inserir"), icon='INFO')
+    if raiz is None:
+        from ..selection import classify
+        raiz, library = classify.module_root(context.active_object) if context.active_object else (None, None)
+        if library != 'BTM':
+            raiz = None
+    if raiz is not None:
         caixa = col.box()
         caixa.label(text=tr("Vãos de {}").format(raiz.name), icon='MESH_CUBE')
         for alvo in espaco.vaos_do_modulo(context, raiz):

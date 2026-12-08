@@ -1,8 +1,9 @@
 """Seção Construir (feature 005, T012; RF-02, RN-07, D-05).
 
 Primeiro a ação principal (Editor de Paredes); depois os grupos por finalidade (067 RF-013): Ambiente (Paredes,
-Aberturas, Piso e teto, Obstáculos, Escadas, Imagem de referência), Móveis (aponta para Inserir), Chapas e peças (a
-Chapa do Padrão de Dimensões e as Geometrias) e Iluminação (Luzes). O conteúdo vem dos painéis do Room Layout,
+Aberturas, Piso e teto, Escadas, Imagem de referência), Móveis (aponta para Inserir) e Iluminação (Luzes). Chapas e
+peças tem a categoria própria da janela do addon (`ui/sidebar_sheets.py`); Gavetas vive na aba Gavetas do construtor
+de armário; Obstáculos virou item visual da galeria, na categoria Técnico. O conteúdo vem dos painéis do Room Layout,
 desenhados pelo proxy. Sem nenhuma parede, Aberturas e Piso e teto ficam desabilitados com o motivo (R-01 da UI).
 """
 
@@ -114,16 +115,6 @@ def draw(layout, context):
             hint.active = False
             hint.label(text=tr("Módulos, armários e modelos entram por Inserir"), icon='INFO')
             furniture.prop(context.window_manager.btm_sidebar, "open_insert", text=tr("Abrir Inserir"), toggle=True)
-    with group_scope(layout, context, 'build_sheets', N_("Chapas e peças"), 'MESH_PLANE') as sheets:
-        if sheets is not None:
-            row = sheets.row(align=True)
-            row.scale_y = 1.2
-            row.operator("caffmob.geometry_sheet", text=N_("Chapa"), icon='MESH_PLANE')
-            with group_scope(sheets, context, 'geometry', N_("Geometrias"), 'MESH_CUBE') as body:
-                if body is not None:
-                    row = body.row(align=True)
-                    row.operator("caffmob.geometry_create", text=N_("Placa"), icon='MESH_PLANE').kind = 'PLACA'
-                    row.operator("caffmob.geometry_create", text=N_("Caixa"), icon='MESH_CUBE').kind = 'CAIXA'
     with group_scope(layout, context, 'build_lighting', N_("Iluminação"), 'LIGHT') as lighting:
         if lighting is not None:
             with group_scope(lighting, context, 'lights', N_("Luzes"), 'LIGHT') as body:
@@ -136,12 +127,20 @@ def _draw_room(layout, context, walls):
     with group_scope(layout, context, 'walls', N_("Paredes"), 'GREASEPENCIL') as body:
         if body is not None:
             sidebar_proxy.draw_panel(vs.HOME_BUILDER_PT_room_layout_walls, body, context)
-    with group_scope(layout, context, 'openings', N_("Aberturas"), 'MOD_BOOLEAN') as body:
+    # Aberturas: só o corte na parede — cada botão põe a abertura na parede e abre o vão ao confirmar (o corte é o
+    # `cut_wall` da PR #61); "Abertura (só vão)" abre só o furo, sem esquadria nenhuma.
+    with group_scope(layout, context, 'openings', N_("Aberturas (corte na parede)"), 'MOD_BOOLEAN') as body:
         if body is not None:
             if not walls:
                 empty_state(body, NO_WALL)
             col = body.column()
             col.enabled = walls
+            hint = col.row()
+            hint.active = False
+            hint.label(text=tr("A abertura abre o vão na parede ao confirmar"), icon='INFO')
+            row = col.row(align=True)
+            row.scale_y = 1.2
+            row.operator("caffmob_doors_windows.place_hole", text=N_("Abertura (só vão)"), icon='MOD_BOOLEAN')
             draw_wall_region(col, context)
             sidebar_proxy.draw_panel(vs.HOME_BUILDER_PT_room_layout_doors_windows, col, context)
     with group_scope(layout, context, 'floor', N_("Piso e teto"), 'MESH_PLANE') as body:
@@ -154,13 +153,6 @@ def _draw_room(layout, context, walls):
             row.operator("caffmob.adjust_floor", text=N_("Ajustar Piso"), icon='MESH_GRID')
             row.operator("caffmob.floor_builder", text=N_("Piso Manual"), icon='MESH_PLANE')
             sidebar_proxy.draw_panel(vs.HOME_BUILDER_PT_room_layout_floor, col, context)
-    with group_scope(layout, context, 'obstacles', N_("Obstáculos"), 'ERROR') as body:
-        if body is not None:
-            sidebar_proxy.draw_panel(vs.HOME_BUILDER_PT_room_layout_obstacles, body, context)
-    with group_scope(layout, context, 'drawers', N_("Gavetas"), 'NLA_PUSHDOWN') as body:
-        if body is not None:
-            from ..drawers import construtor           # 072 onda B (D-21): construtor de gavetas e gaveteiro
-            construtor.draw(body, context)
     with group_scope(layout, context, 'stairs', N_("Escadas"), 'IPO_CONSTANT') as body:
         if body is not None:
             from ..stairs import ui as stairs_ui      # 071 (D-29): o editor novo no lugar da escada do Home Builder
