@@ -1084,8 +1084,6 @@ Pendente — só o Leonardo confirma na UI real: abrir um armário em L da galer
 
 Pendente — só o Leonardo confirma na UI real: tocar em "Mostrar tela inicial ao abrir" no Windows e ver a tela inicial abrir sem erro, com "CAFFMob Draw · Gratuito" e o botão de ativar a chave premium.
 
-
-
 ## Guia MCP na janela do addon (2026-12-08, branch feat/guia-mcp-janela-addon, base master 8feb92c3/1.46.3)
 - Pedido do Leonardo (2026-12-08 11:26 -03, fila definida 11:58 -03, frente 1): a janela do
   addon ganha uma guia extra chamada MCP, onde o usuário escolhe uma porta (o addon escolhe
@@ -1132,4 +1130,57 @@ Pendente — só o Leonardo confirma na UI real: tocar em "Mostrar tela inicial 
 Pendente — só o Leonardo confirma na UI real: abrir a barra lateral, ver a seção MCP por último,
 ligar o servidor por ali, trocar a porta com "Usar porta livre", copiar as instruções e colar
 num agente, e ver o agente usar as ferramentas do MCP em vez de Python direto.
+
+## Viewport branco/escuro e cor da parede (2026-12-08, branch fix/viewport-branco-escuro-cor-parede, base master 8feb92c3/1.46.3)
+
+- Frente 2 da fila do Leonardo (11:58 -03), §7 da análise do vídeo Promob: parede creme pálido (#E8EBE0–#F7F8EB) sobre
+  fundo cinza escuro; o creme torna o armário branco legível; branco puro sobre fundo branco some.
+- Causa-raiz medida por sonda: a parede nasce sem material (`wall_material` é None, materiais avaliados `[None]`) e o
+  piso/teto nascem sem material em todos os caminhos — por isso nada da casca da sala mostra cor nem textura, mesmo
+  com a Textura pressionada. O mecanismo de exibição já funcionava (modo Textura → `color_type='TEXTURE'`); faltavam
+  os dados. `hb_types.py::assign_materials` é código morto com nomes de socket errados — não mexido, só anotado aqui.
+- Implementado:
+  - Fundo desatrelado do Linhas: branco por padrão com ou sem Linhas; o Linhas controla só as arestas. Preferência
+    nova `fundo_viewport` (CLARO padrão / ESCURO) em `BTM_AddonPreferences`, com linha na barra lateral
+    (`sidebar_build.draw_view_mode`) e nas preferências; o update reaplica `view_mode.apply()` e o `load_post`
+    passa a sempre aplicar (a preferência vale sobre o fundo salvo no arquivo).
+  - Cor da parede: módulos novos `ui/cor_parede_core.py` (puro: BRANCO (1,1,1); CREME sRGB (0.937, 0.945, 0.898),
+    meio da faixa medida, com conversão sRGB→linear) e `ui/cor_parede.py` (material gerenciado "CAFFMob Parede",
+    `Scene.btm_cor_parede` padrão BRANCO, aplicado via `wall_material` — mesmo caminho do seletor "Wall Material" —
+    e linha ao lado dele no painel de paredes). Material próprio do usuário nunca é substituído, salvo na troca do
+    enum. `load_post` aplica quando há paredes e `wall_material` é None; gancho no fim de `walls2d/apply.py::apply_plan`.
+  - Piso/teto: material gerenciado "CAFFMob Piso" (quase-branco (0.96, 0.96, 0.95), teto compartilha o material),
+    aplicado nos dois operadores de `floor_builder.py`, em `create_floor_mesh`/`create_ceiling_mesh` (`walls.py`) e
+    numa varredura no fim de `apply_plan` para pisos/tetos `IS_FLOOR_BP`/`IS_CEILING_BP` sem material.
+  - Texturas: ao entrar no modo Textura, `view_mode.apply()` chama `mobi.materiais_v2.baixar_pendentes` (import
+    preguiçoso, try/except — nunca quebra o toggle), retomando as texturas do MOBI ainda pendentes (cor chapada até
+    baixar). Material Preview não é derrubado pelo modo de vista (só WIREFRAME/SOLID são forçados a SOLID).
+- Mudança de semântica deliberada (briefing): Linhas desligado NÃO devolve mais o fundo anterior quando o fundo é
+  claro — o branco é o padrão com ou sem Linhas. O retorno ao fundo anterior agora é o caminho do ESCURO. Por isso
+  `tests/blender_094_viewport_branco_linhas.py` e `tests/test_view_mode.py` foram atualizados (o teste puro
+  `test_linhas_desliga_devolve_fundo_anterior` virou `test_fundo_claro_e_branco_com_ou_sem_linhas` +
+  `test_fundo_escuro_devolve_fundo_anterior`).
+- Teste novo `tests/blender_103_viewport_branco_escuro_parede.py` (48 checagens): matriz pura de `core.settings`
+  (CLARO/ESCURO × Linhas × Sólido/Textura); cores lineares; padrão CLARO da preferência; fundo branco com Linhas
+  ligado e desligado e ESCURO voltando ao THEME nas vistas de verdade; parede com o gerenciado após `apply_plan`
+  (avaliada `["CAFFMob Parede"]`, branca), troca para CREME mantendo o ponteiro, material do usuário respeitado e
+  forçado de volta; piso do operador com "CAFFMob Piso" e varredura de piso/teto antigos; textura com imagem em
+  Sólido+TEXTURE e Material Preview preservado, resolver chamado ao entrar em Textura e não ao voltar a Sólido;
+  linhas de fundo e de cor desenhadas nos painéis. **OK em 5.2 e 5.3.**
+- Vizinhos: 094 atualizado OK em 5.2 e 5.3; 010 (xvfb) OK em 5.2; 098 OK em 5.2; 002 OK em 5.2. Suíte pura: 2036
+  testes, só as 8 falhas + 4 erros da baseline — lista idêntica à master limpa (`ecc52c48`/`a0ea360e`), incluindo o
+  `test_zip_tem_manifesto_na_raiz` flaky por ENOSPC no /tmp. Ruff nos arquivos tocados: só 1 erro pré-existente
+  (`generate_floor_mesh` sem uso em `floor_builder.py:9`, não tocado por esta frente). `check_api.py` limpo.
+- Limite honesto (mesmo da #68): headless não renderiza os pixels — o teste prova o estado de shading e a largura,
+  não a imagem na tela. `update_wall_material` não tem guarda para parede sem modificador (pré-existente, mesmo
+  comportamento do seletor "Wall Material"); parede aplicada ("baked") não recebe o material gerenciado.
+- Observado durante a verificação, pré-existente na master limpa (não desta frente): `blender_005_sidebar_inventory`
+  falha com capacidade perdida `['caffmob.geometry_create', 'caffmob_obstacles.place_obstacle']`; o 002 imprime um
+  `ValueError: The "package" does not name an extension` no meio e ainda assim termina OK.
+- Master andou durante o trabalho: PR #74 (editor em L) mergeada (`ecc52c48`) e PR #75 (guia MCP) mergeada
+  (`a0ea360e`); rebase desta branch a critério do Leonardo. Commit a fazer nesta branch, push feito, SEM PR,
+  SEM merge (PR a abrir pelo agente principal).
+
+Pendente — só o Leonardo confirma na UI real: fundo branco com e sem Linhas, fundo escuro, parede branca e creme em
+Sólido e Material Preview, textura aparecendo no modo Textura.
 

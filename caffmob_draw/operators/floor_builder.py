@@ -159,6 +159,8 @@ class BTM_OT_AdjustFloor(bpy.types.Operator):
         thickness = getattr(settings, 'floor_thickness', 0.15) if settings else 0.15
         direction = getattr(settings, 'floor_thickness_direction', 'DOWN') if settings else 'DOWN'
         build_floor_mesh(floor_obj, polygons, thickness=thickness, direction=direction)
+        from ..ui import cor_parede
+        cor_parede.aplicar_piso(floor_obj)  # frente 2: piso sem material ganha o "CAFFMob Piso"
         context.view_layer.objects.active = floor_obj
         floor_obj.select_set(True)
         self.report({'INFO'}, message)
@@ -190,6 +192,8 @@ class BTM_OT_FloorBuilder(bpy.types.Operator):
         direction = getattr(settings, 'floor_thickness_direction', 'DOWN') if settings else 'DOWN'
         hx, hy = self.size_x * 0.5, self.size_y * 0.5
         build_floor_mesh(obj, [[(-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)]], thickness=thickness, direction=direction)
+        from ..ui import cor_parede
+        cor_parede.aplicar_piso(obj)  # frente 2: piso sem material ganha o "CAFFMob Piso"
 
         x_str = units.format_value(self.size_x, context.scene)
         y_str = units.format_value(self.size_y, context.scene)

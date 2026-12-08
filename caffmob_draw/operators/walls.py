@@ -3672,6 +3672,8 @@ class home_builder_walls_OT_add_floor(bpy.types.Operator):
         bm.to_mesh(mesh)
         bm.free()
 
+        from ..ui import cor_parede
+        cor_parede.aplicar_piso(obj)  # frente 2: piso sem material ganha o "CAFFMob Piso"
         return obj
 
     def execute(self, context):
@@ -3795,6 +3797,8 @@ class home_builder_walls_OT_add_ceiling(bpy.types.Operator):
         bm.to_mesh(mesh)
         bm.free()
 
+        from ..ui import cor_parede
+        cor_parede.aplicar_piso(obj)  # frente 2: teto sem material ganha o mesmo "CAFFMob Piso"
         return obj
 
     def execute(self, context):
