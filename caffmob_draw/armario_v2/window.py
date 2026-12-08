@@ -91,6 +91,9 @@ class JanelaSessao:
         self.sincronizando = False  # guarda de reentrância da sincronização
         self.tiques_desde_sync = 0  # tiques do timer do modal desde a última verificação
         self.duplicatas_descartadas = set()  # nomes das cópias recusadas na última sincronização (sem espaço)
+        self.identidades_abertura = None  # {identidades} das peças do spec da abertura (097): a peça sem
+        # objeto que já estava nele é fantasma (apagada fora antes de abrir); a que não estava é trabalho
+        # novo desta sessão. None até a primeira sessão com instantâneo; vazio sem instantâneo.
 
     @property
     def armario_root(self):
@@ -133,6 +136,25 @@ def iniciar_sessao(s=None):
     else:
         _sessao[0] = JanelaSessao()
         _restaurar_estado(_sessao[0])
+    # As identidades da abertura são as do instantâneo tomado na abertura (097): o instantâneo é refeito
+    # quando a sincronização adota alguma coisa, então guardar as identidades aqui — e não as recalcular
+    # do instantâneo atual — é o que distingue o trabalho novo desta sessão do fantasma.
+    _identidades_abertura(_sessao[0])
+
+
+def _identidades_abertura(s):
+    """Identidades do spec da abertura, calculadas uma vez do instantâneo da abertura (097).
+
+    O instantâneo é o da abertura enquanto a sincronização não o refaz (depois de adotar alguma coisa);
+    calcular aqui — no início da sessão ou no início da primeira sincronização — garante que a base é a
+    da abertura, e não a do estado já adotado. Sem instantâneo, devolve None e o preview e a sincronização
+    mantêm o comportamento de antes.
+    """
+    if s is None:
+        return None
+    if s.identidades_abertura is None and s.snapshot:
+        s.identidades_abertura = preview_mod.identidades_do_snapshot(s.snapshot)
+    return s.identidades_abertura
 
 
 def persistir_estado(s):
@@ -295,7 +317,7 @@ def _podar_selecao(s, root):
     from . import ops
 
     uids = {d.uid for d in ops.divisoes_do_armario(root.btm_armario)}
-    _spec, pecas = preview_mod.estado_da_raiz(root)
+    _spec, pecas = preview_mod.estado_da_raiz(root, _identidades_abertura(s))
     nomes = {peca.get('nome') for peca in pecas}
     antes = len(s.selecionados)
     mantidos = []
@@ -363,6 +385,14 @@ def _objeto_da_peca(root, peca, indice):
             return filho
         if origem and getattr(parte, 'origem', '') == origem:
             return filho
+    if not origem:
+        # O uid estrutural é posicional: ao acrescentar uma divisão, o índice das peças seguintes muda e o
+        # uid gravado na cena (da geração anterior) já não casa — a porta parecia apagada (097). O nome é
+        # único entre as peças sem origem, então casa por (papel, nome).
+        for filho in root.children:
+            parte = getattr(filho, 'btm_armario_parte', None)
+            if parte is not None and parte.papel == peca['papel'] and filho.name == peca['nome']:
+                return filho
     return None
 
 
@@ -440,6 +470,20 @@ def _vistos_na_assinatura(assinatura):
     return vistos
 
 
+def _na_abertura(peca, abertura):
+    """A peça estava no spec da abertura (identidades do instantâneo da abertura, 097).
+
+    A identidade é a mesma de `preview._identidade`: divisão pelo uid, o resto por (papel, nome). Sem
+    `abertura` (sessão sem instantâneo), nada está nela — o comportamento é o de antes.
+    """
+    if not abertura:
+        return False
+    origem = peca.get('origem_uid') or ''
+    if origem:
+        return ('div', origem) in abertura
+    return ('peca', peca.get('papel') or '', peca.get('nome') or '') in abertura
+
+
 def _girar_externo(root, spec, divisoes, alvo, objeto):
     """Divisão girada fora do editor (ou None): a tábua rodada 90° troca de eixo (bug 052).
 
@@ -511,7 +555,7 @@ def _girar_externo(root, spec, divisoes, alvo, objeto):
                             alvo.recuo_tras, alvo.recuo_frente)
 
 
-def _adotar_edicoes_externas(root, vistos=frozenset()):
+def _adotar_edicoes_externas(root, vistos=frozenset(), abertura=None):
     """Adota no spec/`ajustes` o movimento, a duplicata e a remoção feitos fora do editor.
 
     Devolve (posições, duplicatas, remoções, restaurações, recusadas), onde recusadas são os nomes das cópias
@@ -529,13 +573,21 @@ def _adotar_edicoes_externas(root, vistos=frozenset()):
     `vaos._conferir_lugar` proíbe) — o mesmo caso que o Duplicar do editor recusa com mensagem.
 
     A remoção é o simétrico da duplicata: a peça do spec sem objeto na cena, que o editor já viu na cena
-    (`vistos`, da assinatura anterior), foi apagada fora — a divisão sai do spec (a prateleira some da lista
+    (`vistos`, da assinatura anterior) OU que já estava no spec da abertura (`abertura`, as identidades do
+    instantâneo da abertura), foi apagada fora — a divisão sai do spec (a prateleira some da lista
     de divisões, como se apagada na aba Divisões) e a peça que não é divisão ganha `ajuste.removida` (o mesmo
     do apagar dentro do editor). A divisão sai do spec, e não só do ajuste, porque as prateleiras se chamam
     todas "Prateleira": o ajuste casa por nome e o Gerar renomeia a recriada ("Prateleira", "Prateleira.001"),
-    então apagar as duas pelo ajuste deixava uma voltar (sonda 2026-12-05). A peça rodada não conta como
-    apagada (o objeto existe, fora do mapa de chapas legíveis) e a peça que o editor nunca viu não é adotada.
-    Quando a peça existe na cena, uma remoção adotada antes é desfeita (o desfazer trouxe a peça de volta).
+    então apagar as duas pelo ajuste deixava uma voltar (sonda 2026-12-05). Sem a segunda condição, a peça
+    apagada antes de abrir nunca era adotada: na primeira sincronização `vistos` é vazio e a assinatura
+    gravada já não tem a peça, então o fantasma ficava no spec para sempre e o preview o desenhava (097) —
+    o editor mostrava prateleiras que não existem na cena nem no outliner. A peça sem objeto que NÃO está
+    na abertura é trabalho novo desta sessão (a prateleira acabada de acrescentar, ainda sem Gerar) e não é
+    adotada. Limite honesto: a divisão acrescentada numa sessão anterior, sem Gerar por recusa de validação,
+    e salva assim, também está na abertura — ela é adotada como remoção na próxima abertura; o trabalho novo
+    só está protegido dentro da sessão em que foi criado. A peça rodada não conta como apagada (o objeto
+    existe, fora do mapa de chapas legíveis) e a peça que o editor nunca viu não é adotada. Quando a peça
+    existe na cena, uma remoção adotada antes é desfeita (o desfazer trouxe a peça de volta).
     """
     from . import build
     from . import ops
@@ -578,7 +630,7 @@ def _adotar_edicoes_externas(root, vistos=frozenset()):
                             divisoes_mudaram = True
                             posicoes += 1
                 continue
-            if origem not in vistos and uid not in vistos:
+            if origem not in vistos and uid not in vistos and not _na_abertura(_peca, abertura):
                 continue
             if origem:
                 if divisoes_novas is None:
@@ -690,6 +742,7 @@ def sincronizar(s, forcar=False):
     root = s.armario_root
     if root is None:
         return False, {}
+    _identidades_abertura(s)  # a base é o instantâneo da abertura, antes de qualquer adoção (097)
     atual = assinatura_do_estado(root)
     if not atual:
         return False, {}
@@ -701,7 +754,7 @@ def sincronizar(s, forcar=False):
     s.sincronizando = True
     try:
         posicoes, duplicatas, remocoes, restauradas, descartadas = _adotar_edicoes_externas(
-            root, _vistos_na_assinatura(s.assinatura))
+            root, _vistos_na_assinatura(s.assinatura), s.identidades_abertura)
         # As recusadas são trocadas a cada leitura (e não acumuladas): a cópia que ganhou lugar some da lista
         # na sincronização seguinte, e a apagada pelo Gerar também. O preview lê este conjunto para marcar.
         s.duplicatas_descartadas = set(descartadas)

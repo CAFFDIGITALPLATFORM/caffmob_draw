@@ -13,6 +13,8 @@ As cores seguem o mockup de referência (paleta do Construtor de Armários CAFF 
 """
 
 
+import json
+
 from ..data.i18n import tr
 
 # Paleta do mockup (conforme mockup_construtor_armarios.html)
@@ -91,12 +93,57 @@ PRIORIDADE = {'FUNDO': 0, 'PECA_TRAS': 1, 'LATERAL': 2, 'BASE_INF': 2, 'BASE_SUP
               'PORTA': 7, 'FOLHA': 7}
 
 
-def estado_da_raiz(raiz):
+def _identidade(peca):
+    """Identidade estável da peça do spec: divisão pelo uid, o resto por (papel, nome).
+
+    As prateleiras chamam-se todas "Prateleira", então o nome não distingue uma da outra — o uid da divisão
+    sim. As outras peças têm nome próprio no spec ("Lateral esquerda", "Frente da gaveta 1"), que o Gerar
+    também usa para casar o ajuste (uid + papel + nome).
+    """
+    origem = peca.get('origem_uid') or ''
+    if origem:
+        return ('div', origem)
+    return ('peca', peca.get('papel') or '', peca.get('nome') or '')
+
+
+def identidades_do_snapshot(texto):
+    """{identidades} das peças do spec guardado no instantâneo, ou conjunto vazio.
+
+    É o spec da abertura da sessão: a peça sem objeto que já estava nele é trabalho antigo (a prateleira
+    apagada fora do editor, antes de abrir), e a que não estava nele é trabalho novo desta sessão (a
+    prateleira acabada de acrescentar, ainda sem Gerar). Sem instantâneo, ou com instantâneo inválido,
+    devolve vazio — sem informação, o preview e a sincronização mantêm o comportamento de antes.
+    """
+    try:
+        estado = json.loads(texto)
+    except (TypeError, ValueError):
+        return set()
+    if not isinstance(estado, dict) or not isinstance(estado.get('spec'), dict):
+        return set()
+    try:
+        from . import build, gavetas as gavetas_mod, internos as internos_mod, ops, vaos as vaos_mod
+
+        spec = ops.spec_de_dados(estado['spec'])
+        divisoes = [vaos_mod.Divisao(uid=item['uid'], eixo=item['eixo'], vao=item['vao'],
+                                     posicao=item['posicao'], tipo=item['tipo'],
+                                     espessura=float(item['espessura_mm']))
+                    for item in ops._divisoes_do_snapshot(estado.get('divisoes'))]
+        gavetas = [gavetas_mod.Gaveta(**item) for item in estado.get('gavetas') or ()]
+        internos = [internos_mod.Interno(**item) for item in estado.get('internos') or ()]
+        return {_identidade(peca) for peca in build.pecas(spec, divisoes, gavetas, internos)}
+    except (TypeError, ValueError, KeyError, AttributeError):
+        return set()
+
+
+def estado_da_raiz(raiz, identidades_abertura=None):
     """(spec, peças) do armário da raiz; `(None, [])` sem raiz ou sem o grupo do armário.
 
     As peças saem do spec, mas a caixa desenhada é a da cena (`_aplicar_estado_da_cena`): a prateleira movida na
     viewport aparece movida aqui, e a cópia feita fora aparece como peça a mais — o preview era puramente
-    paramétrico e não mostrava nenhuma das duas (046).
+    paramétrico e não mostrava nenhuma das duas (046). A peça do spec sem objeto na cena só é desenhada quando
+    é trabalho novo desta sessão (não está em `identidades_abertura`, o spec da abertura) ou quando o armário
+    nunca foi gerado; a que já estava no spec da abertura sem objeto é fantasma — apagada fora do editor antes
+    de abrir — e não aparece (097). Sem `identidades_abertura` (sem sessão), desenha tudo, como antes.
     """
     if raiz is None or getattr(raiz, 'btm_armario', None) is None:
         return None, []
@@ -107,7 +154,7 @@ def estado_da_raiz(raiz):
     spec = ops.spec_do_armario(raiz)
     pecas = build.pecas(spec, ops.divisoes_do_armario(armario), ops.gavetas_do_armario(armario),
                         ops.internos_do_armario(armario))
-    return spec, _aplicar_estado_da_cena(raiz, pecas)
+    return spec, _aplicar_estado_da_cena(raiz, pecas, identidades_abertura)
 
 
 def _posicao_legivel(obj):
@@ -197,6 +244,17 @@ def correspondencias_da_cena(raiz, pecas):
         if not candidatos:
             esperado = f"{raiz.name}/{(peca.get('ferragem') or peca['papel'])}/{indice}"
             candidatos = list(por_uid.get(esperado, ()))
+        if not candidatos and not origem:
+            # A peça sem origem casa pelo uid estrutural, que é posicional: ao acrescentar uma divisão, o
+            # índice das peças seguintes muda e o uid gravado na cena (da geração anterior) já não casa — a
+            # porta parecia apagada e a sincronização a marcava removida (097). O nome é único entre as
+            # peças sem origem, então casa por (papel, nome) entre os objetos ainda não usados.
+            for objetos in por_uid.values():
+                for obj in objetos:
+                    parte = getattr(obj, 'btm_armario_parte', None)
+                    if (parte is not None and parte.papel == peca['papel'] and obj.name == peca['nome']
+                            and obj.name not in usados):
+                        candidatos.append(obj)
         if not candidatos:
             pares.append((peca, None, []))
             continue
@@ -239,14 +297,33 @@ def _removida(raiz, peca, indice):
     return False
 
 
-def _aplicar_estado_da_cena(raiz, pecas):
+def _e_fantasma(raiz, peca, identidades_abertura):
+    """A peça do spec sem objeto é fantasma: armário gerado, com identidades da abertura, nela (097).
+
+    A ferragem nunca é fantasma: ela não entra no mapa de chapas (`_chapas_da_cena` só vê chapa simples),
+    então nunca tem principal — é desenhada do spec por desenho, e escondê-la apagaria as dobradiças do
+    preview. Sem `identidades_abertura` (sem sessão), nada é fantasma — o comportamento é o de antes.
+    """
+    if (peca.get('ferragem') or '') not in ('', 'NENHUMA'):
+        return False
+    if identidades_abertura is None:
+        return False
+    if not bool(getattr(getattr(raiz, 'btm_armario', None), 'gerado', False)):
+        return False
+    return _identidade(peca) in identidades_abertura
+
+
+def _aplicar_estado_da_cena(raiz, pecas, identidades_abertura=None):
     """Peças do spec com a caixa real da cena, mais as cópias e os órfãos feitos fora do editor.
 
     Sem isso o preview era só o spec: a prateleira arrastada na viewport continuava desenhada no lugar antigo e
     a duplicata nem aparecia — e o Gerar seguinte apagava as duas mudanças. A principal transpõe a caixa atual
     do spec para a posição do objeto (a malha velha não serve: a medida nova do spec tem de aparecer); cada extra
     vira uma peça a mais com o nome do objeto (`extra_cena`); o órfão entra com o papel e a espessura gravados
-    na peça. Ferragem e peça rodada ficam no box do spec.
+    na peça. Ferragem e peça rodada ficam no box do spec. A peça sem objeto só entra quando é trabalho novo
+    desta sessão (fora de `identidades_abertura`) ou o armário nunca foi gerado: a que já estava no spec da
+    abertura sem objeto é fantasma e fica de fora (097) — sem isso o editor desenhava prateleiras que não
+    existem na cena nem no outliner.
     """
     pares, orfaos = correspondencias_da_cena(raiz, pecas)
     saida = []
@@ -254,6 +331,8 @@ def _aplicar_estado_da_cena(raiz, pecas):
         if _removida(raiz, peca, indice):
             continue
         if principal is None:
+            if _e_fantasma(raiz, peca, identidades_abertura):
+                continue
             saida.append(peca)
             continue
         caixa = _transpor_caixa(peca['box'], principal)
@@ -470,7 +549,7 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
         import gpu  # type: ignore
     except ImportError:
         return
-    spec, pecas = estado_da_raiz(raiz)
+    spec, pecas = estado_da_raiz(raiz, getattr(sessao, 'identidades_abertura', None))
     if spec is None:
         return
 
