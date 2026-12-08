@@ -182,6 +182,32 @@ def _transpor_caixa(box, obj):
              loc.z * 1000.0 + max(esc.z * z0, esc.z * z1)))
 
 
+def _transpor_vertices(vertices, obj):
+    """Vértices do spec na posição real do objeto (location + escala), em mm; None sem leitura."""
+    if not _posicao_legivel(obj) or not vertices:
+        return None
+    loc, esc = obj.location, obj.scale
+    return [(loc.x * 1000.0 + esc.x * float(v[0]), loc.y * 1000.0 + esc.y * float(v[1]),
+             loc.z * 1000.0 + esc.z * float(v[2])) for v in vertices]
+
+
+def _transpor_peca(peca, obj):
+    """Peça com a caixa e os vértices na posição real do objeto; a peça original sem leitura.
+
+    A caixa e os vértices andam juntos: sem isso a planta do L desenharia o prisma na posição do
+    spec enquanto a caixa dele já estava na posição da cena.
+    """
+    caixa = _transpor_caixa(peca['box'], obj)
+    if caixa is None:
+        return peca
+    novo = dict(peca, box=caixa)
+    if peca.get('vertices'):
+        vertices = _transpor_vertices(peca['vertices'], obj)
+        if vertices is not None:
+            novo['vertices'] = vertices
+    return novo
+
+
 def _caixa_da_cena(obj):
     """Box em mm da peça onde ela está na cena (bound_box + location/escala), ou None.
 
@@ -335,13 +361,13 @@ def _aplicar_estado_da_cena(raiz, pecas, identidades_abertura=None):
                 continue
             saida.append(peca)
             continue
-        caixa = _transpor_caixa(peca['box'], principal)
-        saida.append(dict(peca, box=caixa) if caixa is not None else peca)
+        caixa = _transpor_peca(peca, principal)
+        saida.append(caixa)
         for extra in extras:
-            caixa_extra = _transpor_caixa(peca['box'], extra)
-            if caixa_extra is None:
+            caixa_extra = _transpor_peca(peca, extra)
+            if caixa_extra is peca:
                 continue
-            saida.append(dict(peca, box=caixa_extra, nome=extra.name, extra_cena=True))
+            saida.append(dict(caixa_extra, nome=extra.name, extra_cena=True))
     for obj in orfaos:
         caixa = _caixa_da_cena(obj)
         if caixa is None:
@@ -371,6 +397,18 @@ def marcar_descartadas(pecas, nomes):
     return pecas
 
 
+def profundidade_da_planta(spec):
+    """Altura da vista de planta (mm): o total da segunda parede no L/côncavo, o braço no resto.
+
+    A planta do retângulo é largura × profundidade; a do L é largura × segunda perna — com a
+    profundidade, a segunda perna saía cortada da vista.
+    """
+    canto = str(getattr(spec, 'corner_kind', 'NONE') or 'NONE').upper()
+    if canto in ('L', 'CONCAVO'):
+        return max(float(spec.profundidade), float(getattr(spec, 'right_width_mm', 0.0) or 0.0))
+    return float(spec.profundidade)
+
+
 def tem_estrutura(spec):
     """Há alguma chapa da caixa ligada (o preview mostra o empty state quando não há)."""
     return bool(spec is not None and (spec.lateral_esq_ativa or spec.lateral_dir_ativa or spec.base_inf_ativa
@@ -393,6 +431,31 @@ def _contorno(shader, x0, y0, x1, y1, cor):
 
     coords = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
     batch = batch_for_shader(shader, 'LINE_STRIP', {"pos": coords})
+    shader.uniform_float("color", cor)
+    batch.draw(shader)
+
+
+def _anel_inferior(vertices):
+    """Anel inferior do prisma (primeira metade dos vértices): o polígono da planta, em mm."""
+    n = len(vertices) // 2
+    return list(vertices[:n]) if n >= 3 else []
+
+
+def _poligono(shader, pontos, cor):
+    """Polígono preenchido (leque do TRI_FAN a partir do primeiro vértice: exato para prismas
+    convexos e para o L; o arco do côncavo fica aproximado pela corda, com o contorno exato)."""
+    from gpu_extras.batch import batch_for_shader  # type: ignore
+
+    batch = batch_for_shader(shader, 'TRI_FAN', {"pos": pontos})
+    shader.uniform_float("color", cor)
+    batch.draw(shader)
+
+
+def _contorno_poligono(shader, pontos, cor):
+    """Contorno de um polígono (fechado)."""
+    from gpu_extras.batch import batch_for_shader  # type: ignore
+
+    batch = batch_for_shader(shader, 'LINE_STRIP', {"pos": list(pontos) + [pontos[0]]})
     shader.uniform_float("color", cor)
     batch.draw(shader)
 
@@ -462,17 +525,40 @@ def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), e
         px1, py1 = x0 + fim * escala, y0 + vertice1 * escala
         if espelhar:
             px0, px1 = x0 + largura - (px1 - x0), x0 + largura - (px0 - x0)
-        _retangulo(shader, px0, py0, px1, py1, cor)
+        # Planta: a peça prismática (base em L, porta diagonal/curva) desenha o polígono do anel
+        # inferior, não o retângulo da caixa envolvente — a caixa desenharia um retângulo no lugar
+        # do L (a mesma enganação da galeria antiga). O clique usa a caixa envolvente.
+        poligono = None
+        if vista == 'PLANTA' and peca.get('vertices'):
+            anel = _anel_inferior(peca['vertices'])
+            if len(anel) >= 3:
+                poligono = [(x0 + (float(v[0]) + deslocamento) * escala,
+                             y0 + (float(v[1]) + deslocamento_vertical) * escala) for v in anel]
+                if espelhar:
+                    poligono = [(x0 + largura - (px - x0), py) for px, py in poligono]
+        if poligono is not None:
+            _poligono(shader, poligono, cor)
+            _contorno_poligono(shader, poligono, COR_WOOD_STROKE)
+            px0 = min(p[0] for p in poligono)
+            py0 = min(p[1] for p in poligono)
+            px1 = max(p[0] for p in poligono)
+            py1 = max(p[1] for p in poligono)
+        else:
+            _retangulo(shader, px0, py0, px1, py1, cor)
+            _contorno(shader, px0, py0, px1, py1, COR_WOOD_STROKE)
         # A chave é a origem da peça quando há (bug 043): duas prateleiras têm o mesmo nome e o contorno marcava
         # as duas quando só uma estava escolhida.
         escolhida = (peca.get('origem_uid') or peca['nome'], vista) in chaves
-        _contorno(shader, px0, py0, px1, py1, COR_WOOD_STROKE)
         if peca.get('descartada_no_gerar'):
             # Cópia recusada na sincronização: contorno de aviso e rótulo, para o usuário ver antes do Gerar.
-            _contorno(shader, px0, py0, px1, py1, COR_AVISO)
+            if poligono is not None:
+                _contorno_poligono(shader, poligono, COR_AVISO)
+            else:
+                _contorno(shader, px0, py0, px1, py1, COR_AVISO)
             _rotulo(tr('sem espaço'), px0, py1 + 4.0, COR_AVISO, 10)
         if escolhida:
-            selecionados.append((px0, py0, px1, py1))
+            selecionados.append(('poli', poligono) if poligono is not None
+                                else ('rect', (px0, py0, px1, py1)))
         if entra_no_clique(peca, vista):
             hits.append({'nome': peca['nome'], 'papel': peca['papel'],
                          'ferragem': bool(peca.get('ferragem')), 'vista': vista,
@@ -482,8 +568,11 @@ def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), e
                          'origem_uid': peca.get('origem_uid', '')})
     # O contorno da seleção é uma segunda passada: desenhado junto da peça, ele era coberto pelas peças
     # seguintes (porta sobre prateleira), e o usuário via só a raiz selecionada.
-    for px0, py0, px1, py1 in selecionados:
-        _contorno(shader, px0, py0, px1, py1, COR_SELECAO)
+    for tipo, geometria in selecionados:
+        if tipo == 'poli':
+            _contorno_poligono(shader, geometria, COR_SELECAO)
+        else:
+            _contorno(shader, *geometria, COR_SELECAO)
     _contorno(shader, x0, y0, x0 + largura, y0 + altura, COR_ACCENT)
     return hits
 
@@ -533,12 +622,25 @@ ROTULOS_DE_VISTA = {'FRONTAL': 'Frontal', 'PLANTA': 'Planta baixa', 'DIREITA': '
 
 
 def vistas_da_sessao(sessao):
-    """Vistas a desenhar: as da sessão (frontal obrigatória) ou só a frontal (RN-13)."""
+    """Vistas a desenhar: as da sessão (frontal obrigatória) ou só a frontal (RN-13).
+
+    O armário em L mostra a planta sempre: é o diagrama do editor de L (a "Imagem" do Promob) —
+    sem ela o usuário não vê o L que está editando.
+    """
     if sessao is None:
         return ('FRONTAL',)
     from . import interacao
 
-    return interacao.vistas_ativas(sessao)
+    vistas = interacao.vistas_ativas(sessao)
+    if 'PLANTA' not in vistas:
+        try:
+            raiz = getattr(sessao, 'armario_root', None)
+            armario = getattr(raiz, 'btm_armario', None) if raiz is not None else None
+            if armario is not None and str(getattr(armario, 'corner_kind', 'NONE') or 'NONE') == 'L':
+                vistas = vistas + ('PLANTA',)
+        except ReferenceError:
+            pass
+    return vistas
 
 
 def desenhar_preview(region, raiz, area=None, sessao=None):
@@ -576,6 +678,7 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
     _retangulo(shader, 0.0, 0.0, float(region.width), float(region.height), COR_BG)
 
     from . import interacao
+    from . import cantos as cantos_mod
 
     vistas = vistas_da_sessao(sessao)
     caixas = interacao.layout_em_grade(len(vistas), largura_area, altura_area)
@@ -597,13 +700,13 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
     for vista, caixa in zip(vistas, caixas):
         eixo = 'y' if vista in ('DIREITA', 'ESQUERDA') else 'x'
         largura_vista = spec.profundidade if eixo == 'y' else spec.largura
-        altura_vista = spec.profundidade if vista == 'PLANTA' else spec.altura
+        altura_vista = profundidade_da_planta(spec) if vista == 'PLANTA' else spec.altura
         encaixes.append(min(caixa[2] / max(1.0, largura_vista), caixa[3] / max(1.0, altura_vista)))
     comum = interacao.escala_compartilhada(encaixes)
     for indice, (vista, caixa) in enumerate(zip(vistas, caixas)):
         eixo = 'y' if vista in ('DIREITA', 'ESQUERDA') else 'x'
         largura_vista = spec.profundidade if eixo == 'y' else spec.largura
-        altura_vista = spec.profundidade if vista == 'PLANTA' else spec.altura
+        altura_vista = profundidade_da_planta(spec) if vista == 'PLANTA' else spec.altura
         zoom = interacao.zoom_da_vista(sessao, vista) if sessao is not None else 1.0
         escala = (comum if len(vistas) > 1 else encaixes[indice]) * zoom
         largura_desenho, altura_desenho = largura_vista * escala, altura_vista * escala
@@ -625,6 +728,19 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
             cotas.append({'campo': campo_v,
                           'rect': _cota(shader, ox + largura_desenho, oy, altura_desenho, altura_vista,
                                         horizontal=False)})
+            if vista == 'PLANTA' and str(getattr(spec, 'corner_kind', 'NONE') or 'NONE') == 'L':
+                # Cotas da planta do L (não clicáveis): Medida A embaixo, Medida B ao lado da
+                # segunda perna — as mesmas medidas que o painel da aba Estrutura edita.
+                medida_a = cantos_mod.medida_a(spec)
+                medida_b = cantos_mod.medida_b(spec)
+                braco = float(spec.profundidade)
+                lado = str(getattr(spec, 'corner_side', 'ESQ') or 'ESQ').upper()
+                x_a = ox + braco * escala if lado == 'ESQ' else ox
+                _cota(shader, x_a, oy - 40.0, medida_a * escala, medida_a, horizontal=True)
+                _rotulo("Medida A", x_a - 62.0, oy - 21.0, COR_MUTED, 10)
+                x_b = ox - 92.0 if lado == 'ESQ' else ox + largura_desenho + 60.0
+                _cota(shader, x_b, oy + braco * escala, medida_b * escala, medida_b, horizontal=False)
+                _rotulo("Medida B", x_b + 2.0, oy + altura_desenho + 6.0, COR_MUTED, 10)
         rects.append((vista, (ox, oy, ox + largura_desenho, oy + altura_desenho)))
         escalas[vista] = escala
 

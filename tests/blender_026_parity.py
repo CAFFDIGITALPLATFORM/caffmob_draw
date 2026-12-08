@@ -160,8 +160,11 @@ def run():
     lay = Layout()
     ops_window.BTM_MT_ArmarioV2WindowContext.draw(SimpleNamespace(layout=lay), bpy.context)
     ids = [i for i in lay.itens]
-    check("C05 menu desenha duplicar/medida", "caffmob.armario_v2_window_duplicar" in ids
-          and "caffmob.armario_v2_window_medida" in ids, ids)
+    # P7: o menu reflete o tipo da peça — a lateral (peça da carcaça) não leva as ações de divisória nem
+    # a medida do armário (ação do armário, não da peça): só Duplicar/Espelhar/Apagar.
+    check("C05 menu da lateral traz só duplicar/espelhar/apagar",
+          ids == ['caffmob.armario_v2_window_duplicar', 'caffmob.armario_v2_window_lote',
+                  'caffmob.armario_v2_window_lote'], ids)
 
     # Arraste pelo caminho modal ------------------------------------------------------------------------------------
     window.definir_selecao(s, [{"nome": pecas(root)[0].name, "vista": "FRONTAL"}])

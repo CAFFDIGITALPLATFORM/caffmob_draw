@@ -1040,6 +1040,21 @@ Pendente — só o Leonardo confirma na UI real: apertar "Luzes do Quarto" duas 
 
 Pendente — só o Leonardo confirma na UI real: abrir o editor de um armário e ver só as peças que estão na cena (apagar uma prateleira na viewport com o editor fechado, abrir o editor e ver que ela sumiu do preview).
 
+## Editor de armário em L de verdade — duas pernas + núcleo, Medida A/B, planta no preview (2026-12-08, branch fix/editor-armario-em-l, base master 51e1ee96/1.46.3)
+- Relato do Leonardo (2026-12-08 11:26 -03, vídeo Promob + 11:49 -03, vídeo do editor atual): o "L" da galeria era um truque 2D — `library_panel/models_core.py` (`corner_kind='L'`) só desenhava uma marca vertical na quina interna e inflava a largura efetiva em 35% de `right_width_mm`; `library_panel/popover.py:77` recusava o v2 para L ("não existe no armário v2") e o item caía no construtor antigo, que colava uma caixa retangular como segundo braço. A galeria mostrava um armário normal no lugar de um L.
+- Investigação: o construtor v2 JÁ constrói carcaça em L de verdade — `armario_v2/build.py:149-150` chama `cantos_mod.carcassa_l` quando `corner_kind == 'L'`; `cantos.py` tem `pontos_l` (footprint em L), `carcassa_l` (laterais, bases em prisma hexagonal, fundos, porta lateral do canto). O editor vivo NÃO é `cabinet_editor/` (a UI 2D dele foi desregistrada na Feature 017, T027/D-04) — é a janela própria do v2 (`armario_v2/window.py` + `panel_window.py`, 7 abas). `galeria_v2.py` já aceita L. Itens em L no catálogo: 18 (`canto_l_balcao`, `canto_l_aereo`, `canto_l_esq_950`, `canto_l_2p_esq_950`, `canto_l_dir_950`, `canto_l_2p_dir_950`, `sup_baixo_l_*_800`, `sup_medio_l_*_800`, `sup_alto_l_*_800`).
+- Regra "total = 400 + perna" do vídeo Promob NÃO fecha: pontos (950, 550) → 400; (1000, 550) → 450; (550, 150) → 400. Regra adotada (autoconsistente, da geometria existente `pontos_l`): D (profundidade do braço) é fixo; Medida A = largura − D; Medida B = right_width_mm − D; editar A escreve largura = A + D. Reproduz os pontos 1 e 3 e diverge só do ponto 2 (o Promob manteve A=550 ao alargar para 1000, esticando o braço para 450; aqui o braço fica e A vira 600). Divergência documentada em `cantos.py` e no teste.
+- Correção: (1) `cantos.py` — helpers puros `medida_a`/`medida_b`; (2) `spec.py` — L exige Medida A > 0; (3) `props.py` — `medida_a_mm`/`medida_b_mm` como `FloatProperty` com `get`/`set` derivados (fonte única: largura/profundidade/right_width_mm); (4) `panel_window.py` — seção "Canto em L" na aba ESTRUTURA só quando é L (seletor de canto/lado, Medida A, Medida B, segunda perna; "Profundidade" vira "Profundidade do braço"; linha P5 "Medida A/B: extensão da perna além do braço." + "Planta do L no preview (vista de cima)."); (5) `preview.py` — `profundidade_da_planta` (right_width_mm para L/CONCAVO), peças com `vertices` desenham o polígono do anel inferior na PLANTA (contorno de seleção em segunda passada), `_transpor_vertices`/`_transpor_peca`, cotas Medida A/B não-clicáveis na planta, PLANTA automática na sessão quando é L; (6) `popover.py` — `_tentar_v2` libera só L (CR/OBLIQUE/CONCAVO continuam no caminho antigo).
+- P2 (vídeo do editor — peça inserida nasce parcial e flutua): causa-raiz provada — `build.pecas` usava `vaos.regioes()` (as CÉLULAS = primeiro pedaço do vão) para as divisórias; num aéreo 600×700×350 com divisória central + prateleira, a divisória saía z=[0.015, 0.183] (~25% da altura) e as prateleiras x=[-0.285, 0.0] (~40% da largura). Correção: novo `vaos.regioes_inteiras` (o `regiões` da varredura, índice 0 = vão inteiro) e o loop de divisórias de `build.pecas` passa a usá-lo; internos/gavetas/portas continuam nas células (conteúdo vai na primeira célula — desenho deliberado). Após a correção: divisória z=[0.015, 0.685] e prateleiras x=[-0.285, 0.285]. Limite honesto: a prateleira no vão raiz cruza a divisória vertical (o vão 's0' é o vão inteiro); prateleira por coluna precisa do vão da coluna (ex.: 's0.b').
+- P5 (vídeo do editor — rótulo de posição sem referência): `menu.texto_inline` devolvia só `f"{valor:g} mm"`. Semântica provada: MOVER = menor distância até a vizinha (`min(distancias.values())`, o lado muda sem avisar); REDIMENSIONAR = espessura; DUPLICAR = afastamento da original. Correção: `window.editar_por_delta` (ramo MOVER) grava `ed['lado_min']`; `texto_inline` prefixa a referência (`esq`/`dir`/`baixo`/`cima`, `espessura`, `da original`, fallback `à vizinha`; o `campo` digitado mantém o rótulo); `desenhar_sobreposicoes` alarga a caixa pelo `blf.dimensions` (antes 82 px fixos).
+- P7 (vídeo do editor — menu de contexto idêntico para divisória e prateleira): `BTM_MT_ArmarioV2WindowContext` era o mesmo para qualquer peça. Correção: peça que não é divisória/prateleira (sem uid) recebe só Duplicar/Espelhar/Apagar; o menu da divisória/prateleira continua byte-idêntico (11 itens na mesma ordem — pinado por `blender_029_janela` e `blender_043_janela_construtor`; `blender_026_parity.py` C05 atualizado: a lateral agora espera o menu reduzido, sem a medida do armário — ação do armário, não da peça).
+- Teste novo `tests/blender_100_editor_armario_em_l.py` (61 checks): regra Medida A/B (3 pontos do vídeo + autoconsistência + validação), geometria em L (base prisma 12 vértices com footprint `pontos_l`, envelope W×R×H + porta e rodapé, lateral oposta estendida até o fundo da segunda perna, 1 folha + porta lateral 1P, 3 portas 2P, porta lateral na face interna do canto, ausência de `btm_preset_extra`, espelho DIR), prateleira na perna principal, props Medida A/B + preview ao vivo sem Gerar + Gerar refletindo a medida nova, painel da janela, planta (altura = segunda perna; PLANTA automática só no L), P2 (divisória ocupa a altura inteira, prateleiras a largura inteira), P5 (inline com referência + cadeia real via sessão), P7 (menu da porta lateral reduzido vs menu da prateleira com 11 itens), e os 18 itens L inseridos pelo operador real `bpy.ops.caffmob.library_insert_model`. OK em 5.2 e 5.3.
+- Verificação: ruff limpo nos arquivos tocados; `check_api.py` OK; suíte pura sem regressão vs baseline (2036 testes, 8 falhas + 4 erros nos dois lados). Vizinhos OK em 5.2: 026 (com o C05 atualizado), 029 (0 falhas), 032, 042, 097. **Pré-existentes, fora do escopo: `blender_043_janela_construtor` falha em 4 checks e `blender_047_editor_usuario_simulado` em 1 check ("a porta continua na cena com Off") também no baseline limpo — expectativa anterior à PR #64.**
+- Limites honestos: segunda perna do L sem prateleiras/divisórias (compartimento vazio com a porta lateral); prateleira no vão raiz cruza a divisória vertical; arco do côncavo aproximado pela corda no polígono da planta (contorno exato); headless prova shading/estado, não os pixels do preview. Fora do escopo: P1/P3/P4/P6/P8 do vídeo do editor (backlog), arraste §6 e cores §7 do vídeo Promob, guia MCP, previews da galeria.
+
+Pendente — só o Leonardo confirma na UI real: abrir um armário em L da galeria e ver as duas pernas de verdade; editar Medida A/B e ver a planta regenerar ao vivo; inserir divisória/prateleira e ver ocupar o vão inteiro.
+
+
 ## Tela inicial quebra ao tocar em "Mostrar tela inicial ao abrir" (2026-12-08, branch fix/boas-vindas-estado-premium, base master 51e1ee96/1.46.3)
 - Relato do Leonardo (2026-12-08 11:52 -03, print do Windows, Blender 5.2.0, 1.46.3 do MOBI):
   ao tocar em "Mostrar tela inicial ao abrir", o popup quebra com
@@ -1068,6 +1083,53 @@ Pendente — só o Leonardo confirma na UI real: abrir o editor de um armário e
 - Commit a fazer nesta branch, push feito, SEM PR, SEM merge (PR a abrir pelo agente principal).
 
 Pendente — só o Leonardo confirma na UI real: tocar em "Mostrar tela inicial ao abrir" no Windows e ver a tela inicial abrir sem erro, com "CAFFMob Draw · Gratuito" e o botão de ativar a chave premium.
+
+## Guia MCP na janela do addon (2026-12-08, branch feat/guia-mcp-janela-addon, base master 8feb92c3/1.46.3)
+- Pedido do Leonardo (2026-12-08 11:26 -03, fila definida 11:58 -03, frente 1): a janela do
+  addon ganha uma guia extra chamada MCP, onde o usuário escolhe uma porta (o addon escolhe
+  uma porta livre disponível) e abaixo o addon mostra um texto e um botão de copiar com as
+  instruções para o agente controlar o addon através da porta.
+- Requisito central (Leonardo, 2026-12-08 12:05–12:06 -03): o texto copiável tem prompts de
+  trava para o usuário colar no agente — o armário era só um exemplo. Regra geral: sempre
+  que existir uma ferramenta do MCP para o que precisa ser feito, o agente DEVE usar somente
+  as ferramentas do MCP, sem burlar por fora com Python direto no Blender; se NÃO existir
+  determinada ferramenta, aí o agente PODE inventar (e diz o que inventou e por quê).
+- Implementação: a "janela do addon" viva é a barra lateral única (`ui/sidebar.py`) — o painel
+  de abas `BTM_PT_EnvironmentBuilder` (`ui/panels.py`) é código morto (classes = (), não
+  registrado). A guia é a 6ª seção da barra lateral, `MCP`, depois de Produção/Projeto:
+  `ui/sidebar_mcp.py` (desenho + 2 operadores), `('mcp', ...)` em `sidebar_vocab.SECTIONS`,
+  `open_mcp` em `sidebar_props`, `'mcp'` em `sidebar.py::_sections()`, `sidebar_mcp` em
+  `ui/__init__._MODULES`. O ligar/desligar e a porta escrevem nas MESMAS preferências do
+  toggle (o `update` delas liga/desliga/reinicia o servidor) — a guia não tem estado próprio.
+- Texto copiável (`mcp_server/instrucoes.py`, puro, sem `bpy`): montado a partir do catálogo
+  real (`ferramentas.listar()`), então acompanha as ferramentas sozinho. Traz conexão
+  (127.0.0.1:porta real, JSON + byte nulo, tools/list, tools/call, execute), a regra de
+  trava em PT-BR e em EN, as 14 ferramentas com descrição, unidades e o aviso de segurança.
+  `escolher_porta_livre(preferida=9877)`: devolve 9877 quando livre, senão uma porta livre do
+  sistema (1024–65535); porta fora da faixa é recusada.
+- Operadores novos (`caffmob_draw.mcp_usar_porta_livre`, `caffmob_draw.mcp_copiar_instrucoes`):
+  o primeiro grava a porta livre na preferência (o update reinicia o servidor, se ligado);
+  o segundo copia o texto com a porta real (a ativa, senão a da preferência) para
+  `window_manager.clipboard`.
+- Teste novo `tests/blender_102_guia_mcp.py` (32 checagens): seção no vocabulário/estado,
+  operadores registrados, porta livre (9877 livre e ocupada), texto com porta real + 14
+  ferramentas + trava, servidor liga/desliga na porta escolhida, desenho desligado/ligado
+  com e sem preferências, operadores de ponta a ponta. OK em 5.2 e 5.3. Limite honesto
+  provado por sonda: sem janela (Blender em segundo plano) o `clipboard` aceita o valor mas
+  não o devolve na leitura — o teste captura o texto no ponto em que o operador o entrega
+  à área de transferência; com janela, é a área de transferência do sistema.
+- Verificação: ruff limpo nos 7 arquivos; `check_api.py` OK (707 arquivos, sem referência
+  desconhecida). Vizinhos MCP OK em 5.2: `blender_081_mcp_servidor`, `blender_082_mcp_ferramentas`;
+  puros MCP 081/082 + `test_conversao_menu`: 40 OK. Suíte pura sem regressão vs baseline em
+  worktree limpo de master 8feb92c3 (2036 testes: 8 falhas + 4 erros nos dois lados — i18n
+  463 traduções ausentes pré-existentes sem nenhuma string da guia, biblioteca, door core,
+  packaging; os 3 erros de loader são `ModuleNotFoundError: bpy` em módulos que importam o
+  `build` da raiz; o 4º erro é o `test_zip_tem_manifesto_na_raiz` flaky por ENOSPC no /tmp).
+- Commit a fazer nesta branch, push feito, SEM PR, SEM merge (PR a abrir pelo agente principal).
+
+Pendente — só o Leonardo confirma na UI real: abrir a barra lateral, ver a seção MCP por último,
+ligar o servidor por ali, trocar a porta com "Usar porta livre", copiar as instruções e colar
+num agente, e ver o agente usar as ferramentas do MCP em vez de Python direto.
 
 ## Viewport branco/escuro e cor da parede (2026-12-08, branch fix/viewport-branco-escuro-cor-parede, base master 8feb92c3/1.46.3)
 
@@ -1121,3 +1183,4 @@ Pendente — só o Leonardo confirma na UI real: tocar em "Mostrar tela inicial 
 
 Pendente — só o Leonardo confirma na UI real: fundo branco com e sem Linhas, fundo escuro, parede branca e creme em
 Sólido e Material Preview, textura aparecendo no modo Textura.
+

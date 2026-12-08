@@ -216,13 +216,16 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                                topo_travessa - dz, topo_travessa),
                            t_travessa, veio='HORIZONTAL', fitas=FITA_FRENTE if na_frente else SEM_FITA))
 
-    # Divisórias e prateleiras: o caminho do vão diz onde a peça começa (RN-12).
+    # Divisórias e prateleiras: o caminho do vão diz onde a peça começa (RN-12). A peça ocupa o vão
+    # INTEIRO (P2 da análise do vídeo do editor, 2026-12-08): a prateleira, a largura do vão; a divisória
+    # vertical, a altura do vão. O conteúdo (internos, gavetas, portas) continua na primeira célula.
     # Oblíquo (032, Pacote E): prateleiras, divisórias e internos recuam o chanfro para não furar a
     # porta diagonal.
     y_frente_util = y_frente + (cantos_mod.corte_do_obliquo(spec) if canto == 'OBLIQUE' else 0.0)
     regioes = vaos_mod.regioes(divisoes, spec)
+    vaos_inteiros = vaos_mod.regioes_inteiras(divisoes, spec)
     for divisao in divisoes:
-        regiao = regioes.get(divisao.vao)
+        regiao = vaos_inteiros.get(divisao.vao)
         if regiao is None:
             continue
         reg_x, reg_z, reg_largura, reg_altura = regiao

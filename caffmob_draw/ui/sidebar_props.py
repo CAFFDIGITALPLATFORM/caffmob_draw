@@ -40,6 +40,7 @@ def _annotations():
         'open_selected': bpy.props.BoolProperty(name="Selecionado", default=False),
         'open_check': bpy.props.BoolProperty(name="Verificar", default=False),
         'open_project': bpy.props.BoolProperty(name="Produção/Projeto", default=False),
+        'open_mcp': bpy.props.BoolProperty(name="MCP", default=False),
         'my_modules_filter': bpy.props.EnumProperty(
             name="Origem",
             items=[('ALL', "Todas", "Todos os módulos do usuário"),
