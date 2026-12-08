@@ -1,5 +1,17 @@
 # Changelog do CAFFMob Draw
 
+## 1.46.3 — 2026-12-08
+
+### As 5 frentes do vídeo: clicar para abrir, viewport branco, painel N, luzes leves e editor sem peças-fantasma
+
+- **Clicar para abrir porta/janela + deslizante desliza** (`inspection/adapters/library_openings.py`, `inspection/fronts.py`): a porta/janela real da parede já abria no toque; o que não abria era a porta/janela solta da biblioteca — raízes EMPTY sem gaiola, sem pivô e sem frente. Adaptador novo: no primeiro toque a folha vira folha de verdade — correr desliza no trilho, giro gira na dobradiça (esquerda por padrão) — e as ferragens passam a filhas da folha. Tipo confiável de `btm_opening_real.kind` (arquivos antigos guardam `DOOR` mesmo na janela).
+- **Viewport branco com arestas pretas engrossadas** (`ui/view_mode.py`, `view_mode_core.py`, `overlays/arestas.py`): com o Linhas ligado, o fundo fica branco em todas as vistas 3D (`background_type = 'VIEWPORT'`, branco) e a aresta preta engrossa (mínimo 2 px, padrão novo 2,0 px, até 3,0 px); o fundo anterior fica guardado e o toggle aplica na hora, sem reiniciar. Linhas desligado: o fundo volta ao que era e nenhuma aresta fica visível.
+- **Painel N reorganizado** (`ui/sidebar_sheets.py`, `ui/sidebar_build.py`, `drawers/construtor.py`, `armario_v2/panel_window.py`): Chapas e Peças em aba própria, com os mesmos ids de grupo (estado preservado); Gavetas dentro do construtor de armário, sem mudar como ele funciona; os 36 obstáculos viraram itens visuais da galeria Técnico, com símbolos 2D de planta no padrão NBR 5444/1989 e NBR 14100, tudo procedural e sem modelo externo; Aberturas virou "Aberturas (corte na parede)" com o botão "Abertura (só vão)".
+- **Luzes leves** (`operators/walls.py`, `armario_v2/led.py`): "Luzes do Quarto" empilhava outra grade inteira a cada aperto (12 → 24 luzes, 4800 W) e o LED deixava 6 blocos órfãos por Gerar; agora apertar de novo recria a grade em vez de empilhar, o LED nasce sem sombra e o remover apaga os dados órfãos. Contagem por nicho mantida (1 por prateleira) e grade sem teto (espaçamento é escolha do usuário).
+- **Editor sem peças-fantasma** (`armario_v2/preview.py`, `window.py`): não há cópia desativada — provado. A causa era o preview desenhar as peças do projeto mesmo sem objeto na cena e o sync só adotar a remoção se já tivesse visto a peça antes. Agora o editor só mostra as peças que estão na cena; trabalho novo da sessão fica protegido e armário nunca gerado desenha tudo.
+- **Testes**: `blender_094_viewport_branco_linhas.py` (14 checagens), `blender_095_galeria_tecnico.py`, `blender_096_clicar_abrir_janela_deslizante.py` (25 checagens), `blender_097_editor_sem_fantasma.py` (25 checagens), `blender_098_painel_n.py` (34 checagens) e `blender_099_luzes_leves.py` (17 checagens) com `exit=0` no Blender 5.2 e 5.3; os testes 094 do painel N e das luzes foram renumerados para 098 e 099 no merge (o 094 já era do viewport) e re-rodados.
+- **Limites conhecidos**: headless não renderiza os pixels do viewport — o teste prova o estado de shading e a largura, não a imagem na tela; o clique no marco da porta/janela real não abre nada; `blender_047_editor_usuario_simulado` falha em 1 check também no baseline limpo (expectativa anterior à PR #64).
+
 ## 1.46.2 — 2026-12-07
 
 ### Preview da galeria, porta OFF e menu Portas
