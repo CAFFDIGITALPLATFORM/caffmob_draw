@@ -224,11 +224,15 @@ class BTM_PT_ArmarioV2WindowToolbar(bpy.types.Panel):
         linha.operator("caffmob.armario_v2_window_painel", text="", icon="WINDOW")
 
 
-def _desenhar_l(layout, raiz, armario):
+def _desenhar_l(layout, raiz, armario, inline=False):
     """As 4 seções do mockup do editor em L — (a) Afastamento/Cotas, (b) Dimensões, (c) Portas e
     Visualização, (d) Posição Absoluta — mais a caixa Canto em L (Canto, Lado). Editar regenera
     ao vivo, como o resto do editor. No canto, o afastamento e o Z da posição são o mesmo valor
     (ambos são o Y da raiz no referencial da parede) — o mockup os separa, o addon não.
+
+    Com `inline=True` (painel do 3D) os alternadores Cotas e Wireframe/Arestas somem: eles só afetam o
+    preview 2D da janela (`preview.py` lê `s.mostrar_cotas`/`s.wireframe`) e na viewport seriam botões
+    mortos. Mostrar Portas fica: ele desliga a porta de verdade (`alternar_porta` + Gerar).
     """
     s = win_mod.sessao()
     # (a) Afastamento/Cotas (mockup): a superior é derivada (teto − inferior − altura) e editar
@@ -273,15 +277,17 @@ def _desenhar_l(layout, raiz, armario):
     celula.operator("caffmob.armario_v2_window_toggle",
                     text=tr("Mostrar Portas: {}").format("On" if portas else "Off"),
                     icon="MESH_PLANE", depress=portas).alvo = 'PORTAS'
-    linha.operator("caffmob.armario_v2_window_toggle",
-                   text=tr("Mostrar Cotas: {}").format("On" if cotas else "Off"),
-                   icon="DRIVER_DISTANCE", depress=cotas).alvo = 'COTAS'
+    if not inline:
+        linha.operator("caffmob.armario_v2_window_toggle",
+                       text=tr("Mostrar Cotas: {}").format("On" if cotas else "Off"),
+                       icon="DRIVER_DISTANCE", depress=cotas).alvo = 'COTAS'
     col = box.column(align=True)
     col.prop(armario, "abertura_portas_graus", text="Abrir Portas")
-    linha = box.row(align=True)
-    linha.operator("caffmob.armario_v2_window_toggle",
-                   text=tr("Wireframe/Arestas: {}").format("On" if wireframe else "Off"),
-                   icon="SHADING_WIRE", depress=wireframe).alvo = 'WIREFRAME'
+    if not inline:
+        linha = box.row(align=True)
+        linha.operator("caffmob.armario_v2_window_toggle",
+                       text=tr("Wireframe/Arestas: {}").format("On" if wireframe else "Off"),
+                       icon="SHADING_WIRE", depress=wireframe).alvo = 'WIREFRAME'
     col.prop(armario, "acabamento", text="Material")
     # (d) Posição Absoluta (mockup): X ao longo da parede direita, Z ao longo da parede
     # esquerda, Y a altura do piso (= Cota Inferior) — e o botão que encosta o armário no canto.

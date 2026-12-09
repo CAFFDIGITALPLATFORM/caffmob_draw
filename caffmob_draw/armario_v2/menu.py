@@ -470,7 +470,7 @@ def desenhar_menu(layout, context):
     if raiz is None or peca is None:
         return
     layout.separator()
-    layout.operator("caffmob.armario_v2_window_open", text=tr("Abrir janela do construtor"), icon='WINDOW')
+    layout.operator("caffmob.armario_v2_window_open", text=tr("Abrir editor 2D (janela)"), icon='WINDOW')
     # Na porta, o "Excluir" do submenu é a mesma ação com o nome certo — o genérico some.
     if getattr(peca.btm_armario_parte, 'papel', '') not in PAPEIS_PORTA:
         layout.operator("caffmob.armario_v2_apagar_peca", text=tr("Apagar peça"), icon='TRASH')

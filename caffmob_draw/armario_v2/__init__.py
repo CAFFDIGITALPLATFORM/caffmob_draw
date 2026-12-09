@@ -18,6 +18,8 @@ Cascata de submódulos do pacote. Só os módulos que registram algo no Blender 
 - `ops_window`: operadores Abrir/Aplicar/Cancelar/OK da janela própria (T002, T008)
 - `ops_placement`: aviso de onde adicionar, posicionamento no Cursor 3D e escolha com a caixa de arame (025)
 - `panel_window`: painel de 7 abas desenhado na região lateral da janela própria (T006, T007, T011)
+- `inline`: editor inline na viewport 3D — sessão sem janela, tique de regeneração ao vivo, OK/Aplicar/Cancelar
+  (item 1 da análise de usabilidade de 2026-12-08)
 - `live`: regeneração ao vivo das medidas do painel (Fase 2, 2026-12-09) + `caff_l_cabinet`
 - `overlay`: contorno/cotas/guia do L na viewport + gizmos de medida (Fase 2, 2026-12-09)
 
@@ -33,7 +35,8 @@ from importlib import import_module
 
 # Cascata de registro, na ordem de `register()`; desregistro na ordem inversa.
 _MODULES = ('props', 'exibicao', 'anim', 'ops', 'ops_drawer_convert', 'ops_placement', 'panel', 'menu', 'hud',
-            'ponte', 'wizard', 'window', 'ops_window', 'panel_window', 'galeria', 'galeria_v2', 'live', 'overlay')
+            'ponte', 'wizard', 'window', 'ops_window', 'panel_window', 'inline', 'galeria', 'galeria_v2',
+            'previews', 'live', 'overlay')
 
 
 def _modules():
