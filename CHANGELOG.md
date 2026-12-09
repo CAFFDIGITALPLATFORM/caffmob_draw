@@ -1,5 +1,16 @@
 # Changelog do CAFFMob Draw
 
+## 1.49.1 — 2026-12-09
+
+### L inserido correto, previews brancos da galeria e Cycles como motor padrão
+
+- **L inserido** (`armario_v2/cantos.py`, `props.py`, `live.py`, `galeria_v2.py`): Medidas A/B re-proporcionais ao mudar W/P (vão morto mínimo de 150 mm) e no insert; snap ao piso/parede de 600 mm na face −Y; o L sempre entra pelo caminho v2; lateral entre as bases e traseira do braço lateral como painel (B−15 mm).
+- **Gerar e overlay** (`armario_v2/panel.py`, `overlay.py`): erro do “Gerar” visível no painel principal e o tique não marca a peça como gerada quando falha; spec validado antes de gerar e o overlay não desenha sem peças.
+- **Previews brancos** (`armario_v2/previews.py`, `thumbnails/`): os 92 PNGs passam a FLAT + TEXTURE com cavidade, luminância ~194 e câmera do lado das portas (retos a 45°, L direito 225° e esquerdo 135°); balcão de 3 portas corrigido para 3 folhas; cache invalidado por mtime e `regenerar_previews(ids, acabamento='BRANCO')`.
+- **Arraste da galeria** (`library_panel/`): o modelo pronto segue o mouse (`galeria_v2.reposicionar`) e a soltura no painel avisa; pressionar o card também arrasta.
+- **Motor padrão** (`caffmob_draw/__init__.py`): Cycles vira o motor padrão ao ativar o addon — só o motor, sem trocar o dispositivo.
+- **Testes**: `blender_109_galeria_previews` (293 checks), `blender_110_editor_l_live` (65), `blender_111_fix_l_inserido_previews` (78), `blender_113_motor_cycles_padrao` (6) e `blender_114_auditoria_92_preset` (35) com `exit=0` no Blender 5.2.2; `check_api.py` em 716 arquivos.
+
 ## 1.49.0 — 2026-12-09
 
 ### Editor inline no 3D, previews 3D pré-embutidos da galeria e editor live de armário em L
