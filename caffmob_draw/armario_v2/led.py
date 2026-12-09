@@ -108,9 +108,12 @@ def _malha_de_pydata(nome, vertices, faces):
     """Malha de `from_pydata` com os vértices já em metros no referencial do armário."""
     import bpy  # type: ignore
 
+    from . import build as build_mod
+
     malha = bpy.data.meshes.new(nome)
     malha.from_pydata(vertices, [], faces)
     malha.update()
+    build_mod._uv_metros(malha)  # 16:21 — o difusor também nasce com o seu UV, como as demais peças
     return malha
 
 

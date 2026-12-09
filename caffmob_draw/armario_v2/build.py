@@ -1155,6 +1155,40 @@ def _materiais_das_pecas(root):
     return escolhidos
 
 
+def _veios_das_pecas(root):
+    """{uid: (veio, grain_angle)} das peças atuais, lido antes de refazer (item 6, 2026-12-09 15:43 -03).
+
+    O ajuste manual de veio vive nos metadados da peça: a regeneração recria as malhas do zero, então sem
+    esta leitura o Gerar reescrevia o padrão do construtor por cima do ajuste do usuário — o veio voltava
+    como estava ao salvar pelo editor.
+    """
+    veios = {}
+    for filho in list(root.children):
+        grupo = getattr(filho, 'btm_armario_parte', None)
+        if grupo is None:
+            continue
+        veios[str(grupo.uid or filho.name)] = (str(grupo.veio or 'NONE'),
+                                               float(grupo.grain_angle or 0.0))
+    return veios
+
+
+def _veio_funcional(dados):
+    """Veio padrão da peça nova pelo papel (Seção 1); rodapé/vista/engrosso seguem o maior comprimento."""
+    from ..texture_library import grain_core as grain_core_mod
+    regra = grain_core_mod.orientacao_funcional(dados.get('papel') or '')
+    if regra == 'MAIOR_COMPRIMENTO':
+        caixa = dados.get('box')
+        if caixa is None:
+            return 'NONE'
+        (px0, py0, pz0), (px1, py1, pz1) = caixa
+        vao = [px1 - px0, py1 - py0, pz1 - pz0]
+        fino = min(range(3), key=lambda i: vao[i])
+        plano = [i for i in range(3) if i != fino]
+        maior = max(plano, key=lambda i: vao[i])
+        return 'VERTICAL' if maior == 2 else 'HORIZONTAL'
+    return regra
+
+
 def _material_da_peca(dados, mapa, escolhido=''):
     """(material, rótulo) da chapa: o material escolhido na peça vence o acabamento do spec (D-11).
 
@@ -1282,6 +1316,7 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
 
     destino = (root.users_collection or (bpy.context.scene.collection,))[0]
     escolhidos = _materiais_das_pecas(root)
+    veios = _veios_das_pecas(root)
     limpar(root)
     mapa = materiais(spec.acabamento)
     lista = pecas(spec, divisoes, lista_gavetas, lista_internos)
@@ -1318,6 +1353,13 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             parte.espessura_mm = dados['espessura']
             parte.material = rotulo
             parte.veio = dados.get('veio') or 'NONE'
+            anterior = veios.get(uid)
+            if anterior is not None:
+                # Ajuste manual de veio sobrevive à regeneração (nunca reescreve o UV manual por cima).
+                parte.veio, parte.grain_angle = anterior
+            elif parte.veio == 'NONE':
+                # Peça nova sem veio do construtor: o padrão funcional pelo papel (Seção 1).
+                parte.veio = _veio_funcional(dados)
             parte.fita_l1, parte.fita_l2, parte.fita_w1, parte.fita_w2 = dados.get('fitas') or SEM_FITA
             parte.uid = uid
             parte.origem = dados.get('origem_uid') or ''
@@ -1389,4 +1431,19 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     objetos.extend(led_mod.aplicar_led(root, spec, lista))
     # Vista de conferencia (spec 8.2): montado ou raio-X, aplicada nas pecas recem-geradas.
     exibicao_mod.aplicar_vista(root, getattr(spec, 'vista', ''))
+    # O giro do veio é reaplicado nas peças com textura de imagem: a regeneração recriou os objetos e o
+    # `btm_grain_rot` nasce vazio — sem isto o veio voltava ao padrão do UV na próxima abertura, mesmo com
+    # o metadado preservado acima.
+    try:
+        bpy.context.view_layer.update()
+    except (AttributeError, RuntimeError):
+        pass
+    for objeto in objetos:
+        try:
+            from ..texture_library import grain as grain_mod
+
+            if objeto.type == 'MESH' and grain_mod.image_materials(objeto):
+                grain_mod.sync(objeto)
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            continue
     return objetos

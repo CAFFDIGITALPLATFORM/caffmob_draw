@@ -170,8 +170,8 @@ def main():
     # (bl_rna.properties não lista as propriedades próprias do operador no 5.2; lê da anotação.)
     anotacao_aba = menu_mod.BTM_OT_MenuContexto.__annotations__.get('aba')
     itens_aba = {item[0] for item in anotacao_aba.keywords['items']} if anotacao_aba is not None else set()
-    check("o Menu do objeto tem as abas ESTRUTURA e TEXTURA", itens_aba == {'ESTRUTURA', 'TEXTURA'},
-          f"{itens_aba}")
+    check("o Menu do objeto tem as abas ESTRUTURA, TEXTURA e VEIO",
+          itens_aba == {'ESTRUTURA', 'TEXTURA', 'VEIO'}, f"{itens_aba}")
     achados = menu_mod._texturas('carvalho')
     check("a grade acha o Carvalho Americano na busca 'carvalho'",
           any(e.get('id') == 'arauco/madeiras/trend-carvalho-americano' for e in achados),

@@ -43,13 +43,18 @@ def _thumb_icon(entry):
     return collection[path].icon_id
 
 
-def material_for(item_id, path):
-    """Material de imagem com a escala do catálogo (o mesmo de `texture_library.apply`, sem a variante girada)."""
+def material_for(item_id, path, projection=None):
+    """Material de imagem com a escala do catálogo (o mesmo de `texture_library.apply`, sem a variante girada).
+
+    `projection` é a do alvo (`retexture.projection_for`): sem ela o material nascia em caixa e a textura
+    ignorava o UV da peça (16:22). Quem chama sem alvo (sem `projection`) recebe o padrão UV de
+    `image_material`.
+    """
     from ..object_library import retexture
     from . import bump
     entry = catalog.item(item_id) or {}
     width, height = catalog.default_size(entry) if entry else (catalog.catalog_core.DEFAULT_SIZE_MM,) * 2
-    mat = retexture.image_material(path, width, height, rotated=False, texture_id=item_id)
+    mat = retexture.image_material(path, width, height, rotated=False, texture_id=item_id, projection=projection)
     if entry.get("sha256"):
         mat["btm_texture_sha256"] = entry["sha256"]
         mat["btm_texture_formato"] = entry.get("formato", entry.get("ext", "jpg"))
@@ -205,7 +210,10 @@ def _roles_or_assistant(operator, owner):
 
 
 def _apply(path, item_id, args):
-    material, width = material_for(item_id, path)
+    from ..object_library import retexture
+    alvo = bpy.data.objects.get(args.get('object_name', '')) if args.get('object_name') else None
+    projecao = retexture.projection_for(alvo) if alvo is not None else None
+    material, width = material_for(item_id, path, projection=projecao)
     return bpy.ops.caffmob.finish_apply('EXEC_DEFAULT', material=material.name, scale_mm=width, **args)
 
 

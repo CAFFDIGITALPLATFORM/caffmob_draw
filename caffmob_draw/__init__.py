@@ -187,6 +187,14 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
         default=False,
     )  # type: ignore
 
+    # Menu do objeto (item 4, 2026-12-09 15:50 -03): o estado minimizado é preferência do usuário —
+    # minimizado, o menu fica minimizado a cada seleção nova até ele tocar na barra para restaurar.
+    menu_minimizado: bpy.props.BoolProperty(
+        name="Menu do objeto minimizado",
+        description="O menu do objeto abre minimizado sempre que um objeto é selecionado",
+        default=False,
+    )  # type: ignore
+
     # Feature 012 (D-01): as bibliotecas herdadas (frameless, face frame, closets) e a de molduras saem da interface;
     # o código fica só para abrir e converter arquivos antigos. Ligar é só para suporte.
     show_legacy_libraries: bpy.props.BoolProperty(

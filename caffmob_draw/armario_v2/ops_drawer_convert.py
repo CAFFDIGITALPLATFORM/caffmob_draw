@@ -78,6 +78,7 @@ def _create_box_mesh(name, min_pt, max_pt, parent, collection):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(mesh)
     bm.free()
+    build._uv_metros(mesh)  # 16:21 — a caixa convertida também nasce com o seu UV, como as demais peças
     obj = bpy.data.objects.new(name, mesh)
     collection.objects.link(obj)
     obj.parent = parent

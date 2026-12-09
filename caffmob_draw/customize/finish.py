@@ -143,6 +143,50 @@ def has_roles(owner):
     return False
 
 
+def inserir_papeis_unicos(owner):
+    """Cria os papéis de acabamento que faltam: peças sem papel viram peça aparente (EXTERNAL).
+
+    É o SIM da pergunta "Deseja inserir papéis de acabamento?" (item 5, 2026-12-09 15:54 -03): o
+    objeto solto ou o móvel sem classificação vira uma peça só, aparente — sem isso a aplicação
+    recusava com "não tem papéis de acabamento". O papel é gravado em `btm_part.finish_role`, o
+    caminho explícito que `piece_role` já lê primeiro; peça já classificada não muda. Devolve
+    quantas peças ganharam papel.
+    """
+    contagem = 0
+    for obj in pieces_of(owner):
+        if obj.type != 'MESH' or piece_role(obj) != fc.PIECE_UNKNOWN:
+            continue
+        parte = getattr(obj, 'btm_part', None)
+        if parte is None:
+            continue
+        parte.finish_role = fc.PIECE_EXTERNAL
+        contagem += 1
+    return contagem
+
+
+def tem_estrutura_papeis(owner):
+    """O dono tem estrutura de papéis (armário, balcão ou objeto do addon com domínios)?
+
+    Verdadeiro quando o dono é raiz em L, raiz de módulo, ou as peças dele cobrem mais de um papel
+    (Interno/Externo/Frentes). Objeto solto com uma peça só não tem estrutura: a textura vai na
+    peça inteira, sem INTERNO/EXTERNO/PORTAS (item 5, 2026-12-09 15:54 -03).
+    """
+    if owner is None:
+        return False
+    from ..armario_v2 import build as build_mod
+
+    if build_mod.e_raiz(owner):
+        return True
+    from ..selection import classify
+
+    root, _library = classify.module_root(owner)
+    if root is not None and root is not owner:
+        return True
+    papeis = {piece_role(obj) for obj in pieces_of(owner)
+              if obj.type == 'MESH' and piece_role(obj) != fc.PIECE_UNKNOWN}
+    return len(papeis) > 1
+
+
 # Aplicação ------------------------------------------------------------------------------------------------------
 
 def _isolate(obj, inside):

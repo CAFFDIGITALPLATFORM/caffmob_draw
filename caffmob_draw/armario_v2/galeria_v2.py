@@ -570,6 +570,7 @@ def _malha_peca_avulsa(nome, peca):
         vertices = [(float(x) * 0.001, float(y) * 0.001, float(z) * 0.001) for x, y, z in peca['vertices']]
         malha.from_pydata(vertices, [], [tuple(face) for face in peca['faces']])
         malha.update()
+        build._uv_metros(malha)  # 16:21 — a peça avulsa também nasce com o seu UV, como a caixa de baixo
         return malha
     return build._malha(nome, peca['box'])
 

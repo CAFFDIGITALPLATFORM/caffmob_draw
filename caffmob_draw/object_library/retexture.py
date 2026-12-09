@@ -135,12 +135,57 @@ def migrar_nome(mat, nome=""):
     return False
 
 
+def ensure_uv_metros(obj):
+    """Garante o layer `UVMap` com UV em metros na malha (16:21 — cada peça nasce com o seu UV).
+
+    Malha sem layer ganha uma, com a mesma regra por face em metros de `build._uv_metros`
+    (1 unidade de UV = 1 m): sem ela o material cairia na projeção em caixa e a textura final
+    diferia do viewport em Solid. Devolve True se criou o layer.
+    """
+    if obj is None or obj.type != 'MESH':
+        return False
+    malha = obj.data
+    if malha.uv_layers:
+        return False
+    from ..armario_v2 import face_uv_core
+
+    camada = malha.uv_layers.new(name=face_uv_core.LAYER_UV)
+    minimo = [min(vertice.co[i] for vertice in malha.vertices) for i in range(3)]
+    maximo = [max(vertice.co[i] for vertice in malha.vertices) for i in range(3)]
+    caixa = (tuple(minimo), tuple(maximo))
+    for poligono in malha.polygons:
+        normal = poligono.normal
+        for indice in poligono.loop_indices:
+            co = malha.vertices[malha.loops[indice].vertex_index].co
+            camada.data[indice].uv = face_uv_core.uv_metros(caixa, normal, co)
+    return True
+
+
 def projection_for(obj):
-    """Projeção que o alvo aceita: atributo do cutpart, layer de UV da malha ou caixa (018, T012, D-03, D-14)."""
+    """Projeção que o alvo aceita: atributo do cutpart, layer de UV da malha ou caixa (018, T012, D-03, D-14).
+
+    A malha sem layer ganha o UV em metros na hora (`ensure_uv_metros`), então a caixa só sobra para
+    alvo que não é malha (16:21/16:22 — o material de textura nasce em UV + Flat).
+    """
     from ..texture_library import uv_core
     cutpart = common.gn_modifier(obj, 'GeoNodeCutpart') is not None if obj is not None else False
+    if obj is not None and obj.type == 'MESH' and not cutpart:
+        ensure_uv_metros(obj)
     layer = bool(obj is not None and obj.type == 'MESH' and obj.data.uv_layers)
     return uv_core.projecao_do_alvo(cutpart, layer)
+
+
+def _calibracao_da_imagem(image):
+    """Eixo do veio na imagem ('H' ou 'V'): detectado no conteúdo (Seção 2) ou o palpite pelo tamanho."""
+    try:
+        from ..texture_library import grain_detect
+        eixo, _confianca = grain_detect.detectar_imagem_blender(image)
+        if eixo in ('H', 'V'):
+            return eixo
+    except (AttributeError, ImportError, RuntimeError, TypeError, ValueError):
+        pass
+    from ..texture_library import grain_core
+    return grain_core.calibration_from_size(*image.size)
 
 
 def image_material(path, size_mm, height_mm=None, rotated=False, texture_id="", projection=None):
@@ -153,12 +198,15 @@ def image_material(path, size_mm, height_mm=None, rotated=False, texture_id="", 
     material só por textura. A variante '<nome> ROTATED' não é mais criada: `rotated` só reaproveita uma que já exista
     no arquivo (arquivos antigos, M-05); sem ela, devolve o material comum.
     """
-    from ..texture_library import grain, grain_core, uv_core
+    from ..texture_library import grain, uv_core
     path = os.path.abspath(path)
     width = float(size_mm)
     height = float(height_mm) if height_mm is not None else width
     nome = _catalogado(texture_id)
-    projection = projection or uv_core.BOX
+    # 16:22 — o material de textura nasce em UV + Flat + Repeat: o BOX projetava nas 6 direções e
+    # ignorava o UV da peça, anulando o veio. A caixa só existe para pedido explícito (o revestimento
+    # de parede, projetado a partir do controlador, sem layer de UV).
+    projection = projection or uv_core.UV
     if projection not in uv_core.PROJECTIONS:
         raise ValueError("Projeção de textura desconhecida: {}".format(projection))
     for wanted in ((True, False) if rotated else (False,)):
@@ -196,12 +244,15 @@ def image_material(path, size_mm, height_mm=None, rotated=False, texture_id="", 
         coords.attribute_name = uv_core.ATRIBUTO_UV
         entrada_vetor = coords.outputs['Vector']
         tex.projection = 'FLAT'
+        tex.extension = 'REPEAT'
     elif projection == uv_core.UV:
         coords = tree.nodes.new('ShaderNodeUVMap')
         coords.uv_map = uv_core.LAYER_UV
         entrada_vetor = coords.outputs['UV']
         tex.projection = 'FLAT'
+        tex.extension = 'REPEAT'
     else:
+        # Pedido explícito de caixa (só o revestimento de parede): o alvo não tem layer de UV.
         coords = tree.nodes.new('ShaderNodeTexCoord')
         entrada_vetor = coords.outputs['Object']
         tex.projection = 'BOX'
@@ -214,8 +265,9 @@ def image_material(path, size_mm, height_mm=None, rotated=False, texture_id="", 
     tree.links.new(entrada_vetor, mapping.inputs['Vector'])
     tree.links.new(mapping.outputs['Vector'], tex.inputs['Vector'])
     tree.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
-    # Calibração inicial pela proporção da imagem (RF-061; editável no painel da peça).
-    mat[grain.CALIBRATION] = grain_core.calibration_from_size(*image.size)
+    # Calibração inicial do veio da imagem (RF-061; editável no painel da peça): detectada no conteúdo
+    # (Seção 2) — a foto da madeira não segue a proporção do arquivo — ou, sem leitura, o palpite pelo tamanho.
+    mat[grain.CALIBRATION] = _calibracao_da_imagem(image)
     grain.ensure_graph(mat)
     _attach_pbr(mat, texture_id)
     return mat
