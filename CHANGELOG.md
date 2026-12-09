@@ -1,5 +1,15 @@
 # Changelog do CAFFMob Draw
 
+## 1.51.1 — 2026-12-09
+
+### Menu fixo e minimizado, textura em qualquer objeto, veio por papel e UV+Flat por padrão
+
+- **Menu do objeto** (`ui/menu_contexto.py`): posição inicial fixa no canto superior direito (lado do painel N), minimizado persistente (preferência do addon + cena) e abertura para qualquer armário v2 — gaveteiro, balcão, aéreo e torre, não só o L.
+- **Textura em qualquer objeto** (`customize/finish.py`, `customize/ops_finish.py`, `object_library/retexture.py`, `cladding/material.py`): sem papéis de acabamento, o menu pergunta “Deseja inserir papéis de acabamento? SIM/NÃO” em vez de recusar; INTERNO/EXTERNO/PORTAS só aparecem com estrutura de papéis, senão fica só “Peça selecionada”.
+- **Veio por papel** (`texture_library/grain.py`, `grain_core.py`, `grain_detect.py`, `ops_grain.py`, `bump.py`): padrão funcional — porta e lateral VERTICAL, bases HORIZONTAL, frente de gaveta HORIZONTAL, rodapé/vista no maior comprimento; ajuste manual nos metadados sobrevive à regeneração; rotação no menu (botão direito) e no inspetor; `GRAIN_LOCK` no otimizador; detecção de veio por gradiente na importação com normalização canônica para 0° e sincronia UV 3D vs corte (`ANGULO_VEIO`).
+- **UV por padrão** (`armario_v2/build.py`, `galeria_v2.py`, `uv_core.py`): cada peça nasce com o próprio layer `UVMap` (UV em metros); malha sem layer ganha um ao receber textura. Material de textura em UV + Flat + Repeat, e o relevo segue a projeção da cor. Exceção documentada: o revestimento de parede continua em caixa.
+- **Testes**: 34 testes puros; `blender_116_menu_contexto` (52 checks), `blender_120_textura_l`, `blender_122_veio` (36) e `blender_123_textura_qualquer_objeto` (25) com `exit=0` no Blender 5.2.2; `check_api.py` em 722 arquivos.
+
 ## 1.51.0 — 2026-12-09
 
 ### Gizmos do L sem encolher o braço oposto, menu junto ao objeto, origin móvel, aba Textura e correções do editor 2D
