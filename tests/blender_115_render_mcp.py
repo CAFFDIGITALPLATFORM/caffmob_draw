@@ -60,10 +60,14 @@ def script():
     cena = bpy.context.scene
 
     # Registra só os módulos desta PR (+ walls, p/ o reuso do setup_world_lighting,
-    # e ops, p/ o diálogo de rendering_settings).
+    # e ops, p/ o diálogo de rendering_settings). O `_blender_env` já registra o addon
+    # inteiro (inclusive estes módulos, via `__init__.py`): o re-registro levanta
+    # ValueError, que aqui só diz que já estavam registrados (mesmo padrão do 116).
     for modulo in (render_presets, sol_ceu, viewport_icons, mcp_remote, walls_ops, ops_mod):
         try:
             modulo.register()
+        except ValueError:
+            pass
         except Exception as exc:  # noqa: BLE001
             check(f"registrar {modulo.__name__}", False, f"{type(exc).__name__}: {exc}")
             return

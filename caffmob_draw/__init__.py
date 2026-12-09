@@ -46,6 +46,10 @@ from . import mobi
 from . import updater  # feature 029: verificação de atualização uma vez por sessão
 from . import onboarding  # feature 030: tela inicial, contribuição e bug
 from . import mcp_server  # servidor MCP embutido: agentes externos operam o Blender pelo addon
+from . import render_presets  # PR 2: presets de render Cycles 4K da pesquisa 2026-12-09
+from . import sol_ceu  # PR 2: painel Sol e Céu (Nishita + luz Sun, estilo Corona)
+from . import mcp_remote  # PR 2: janela de controle remoto do MCP
+from . import viewport_icons  # PR 2: ícones Sol/Céu e Controle Remoto no cabeçalho da View3D
 from . import promob  # feature 071: projeto do Promob no Blender
 from . import stairs  # feature 071: editor de escadas
 from . import drawers  # feature 072: construtor de gavetas
@@ -529,6 +533,10 @@ def register():
     updater.register()  # feature 029 onda 2: preferências, diálogo e reinício
     onboarding.register()  # feature 030: tela inicial, contribuição e bug
     mcp_server.register()  # servidor MCP embutido: só liga se o toggle estiver salvo ligado
+    render_presets.register()  # PR 2: presets 4K (o diálogo de Renderização usa o operador daqui)
+    sol_ceu.register()  # PR 2: painel Sol e Céu
+    mcp_remote.register()  # PR 2: janela de controle remoto do MCP
+    viewport_icons.register()  # PR 2: ícones no cabeçalho da View3D
 
     # Register legacy UI
     view3d_sidebar.register()
@@ -586,6 +594,10 @@ def _usar_cycles_como_padrao():
 def unregister():
     # O servidor MCP para primeiro: nada de rede depois que o addon começa a sair.
     mcp_server.unregister()
+    viewport_icons.unregister()
+    mcp_remote.unregister()
+    sol_ceu.unregister()
+    render_presets.unregister()
 
     if load_file_post in bpy.app.handlers.load_post:
         try:
