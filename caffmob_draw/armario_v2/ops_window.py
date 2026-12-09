@@ -93,6 +93,10 @@ class BTM_OT_ArmarioV2WindowOpen(bpy.types.Operator):
     def execute(self, context):
         # Sessão órfã (janela fechada pelo sistema, sem evento para o modal) não pode bloquear a abertura para sempre.
         win_mod.descartar_sessao_morta(context)
+        # O inline e a janela dividem a sessão: abrir a janela encerra o inline (a janela assume com um
+        # instantâneo novo do estado atual; nada se perde) e o modal do inline para sozinho no tique seguinte.
+        if win_mod.inline_ativo():
+            win_mod.encerrar_sessao()
         root = build.raiz_de(getattr(context, 'active_object', None))
         if root is None:
             root = _raiz_da_cena(context)
