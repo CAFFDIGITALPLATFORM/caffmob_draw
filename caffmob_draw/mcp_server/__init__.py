@@ -36,9 +36,10 @@ agenda timer — só `iniciar()` liga o servidor.
 """
 
 from .protocolo import HOST, PORTA_PADRAO
-from .servidor import esta_ativo, iniciar, parar, porta_ativa, recarregar_addon
+from .servidor import conexoes_ativas, esta_ativo, iniciar, parar, porta_ativa, recarregar_addon
 
-__all__ = ["HOST", "PORTA_PADRAO", "esta_ativo", "iniciar", "parar", "porta_ativa", "recarregar_addon"]
+__all__ = ["HOST", "PORTA_PADRAO", "conexoes_ativas", "esta_ativo", "iniciar", "parar",
+           "porta_ativa", "recarregar_addon"]
 
 
 def register():

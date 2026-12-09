@@ -31,6 +31,7 @@ import io
 import queue
 import socket
 import threading
+import time
 
 from .protocolo import (
     HOST,
@@ -132,6 +133,9 @@ class ServidorMCP:
         self._thread_aceitar = None
         self._conexoes = set()
         self._trava_conexoes = threading.Lock()
+        # Endereço + hora de cada cliente, p/ a janela do Controle Remoto listar
+        # as conexões ativas: o socket sozinho não diz quem é o cliente.
+        self._conexoes_info = {}
         self._ativo = False
         self._tique = self._tique_timer
 
@@ -139,6 +143,14 @@ class ServidorMCP:
     def esta_ativo(self):
         """True enquanto o socket está aberto e as threads rodando."""
         return self._ativo
+
+    def conexoes_ativas(self):
+        """Conexões ativas: [{"endereco": "127.0.0.1:porta", "desde": "HH:MM:SS"}]."""
+        with self._trava_conexoes:
+            infos = list(self._conexoes_info.values())
+        return [{"endereco": f"{ip}:{porta}",
+                 "desde": time.strftime("%H:%M:%S", time.localtime(desde))}
+                for ip, porta, desde in infos]
 
     def iniciar(self):
         """Abre o socket em 127.0.0.1, sobe as threads e agenda o timer do principal.
@@ -188,6 +200,7 @@ class ServidorMCP:
             self._socket = None
         with self._trava_conexoes:
             conexoes = list(self._conexoes)
+            self._conexoes_info.clear()
         for conexao in conexoes:
             try:
                 conexao.close()
@@ -224,13 +237,14 @@ class ServidorMCP:
         """Loop da thread de aceite: cada cliente ganha a sua thread."""
         while not self._parar.is_set():
             try:
-                conexao, _endereco = self._socket.accept()
+                conexao, endereco = self._socket.accept()
             except socket.timeout:
                 continue
             except OSError:
                 return
             with self._trava_conexoes:
                 self._conexoes.add(conexao)
+                self._conexoes_info[conexao] = (endereco[0], endereco[1], time.time())
             thread = threading.Thread(
                 target=self._atender, args=(conexao,), name="caffmob-mcp-cliente", daemon=True)
             thread.start()
@@ -259,6 +273,7 @@ class ServidorMCP:
         finally:
             with self._trava_conexoes:
                 self._conexoes.discard(conexao)
+                self._conexoes_info.pop(conexao, None)
             try:
                 conexao.close()
             except OSError:  # noqa: BLE001 — fechar conexão já fechada não é erro
@@ -334,6 +349,13 @@ def porta_ativa():
     if not esta_ativo():
         return None
     return _SERVIDOR.porta
+
+
+def conexoes_ativas():
+    """Conexões ativas do servidor ([{"endereco", "desde"}]); [] quando desligado."""
+    if not esta_ativo():
+        return []
+    return _SERVIDOR.conexoes_ativas()
 
 
 def recarregar_addon():

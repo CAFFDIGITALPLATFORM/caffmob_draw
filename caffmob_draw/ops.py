@@ -7,6 +7,7 @@ from bpy_extras.view3d_utils import location_3d_to_region_2d
 import bmesh
 from .data.i18n import tr
 from . import hb_utils
+from . import render_presets
 
 class home_builder_OT_to_do(bpy.types.Operator):
     bl_idname = "caffmob.to_do"
@@ -201,6 +202,16 @@ class home_builder_OT_rendering_settings(bpy.types.Operator):
     bl_description = "Configure common Eevee rendering settings"
     bl_options = {'REGISTER', 'UNDO'}
 
+    # Preset de render (pesquisa 2026-12-09, `render_presets.py`): escolher aplica
+    # na hora (update), sem esperar o OK — o diálogo só edita a cena ao vivo.
+    preset: bpy.props.EnumProperty(
+        name="Preset de render",
+        description="Preset de render Cycles 4K (valores da pesquisa 2026-12-09); escolher aplica na hora",
+        items=render_presets.ITENS_PRESET,
+        default='MEDIUM',
+        update=lambda self, context: render_presets.aplicar_preset(context.scene, self.preset),
+    )  # type: ignore
+
     def check(self, context):
         return True
 
@@ -217,6 +228,37 @@ class home_builder_OT_rendering_settings(bpy.types.Operator):
         eevee = scene.eevee
         render = scene.render
         view_settings = scene.view_settings
+
+        # Preset de render (pesquisa 2026-12-09): aplicar muda o motor para Cycles.
+        box = layout.box()
+        box.label(text="Preset de render", icon='RENDER_STILL')
+        col = box.column(align=True)
+        col.prop(self, "preset", text="Preset")
+        if self.preset == 'CINEMATIC':
+            col.label(text="Cinematic pode demorar horas num PC lento.", icon='ERROR')
+        aplicar = col.operator("caffmob.aplicar_preset_render", text="Aplicar preset")
+        aplicar.preset = self.preset
+        col.label(text="O preset aplica Cycles 4K (amostras, denoise, bounces).")
+        col.label(text="Valores da pesquisa 2026-12-09 (iRender, TURNA, Arshvista).")
+
+        # Cycles (só quando o motor é Cycles): o que o preset acabou de aplicar.
+        if render.engine == 'CYCLES':
+            cycles = scene.cycles
+            box = layout.box()
+            box.label(text="Cycles", icon='RENDER_STILL')
+            col = box.column(align=True)
+            col.prop(cycles, "samples", text="Render Samples")
+            col.prop(cycles, "adaptive_threshold", text="Noise Threshold")
+            col.prop(cycles, "use_denoising", text="Denoise")
+            if cycles.use_denoising:
+                col.prop(cycles, "denoising_quality", text="Denoise Quality")
+
+            box = layout.box()
+            box.label(text="Viewport (pré-visualização)", icon='VIEW3D')
+            col = box.column(align=True)
+            col.prop(cycles, "preview_samples", text="Viewport Samples")
+            col.prop(cycles, "preview_adaptive_threshold", text="Viewport Noise Threshold")
+            col.prop(cycles, "use_preview_denoising", text="Denoise no viewport")
 
         # Samples
         box = layout.box()
