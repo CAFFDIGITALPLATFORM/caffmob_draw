@@ -7,6 +7,8 @@ braço lateral):
 - polígono em L com A≠B (W=900, P=900, A=450, B=300 — núcleo 450×300, vão 600×450);
 - bases em prisma hexagonal com esse polígono, laterais com A e B certos, fundos nas duas paredes;
 - as duas portas do mockup (uma por braço, dobradiças nas pontas externas, curso 90°, 0–90°);
+  a lateral começa depois da porta da frente (B1, Fase 2: sem sobreposição no canto);
+- a lateral do lado do canto é inteira, de 15 mm (B2, Fase 2: sem fundo de 6 mm cruzando a quina);
 - prateleira em L recuada;
 - planta com as 4 cotas (L, P, A, B) — altura da planta é o total P e a PLANTA é automática;
 - conversão do spec antigo (pura, por `spec_de_dados` e pelo Gerar com write-back);
@@ -141,22 +143,29 @@ def main():
           f"vértices={len(vertices_base)} anel={sorted(anel_base)}")
     laterais = [p for p in pecas_puras if p['papel'] == 'LATERAL']
     lat_dir = next(p for p in laterais if p['box'][0][0] > 0.0)
-    lat_esq = next(p for p in laterais if p['box'][0][0] < 0.0)
+    lat_esq = next(p for p in laterais if p['nome'] == "Lateral esquerda")
+    traseira = next(p for p in laterais if p['nome'] == "Traseira do braço lateral")
     check("lateral direita tem a profundidade do braço A (y -450..0)",
           abs(lat_dir['box'][0][1] + 450.0) < 1e-9 and abs(lat_dir['box'][1][1] - 0.0) < 1e-9
           and abs(lat_dir['box'][1][0] - 450.0) < 1e-9, f"box={lat_dir['box']}")
-    check("lateral esquerda tem a largura do braço B (x -450..-150, y 435..450)",
-          abs(lat_esq['box'][0][0] + 450.0) < 1e-9 and abs(lat_esq['box'][1][0] + 150.0) < 1e-9
-          and abs(lat_esq['box'][0][1] - 435.0) < 1e-9 and abs(lat_esq['box'][1][1] - 450.0) < 1e-9,
+    # B2 (Fase 2): o lado do canto é uma lateral de 15 mm inteira (y −A..P−A, altura total), e a
+    # traseira do braço lateral fecha o fim da perna — sem fundo de 6 mm cruzando a quina.
+    check("lateral esquerda do canto é inteira (x -450..-435, y -450..450, altura total)",
+          abs(lat_esq['box'][0][0] + 450.0) < 1e-9 and abs(lat_esq['box'][1][0] + 435.0) < 1e-9
+          and abs(lat_esq['box'][0][1] + 450.0) < 1e-9 and abs(lat_esq['box'][1][1] - 450.0) < 1e-9
+          and abs(lat_esq['box'][0][2] - 0.0) < 1e-9 and abs(lat_esq['box'][1][2] - 700.0) < 1e-9,
           f"box={lat_esq['box']}")
+    check("traseira do braço lateral fecha o fim da perna (x -435..-150, y 435..450)",
+          abs(traseira['box'][0][0] + 435.0) < 1e-9 and abs(traseira['box'][1][0] + 150.0) < 1e-9
+          and abs(traseira['box'][0][1] - 435.0) < 1e-9 and abs(traseira['box'][1][1] - 450.0) < 1e-9,
+          f"box={traseira['box']}")
     fundos = [p for p in pecas_puras if p['papel'] == 'FUNDO']
     t_fundo = _spec_l().espessura_fundo
-    check("dois fundos, um por parede (frente y -450..-444, lateral x -450..-444)",
-          len(fundos) == 2
-          and any(abs(f['box'][0][1] + 450.0) < 1e-9
-                  and abs(f['box'][1][1] + 450.0 - t_fundo) < 1e-9 for f in fundos)
-          and any(abs(f['box'][0][0] + 450.0) < 1e-9
-                  and abs(f['box'][1][0] + 450.0 - t_fundo) < 1e-9 for f in fundos),
+    check("um só fundo, na parede de trás do braço da frente (x -435..435, y -450..-444)",
+          len(fundos) == 1
+          and abs(fundos[0]['box'][0][0] + 435.0) < 1e-9 and abs(fundos[0]['box'][1][0] - 435.0) < 1e-9
+          and abs(fundos[0]['box'][0][1] + 450.0) < 1e-9
+          and abs(fundos[0]['box'][1][1] + 450.0 - t_fundo) < 1e-9,
           f"fundos={[f['box'] for f in fundos]} t_fundo={t_fundo}")
     portas_puras = [p for p in pecas_puras if p['papel'] == 'PORTA']
     check("duas portas puras, uma por braço, curso 90° (mockup 0–90°)",
@@ -170,9 +179,11 @@ def main():
           abs(porta_frente['box'][0][0] + 150.0) < 1e-9 and abs(porta_frente['box'][1][0] - 450.0) < 1e-9
           and abs(porta_frente['box'][0][1] - 0.0) < 1e-9 and abs(porta_frente['box'][1][1] - 15.0) < 1e-9,
           f"box={porta_frente['box']}")
-    check("porta lateral: x -150..-135, y 0..450 (na face x=B, para o vão)",
+    # B1 (Fase 2): a lateral começa depois da espessura da porta da frente (y=15) — o quadrado do
+    # canto (15×15 mm) pertence só à porta da frente; a porta fica 15 mm mais curta (y 15..450).
+    check("porta lateral: x -150..-135, y 15..450 (do fim da porta da frente ao fundo da perna)",
           abs(porta_lateral['box'][0][0] + 150.0) < 1e-9 and abs(porta_lateral['box'][1][0] + 135.0) < 1e-9
-          and abs(porta_lateral['box'][0][1] - 0.0) < 1e-9 and abs(porta_lateral['box'][1][1] - 450.0) < 1e-9,
+          and abs(porta_lateral['box'][0][1] - 15.0) < 1e-9 and abs(porta_lateral['box'][1][1] - 450.0) < 1e-9,
           f"box={porta_lateral['box']}")
 
     # Prateleira em L recuada (pura): W−2t x P−2t, braços A−2t x B−2t.
@@ -208,9 +219,10 @@ def main():
           len(frente) == 1 and abs(_caixa(frente[0])[0][0] + 0.150) < 0.002
           and abs(_caixa(frente[0])[1][0] - 0.450) < 0.002,
           f"caixa={_caixa(frente[0]) if frente else None}")
-    check("porta lateral na cena: x -0,150..-0,135, y 0..0,450",
+    check("porta lateral na cena: x -0,150..-0,135, y 0,015..0,450",
           len(lateral) == 1 and abs(_caixa(lateral[0])[0][0] + 0.150) < 0.002
           and abs(_caixa(lateral[0])[1][0] + 0.135) < 0.002
+          and abs(_caixa(lateral[0])[0][1] - 0.015) < 0.002
           and abs(_caixa(lateral[0])[1][1] - 0.450) < 0.002,
           f"caixa={_caixa(lateral[0]) if lateral else None}")
 
@@ -235,9 +247,9 @@ def main():
           and abs(arco_frente['aberta'][1] + 600.0) < 0.01,
           f"arco={arco_frente}")
     arco_lateral = direcao_mod.arco_de_abertura(_caixa_mm(lateral[0]), 'DIREITA', 'FORA', graus=90.0)
-    check("arco da porta lateral abre para o vão (ponta aberta x=315)",
+    check("arco da porta lateral abre para o vão (ponta aberta x=300)",
           arco_lateral is not None and abs(arco_lateral['dobradica'][1] - 450.0) < 0.01
-          and abs(arco_lateral['aberta'][0] - 315.0) < 0.01,
+          and abs(arco_lateral['aberta'][0] - 300.0) < 0.01,
           f"arco={arco_lateral}")
     # Slider 0–90°: 45° é meio curso nas duas portas; 0° fecha.
     armario.abertura_portas_graus = 45.0

@@ -669,11 +669,136 @@ def draw_painel(layout, context):
             caixa.label(text=tr("Contrato de chapas pendente"), icon='INFO')
     caixa.operator("caffmob.armario_v2_window_open", text=tr("Abrir Janela do Construtor"),
                    icon='FULLSCREEN_ENTER')
+    caixa.operator("caffmob_draw.l_cabinet_novo", text=tr("Novo armário em L"), icon='ADD')
     if raiz is None:
         caixa.label(text=tr("Sem armário na cena: abrir cria um armário vazio."), icon='INFO')
         ponte.desenhar_conversao(layout, context)
         return
     _estado(layout, context, raiz, spec, contrato)
+
+
+def _raiz_l(context):
+    """Raiz do armário em L da seleção ativa, ou None (o painel do L só existe para ele)."""
+    raiz = raiz_da_selecao(context)
+    if raiz is None:
+        return None
+    if str(getattr(raiz.btm_armario, 'corner_kind', 'NONE') or 'NONE').upper() != 'L':
+        return None
+    return raiz
+
+
+def _diagrama_l(layout, grupo):
+    """Mini-diagrama do L (esquemático): a largura da perna é B/W e a altura do braço é A/P.
+
+    Duas linhas: em cima, a perna (B) do lado do canto e o vão morto vazio; embaixo, o braço da
+    frente (A) na largura toda. Os valores vão no rótulo — o desenho só mostra a proporção.
+    """
+    largura = max(1.0, float(grupo.largura))
+    profundidade = max(1.0, float(grupo.profundidade))
+    proporcao_b = min(0.85, max(0.15, float(grupo.medida_b) / largura))
+    altura_perna = 0.6 + 2.0 * max(0.0, (profundidade - float(grupo.medida_a)) / profundidade)
+    altura_braco = 0.6 + 2.0 * max(0.0, float(grupo.medida_a) / profundidade)
+    lado_dir = str(grupo.lado_canto).upper() == 'DIREITA'
+    perna = layout.split(factor=proporcao_b if not lado_dir else 1.0 - proporcao_b)
+    perna.scale_y = altura_perna
+    if lado_dir:
+        perna.label(text="")
+        caixa_b = perna.box()
+    else:
+        caixa_b = perna.box()
+        perna.label(text="")
+    caixa_b.label(text=tr("B {}").format(f"{float(grupo.medida_b):g}"))
+    braco = layout.box()
+    braco.scale_y = altura_braco
+    braco.label(text=tr("A {}").format(f"{float(grupo.medida_a):g}"))
+
+
+def _diagnosticos(layout, raiz):
+    """Diagnósticos em linguagem simples (sem código): o que passa do módulo e o erro da regeneração."""
+    from . import live as live_mod
+    from . import validar as validar_mod
+
+    erro = live_mod.erro_regeneracao(raiz)
+    if erro:
+        layout.label(text=tr("Não consegui gerar: {}").format(erro), icon='ERROR')
+    violacoes = validar_mod.violacoes_da_raiz(raiz)
+    if not violacoes and not erro:
+        layout.label(text=tr("Medidas dentro do limite."), icon='CHECKMARK')
+        return
+    for violacao in violacoes:
+        layout.label(text=tr("{}: {}").format(violacao.get('nome', ''), violacao.get('detalhe', '')),
+                     icon='ERROR')
+
+
+class BTM_PT_LCabinet(bpy.types.Panel):
+    """Armário em L: cotas, dimensões e portas, com edição ao vivo na viewport (Fase 2).
+
+    Dois níveis: o visível (Cotas, Dimensões com o mini-diagrama do L, Portas) e o Avançado,
+    recolhido por padrão (Espessura, Tipo de Montagem, Exportar JSON, Plano de Corte,
+    diagnósticos). Sem jargão na tela principal: nada de tipo de montagem, contrato ou código
+    de erro — só medidas, portas e o aviso do ajuste automático.
+    """
+
+    bl_label = "Armário em L"
+    bl_idname = "BTM_PT_l_cabinet"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = CATEGORIA
+
+    @classmethod
+    def poll(cls, context):
+        return _raiz_l(context) is not None
+
+    def draw(self, context):
+        layout = self.layout
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+        raiz = _raiz_l(context)
+        if raiz is None:
+            return
+        grupo = raiz.caff_l_cabinet
+        armario = raiz.btm_armario
+        # Cotas: afastamento e altura do piso; a superior é derivada (teto − inferior − altura) e
+        # editar a superior move a inferior (bidirecional).
+        caixa = layout.box()
+        caixa.label(text=tr("Cotas"), icon='DRIVER_DISTANCE')
+        coluna = caixa.column(align=True)
+        coluna.prop(grupo, "afastamento_parede", text=tr("Afastamento"))
+        coluna.prop(grupo, "cota_inferior", text=tr("Cota inferior"))
+        coluna.prop(grupo, "cota_superior", text=tr("Cota superior"))
+        # Dimensões + mini-diagrama do L com A e B + os campos Medida A/B logo depois.
+        caixa = layout.box()
+        caixa.label(text=tr("Dimensões"), icon='MESH_GRID')
+        coluna = caixa.column(align=True)
+        coluna.prop(grupo, "largura", text=tr("Largura"))
+        coluna.prop(grupo, "altura", text=tr("Altura"))
+        coluna.prop(grupo, "profundidade", text=tr("Profundidade"))
+        _diagrama_l(coluna, grupo)
+        coluna.prop(grupo, "medida_a", text=tr("Medida A"))
+        coluna.prop(grupo, "medida_b", text=tr("Medida B"))
+        # Portas: liga/desliga e o slider de abertura.
+        caixa = layout.box()
+        caixa.label(text=tr("Portas"), icon='MESH_PLANE')
+        coluna = caixa.column(align=True)
+        coluna.prop(grupo, "mostrar_portas", text=tr("Mostrar portas"))
+        linha = coluna.row(align=True)
+        linha.enabled = bool(grupo.mostrar_portas)
+        linha.prop(grupo, "abertura_portas", text=tr("Abertura"), slider=True)
+        if grupo.aviso:
+            layout.label(text=grupo.aviso, icon='INFO')
+        # Avançado (recolhido por padrão).
+        layout.prop(grupo, "mostrar_avancado", text=tr("Avançado"),
+                    icon='TRIA_DOWN' if grupo.mostrar_avancado else 'TRIA_RIGHT')
+        if grupo.mostrar_avancado:
+            caixa = layout.box()
+            caixa.label(text=tr("Avançado"), icon='SETTINGS')
+            coluna = caixa.column(align=True)
+            coluna.prop(grupo, "espessura_chapa", text=tr("Espessura"))
+            coluna.prop(armario, "tipo_montagem", text=tr("Tipo de montagem"))
+            linha = caixa.row(align=True)
+            linha.operator("caffmob_draw.l_cabinet_export_json", text=tr("Exportar JSON"), icon='EXPORT')
+            linha.operator("caffmob.opcut_generate", text=tr("Plano de Corte"), icon='MOD_ARRAY')
+            _diagnosticos(caixa, raiz)
 
 
 class BTM_PT_ArmarioV2(bpy.types.Panel):
@@ -694,7 +819,7 @@ class BTM_PT_ArmarioV2(bpy.types.Panel):
         draw_painel(self.layout, context)
 
 
-classes = (BTM_PT_ArmarioV2,)
+classes = (BTM_PT_LCabinet, BTM_PT_ArmarioV2,)
 
 
 def register():

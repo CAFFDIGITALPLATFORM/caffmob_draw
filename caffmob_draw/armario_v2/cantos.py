@@ -294,7 +294,6 @@ def faixa_frente(spec, quadro):
     dir_ = quadro['dir_']
     y_frente = quadro['y_frente']
     inf = quadro['inf']
-    topo = quadro['altura'] - quadro['sup']
     esp_porta = quadro['esp_porta']
     tipo = str(getattr(spec, 'corner_kind', 'NONE') or 'NONE').upper()
     lado = str(getattr(spec, 'corner_side', 'ESQ') or 'ESQ').upper()
@@ -302,6 +301,9 @@ def faixa_frente(spec, quadro):
     x_interno1 = x1 - dir_
     if tipo == 'CR':
         cego = vao_cego_mm(spec)
+        # O painel cego usa a mesma folga superior das folhas (B6: o painel nascia 2 mm mais alto
+        # que a porta ao lado porque aqui faltava a `folga_sup`).
+        topo = quadro['altura'] - quadro['sup'] - float(quadro.get('folga_sup', 0.0))
         if lado == 'DIR':
             painel = ((x_interno1 - cego, y_frente - esp_porta, inf), (x_interno1, y_frente, topo))
             return x_interno0, x_interno1 - cego, painel
@@ -320,14 +322,15 @@ def carcassa_l(spec, quadro):
 
     Totais W × P e braços A × B (`medida_a_mm`/`medida_b_mm`); a segunda perna fica do lado do canto
     (ESQ à esquerda, DIR à direita) e o vão morto (W−B) × (P−A) fica fora da carcaça. As laterais:
-    a do lado oposto ao canto tem a profundidade do braço da frente (y −A..0); a do lado da perna é
-    a tampa do fundo do braço lateral, com a largura B dele. Os fundos ficam ao longo das duas
-    paredes: o do braço da frente na parede de trás dele (y=−A) e o da segunda perna na parede
-    lateral (x=−W/2 no ESQ). As portas são as do mockup, uma por braço, nas faces voltadas para o
+    a do lado oposto ao canto tem a profundidade do braço da frente (y −A..0); a do lado do canto
+    é uma lateral de 15 mm inteira, do fundo do braço da frente até o fim da perna (y −A..P−A),
+    respeitando a quina — sem chapa cruzando o canto (B2). A traseira do braço lateral fecha o fim
+    da perna (y P−A−t..P−A). O fundo fica só na parede de trás do braço da frente (y=−A), entre
+    as duas laterais. As portas são as do mockup, uma por braço, nas faces voltadas para o
     vão/sala — sem porta na face da frente (y=−A), onde fica o fundo: a do braço da frente (plano
-    y=0, de x=B até a ponta externa) e a lateral (plano x=±(W/2−B), de y=0 até o fundo da perna).
-    As duas abrem 0–90° (`curso=90.0`) e a dobradiça fica na ponta externa (ver
-    `anim._pivo_e_angulo`).
+    y=0, de x=B até a ponta externa) e a lateral (plano x=±(W/2−B), do fim da porta da frente
+    até o fundo da perna, sem sobrepor a outra no canto — B1). As duas abrem 0–90° (`curso=90.0`)
+    e a dobradiça fica na ponta externa (ver `anim._pivo_e_angulo`).
     """
     largura = float(spec.largura)
     profundidade = float(spec.profundidade)
@@ -343,8 +346,9 @@ def carcassa_l(spec, quadro):
     y_perna = profundidade - braco_a
     pontos = pontos_l(largura, profundidade, braco_a, braco_b, lado)
     pecas = []
-    # Laterais (mockup): a do lado oposto ao canto tem a profundidade do braço da frente (y −A..0);
-    # a do lado da perna é a tampa do fundo do braço lateral, com a largura B dele (y P−A−t..P−A).
+    # Laterais (mockup, B2): a do lado oposto ao canto tem a profundidade do braço da frente
+    # (y −A..0); a do lado do canto é a lateral inteira de 15 mm (y −A..P−A, altura total), e a
+    # traseira do braço lateral fecha o fim da perna (y P−A−t..P−A, sem sobrepor a lateral).
     if lado == 'DIR':
         if quadro.get('lat_esq', True):
             pecas.append(_peca('LATERAL', "Lateral esquerda",
@@ -352,12 +356,18 @@ def carcassa_l(spec, quadro):
                                veio='VERTICAL', fitas=(True, False, False, False)))
         if quadro.get('lat_dir', True):
             pecas.append(_peca('LATERAL', "Lateral direita",
-                               ((x1 - braco_b, y_perna - dir_, 0.0), (x1, y_perna, altura)), dir_,
+                               ((x1 - dir_, -braco_a, 0.0), (x1, y_perna, altura)), dir_,
+                               veio='VERTICAL', fitas=(True, False, False, False)))
+            pecas.append(_peca('LATERAL', "Traseira do braço lateral",
+                               ((x1 - braco_b, y_perna - dir_, 0.0), (x1 - dir_, y_perna, altura)), dir_,
                                veio='VERTICAL', fitas=(True, False, False, False)))
     else:
         if quadro.get('lat_esq', True):
             pecas.append(_peca('LATERAL', "Lateral esquerda",
-                               ((x0, y_perna - esq, 0.0), (x0 + braco_b, y_perna, altura)), esq,
+                               ((x0, -braco_a, 0.0), (x0 + esq, y_perna, altura)), esq,
+                               veio='VERTICAL', fitas=(True, False, False, False)))
+            pecas.append(_peca('LATERAL', "Traseira do braço lateral",
+                               ((x0 + esq, y_perna - esq, 0.0), (x0 + braco_b, y_perna, altura)), esq,
                                veio='VERTICAL', fitas=(True, False, False, False)))
         if quadro.get('lat_dir', True):
             pecas.append(_peca('LATERAL', "Lateral direita",
@@ -370,32 +380,27 @@ def carcassa_l(spec, quadro):
     if quadro.get('base_sup', True):
         pecas.append(_peca_prisma('BASE_SUP', "Base superior", pontos, altura - sup, altura, sup,
                                   veio='HORIZONTAL', fitas=(True, False, False, False)))
-    # Fundos ao longo das duas paredes: o do braço da frente na parede de trás dele (y=−A, da parede
-    # lateral até a lateral direita) e o da segunda perna na parede lateral (x=−W/2 no ESQ), do fundo
-    # do braço da frente até a tampa do fundo do braço (sem sobrepor nenhuma chapa).
+    # Fundo só na parede de trás do braço da frente (y=−A), entre as duas laterais — o lado do
+    # canto já é fechado pela lateral de 15 mm, sem fundo de 6 mm cruzando a quina (B2).
     if quadro.get('fundo', True):
         if lado == 'DIR':
             pecas.append(_peca('FUNDO', "Fundo",
-                               ((x0 + esq, -braco_a, inf), (x1, -braco_a + t_fundo, altura - sup)),
+                               ((x0 + esq, -braco_a, inf), (x1 - dir_, -braco_a + t_fundo, altura - sup)),
                                t_fundo))
-            pecas.append(_peca('FUNDO', "Fundo da segunda perna",
-                               ((x1 - t_fundo, -braco_a + t_fundo, inf),
-                                (x1, y_perna - dir_, altura - sup)), t_fundo))
         else:
             pecas.append(_peca('FUNDO', "Fundo",
-                               ((x0, -braco_a, inf), (x1 - dir_, -braco_a + t_fundo, altura - sup)),
-                               t_fundo))
-            pecas.append(_peca('FUNDO', "Fundo da segunda perna",
-                               ((x0, -braco_a + t_fundo, inf), (x0 + t_fundo, y_perna - esq, altura - sup)),
+                               ((x0 + esq, -braco_a, inf), (x1 - dir_, -braco_a + t_fundo, altura - sup)),
                                t_fundo))
     # Portas do mockup, uma por braço, nas faces voltadas para o vão/sala (dobradiça na ponta externa).
+    # B1: a lateral começa depois da espessura da porta da frente (y=esp_porta) — o quadrado do
+    # canto (15×15 mm) pertence só à porta da frente, as duas não se sobrepõem mais.
     if quadro.get('porta', True):
         if lado == 'DIR':
             caixa_frente = ((x0, 0.0, inf), (x1 - braco_b, esp_porta, altura - sup))
-            caixa_lateral = ((x1 - braco_b - esp_porta, 0.0, inf), (x1 - braco_b, y_perna, altura - sup))
+            caixa_lateral = ((x1 - braco_b - esp_porta, esp_porta, inf), (x1 - braco_b, y_perna, altura - sup))
         else:
             caixa_frente = ((x0 + braco_b, 0.0, inf), (x1, esp_porta, altura - sup))
-            caixa_lateral = ((x0 + braco_b, 0.0, inf), (x0 + braco_b + esp_porta, y_perna, altura - sup))
+            caixa_lateral = ((x0 + braco_b, esp_porta, inf), (x0 + braco_b + esp_porta, y_perna, altura - sup))
         pecas.append(_peca('PORTA', "Porta do braço da frente", caixa_frente, esp_porta,
                            veio='VERTICAL', movel=True, curso=90.0, eixo='GIRO'))
         pecas.append(_peca('PORTA', "Porta lateral do canto em L", caixa_lateral, esp_porta,

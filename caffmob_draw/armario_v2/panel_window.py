@@ -281,7 +281,7 @@ def _desenhar_l(layout, raiz, armario):
     linha = box.row(align=True)
     linha.operator("caffmob.armario_v2_window_toggle",
                    text=tr("Wireframe/Arestas: {}").format("On" if wireframe else "Off"),
-                   icon="MESH_WIRE", depress=wireframe).alvo = 'WIREFRAME'
+                   icon="SHADING_WIRE", depress=wireframe).alvo = 'WIREFRAME'
     col.prop(armario, "acabamento", text="Material")
     # (d) Posição Absoluta (mockup): X ao longo da parede direita, Z ao longo da parede
     # esquerda, Y a altura do piso (= Cota Inferior) — e o botão que encosta o armário no canto.
