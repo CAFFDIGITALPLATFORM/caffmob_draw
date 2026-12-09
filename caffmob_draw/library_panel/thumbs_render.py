@@ -46,9 +46,36 @@ def caminho(modelo_id):
     return os.path.join(cache_dir(), '{}.png'.format(modelo_id))
 
 
+def caminho_embutido(modelo_id):
+    """PNG embutido no pacote (`armario_v2/thumbnails/<id>.png`), ou '' quando não existe.
+
+    É o preview pré-gerado pelo gerador reproduzível (`tests/gerar_previews_galeria.py`): a lista e a
+    galeria mostram o embutido sem renderizar nada em tempo de execução; o cache do usuário só entra
+    quando o modelo não tem PNG embutido. O import é tardio para não criar ciclo com `armario_v2`.
+    """
+    try:
+        from ..armario_v2 import previews as previews_galeria
+    except ImportError:
+        return ""
+    caminho = previews_galeria.caminho(modelo_id)
+    return caminho if os.path.isfile(caminho) else ""
+
+
+def caminho_leitura(modelo_id):
+    """PNG a mostrar: o em cache quando existe, senão o embutido no pacote, senão ''.
+
+    Só leitura — nunca é caminho de escrita: `render_modelo` grava sempre em `caminho()` (cache),
+    para um render nunca sobrescrever o PNG embutido do pacote.
+    """
+    em_cache = caminho(modelo_id)
+    if os.path.isfile(em_cache):
+        return em_cache
+    return caminho_embutido(modelo_id)
+
+
 def tem_miniatura(modelo_id):
-    """True quando o PNG em cache do modelo já existe."""
-    return os.path.isfile(caminho(modelo_id))
+    """True quando o PNG do modelo já existe (em cache ou embutido no pacote)."""
+    return os.path.isfile(caminho(modelo_id)) or bool(caminho_embutido(modelo_id))
 
 
 def _caixa(raiz, view_layer):
@@ -120,16 +147,24 @@ def _descartar_miniatura(colecao_propria, cam, dados_cam):
         bpy.data.cameras.remove(dados_cam)
 
 
-def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO):
-    """Renderiza a miniatura 3D do modelo e grava o PNG em cache. Devolve o caminho ou None.
+def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO, saida=None):
+    """Renderiza a miniatura 3D do modelo e grava o PNG. Devolve o caminho ou None.
 
     Monta o armário de verdade (o mesmo `inserir` da galeria, com LED quando houver) numa
     cena temporária e restaura tudo no fim. Roda sem janela (o contexto temporário leva a
     cena e a camada de vista); sem janela, o chamador é o teste ou o timer da fila.
+    Sem `saida`, grava em cache (`caminho()`); com `saida`, grava no caminho informado — é o
+    que o gerador de previews embutidos (`tests/gerar_previews_galeria.py`) usa para escrever
+    dentro do pacote, sem tocar no cache do usuário.
     """
     from ..armario_v2 import galeria_v2
 
     cena_miniatura = bpy.data.scenes.new('_caffmob_miniatura')
+    # Instantâneo dos blocos de dados antes do render: o descarte abaixo só cobre objetos, malhas
+    # sem usuário e câmera — o render também cria materiais, texturas, malhas de ferragem com
+    # usuário falso e a `Marcenaria` órfã. O `finally` remove só a diferença (o que este render
+    # criou); o que já existia na cena principal não é tocado.
+    antes = set(bpy.data.all_ids)
     colecao_propria = None
     cam = None
     dados_cam = None
@@ -179,7 +214,8 @@ def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO):
             sombra.show_cavity = True
             sombra.cavity_type = 'BOTH'
             sombra.show_object_outline = False
-            saida = caminho(modelo_id)
+            saida = saida or caminho(modelo_id)
+            os.makedirs(os.path.dirname(saida), exist_ok=True)
             ctx.scene.render.filepath = saida
             bpy.ops.render.render(write_still=True)
             return saida if os.path.isfile(saida) else None
@@ -187,6 +223,10 @@ def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO):
         if cena_miniatura.name in bpy.data.scenes:
             bpy.data.scenes.remove(cena_miniatura, do_unlink=True)
         _descartar_miniatura(colecao_propria, cam, dados_cam)
+        # O resto do que o render criou (materiais, texturas, malhas de ferragem com usuário falso,
+        # a `Marcenaria` órfã): sem isso cada render deixava esses blocos em `bpy.data` e a pilha
+        # crescia — a mesma forma de contaminação da PR #63, em blocos que o descarte acima não cobre.
+        bpy.data.batch_remove(list(set(bpy.data.all_ids) - antes))
 
 
 def enfileirar(modelo_id, linha='COZ'):

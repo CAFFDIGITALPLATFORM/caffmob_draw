@@ -258,10 +258,10 @@ def _model_size(line, cabinet_type):
 
 
 def _thumb_modelo(modelo_id):
-    """PNG 3D em cache do modelo, ou '' (a célula cai no desenho 2D e enfileira o render)."""
+    """PNG 3D do modelo (em cache ou embutido no pacote), ou '' (a célula cai no desenho 2D e enfileira o render)."""
     try:
-        return thumbs_render.caminho(modelo_id) if thumbs_render.tem_miniatura(modelo_id) else ""
-    except Exception:  # noqa: BLE001 - sem cache, a grade segue com o desenho 2D
+        return thumbs_render.caminho_leitura(modelo_id)
+    except Exception:  # noqa: BLE001 - sem miniatura, a grade segue com o desenho 2D
         return ""
 
 

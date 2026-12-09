@@ -30,7 +30,7 @@ def draw_gallery_v2_nativa(layout, context):
     Mesma prateleira do catálogo (`data/library_models.json`) que o painel BIBLIOTECA CAFFMob desenha, mas o armário
     nasce no construtor v2 com caixa, fundo, frente, base, prateleiras e gavetas do modelo.
     """
-    from ..armario_v2 import galeria_v2
+    from ..armario_v2 import galeria_v2, previews as previews_galeria
 
     caixa = layout.box()
     caixa.label(text="Galeria v2 (nativa)", icon='ASSET_MANAGER')
@@ -48,8 +48,12 @@ def draw_gallery_v2_nativa(layout, context):
         coluna.label(text=rotulos.get(tipo, tipo), icon=icones.get(tipo, 'CUBE'))
         grade = coluna.grid_flow(columns=2, even_columns=True, align=True)
         for dados in itens:
+            # Miniatura embutida (`armario_v2/thumbnails/<id>.png`); sem PNG, o botão fica só com
+            # o texto, como antes — a galeria nunca renderiza ao abrir.
+            icone = previews_galeria.icon_id(dados['id'])
+            kwargs = {'icon_value': icone} if icone else {}
             op = grade.operator("caffmob.armario_v2_galeria_inserir",
-                                text=f"{dados['label']} · {dados['largura']:.0f}")
+                                text=f"{dados['label']} · {dados['largura']:.0f}", **kwargs)
             op.modelo = dados['id']
             op.linha = linha
     caixa.label(text="Entra no cursor 3D, com a caixa e as frentes do modelo", icon='INFO')

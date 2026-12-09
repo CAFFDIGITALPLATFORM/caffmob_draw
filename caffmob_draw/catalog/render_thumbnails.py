@@ -55,6 +55,13 @@ def render_entry(entry):
     context = bpy.context
     original_scene = context.window.scene
 
+    # Instantâneo dos blocos de dados antes do render: apagar a cena temporária não apaga os
+    # objetos/malhas/câmeras que ela continha — eles ficavam em `bpy.data` com 0 usuários e se
+    # acumulavam a cada render (a mesma forma de contaminação da PR #63, sem a coleção `Marcenaria`
+    # no meio: o motor antigo não a usa, então o "T" não aparece aqui — mas a pilha de órfãos cresce
+    # e pode colidir em nome com os próximos renders). O `finally` remove só a diferença.
+    antes = set(bpy.data.all_ids)
+
     # Build a fresh scene so we don't pollute the user's working scene
     # with throwaway objects, lights, or cameras.
     thumb_scene = bpy.data.scenes.new('_hb_thumbnail_render')
@@ -170,6 +177,9 @@ def render_entry(entry):
         # get cleaned up by Blender unless still linked elsewhere.
         if thumb_scene.name in bpy.data.scenes:
             bpy.data.scenes.remove(thumb_scene, do_unlink=True)
+        # Apaga o que este render criou e só ele usa (armário, câmera, malhas, materiais): sem isso
+        # cada render deixava os blocos como órfãos em `bpy.data` e a pilha crescia sem fim.
+        bpy.data.batch_remove(list(set(bpy.data.all_ids) - antes))
         # Reload preview collection so freshly-rendered thumbnails appear.
         previews_catalog.reload()
 
