@@ -210,6 +210,47 @@ def main():
     check("poll do Fixar é False na câmera",
           not menu_mod.BTM_OT_MenuContextoFixar.poll(ctx), "")
 
+    # (h) A janela ancora no objeto, não no mouse (vídeo 2026-12-09 12:09 -03). ------------------
+    # O diálogo abre com o cursor no topo e centrado na horizontal: à direita do objeto quando
+    # cabe, senão à esquerda. O popup aberto não pode ser reposicionado ao vivo (não há API) —
+    # só a abertura e a reabertura seguem o objeto; a abertura do diálogo em si só fecha ao vivo.
+    ponto = menu_mod._ponto_ancora((100.0, 200.0, 500.0, 600.0), 1872.0, 1080.0)
+    check("objeto à esquerda: a âncora fica à direita dele",
+          ponto[2] == 'DIREITA' and abs(ponto[0] - (300.0 + 200.0 + 16.0 + 190.0)) < TOL
+          and abs(ponto[1] - 400.0) < TOL, f"{ponto}")
+    ponto = menu_mod._ponto_ancora((1300.0, 200.0, 1700.0, 600.0), 1872.0, 1080.0)
+    check("objeto encostado à direita: a âncora fica à esquerda dele",
+          ponto[2] == 'ESQUERDA' and abs(ponto[0] - (1500.0 - 200.0 - 16.0 - 190.0)) < TOL
+          and abs(ponto[1] - 400.0) < TOL, f"{ponto}")
+    ponto = menu_mod._ponto_ancora((0.0, 0.0, 10.0, 10.0), 380.0, 200.0)
+    check("região estreita: a âncora não sai da região",
+          0.0 <= ponto[0] <= 380.0 and 0.0 <= ponto[1] <= 200.0, f"{ponto}")
+    check("sem região (--background) o retângulo na tela é None",
+          menu_mod._retangulo_tela(ctx, ele) is None, "")
+    check("sem região a ancoragem não faz nada nem levanta erro",
+          menu_mod._ancorar_no_objeto(ctx, ele) is None, "")
+    # Reabrir ao fim do Mover: o timer do menu é agendado e a guarda de "já mostrado" é limpa.
+    menu_mod._ultimo_mostrado = ele.name
+    menu_mod.reabrir_apos_mover()
+    check("reabrir após o Mover limpa o último mostrado e agenda o timer do menu",
+          menu_mod._ultimo_mostrado == "" and bpy.app.timers.is_registered(menu_mod._tique_auto), "")
+    # O `_encerrar` do Mover (confirmar) reabre o menu: chama com um substituto, como o 118.
+    from types import SimpleNamespace
+
+    from caffmob_draw.armario_v2 import ops_placement as place_mod
+
+    menu_mod._ultimo_mostrado = ele.name
+    falso = SimpleNamespace(_root=ele, _cage=None, _ocultos=None, _area=None, _region=None,
+                            _rv3d=None, _original=None, report=lambda *a, **k: None)
+    falso._limpar = lambda: place_mod.BTM_OT_ArmarioV2PlaceChoose._limpar(falso)
+    place_mod.BTM_OT_ArmarioV2PlaceChoose._encerrar(falso, ctx, True)
+    check("o fim do Mover (confirmar) agenda a reabertura do menu",
+          menu_mod._ultimo_mostrado == "" and bpy.app.timers.is_registered(menu_mod._tique_auto), "")
+    menu_mod._ultimo_mostrado = ele.name
+    place_mod.BTM_OT_ArmarioV2PlaceChoose._encerrar(falso, ctx, False)
+    check("o fim do Mover (cancelar) também agenda a reabertura do menu",
+          menu_mod._ultimo_mostrado == "" and bpy.app.timers.is_registered(menu_mod._tique_auto), "")
+
     menu_mod.unregister() if _registrei else None
     print(f"116: {len(FALHAS)} falha(s)", flush=True)
     if FALHAS:
