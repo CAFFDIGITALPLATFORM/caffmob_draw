@@ -16,6 +16,7 @@ continua).
 
 import bpy  # type: ignore
 
+from ..data.i18n import tr
 from ..hb_gpu_draw import get_visible_window_bounds
 from . import categories, draw, grid_core, layout_core, window as panel_window
 
@@ -219,6 +220,7 @@ class BTM_OT_LibraryClick(bpy.types.Operator):
         state = context.window_manager.btm_library
         lay, part = _hit_max(context, event)
         mx, my = event.mouse_region_x, event.mouse_region_y
+        celula_card = ""
         if state.detail_open:                    # o card branco captura o clique antes da grade
             from . import detail_core, ops_detail
             hit = detail_core.hit(detail_core.layout(lay.grid, draw._scale(context)), mx, my)
@@ -229,7 +231,12 @@ class BTM_OT_LibraryClick(bpy.types.Operator):
             else:
                 if hit != 'CARD':
                     ops_detail.click(context, hit)
-                return {'FINISHED'}
+                    return {'FINISHED'}
+                # Press no corpo do card (fora dos campos e botões): arrasta o item que o card
+                # mostra. Antes o clique morria aqui e o arraste exigia fechar o card e recomeçar
+                # no mesmo gesto — as 6+ tentativas do arraste da galeria (fix 2026-12-09).
+                ops_detail.fechar_painel(context)
+                celula_card = state.detail_key
         if part is None:
             state.mode = grid_core.next_mode(state.mode, 'OUTSIDE', state.pinned)
             if state.mode != 'MAX':
@@ -238,12 +245,13 @@ class BTM_OT_LibraryClick(bpy.types.Operator):
             return {'PASS_THROUGH'}              # fixo ou não, o clique fora segue para a cena
         self.start = (mx, my)
         self.rect = tuple(lay.rect)
-        self.cell = ""
+        self.cell = celula_card
         self._dragged = False
         if part in ('HEADER', 'LEFT', 'RIGHT', 'TOP', 'BOTTOM'):
             self.action = 'MOVE' if part == 'HEADER' else part
         else:
-            self.cell = max_click(context, part, lay, mx, my)
+            if not self.cell:
+                self.cell = max_click(context, part, lay, mx, my)
             draw.tag_redraw(context)
             if not self.cell:
                 return {'FINISHED'}
@@ -286,6 +294,9 @@ class BTM_OT_LibraryClick(bpy.types.Operator):
                     ops_detail.fechar_painel(context)     # o arraste leva as medidas do card
                 if _run("caffmob.library_drag", key=self.cell, start_x=mx, start_y=my, **extra):
                     return {'FINISHED'}          # o arraste segue no modal dele (T032)
+                # O arraste não começou (operador sem `poll` ou sem área): antes ficava em
+                # `RUNNING_MODAL` em silêncio e o usuário tentava de novo sem saber por quê.
+                self.report({'WARNING'}, tr("Não consegui iniciar o arraste"))
             return {'RUNNING_MODAL'}
         bounds, hud = _bounds(context), draw.hud_rects(context, context.area)
         if self.action == 'MOVE':

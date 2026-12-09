@@ -76,12 +76,14 @@ class BTM_OT_LibraryInsertModel(bpy.types.Operator):
         A galeria nativa monta o mesmo catálogo no motor novo (`armario_v2/galeria_v2.py`), com as medidas do card da
         biblioteca. O L já existe no armário v2 (`cantos.carcassa_l`, editor de armário em L 2026-12-08), então ele
         entra no v2; canto reto, oblíquo e côncavo ainda não existem no v2 e continuam na construção antiga, e a
-        preferência `converter_galeria_em_v2` desligada devolve o comportamento antigo inteiro.
+        preferência `converter_galeria_em_v2` desligada devolve o comportamento antigo inteiro — EXCETO no L
+        (fix 2026-12-09): a construção antiga do L são duas caixas coladas (o bug do GEISE), então o L
+        sempre usa o v2, com a preferência ligada ou não.
         """
         if model.kind != 'MODULE' or model.corner_kind not in ('NONE', 'L'):
             return False
         from ..armario_v2 import galeria, galeria_v2
-        if not galeria.preferencia_ligada():
+        if model.corner_kind != 'L' and not galeria.preferencia_ligada():
             return False
         linha = self.line if self.line in categories_core.LINES else 'COZ'
         raiz, gerou, avisos = galeria_v2.inserir(

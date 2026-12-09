@@ -5,8 +5,9 @@
 1. existe um PNG válido 256×256 com alfa para cada um dos 92 armários do catálogo, em
    `armario_v2/thumbnails/<id>.png` (cobertura de alfa entre 10% e 95%, mais de 15 cores);
 2. os previews são pixel-únicos o bastante (76 medidos; os repetidos são modelos cuja geometria
-   externa é idêntica no ângulo 3/4 — L 1P/2P pelo modelo do mockup, ilha vista da frente, LED no
-   MatCap, bifold fechado, pia sem prateleira);
+   externa é idêntica no ângulo 3/4 — L 1P/2P pelo modelo do mockup, ilha vista da frente, LED
+   (a fita é fina e emissiva: não registra pixels distintos no still 256 px em FLAT, embora o
+   nicho gere o LED de verdade — item 4), bifold fechado, pia sem prateleira);
 3. a galeria resolve os PNGs sem gerar nada em tempo de execução (`icon_id` devolve o ícone, nada
    entra na fila de render, o cache não ganha arquivos);
 4. por amostragem, o preview corresponde ao armário: a torre é alta (bbox alfa mais alta que larga
@@ -33,7 +34,7 @@ from caffmob_draw.library_panel import thumbs_render  # noqa: E402
 
 FALHAS = []
 PASTA = Path(previews.PASTA)
-# Piso de pixel-únicos: 76 medidos; as repetições legítimas estão documentadas no cabeçalho.
+# Piso de pixel-únicos: 74 medidos; as repetições legítimas estão documentadas no cabeçalho.
 MIN_UNICOS = 70
 
 
@@ -44,7 +45,12 @@ def check(nome, ok, detalhe=""):
 
 
 def estatisticas(caminho):
-    """(largura, altura, cobertura de alfa, cores distintas, hash amostrado) do PNG."""
+    """(largura, altura, cobertura de alfa, cores distintas, hash amostrado) do PNG.
+
+    Amostra 1 pixel a cada 25 (não 101): o render branco de estúdio tem menos tons por pixel que o
+    MatCap antigo, e a amostra esparsa subcontava os modelos pequenos (a torre_forno, com 18% de
+    cobertura, dava 13 cores em 119 amostras — 35 em 484). O limiar continua > 15 cores.
+    """
     imagem = bpy.data.images.load(caminho, check_existing=False)
     try:
         largura, altura = imagem.size[:]
@@ -54,13 +60,13 @@ def estatisticas(caminho):
         visiveis = 0
         cores = set()
         amostra = bytearray()
-        for i in range(0, total, 4 * 101):
+        for i in range(0, total, 4 * 25):
             r, g, b, a = pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]
             amostra += bytes((int(r * 255), int(g * 255), int(b * 255), int(a * 255)))
             if a > 0.5:
                 visiveis += 1
                 cores.add((round(r, 2), round(g, 2), round(b, 2)))
-        amostras = total // (4 * 101) + 1
+        amostras = total // (4 * 25) + 1
         return (largura, altura, visiveis / max(1, amostras), len(cores),
                 hashlib.sha256(bytes(amostra)).hexdigest()[:12])
     finally:
@@ -87,6 +93,30 @@ def caixa_alfa(caminho):
         if x_max < 0:
             return 0, 0
         return x_max - x_min + 1, y_max - y_min + 1
+    finally:
+        bpy.data.images.remove(imagem)
+
+
+def luminancia_media(caminho):
+    """Luminância média dos pixels opacos do PNG (0..255).
+
+    O branco do acabamento padrão (238,238,235) renderiza ~193 em FLAT; o STUDIO antigo o
+    escurecia até ~115 (cinza médio) e o MatCap até ~90. Piso 150 separa o branco do cinza.
+    """
+    imagem = bpy.data.images.load(caminho, check_existing=False)
+    try:
+        largura, altura = imagem.size[:]
+        total = largura * altura * 4
+        pixels = array('f', bytes(4 * total))
+        imagem.pixels.foreach_get(pixels)
+        soma = 0.0
+        visiveis = 0
+        for indice in range(0, total, 4):
+            if pixels[indice + 3] > 0.5:
+                soma += (0.2126 * pixels[indice] + 0.7152 * pixels[indice + 1]
+                         + 0.0722 * pixels[indice + 2]) * 255.0
+                visiveis += 1
+        return soma / max(1, visiveis)
     finally:
         bpy.data.images.remove(imagem)
 
@@ -134,6 +164,18 @@ def main():
     check("nenhum timer de render ligado", thumbs_render._timer is False, "")
 
     # 3. Por amostragem, o preview corresponde ao armário.
+    # Brancos, não cinza: a amostra (L dos dois lados, balcão 3 portas, gaveteiro) tem
+    # luminância média acima de 150 — o STUDIO antigo dava ~115 e o MatCap ~90.
+    for modelo_id in ('canto_l_dir_950', 'canto_l_esq_950', 'balcao_3p', 'gaveteiro_3g'):
+        lum = luminancia_media(str(PASTA / (modelo_id + ".png")))
+        check("preview de {} é branco (luminância > 150)".format(modelo_id), lum > 150,
+              "luminância {:.0f}".format(lum))
+    # L direito e esquerdo diferem pelo azimute (225° vs 135°): o recorte aparece de lados
+    # opostos; 1P/2P do mesmo lado continuam idênticos por decisão do mockup (item 2).
+    _, _, _, _, hash_dir = estatisticas(str(PASTA / "canto_l_dir_950.png"))
+    _, _, _, _, hash_esq = estatisticas(str(PASTA / "canto_l_esq_950.png"))
+    check("L direito e esquerdo diferem pelo azimute", hash_dir != hash_esq,
+          "dir {} esq {}".format(hash_dir, hash_esq))
     largura_torre, altura_torre = caixa_alfa(str(PASTA / "torre.png"))
     check("torre é alta no preview", altura_torre > 2.0 * max(1, largura_torre),
           "bbox {}x{}".format(largura_torre, altura_torre))

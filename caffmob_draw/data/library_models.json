@@ -8,7 +8,7 @@
     {"id": "torre", "label": "Torre", "cabinet_type": "TALL", "width_mm": 600, "door_swing": "DOUBLE", "shelves": 4, "structure_id": "coz_torre_eletros", "environments": ["COZ"]}
   ],
   "presets": [
-    {"id": "balcao_3p", "label": "Balcão 3 portas", "cabinet_type": "BASE", "width_mm": 1200, "door_swing": "DOUBLE", "shelves": 1, "structure_id": "coz_inferior_divisoria", "environments": ["COZ"]},
+    {"id": "balcao_3p", "label": "Balcão 3 portas", "cabinet_type": "BASE", "width_mm": 1200, "door_swing": "DOUBLE", "shelves": 1, "structure_id": "coz_inferior_divisoria", "environments": ["COZ"], "folhas": 3},
     {"id": "balcao_pia", "label": "Balcão de pia 2 portas", "cabinet_type": "BASE", "width_mm": 1200, "door_swing": "DOUBLE", "shelves": 0, "structure_id": "coz_inferior_2lat_piso", "environments": ["COZ"]},
     {"id": "gaveteiro_3g", "label": "Gaveteiro 3 gavetas", "cabinet_type": "BASE", "width_mm": 500, "door_swing": "NONE", "shelves": 0, "drawers": 3, "structure_id": "coz_gaveteiro", "environments": ["COZ"]},
     {"id": "gaveteiro_4g", "label": "Gaveteiro 4 gavetas", "cabinet_type": "BASE", "width_mm": 450, "door_swing": "NONE", "shelves": 0, "drawers": 4, "structure_id": "coz_gaveteiro", "environments": ["COZ"]},

@@ -15,7 +15,10 @@ usa `bmesh` por baixo) e divergiria do corte/BOM.
 
 Validação não-bloqueante: Medida A/B fora do limite do mockup (A < P−50, B < W−50, A/B ≥ 150 mm)
 é ajustada sozinha para o limite e o aviso vai para `caff_l_cabinet.aviso`, sem erro GEO e sem
-travar o módulo — o armário continua editável.
+travar o módulo — o armário continua editável. O limite do ajuste não é o do `validate` (50 mm):
+é o vão morto visível (`cantos.VAO_MORTO_MINIMO_VISIVEL_MM`, 150 mm) — com 51 mm o L vira uma
+caixa aos olhos, então o clamp re-proporciona A/B quando W/P encolhem, em vez de deixar o spec
+válido mas degenerado.
 """
 
 import bpy  # type: ignore
@@ -38,7 +41,10 @@ NOVO_MEDIDA_A_MM = 350.0
 NOVO_MEDIDA_B_MM = 350.0
 NOVO_COTA_INFERIOR_MM = 1100.0
 
-# Estado por raiz (chave: ponteiro do objeto): {'anterior', 'gerada', 'erro'}.
+# Estado por raiz (chave: ponteiro do objeto): {'anterior', 'gerada', 'tentada', 'erro'}.
+# `gerada` é a última assinatura que gerou de verdade; `tentada` é a última que o Gerar recusou
+# (fix 2026-12-09: marcar a falha como `gerada` escondia o erro e travava a retentativa — a
+# assinatura recusada ficava "gerada" para sempre e a próxima edição igual nem tentava de novo).
 _ESTADO = {}
 # Guarda de reentrância do clamp: escrever a medida dentro do próprio `update=` dela.
 _CLAMPANDO = False
@@ -61,7 +67,7 @@ def _estado(raiz):
     chave = raiz.as_pointer()
     estado = _ESTADO.get(chave)
     if estado is None:
-        estado = {'raiz': raiz, 'anterior': None, 'gerada': None, 'erro': ''}
+        estado = {'raiz': raiz, 'anterior': None, 'gerada': None, 'tentada': None, 'erro': ''}
         _ESTADO[chave] = estado
     return estado
 
@@ -84,8 +90,9 @@ def tique(raiz, context=None):
     """Um passo do debounce: regenera quando o spec estabilizou e mudou desde a última geração.
 
     Devolve True quando regenerou a cena. Sem armário gerado, não regenera sozinho (Montar
-    Caixa/Gerar, como antes). Quando a geração falha, a assinatura é marcada como tentada para o
-    timer não girar em falso — o erro fica em `erro_regeneracao` e o usuário gera à mão.
+    Caixa/Gerar, como antes). Quando a geração falha, a assinatura é marcada como TENTADA — nunca
+    como gerada: o erro fica em `erro_regeneracao` (o painel principal o mostra), o timer para, e
+    a próxima edição (assinatura nova) tenta de novo. Sem isso o número mudava e a malha não.
     """
     if not _raiz_valida(raiz):
         return False
@@ -97,16 +104,22 @@ def tique(raiz, context=None):
         return False
     atual = assinatura_spec(raiz)
     gerada = estado.get('gerada')
+    tentada = estado.get('tentada')
     anterior = estado.get('anterior')
     estado['anterior'] = atual
-    if atual == gerada or atual != anterior:
+    if atual == gerada or atual == tentada or atual != anterior:
         return False
     from . import ops as ops_mod
 
     contexto = context if context is not None else bpy.context
     gerou, avisos = ops_mod.gerar_armario(raiz, contexto)
-    estado['gerada'] = atual
-    estado['erro'] = '' if gerou else '; '.join(avisos)
+    if gerou:
+        estado['gerada'] = atual
+        estado['tentada'] = None
+        estado['erro'] = ''
+    else:
+        estado['tentada'] = atual
+        estado['erro'] = '; '.join(avisos)
     return gerou
 
 
@@ -122,8 +135,13 @@ def _tique_timer():
             continue
         tique(raiz)
         estado = _ESTADO.get(chave)
-        if estado is not None and estado.get('anterior') != estado.get('gerada'):
-            esperando = True
+        if estado is not None:
+            anterior = estado.get('anterior')
+            # Espera enquanto há assinatura nova sem geração e sem tentativa: a recusada (`tentada`)
+            # não gira o timer — só uma edição nova (assinatura diferente) retenta.
+            if anterior is not None and anterior != estado.get('gerada') \
+                    and anterior != estado.get('tentada'):
+                esperando = True
     return INTERVALO_TIQUE if esperando else None
 
 
@@ -150,13 +168,14 @@ def update_l_cabinet_realtime(self, context):
 
 
 def aplicar_clamp(armario):
-    """Ajusta Medida A/B do L para dentro do limite do mockup; devolve o aviso, ou ''.
+    """Ajusta Medida A/B do L para dentro do limite visível; devolve o aviso, ou ''.
 
-    A < P−50, B < W−50, A/B ≥ 150 mm (cantos.BRACO_MINIMO_MM / FOLGA_VAO_MORTO_MM). O `validate`
-    rejeita o limite exato (A ≥ P−50 é problema), então o clamp cai 1 mm dentro dele — é o maior
-    valor que ainda gera, e o módulo nunca fica travado num valor inválido. Sem medida (zero,
-    spec antigo ainda não migrado) não toca: a migração resolve no Gerar. Nunca levanta erro — o
-    módulo continua editável e o aviso vai para o painel.
+    A/B ficam com no máximo o total menos o vão morto visível (`cantos.limite_braco`, 150 mm) e no
+    mínimo o braço mínimo do mockup (150 mm). O `validate` aceita até 50 mm de vão morto, mas com
+    51 mm o L vira uma caixa aos olhos — por isso o teto aqui é mais curto que o do mockup, e o
+    aviso diz o valor ajustado. Sem medida (zero, spec antigo ainda não migrado) não toca: a
+    migração resolve no Gerar. Nunca levanta erro — o módulo continua editável e o aviso vai para
+    o painel.
     """
     global _CLAMPANDO
     if armario is None or _CLAMPANDO:
@@ -167,9 +186,8 @@ def aplicar_clamp(armario):
 
     avisos = []
     minimo = float(cantos_mod.BRACO_MINIMO_MM)
-    folga = float(cantos_mod.FOLGA_VAO_MORTO_MM)
-    limites = (('medida_a_mm', 'Medida A', max(minimo, float(armario.profundidade) - folga - 1.0)),
-               ('medida_b_mm', 'Medida B', max(minimo, float(armario.largura) - folga - 1.0)))
+    limites = (('medida_a_mm', 'Medida A', cantos_mod.limite_braco(float(armario.profundidade))),
+               ('medida_b_mm', 'Medida B', cantos_mod.limite_braco(float(armario.largura))))
     _CLAMPANDO = True
     try:
         for campo, rotulo, limite in limites:
@@ -273,6 +291,8 @@ class BTM_OT_LCabinetNovo(bpy.types.Operator):
         if estado is not None:
             estado['gerada'] = assinatura_spec(raiz)
             estado['anterior'] = estado['gerada']
+            estado['tentada'] = None
+            estado['erro'] = ''
         return {'FINISHED'}
 
 

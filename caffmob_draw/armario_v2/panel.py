@@ -814,6 +814,13 @@ class BTM_PT_LCabinet(bpy.types.Panel):
         linha.prop(grupo, "abertura_portas", text=tr("Abertura"), slider=True)
         if grupo.aviso:
             layout.label(text=grupo.aviso, icon='INFO')
+        # Erro da regeneração ao vivo no painel principal (fix 2026-12-09): antes ele só aparecia
+        # em Avançado → diagnósticos, e o número mudava com a malha parada sem explicação.
+        from . import live as live_mod
+
+        erro = live_mod.erro_regeneracao(raiz)
+        if erro:
+            layout.label(text=tr("Não consegui gerar: {}").format(erro), icon='ERROR')
         # Avançado (recolhido por padrão).
         layout.prop(grupo, "mostrar_avancado", text=tr("Avançado"),
                     icon='TRIA_DOWN' if grupo.mostrar_avancado else 'TRIA_RIGHT')
