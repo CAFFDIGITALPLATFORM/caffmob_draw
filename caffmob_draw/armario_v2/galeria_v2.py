@@ -1,10 +1,11 @@
-"""Galeria nativa do construtor v2 (spec, blocos 1 a 9).
+"""Motor de construção v2 (spec, blocos 1 a 9) — o motor que a Biblioteca usa para inserir.
 
-A aba GALERIA desenhava as bibliotecas herdadas (frameless, face frame, closets): o módulo saía no motor antigo e
-precisava da ponte de `galeria.py` para virar v2. Aqui a **mesma prateleira de modelos** do catálogo da biblioteca
-(`data/library_models.json`, o arquivo que o painel BIBLIOTECA CAFFMob já desenha) monta o armário **direto no motor
-novo**: medidas do Padrão de Dimensões, caixa completa, fundo, frente, base do módulo, prateleiras e bloco de gavetas
-entram no spec e o armário já nasce gerado.
+O nome é histórico: a aba GALERIA (painel antigo, já excluído) desenhava as bibliotecas herdadas
+(frameless, face frame, closets) e o módulo saía no motor antigo, precisando da ponte de
+`galeria.py` para virar v2. Aqui a **mesma prateleira de modelos** do catálogo da biblioteca
+(`data/library_models.json`, o arquivo que o painel BIBLIOTECA CAFFMob desenha) monta o armário
+**direto no motor novo**: medidas do Padrão de Dimensões, caixa completa, fundo, frente, base do
+módulo, prateleiras e bloco de gavetas entram no spec e o armário já nasce gerado.
 
 O catálogo não guarda altura e profundidade (elas vêm do Padrão de Dimensões da linha e do tipo), então:
 

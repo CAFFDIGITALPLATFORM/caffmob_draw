@@ -226,6 +226,10 @@ class BTM_OT_LibraryDrag(bpy.types.Operator):
             self._cleanup(context)
             bpy.ops.caffmob.module_insert('INVOKE_DEFAULT', filepath=entry["blend"], from_drag=True)
             return {'CANCELLED'}                              # a etapa de desfazer é da inserção
+        if entry["kind"] == 'OBJECT':
+            self._cleanup(context)
+            bpy.ops.caffmob.object_insert('INVOKE_DEFAULT', key=entry["object_key"], from_drag=True)
+            return {'CANCELLED'}                              # a etapa de desfazer é da inserção
         if entry["kind"] in ('MODEL', 'PRESET', 'DOOR', 'WINDOW'):
             # Modelo pronto (fix 2026-12-09): insere no ponto do mouse e passa a seguir o mouse
             # neste mesmo modal — antes ele só entrava na soltura, sem acompanhar o cursor, e o
@@ -275,6 +279,18 @@ class BTM_OT_LibraryDrag(bpy.types.Operator):
         if self.entry.get("kind") == 'LOOSE':
             from . import ops_detail
             return {'FINISHED'} if ops_detail.inserir_peca_solta(context, self.key) else {'CANCELLED'}
+        if self.entry.get("kind") == 'OBJECT':
+            if point is None:
+                self.report({'WARNING'}, tr(EMPTY_DROP))
+                return {'CANCELLED'}
+            cursor = context.scene.cursor
+            before = cursor.location.copy()
+            cursor.location = (point.x, point.y, 0.0)
+            try:
+                result = bpy.ops.caffmob.object_insert('EXEC_DEFAULT', key=self.entry["object_key"])
+            finally:
+                cursor.location = before
+            return {'FINISHED'} if 'FINISHED' in result else {'CANCELLED'}
         if self.entry.get("kind") not in ('MODEL', 'PRESET', 'DOOR', 'WINDOW') or point is None:
             self.report({'WARNING'}, tr(EMPTY_DROP))
             return {'CANCELLED'}

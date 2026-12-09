@@ -1,7 +1,12 @@
 """
-BlenderToMob UI Panels — Interface de Marcenaria e CAD Paramétrico
-Organizada em abas (CONSTRUTOR, GALERIA, CONFIGURAÇÕES e PLANO DE CORTE)
-com suporte integral a Português do Brasil (pt_BR) e unidades dinâmicas (mm, cm, m).
+Blocos de desenho compartilhados da interface de Marcenaria e CAD Paramétrico.
+
+A barra lateral única (`ui/sidebar.py`) desenha as seções (Construir, Inserir, Selecionado,
+Verificar, Produção/Projeto) e usa as funções `draw_*` daqui. O painel antigo
+(`BTM_PT_EnvironmentBuilder`, abas CONSTRUTOR/GALERIA/CONFIGURAÇÕES/PLANO DE CORTE) e a
+galeria v2 foram excluídos (decisão do Leonardo, 2026-12-09): a Biblioteca é o único lugar
+onde se insere modelo. Suporte integral a Português do Brasil (pt_BR) e unidades dinâmicas
+(mm, cm, m).
 """
 
 import bpy  # type: ignore
@@ -12,89 +17,6 @@ from ..data.i18n import N_, tr
 # ==========================================================================
 # Helpers de cena
 # ==========================================================================
-
-def _scene_has_walls(context):
-    from ..selection import classify
-    return any(classify.btm_kind(obj) == 'WALL' for obj in context.scene.objects)
-
-
-def _addon_preferences():
-    """Preferências do addon (o mesmo objeto de `BTM_AddonPreferences`), ou `None`."""
-    addon = bpy.context.preferences.addons.get((__package__ or '').rsplit('.', 1)[0])
-    return getattr(addon, 'preferences', None)
-
-
-def draw_gallery_v2_nativa(layout, context):
-    """Galeria nativa v2: modelos do catálogo da biblioteca inseridos já pelo motor novo.
-
-    Mesma prateleira do catálogo (`data/library_models.json`) que o painel BIBLIOTECA CAFFMob desenha, mas o armário
-    nasce no construtor v2 com caixa, fundo, frente, base, prateleiras e gavetas do modelo.
-    """
-    from ..armario_v2 import galeria_v2, previews as previews_galeria
-
-    caixa = layout.box()
-    caixa.label(text="Galeria v2 (nativa)", icon='ASSET_MANAGER')
-    linha = galeria_v2.linha_da_cena(context)
-    if hasattr(context.scene, 'btm_galeria_linha'):
-        caixa.prop(context.scene, "btm_galeria_linha", text="Linha")
-    grupos = galeria_v2.catalogo(context, linha)
-    if not grupos:
-        caixa.label(text="Catálogo de modelos indisponível", icon='ERROR')
-        return
-    rotulos = dict((chave, rotulo) for chave, rotulo, _icone in galeria_v2.GRUPOS)
-    icones = dict((chave, icone) for chave, _rotulo, icone in galeria_v2.GRUPOS)
-    for tipo, itens in grupos.items():
-        coluna = caixa.column(align=True)
-        coluna.label(text=rotulos.get(tipo, tipo), icon=icones.get(tipo, 'CUBE'))
-        grade = coluna.grid_flow(columns=2, even_columns=True, align=True)
-        for dados in itens:
-            # Miniatura embutida (`armario_v2/thumbnails/<id>.png`); sem PNG, o botão fica só com
-            # o texto, como antes — a galeria nunca renderiza ao abrir.
-            icone = previews_galeria.icon_id(dados['id'])
-            kwargs = {'icon_value': icone} if icone else {}
-            op = grade.operator("caffmob.armario_v2_galeria_inserir",
-                                text=f"{dados['label']} · {dados['largura']:.0f}", **kwargs)
-            op.modelo = dados['id']
-            op.linha = linha
-    caixa.label(text="Entra no cursor 3D, com a caixa e as frentes do modelo", icon='INFO')
-
-    # Catálogo integral da galeria (032, Pacote E): as 9 abas da especificação, com os tampos e
-    # componentes avulsos (os armários das abas já aparecem nos grupos acima, por tipo).
-    from ..armario_v2 import catalogo_galeria, galeria_v2 as galeria_v2_mod
-    caixa2 = layout.box()
-    caixa2.label(text="Catálogo da galeria (9 abas)", icon='ASSET_MANAGER')
-    for aba_id, rotulo, feitos, total in catalogo_galeria.resumo_por_aba():
-        caixa2.label(text=f"{rotulo}: {feitos}/{total} implementados")
-    pecas = galeria_v2_mod.pecas_avulsas_catalogo()
-    if pecas:
-        coluna = caixa2.column(align=True)
-        coluna.label(text="Tampos e componentes avulsos", icon='CUBE')
-        grade = coluna.grid_flow(columns=2, even_columns=True, align=True)
-        for peca_id, rotulo_peca, _aba, _tipo, _comp, _prof, _esp in pecas:
-            grade.operator("caffmob.armario_v2_peca_avulsa_inserir",
-                           text=rotulo_peca).peca = peca_id
-
-
-def draw_gallery_v2_box(layout, context):
-    """Caixa do construtor novo na aba GALERIA: o que a galeria insere passa a nascer no armário v2."""
-    from ..armario_v2 import galeria
-
-    caixa = layout.box()
-    caixa.label(text="Construtor novo (v2)", icon='MOD_SOLIDIFY')
-    col = caixa.column(align=True)
-    prefs = _addon_preferences()
-    if prefs is not None and hasattr(prefs, 'converter_galeria_em_v2'):
-        col.prop(prefs, "converter_galeria_em_v2", text="Converter ao inserir")
-    if galeria.preferencia_ligada():
-        col.label(text="O que a galeria inserir já nasce em v2", icon='CHECKMARK')
-    else:
-        col.label(text="Os inseridos ficam na construção antiga", icon='INFO')
-    grade = caixa.grid_flow(columns=2, even_columns=True, align=True)
-    grade.operator("caffmob.armario_v2_galeria_converter", text="Converter inseridos").alvo = 'NOVOS'
-    grade.operator("caffmob.armario_v2_galeria_converter", text="Converter selecionado").alvo = 'SELECAO'
-    caixa.operator("caffmob.armario_v2_galeria_converter", text="Converter todos os módulos da cena",
-                   icon='SCENE_DATA').alvo = 'TODOS'
-
 
 # ==========================================================================
 # Blocos reutilizáveis: Padrão de Dimensões e Plano de Corte (T039)
@@ -330,188 +252,9 @@ def draw_settings(layout, context):
     col_mdf.prop(mdf, "respect_grain", text="Respeitar Veio da Madeira")
 
 
-class BTM_PT_EnvironmentBuilder(bpy.types.Panel):
-    bl_label = "CAFFMob Draw"
-    bl_idname = "BTM_PT_environment_builder"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
-    bl_category = "CAFFMob Draw"
-    bl_order = 0
-
-    def draw(self, context):
-        layout = self.layout
-        scene = context.scene
-        settings = scene.btm_settings
-        hb_scene = getattr(scene, 'home_builder', None)
-
-        # Seletor de Abas (Segmented Buttons)
-        row = layout.row(align=True)
-        row.scale_y = 1.3
-        row.prop(settings, "btm_active_tab", expand=True)
-
-        layout.separator(factor=0.8)
-
-        tab = settings.btm_active_tab
-
-        # ------------------------------------------------------------------
-        # ABA: CONSTRUTOR
-        # ------------------------------------------------------------------
-        if tab == 'CONSTRUTOR':
-            # Seção: Paredes e Piso
-            box = layout.box()
-            box.label(text="Paredes & Piso", icon='GREASEPENCIL')
-            grid = box.grid_flow(columns=2, even_columns=True, even_rows=True, align=True)
-            grid.operator("caffmob_walls.draw_walls", text="Desenhar Paredes", icon='GREASEPENCIL')
-            grid.operator("caffmob.wall_editor", text="Editor de Paredes", icon='MESH_GRID')
-            grid.operator("caffmob.adjust_floor", text="Ajustar Piso", icon='MESH_GRID')
-            grid.operator("caffmob.floor_builder", text="Piso Manual", icon='MESH_PLANE')
-            grid.operator("caffmob_walls.add_ceiling", text="Criar Teto", icon='MESH_CUBE')
-
-            # Seção: Aberturas
-            box = layout.box()
-            box.label(text="Aberturas & Vãos", icon='MOD_BOOLEAN')
-            grid = box.grid_flow(columns=2, even_columns=True, even_rows=True, align=True)
-            grid.operator("caffmob_doors_windows.place_door", text="Porta Simples", icon='IMPORT')
-            grid.operator("caffmob_doors_windows.place_double_door", text="Porta Dupla", icon='EXPORT')
-            grid.operator("caffmob_doors_windows.place_window", text="Janela", icon='MESH_GRID')
-            grid.operator("caffmob_doors_windows.place_open_door", text="Portal (só batente)", icon='MOD_SOLIDIFY')
-            grid.operator("caffmob_doors_windows.place_hole", text="Abertura (só vão)", icon='WORLD')
-            box.operator("caffmob.openings_cleanup", text="Limpar furos sem porta", icon='BRUSH_DATA')
-            # Direção da folha (os quatro lados) e inversão: valem para a porta selecionada.
-            linha_dir = box.row(align=True)
-            linha_dir.operator("caffmob.door_arrastar", text="Arrastar", icon='MOVE')
-            linha_dir.operator("caffmob.door_direcao", text="Direção da folha", icon='ANIM')
-            linha_dir.operator("caffmob.door_inverter_lado", text="Inverter folha", icon='ARROW_LEFTRIGHT')
-            # Galeria de cores da abertura: branca (padrão), madeira, alumínio e vidro.
-            from ..openings import finish as openings_finish
-            openings_finish.draw(box, context)
-
-            # Seção: Módulos & Iluminação (Obstáculos virou item visual da galeria, na categoria Técnico; Placa e
-            # Caixa vivem na categoria própria "Chapas e Peças" da janela do addon).
-            box = layout.box()
-            box.label(text="Mobiliário & Iluminação", icon='LIGHT')
-            grid = box.grid_flow(columns=2, even_columns=True, even_rows=True, align=True)
-            grid.operator("caffmob.armario_v2_modulo_rapido", text="Módulo Rápido", icon='OUTLINER_OB_MESH')
-            grid.operator("caffmob.standards_configurator", text="Config. Dimensões", icon='PREFERENCES')
-            grid.operator("caffmob_walls.add_room_lights", text="Luzes do Quarto", icon='LIGHT')
-
-            # Seção: Inspeção (abrir portas e gavetas, interferência)
-            draw_inspection_box(layout, context)
-
-        # ------------------------------------------------------------------
-        # ABA: GALERIA DE MÓDULOS
-        # ------------------------------------------------------------------
-        elif tab == 'GALERIA':
-            draw_gallery_v2_nativa(layout, context)
-            draw_gallery_v2_box(layout, context)
-
-            if hb_scene is None:
-                layout.label(text="Biblioteca de módulos indisponível", icon='ERROR')
-                return
-
-            layout.prop(hb_scene, "product_tab", text="Bibliotecas herdadas")
-            layout.separator(factor=0.5)
-
-            box = layout.box()
-            if hb_scene.product_tab == 'FRAMELESS' and hasattr(scene, 'hb_frameless'):
-                scene.hb_frameless.draw_library_ui(box, context)
-            elif hb_scene.product_tab == 'FACE FRAME' and hasattr(scene, 'hb_face_frame'):
-                scene.hb_face_frame.draw_library_ui(box, context)
-            elif hasattr(scene, 'hb_closets'):
-                scene.hb_closets.draw_library_ui(box, context)
-
-        # ------------------------------------------------------------------
-        # ABA: CONFIGURAÇÕES (Unidades, Dimensões e Limites MDF)
-        # ------------------------------------------------------------------
-        elif tab == 'CONFIGURACOES':
-            # 1. Unidades e Snap
-            box_unit = layout.box()
-            box_unit.label(text="Unidade & Precisão", icon='SCENE_DATA')
-            col = box_unit.column(align=True)
-            col.prop(settings, "btm_unit", text="Unidade do Projeto")
-            col.prop(settings, "snap_grid", text="Atrair ao Grid (Snap)")
-            if settings.snap_grid:
-                col.prop(settings, "snap_increment", text="Incremento do Snap")
-            col.prop(settings, "block_penetration", text="Impedir atravessamento")      # 066, RF-022
-
-            # 2. Padrão de Dimensões (Configurador de Dimensões)
-            draw_standards_box(layout, context)
-
-            # 3. Limites e Especificações de Chapas MDF
-            box_mdf = layout.box()
-            box_mdf.label(text="Limites & Configurações de Chapas MDF", icon='STICKY_UVS_DISABLE')
-            mdf = settings.mdf_config
-
-            col_mdf = box_mdf.column(align=True)
-            col_mdf.prop(mdf, "sheet_format", text="Formato")
-            col_mdf.prop(mdf, "sheet_width", text="Largura")
-            col_mdf.prop(mdf, "sheet_height", text="Comprimento/Altura")
-
-            box_refilo = box_mdf.box()
-            box_refilo.label(text="Refilos (Descarte de Bordas)", icon='ARROW_LEFTRIGHT')
-            grid_ref = box_refilo.grid_flow(columns=2, align=True)
-            grid_ref.prop(mdf, "refilo_top", text="Superior")
-            grid_ref.prop(mdf, "refilo_bottom", text="Inferior")
-            grid_ref.prop(mdf, "refilo_left", text="Esquerdo")
-            grid_ref.prop(mdf, "refilo_right", text="Direito")
-
-            col_mdf.prop(mdf, "kerf", text="Lâmina de Serra (Kerf)")
-            col_mdf.prop(mdf, "allow_rotation", text="Permitir Rotação de Peças")
-            col_mdf.prop(mdf, "respect_grain", text="Respeitar Veio da Madeira")
-
-            # 4. Gerenciador de Ambientes e Elevações
-            if hb_scene is not None:
-                from .. import hb_project
-                room_scenes = hb_project.get_room_scenes()
-                room_scenes.sort(key=lambda s: s.home_builder.sort_order if hasattr(s, 'home_builder') else 0)
-
-                box_rooms = layout.box()
-                box_rooms.label(text="Gerenciador de Ambientes", icon='HOME')
-
-                col_rooms = box_rooms.column(align=True)
-                for r_scene in room_scenes:
-                    row = col_rooms.row(align=True)
-                    is_selected = r_scene == context.scene
-                    icon = 'CHECKBOX_HLT' if is_selected else 'CHECKBOX_DEHLT'
-
-                    op = row.operator("caffmob.switch_room", text=r_scene.name, icon=icon)
-                    op.scene_name = r_scene.name
-
-                    if len(room_scenes) > 1:
-                        del_op = row.operator("caffmob.delete_room", text="", icon='X')
-                        del_op.scene_name = r_scene.name
-
-                row_actions = box_rooms.row(align=True)
-                row_actions.operator("caffmob.create_room", text="Novo Ambiente", icon='ADD')
-                row_actions.operator("caffmob.rename_room", text="Renomear", icon='GREASEPENCIL')
-
-        # ------------------------------------------------------------------
-        # ABA: PLANO DE CORTE (Nesting & Exportação JSON)
-        # ------------------------------------------------------------------
-        elif tab == 'PLANO_CORTE':
-            box_actions = layout.box()
-            box_actions.label(text="Lista de Peças e Plano de Corte", icon='ALIGN_JUSTIFY')
-            draw_cut_plan(box_actions, context)
-
-
 # ==========================================================================
 # PAINEL: Plano de Corte (Nesting)
 # ==========================================================================
-
-class BTM_PT_NestingPanel(bpy.types.Panel):
-    bl_label = "Plano de Corte (Nesting)"
-    bl_idname = "BTM_PT_nesting_panel"
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
-    bl_category = "CAFFMob Draw"
-    bl_order = 2
-    bl_options = {'DEFAULT_CLOSED'}
-
-    def draw(self, context):
-        layout = self.layout
-        layout.label(text="Otimizador de Chapas MDF", icon='ALIGN_JUSTIFY')
-        draw_cut_plan(layout, context, compact=True)
-
 
 # ==========================================================================
 # Registro

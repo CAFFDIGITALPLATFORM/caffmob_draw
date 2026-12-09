@@ -14,8 +14,6 @@ GROUPS = (
     ('drawers', False), ('stairs', False), ('reference', False), ('geometry', False),
     # Construir por finalidade (067 RF-013): os grupos acima ficam dentro destes, com os mesmos ids
     ('build_room', True), ('build_furniture', False), ('build_sheets', True), ('build_lighting', False),
-    # Inserir
-    ('my_modules', False), ('objects', False),
     # Selecionado (módulo: 4 abertos)
     ('sel_dimensions', True), ('sel_customize', True), ('sel_position', True), ('sel_open', True),
     ('sel_aggregates', False), ('sel_collision', False), ('sel_arrangement', False), ('sel_actions', False),
@@ -36,18 +34,10 @@ GROUPS = (
 def _annotations():
     ann = {
         'open_build': bpy.props.BoolProperty(name="Construir", default=True),
-        'open_insert': bpy.props.BoolProperty(name="Inserir", default=False),
         'open_selected': bpy.props.BoolProperty(name="Selecionado", default=False),
         'open_check': bpy.props.BoolProperty(name="Verificar", default=False),
         'open_project': bpy.props.BoolProperty(name="Produção/Projeto", default=False),
         'open_mcp': bpy.props.BoolProperty(name="MCP", default=False),
-        'my_modules_filter': bpy.props.EnumProperty(
-            name="Origem",
-            items=[('ALL', "Todas", "Todos os módulos do usuário"),
-                   ('MODULES', "Módulos salvos", "Módulos salvos pelo Personalizar módulo"),
-                   ('FRAMELESS', "Grupos frameless", "Grupos de gabinetes frameless do usuário"),
-                   ('FACE_FRAME', "Grupos face frame", "Grupos de gabinetes face frame do usuário")],
-            default='ALL'),
         'last_active': bpy.props.StringProperty(),
     }
     for group, default in GROUPS:

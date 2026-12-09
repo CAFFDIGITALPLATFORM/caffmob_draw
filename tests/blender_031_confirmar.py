@@ -118,13 +118,13 @@ def script():
     check("sem armário o rodapé não desenha botão nenhum",
           not operadores(desenhar(panel_window.BTM_PT_ArmarioV2WindowFooter)))
 
-    # Galeria nativa dentro da janela: insere pelo motor novo, com o seletor de linha.
-    registro = desenhar(panel_window.BTM_PT_ArmarioV2WindowGaleria)
-    galeria_ops = [nome for nome in operadores(registro) if nome == 'caffmob.armario_v2_galeria_inserir']
-    campos = [args[0] for nome, args, _kw in registro if nome == 'prop']
-    check("janela do construtor tem a galeria de módulos", len(galeria_ops) >= 5,
-          f"{len(galeria_ops)} modelo(s)")
-    check("galeria da janela tem o seletor de linha", 'btm_galeria_linha' in campos, str(campos))
+    # A galeria dentro da janela foi excluída (decisão do Leonardo, 2026-12-09): os modelos
+    # entram só pela Biblioteca. A classe do painel não existe mais; o operador de inserção
+    # por id (`caffmob.armario_v2_galeria_inserir`) continua registrado (caminho programável).
+    check("a galeria saiu da janela do construtor",
+          not hasattr(panel_window, 'BTM_PT_ArmarioV2WindowGaleria'), '')
+    check("o operador de inserção por id continua registrado",
+          'armario_v2_galeria_inserir' in dir(bpy.ops.caffmob), '')
 
     # Medidas do componente na janela (componente que não é armário).
     malha = bpy.data.meshes.new('Componente')

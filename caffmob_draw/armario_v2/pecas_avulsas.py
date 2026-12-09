@@ -84,8 +84,8 @@ PECAS = (
      COMPONENTE_COMPRIMENTO, COMPONENTE_ESPESSURA, COMPONENTE_ALTURA),
     ('componente_lateral', "Componente Lateral 18×100×2100", 'componentes', 'componente_lateral',
      COMPONENTE_COMPRIMENTO, COMPONENTE_ESPESSURA, COMPONENTE_ALTURA),
-    # Tampos "Rec" / Duplo / Diag 2 / Curvo (032, tabelas transcritas — Imagem 7): os ids são os do índice
-    # (`catalogo_galeria.py`), para `galeria_v2.inserir_peca_avulsa` encontrá-los direto.
+    # Tampos "Rec" / Duplo / Diag 2 / Curvo (032, tabelas transcritas — Imagem 7): os ids são os da
+    # Biblioteca (`library_panel/loose_core.py`), para `galeria_v2.inserir_peca_avulsa` encontrá-los direto.
     ('tampos_linear_coluna', "Tampo Linear Coluna", 'tampos', 'tampos_linear_coluna',
      TAMPO_COMPRIMENTO_PADRAO, TAMPO_PROFUNDIDADE_PADRAO, TAMPO_ESPESSURA_PADRAO),
     ('tampos_linear_coluna_central', "Tampo Linear Coluna Central", 'tampos', 'tampos_linear_coluna_central',

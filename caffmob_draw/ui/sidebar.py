@@ -1,7 +1,7 @@
 """Barra lateral única do CAFFMob Draw (feature 005, T010; RN-01, RN-02, D-01, D-02).
 
-Um painel hospedeiro, sem cabeçalho, desenha as 5 seções na ordem do trabalho (Construir, Inserir, Selecionado,
-Verificar, Produção/Projeto) como painéis de layout recolhíveis (`UILayout.panel_prop`): ficam iguais aos painéis do
+Um painel hospedeiro, sem cabeçalho, desenha as seções na ordem do trabalho (Construir, Selecionado,
+Verificar, Produção/Projeto, MCP) como painéis de layout recolhíveis (`UILayout.panel_prop`): ficam iguais aos painéis do
 Blender, mas o estado aberto/fechado vive em `WindowManager.btm_sidebar`, o que deixa Selecionado abrir sozinho quando
 algo é selecionado (`sidebar_selection.py`). Cada função aparece numa seção só.
 
@@ -49,8 +49,8 @@ def empty_state(layout, text, icon='INFO'):
 
 
 def _sections():
-    from . import sidebar_build, sidebar_check, sidebar_insert, sidebar_mcp, sidebar_project, sidebar_selected
-    return {'build': sidebar_build.draw, 'insert': sidebar_insert.draw, 'selected': sidebar_selected.draw,
+    from . import sidebar_build, sidebar_check, sidebar_mcp, sidebar_project, sidebar_selected
+    return {'build': sidebar_build.draw, 'selected': sidebar_selected.draw,
             'check': sidebar_check.draw, 'project': sidebar_project.draw, 'mcp': sidebar_mcp.draw}
 
 
