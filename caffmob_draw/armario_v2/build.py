@@ -1282,7 +1282,10 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             if deslocamento is not None:
                 objeto.location = deslocamento
                 objeto.rotation_euler = (rotacao or 0.0, 0.0, 0.0)
-            if material.name not in [slot.name for slot in objeto.data.materials]:
+            # Slot None (material liberado por `batch_remove` depois de um render, ex.: a malha
+            # compartilhada das corrediças) não pode quebrar o Gerar: o Blender o ignora no
+            # depsgraph; aqui ele só é pulado na comparação.
+            if material.name not in [slot.name for slot in objeto.data.materials if slot is not None]:
                 objeto.data.materials.append(material)
             parte = objeto.btm_armario_parte
             parte.papel = dados['papel']
@@ -1307,7 +1310,12 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             # reaplicado em cada peça recriada, casando uid + papel + nome para não cair na peça errada (T020).
             ajuste = _ajuste_da_peca(root, objeto)
             if ajuste is not None and ajuste.removida:
+                # A malha fresca da peça removida vira órfã se ficar: remove junto quando ninguém
+                # mais a usa (a compartilhada das ferragens tem fake-user e fica).
+                malha = objeto.data
                 bpy.data.objects.remove(objeto, do_unlink=True)
+                if malha is not None and malha.users == 0:
+                    bpy.data.meshes.remove(malha)
                 continue
             if ajuste is not None:
                 cofre = (objeto.location.copy(), float(objeto.scale.x))
