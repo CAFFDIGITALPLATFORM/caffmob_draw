@@ -328,13 +328,12 @@ def main():
     check("B6: painel cego do CR tem o mesmo topo da porta (703, não 705)",
           abs(cego['box'][1][2] - 703.0) < 1e-9 and abs(porta1['box'][1][2] - 703.0) < 1e-9,
           f"cego={cego['box']} porta1={porta1['box']}")
-    # I2 (documentado, não corrigido aqui): o GEO-001 do L 950 é o rodapé abaixo de z=0 — a base
-    # vive abaixo do corpo por projeto, não é B1/B2.
+    # I2: com a isenção da base no GEO-001 (PR #92), o rodapé do L 950 não reprova mais — a base
+    # vive abaixo do corpo por projeto e o armário fica OK/Aplicar.
     ele950, gerou950, _avisos = galeria_v2.inserir(ctx, 'canto_l_esq_950')
     violacoes = validar_mod.violacoes_da_raiz(ele950)
-    check("I2: o GEO-001 do L 950 é só o rodapé abaixo de z=0 (outra raiz, sem correção aqui)",
-          gerou950 and len(violacoes) == 1 and violacoes[0]['codigo'] == 'GEO-001'
-          and violacoes[0]['nome'] == 'Rodape', f"violacoes={violacoes}")
+    check("I2: o rodapé do L 950 não reprova mais no GEO-001 (base isenta)",
+          gerou950 and violacoes == [], f"violacoes={violacoes}")
 
     # (d/e) Overlay e gizmo. ---------------------------------------------------------------------------
     ele, gerou = _novo_l(ctx)
