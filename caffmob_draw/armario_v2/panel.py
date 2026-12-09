@@ -411,6 +411,16 @@ def _estrutura(layout, context, raiz):
         caixa.label(text=f"{parte.papel or '-'}  {parte.ferragem if parte.ferragem != 'NENHUMA' else ''}")
         caixa.label(text=f"{parte.comprimento_mm:.0f} x {parte.largura_mm:.0f} x {parte.espessura_mm:g} mm")
         caixa.label(text=f"{parte.material or '-'}  |  veio {parte.veio}")
+        # Veio da peça no inspetor (item 6): girar 90° e o ângulo livre — a trava de confirmação
+        # da Seção 1 aparece no diálogo do operador (`operator_context` INVOKE_DEFAULT).
+        linha = caixa.row(align=True)
+        linha.operator_context = 'INVOKE_DEFAULT'
+        girar = linha.operator('caffmob.veio_girar', text=tr("Girar veio 90°"),
+                               icon='DRIVER_ROTATION')
+        girar.object_name = ativo.name
+        girar.scope = 'PECA'
+        linha.operator_context = 'EXEC_DEFAULT'
+        caixa.prop(parte, 'grain_angle', text=tr("Veio (graus)"))
         fitas = [nome for nome, ativa in (('C1', parte.fita_l1), ('C2', parte.fita_l2),
                                           ('L1', parte.fita_w1), ('L2', parte.fita_w2)) if ativa]
         caixa.label(text=tr('Fita: {}').format(', '.join(fitas) if fitas else tr('nenhuma')))

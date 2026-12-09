@@ -12,6 +12,8 @@
 - `calibrate(mat, axis)`: o eixo do veio na imagem fonte (H ou V), gravado no material (RF-061).
 """
 
+import math
+
 import bpy  # type: ignore
 
 from . import grain_core as gc
@@ -113,6 +115,53 @@ def ensure_graph(mat):
     return True
 
 
+def _eixos_uv_dominante(obj):
+    """(eixo 3D de U, eixo 3D de V) na maior face da malha, ou None sem layer de UV legível.
+
+    O mapa UV da peça é que diz para onde U e V apontam: nas chapas do armário v2, U corre no maior
+    comprimento do plano (`face_uv_core`), então U pode ser Z numa porta em pé — supor (X, Y) erra o
+    giro e o veio nasce horizontal (sonda 2026-12-09, item 6).
+    """
+    if obj is None or obj.type != 'MESH':
+        return None
+    malha = obj.data
+    if not malha.uv_layers or not malha.polygons:
+        return None
+    uv = malha.uv_layers.active.data
+    maior = max(malha.polygons, key=lambda p: p.area)
+    if len(maior.loop_indices) < 3:
+        return None
+    pontos = []
+    for indice in maior.loop_indices:
+        loop = malha.loops[indice]
+        pontos.append((tuple(malha.vertices[loop.vertex_index].co), tuple(uv[indice].uv)))
+
+    def _eixo(indice_uv):
+        # Arestas do polígono (loops consecutivos), não pares quaisquer: o maior ΔUV entre dois
+        # cantos opostos é a diagonal, cuja direção 3D mistura os dois eixos e devolvia (2, 2)
+        # numa porta (sonda 2026-12-09, item 6). A aresta com o maior ΔUV é o lado do plano.
+        melhor_delta, melhor_co = 0.0, None
+        total = len(pontos)
+        for a in range(total):
+            b = (a + 1) % total
+            delta_uv = abs(pontos[b][1][indice_uv] - pontos[a][1][indice_uv])
+            if delta_uv > melhor_delta:
+                melhor_delta = delta_uv
+                melhor_co = tuple(pontos[b][0][i] - pontos[a][0][i] for i in range(3))
+        if melhor_co is None or melhor_delta <= 1e-9:
+            return None
+        norma = math.sqrt(sum(c * c for c in melhor_co))
+        if norma <= 1e-9:
+            return None
+        direcao = tuple(c / norma for c in melhor_co)
+        return max(range(3), key=lambda i: abs(direcao[i]))
+
+    eixo_u, eixo_v = _eixo(0), _eixo(1)
+    if eixo_u is None or eixo_v is None:
+        return None
+    return (eixo_u, eixo_v)
+
+
 def _measure(obj):
     """(eixo da espessura, {eixo: rótulo}) da peça no referencial do dono (o mesmo da janela de propriedades)."""
     from ..target import part_geometry
@@ -189,8 +238,9 @@ def sync(obj):
     materials = image_materials(obj)
     mat = materials[0] if materials else None
     thickness, fields = _measure(obj)
-    value = gc.rotation(grain, thickness, fields, image_axis(mat), projection(mat), angle) if mat is not None \
-        else gc.ZERO
+    eixos_uv = _eixos_uv_dominante(obj) if mat is not None and projection(mat) == gc.UV else None
+    value = gc.rotation(grain, thickness, fields, image_axis(mat), projection(mat), angle,
+                        uv_axes=eixos_uv) if mat is not None else gc.ZERO
     for material in materials:
         ensure_graph(material)
     if ATTR not in obj or tuple(obj[ATTR]) != tuple(value):

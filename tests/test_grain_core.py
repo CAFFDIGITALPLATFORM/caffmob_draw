@@ -77,6 +77,49 @@ class GrainTest(unittest.TestCase):
         self.assertEqual(gc.normalize('VERTICAL'), 'V')
         self.assertIsNone(gc.normalize('NONE'))
 
+    def test_uv_com_eixos_medidos(self):
+        # (item 6, sonda 4) O mapa UV da peça manda: porta e lateral com imagem 'V' e veio 'V' giram
+        # 90°; com imagem 'H' e veio 'V' não giram. Base com imagem 'V' e veio 'H' gira 90°.
+        self.assertEqual(gc.rotation('V', 1, STANDING, 'V', gc.UV, 0.0, (2, 0)),
+                         (0.0, 0.0, QUARTER))
+        self.assertEqual(gc.rotation('V', 1, STANDING, 'H', gc.UV, 0.0, (2, 0)), gc.ZERO)
+        self.assertEqual(gc.rotation('V', 0, SIDE, 'V', gc.UV, 0.0, (2, 1)),
+                         (0.0, 0.0, QUARTER))
+        self.assertEqual(gc.rotation('H', 2, SHELF, 'V', gc.UV, 0.0, (0, 1)),
+                         (0.0, 0.0, QUARTER))
+        self.assertEqual(gc.rotation('H', 2, SHELF, 'H', gc.UV, 0.0, (0, 1)), gc.ZERO)
+
+    def test_uv_sem_eixos_mantem_suposicao_antiga(self):
+        # Sem `uv_axes`, a conta antiga vale (compat com os testes que já existiam).
+        self.assertEqual(gc.rotation('V', 1, {0: 'WIDTH', 1: 'HEIGHT'}, 'H', gc.UV),
+                         (0.0, 0.0, QUARTER))
+
+    def test_orientacao_funcional_por_papel(self):
+        # Seção 1: a regra é a função da peça, nunca as medidas.
+        for papel in ('LATERAL', 'DIVISORIA', 'PORTA', 'FUNDO', 'ENG_LAT'):
+            self.assertEqual(gc.orientacao_funcional(papel), 'VERTICAL', papel)
+        for papel in ('BASE_INF', 'BASE_SUP', 'PRATELEIRA', 'TRAVESSA', 'FRENTE_GAVETA', 'FRENTE',
+                      'TAMPO', 'GAV_LATERAL', 'GAV_CFRE', 'GAV_TRAS'):
+            self.assertEqual(gc.orientacao_funcional(papel), 'HORIZONTAL', papel)
+        for papel in ('RODAPE', 'VISTA', 'ENGROSSO'):
+            self.assertEqual(gc.orientacao_funcional(papel), 'MAIOR_COMPRIMENTO', papel)
+        self.assertEqual(gc.orientacao_funcional(''), 'NONE')
+        self.assertEqual(gc.orientacao_funcional('DESCONHECIDO'), 'NONE')
+        self.assertEqual(gc.orientacao_funcional('porta'), 'VERTICAL')
+
+    def test_grain_lock_no_otimizador(self):
+        # GRAIN_LOCK: peça com veio definido só tem uma orientação no plano de corte; sem veio e
+        # com giro livre, tem as duas.
+        from caffmob_draw.cutting import nesting as nesting_mod
+
+        parte = {"width": 600.0, "height": 400.0, "grain_direction": 'VERTICAL'}
+        self.assertEqual(len(nesting_mod._orientacoes(parte, False, True, True)), 1)
+        parte["grain_direction"] = 'HORIZONTAL'
+        self.assertEqual(len(nesting_mod._orientacoes(parte, False, True, True)), 1)
+        parte["grain_direction"] = 'NONE'
+        self.assertEqual(len(nesting_mod._orientacoes(parte, False, True, True)), 2)
+        self.assertEqual(len(nesting_mod._orientacoes(parte, False, False, True)), 1)
+
     def test_variante_antiga_e_calibracao(self):
         self.assertEqual(gc.legacy_rotated(), (0.0, 0.0, QUARTER))
         self.assertEqual(gc.calibration_from_size(512, 1024), 'V')

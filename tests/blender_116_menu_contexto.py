@@ -3,8 +3,11 @@
 Rodar de tests/:
     blender --background --factory-startup --python-exit-code 1 --python tests/blender_116_menu_contexto.py
 
-- O menu aparece para o armário em L (raiz e peça dele) e para um componente, com o título e as
-  ações certas (Mover, Fixar, Abrir editor / Retexturizar); não aparece para luz/câmera.
+- O menu aparece para o armário em L (raiz e peça dele), para qualquer armário v2 reto
+  (gaveteiro, balcão, aéreo) e para um componente, com o título e as ações certas (Mover, Fixar,
+  Abrir editor / Retexturizar); não aparece para luz/câmera.
+- O menu abre sempre no mesmo ponto fixo (canto superior direito) e pode ficar minimizado: o
+  estado persiste entre seleções e restaura ao tocar na barra minimizada.
 - Editar a largura pelo campo do menu (a mesma prop `caff_l_cabinet.largura` que o menu desenha)
   muda a malha de verdade, pelo caminho ao vivo (dois tiques do debounce).
 - Fixar no balcão em L flutuante (os valores do print do Leonardo: cota inferior 2490 mm,
@@ -210,25 +213,98 @@ def main():
     check("poll do Fixar é False na câmera",
           not menu_mod.BTM_OT_MenuContextoFixar.poll(ctx), "")
 
-    # (h) A janela ancora no objeto, não no mouse (vídeo 2026-12-09 12:09 -03). ------------------
-    # O diálogo abre com o cursor no topo e centrado na horizontal: à direita do objeto quando
-    # cabe, senão à esquerda. O popup aberto não pode ser reposicionado ao vivo (não há API) —
-    # só a abertura e a reabertura seguem o objeto; a abertura do diálogo em si só fecha ao vivo.
-    ponto = menu_mod._ponto_ancora((100.0, 200.0, 500.0, 600.0), 1872.0, 1080.0)
-    check("objeto à esquerda: a âncora fica à direita dele",
-          ponto[2] == 'DIREITA' and abs(ponto[0] - (300.0 + 200.0 + 16.0 + 190.0)) < TOL
-          and abs(ponto[1] - 400.0) < TOL, f"{ponto}")
-    ponto = menu_mod._ponto_ancora((1300.0, 200.0, 1700.0, 600.0), 1872.0, 1080.0)
-    check("objeto encostado à direita: a âncora fica à esquerda dele",
-          ponto[2] == 'ESQUERDA' and abs(ponto[0] - (1500.0 - 200.0 - 16.0 - 190.0)) < TOL
-          and abs(ponto[1] - 400.0) < TOL, f"{ponto}")
-    ponto = menu_mod._ponto_ancora((0.0, 0.0, 10.0, 10.0), 380.0, 200.0)
-    check("região estreita: a âncora não sai da região",
-          0.0 <= ponto[0] <= 380.0 and 0.0 <= ponto[1] <= 200.0, f"{ponto}")
-    check("sem região (--background) o retângulo na tela é None",
-          menu_mod._retangulo_tela(ctx, ele) is None, "")
-    check("sem região a ancoragem não faz nada nem levanta erro",
-          menu_mod._ancorar_no_objeto(ctx, ele) is None, "")
+    # (h) A janela abre sempre no mesmo ponto fixo, no canto superior direito (item 4, 15:24 -03).
+    # A âncora não segue o objeto (o truque da PR #91, que ancorava junto ao objeto, foi retirado a
+    # pedido do Leonardo): é função só do tamanho da região. O popup aberto não pode ser
+    # reposicionado ao vivo (não há API) — só a abertura e a reabertura usam o ponto fixo.
+    ponto = menu_mod._ponto_fixo(1872.0, 1080.0)
+    check("o ponto fixo fica no canto superior direito (margem 16)",
+          abs(ponto[0] - (1872.0 - 190.0 - 16.0)) < TOL and abs(ponto[1] - (1080.0 - 16.0)) < TOL,
+          f"{ponto}")
+    check("o ponto fixo não depende do objeto: é o mesmo em qualquer seleção",
+          menu_mod._ponto_fixo(1872.0, 1080.0) == ponto, "")
+    ponto = menu_mod._ponto_fixo(100.0, 100.0)
+    check("região estreita: o ponto fixo não sai da região",
+          0.0 <= ponto[0] <= 100.0 and 0.0 <= ponto[1] <= 100.0, f"{ponto}")
+    # A ancoragem move o cursor para o ponto fixo (contexto falso com window/region).
+    from types import SimpleNamespace
+
+    chamadas = []
+    janela = SimpleNamespace(cursor_warp=lambda x, y: chamadas.append((x, y)))
+    regiao = SimpleNamespace(width=1872, height=1080, x=0, y=0)
+    menu_mod._ancorar_posicao_fixa(SimpleNamespace(window=janela, region=regiao))
+    check("a ancoragem move o cursor para o ponto fixo",
+          chamadas == [(1666, 1064)], f"{chamadas}")
+    check("sem janela a ancoragem não faz nada nem levanta erro",
+          menu_mod._ancorar_posicao_fixa(SimpleNamespace(window=None, region=None)) is None, "")
+    # Minimizar persiste entre seleções (item 4, 15:50 -03): gravar e ler de volta é o que uma
+    # seleção nova faz ao abrir o menu.
+    menu_mod._gravar_minimizado(ctx, True)
+    check("minimizar grava: uma seleção nova já lê minimizado",
+          menu_mod._ler_minimizado(ctx) is True, "")
+    menu_mod._gravar_minimizado(ctx, False)
+    check("restaurar grava: a seleção nova lê expandido",
+          menu_mod._ler_minimizado(ctx) is False, "")
+    anotacao_min = menu_mod.BTM_OT_MenuContexto.__annotations__.get('minimizado')
+    check("o operador do menu tem a propriedade minimizado", anotacao_min is not None, "")
+    anotacao_aba = menu_mod.BTM_OT_MenuContexto.__annotations__.get('aba')
+    itens_aba = {item[0] for item in anotacao_aba.keywords['items']} if anotacao_aba is not None else set()
+    check("o operador do menu tem as abas ESTRUTURA, TEXTURA e VEIO",
+          itens_aba == {'ESTRUTURA', 'TEXTURA', 'VEIO'}, f"{itens_aba}")
+    # (i) O menu abre para qualquer armário v2, não só para o L (item 4, 16:02 -03). --------------
+    # Gaveteiro 3 gavetas do vídeo (680 x 400 x 600 mm).
+    gaveteiro, gerou_gav, _avisos = galeria_v2.inserir(ctx, 'gaveteiro_3g', largura=680.0,
+                                                       altura=600.0, profundidade=400.0)
+    ctx.view_layer.update()
+    check("gaveteiro 3 gavetas gera na cena", gerou_gav, "")
+    info_gav = menu_mod.conteudo_menu(gaveteiro)
+    check("menu do gaveteiro abre (tipo ARMARIO)",
+          info_gav is not None and info_gav['tipo'] == 'ARMARIO' and info_gav['raiz'] is gaveteiro,
+          f"{info_gav}")
+    check("menu do gaveteiro tem Mover, Fixar e Abrir editor (sem Origem, que é do L)",
+          _acoes(info_gav).get('MOVER') == 'caffmob.armario_v2_place_choose'
+          and _acoes(info_gav).get('FIXAR') == 'caffmob.menu_contexto_fixar'
+          and _acoes(info_gav).get('EDITOR') == 'caffmob.cabinet_editor'
+          and 'ORIGEM' not in _acoes(info_gav), f"{info_gav['acoes']}")
+    armario_gav = gaveteiro.btm_armario
+    check("menu do gaveteiro mostra as medidas dele (680 x 400 x 600)",
+          abs(armario_gav.largura - 680.0) < TOL and abs(armario_gav.profundidade - 400.0) < TOL
+          and abs(armario_gav.altura - 600.0) < TOL,
+          f"{armario_gav.largura} x {armario_gav.profundidade} x {armario_gav.altura}")
+    peca_gav = _pecas(gaveteiro)[0]
+    info_peca_gav = menu_mod.conteudo_menu(peca_gav)
+    check("menu de uma peça do gaveteiro é o do armário",
+          info_peca_gav is not None and info_peca_gav['tipo'] == 'ARMARIO'
+          and info_peca_gav['raiz'] is gaveteiro, "")
+    armario_gav.cota_inferior_mm = 2490.0
+    armario_gav.afastamento_mm = 1482.84
+    _ativar(ctx, gaveteiro)
+    resultado = bpy.ops.caffmob.menu_contexto_fixar()
+    check("Fixar executa no gaveteiro", 'FINISHED' in resultado, f"{resultado}")
+    check("Fixar gruda o gaveteiro no piso e na parede",
+          abs(armario_gav.cota_inferior_mm - 0.0) < TOL
+          and abs(armario_gav.afastamento_mm - 0.0) < TOL
+          and abs(gaveteiro.location.z) < 1e-9, f"cota={armario_gav.cota_inferior_mm}")
+    balcao, gerou_bal, _avisos = galeria_v2.inserir(ctx, 'gabinete_banho')
+    ctx.view_layer.update()
+    info_bal = menu_mod.conteudo_menu(balcao)
+    check("menu do balcão reto abre (tipo ARMARIO)",
+          info_bal is not None and info_bal['tipo'] == 'ARMARIO', f"{info_bal}")
+    aereo2, gerou_aer, _avisos = galeria_v2.inserir(ctx, 'aereo_2p')
+    ctx.view_layer.update()
+    info_aer = menu_mod.conteudo_menu(aereo2)
+    check("menu do aéreo reto abre (tipo ARMARIO)",
+          info_aer is not None and info_aer['tipo'] == 'ARMARIO', f"{info_aer}")
+    aereo2.btm_armario.cota_inferior_mm = 2490.0
+    _ativar(ctx, aereo2)
+    resultado = bpy.ops.caffmob.menu_contexto_fixar()
+    check("Fixar no aéreo reto pendura a 1500 mm",
+          'FINISHED' in resultado and abs(aereo2.btm_armario.cota_inferior_mm - 1500.0) < TOL,
+          f"{resultado} cota={aereo2.btm_armario.cota_inferior_mm}")
+    info_l = menu_mod.conteudo_menu(ele)
+    check("menu do L continua sendo o de L (sem regressão)",
+          info_l is not None and info_l['tipo'] == 'L' and 'ORIGEM' in _acoes(info_l), f"{info_l}")
+
     # Reabrir ao fim do Mover: o timer do menu é agendado e a guarda de "já mostrado" é limpa.
     menu_mod._ultimo_mostrado = ele.name
     menu_mod.reabrir_apos_mover()

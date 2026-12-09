@@ -40,8 +40,13 @@ class TestDominiosDoAlvo(unittest.TestCase):
 
     def test_peca_sem_papel_nao_entra_em_nenhuma_parte(self):
         self.assertEqual(uv_core.dominios_do_alvo("", fc.PIECE_UNKNOWN), ())
-        self.assertEqual(uv_core.dominios_do_alvo("  ", fc.PIECE_EXTERNAL), ())
         self.assertEqual(uv_core.dominios_do_alvo("LATERAL", fc.PIECE_UNKNOWN), ())
+
+    def test_peca_com_papel_inserido_entra_na_parte(self):
+        # Item 5 (2026-12-09 15:54 -03): a peça solta com papel inserido (`finish_role` gravado,
+        # sem `btm_armario_parte.papel`) cobre o domínio do papel — é por ela que a textura
+        # aplicada nela aparece no conta-gotas. Sem papel de acabamento, continua fora.
+        self.assertEqual(uv_core.dominios_do_alvo("  ", fc.PIECE_EXTERNAL), (fc.EXTERNAL,))
 
     def test_fita_fica_fora_de_qualquer_parte(self):
         self.assertEqual(uv_core.dominios_do_alvo("PORTA", fc.PIECE_FRONT, excluido=True), ())

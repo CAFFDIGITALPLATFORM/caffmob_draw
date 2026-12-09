@@ -79,10 +79,12 @@ def partes_para_dominios(partes):
 def dominios_do_alvo(papel, finish_role, excluido=False):
     """Domínios de parte que cobrem uma peça: o que o destaque do conta-gotas e a aplicação consultam (RN-11).
 
-    Fica fora: a fita visual (`excluido`), a cota e qualquer malha sem papel (`btm_armario_parte.papel` vazio), e
-    a peça sem papel de acabamento (`finish_role` UNKNOWN). O que sobra é só Porta/Exterior/Interior, nunca `EDGE`.
+    Fica fora: a fita visual (`excluido`), a cota e a peça sem papel de acabamento (`finish_role` UNKNOWN).
+    A peça solta com papel inserido (`finish_role` gravado, sem `btm_armario_parte.papel`) cobre o domínio
+    do papel — é por aqui que a textura aplicada nela aparece no conta-gotas (item 5, 2026-12-09 15:54 -03).
+    O que sobra é só Porta/Exterior/Interior, nunca `EDGE`.
     """
-    if excluido or not str(papel or '').strip():
+    if excluido:
         return ()
     dominios = DOMINIO_DA_PARTE.values()
     return tuple(d for d in finish_core.domains_for_piece(finish_role) if d in dominios)

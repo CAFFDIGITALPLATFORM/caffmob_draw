@@ -9,17 +9,21 @@ e de Luz que o addon já usa) — ele não consome os eventos da viewport, entã
 navegação 3D continuam funcionando com ele aberto. A abertura automática é ouvida pelo `msgbus`
 na chave `(LayerObjects, "active")` (a mesma que abre a seção Selecionado da sidebar) e adiada
 por um timer de 0,15 s, para não abrir no meio de uma seleção em rajada; o diálogo só abre quando
-o objeto ativo é um armário em L ou um componente, e só uma vez por seleção — fechar com OK/Esc
+o objeto ativo é um armário v2 (em L ou reto) ou um componente, e só uma vez por seleção — fechar com OK/Esc
 não reabre até a seleção mudar de objeto. A abertura automática pode ser desligada no próprio
 menu (cena, `btm_menu_contexto_auto`); reabrir é pelo botão direito ("Menu do objeto").
 
-O diálogo abre junto ao objeto, não no mouse: antes de abrir, o cursor é movido para o lado do
-objeto na tela (`_ancorar_no_objeto`, via `Window.cursor_warp`) e volta ao mouse original logo
-depois de abrir — o `invoke_props_dialog` não recebe posição e abre sempre no cursor. Ao fim do
-Mover (`place_choose`), o menu reabre na posição nova do objeto (`reabrir_apos_mover`). O popup
-aberto não pode ser movido nem reposicionado ao vivo (não há API para isso): durante um
-movimento padrão (tecla G, gizmo), o diálogo fica onde abriu — só a abertura e a reabertura
-seguem o objeto.
+O diálogo abre sempre no mesmo lugar, no canto superior direito da região (lado do painel N):
+antes de abrir, o cursor é movido para esse ponto fixo (`_ancorar_posicao_fixa`, via
+`Window.cursor_warp`) e volta ao mouse original logo depois de abrir — o `invoke_props_dialog`
+não recebe posição e abre sempre no cursor. A posição não segue o objeto (o truque da PR #91, que
+ancorava junto ao objeto, foi retirado a pedido do Leonardo, 2026-12-09 15:24 -03). Ao fim do
+Mover (`place_choose`), o menu reabre no mesmo ponto fixo (`reabrir_apos_mover`). O popup aberto
+não pode ser movido nem reposicionado ao vivo (não há API para isso): durante um movimento padrão
+(tecla G, gizmo), o diálogo fica onde abriu. O menu pode ser minimizado (item 4, 2026-12-09
+15:50 -03): minimizado, vira uma barra só com o título e o restaurar; o estado persiste entre
+seleções e nas preferências do addon (`menu_minimizado`), então selecionar outro objeto não
+reabre grande; tocar na barra minimizada restaura o tamanho normal.
 
 O diálogo desenha os campos do objeto ATIVO no momento do desenho (não um instantâneo da
 abertura), então trocar a seleção com ele aberto atualiza o conteúdo; sem objeto válido, mostra o
@@ -28,7 +32,6 @@ abre nada e o operador recusa o `invoke`.
 """
 
 import bpy  # type: ignore
-from bpy_extras import view3d_utils  # type: ignore
 from mathutils import Matrix, Vector  # type: ignore
 
 from bpy.app.handlers import persistent  # type: ignore
@@ -69,7 +72,7 @@ def _raiz_l_de(obj):
 def conteudo_menu(obj):
     """Conteúdo do menu para o objeto, ou None quando ele não tem menu.
 
-    Devolve {'tipo': 'L'|'COMPONENTE', 'titulo': str, 'raiz': obj|None, 'objeto': obj,
+    Devolve {'tipo': 'L'|'COMPONENTE'|'PECA', 'titulo': str, 'raiz': obj|None, 'objeto': obj,
     'acoes': [(chave, idname, rotulo, icone), ...]}. Só decide; não desenha nem abre nada, então
     é chamável do `poll`, do botão direito e dos testes.
     """
@@ -80,6 +83,20 @@ def conteudo_menu(obj):
                           ('FIXAR', 'caffmob.menu_contexto_fixar', tr("Fixar no piso/parede"),
                            'SNAP_FACE'),
                           ('ORIGEM', 'caffmob.origem_definir', tr("Definir origem"), 'PIVOT_ACTIVE'),
+                          ('EDITOR', 'caffmob.cabinet_editor', tr("Abrir editor de armário"),
+                           'MOD_BUILD')]}
+    # Armário v2 reto (item 4, 2026-12-09 16:02 -03): gaveteiro, balcão, aéreo, torre, roupeiro —
+    # raiz v2 que não é L. Antes caía nos dois filtros e ficava sem menu (só o N-panel mostrava
+    # as propriedades dele). As medidas são as do `btm_armario`; sem Medida A/B, sem o slider de
+    # portas e sem a origem — esses só valem no L.
+    from ..armario_v2 import build as build_mod
+
+    raiz_v2 = build_mod.raiz_de(obj)
+    if raiz_v2 is not None:
+        return {'tipo': 'ARMARIO', 'titulo': tr("Armário"), 'raiz': raiz_v2, 'objeto': obj,
+                'acoes': [('MOVER', 'caffmob.armario_v2_place_choose', tr("Mover"), 'ORIENTATION_VIEW'),
+                          ('FIXAR', 'caffmob.menu_contexto_fixar', tr("Fixar no piso/parede"),
+                           'SNAP_FACE'),
                           ('EDITOR', 'caffmob.cabinet_editor', tr("Abrir editor de armário"),
                            'MOD_BUILD')]}
     from ..selection import medidas as medidas_mod
@@ -98,6 +115,13 @@ def conteudo_menu(obj):
         # "Aplicar na seleção" não está aqui: já vem no desenho das medidas (`medidas.draw`).
         return {'tipo': 'COMPONENTE', 'titulo': tr("Medidas do componente"), 'raiz': None,
                 'objeto': obj, 'acoes': acoes}
+    if obj is not None and obj.type == 'MESH':
+        parte = getattr(obj, 'btm_armario_parte', None)
+        if parte is not None and str(parte.papel or ''):
+            # Peça solta do armário (não é raiz em L nem componente): o menu abre só para ela — é
+            # por aqui que o botão direito em qualquer peça mostra o veio (item 6, 2026-12-09 15:43 -03).
+            return {'tipo': 'PECA', 'titulo': tr("Peça do armário"), 'raiz': None,
+                    'objeto': obj, 'acoes': []}
     return None
 
 
@@ -175,12 +199,34 @@ def _desenhar_textura(layout, context):
 
         caixa.label(text=tr("Selecionada: {}").format(catalog_mod.nome_de(escolha.item_id)),
                     icon='CHECKMARK')
-    caixa.prop(rascunho, 'domain', expand=True, text=tr("Aplicar em"))
-    linha = caixa.row(align=True)
-    linha.operator('caffmob.menu_textura_dominios', text=tr("Toda a peça")).modo = 'TODA'
-    linha.operator('caffmob.menu_textura_dominios', text=tr("Somente a face")).modo = 'FACE'
-    caixa.prop(rascunho, 'scope', expand=True, text=tr("Escopo"))
-    caixa.operator('caffmob.finish_apply_draft', text=tr("Aplicar textura"), icon='MATERIAL')
+    # INTERNO / EXTERNO / PORTAS só aparecem no objeto com estrutura de papéis (armário, balcão ou
+    # outro objeto do addon com domínios). Peça solta ou objeto qualquer só tem a peça selecionada,
+    # sem domínios (item 5, 2026-12-09 15:54 -03): aplicar na peça inteira, sem papéis.
+    alvo = _ativo(context)
+    from ..customize import finish
+
+    dono = finish.owner_of(alvo) if alvo is not None else None
+    if dono is not None and finish.tem_estrutura_papeis(dono):
+        caixa.prop(rascunho, 'domain', expand=True, text=tr("Aplicar em"))
+        linha = caixa.row(align=True)
+        linha.operator('caffmob.menu_textura_dominios', text=tr("Toda a peça")).modo = 'TODA'
+        linha.operator('caffmob.menu_textura_dominios', text=tr("Somente a face")).modo = 'FACE'
+        caixa.prop(rascunho, 'scope', expand=True, text=tr("Escopo"))
+        caixa.operator_context = 'INVOKE_DEFAULT'
+        caixa.operator('caffmob.finish_apply_draft', text=tr("Aplicar textura"), icon='MATERIAL')
+        caixa.operator_context = 'EXEC_DEFAULT'
+    else:
+        caixa.label(text=tr("Peça selecionada"), icon='MESH_CUBE')
+        linha = caixa.row()
+        linha.enabled = rascunho.material is not None
+        linha.operator_context = 'INVOKE_DEFAULT'
+        botao = linha.operator('caffmob.finish_apply', text=tr("Aplicar na peça selecionada"),
+                               icon='MATERIAL')
+        botao.domains = {'EXTERNAL'}
+        botao.scope = 'PART'
+        botao.material = rascunho.material.name if rascunho.material is not None else ''
+        botao.object_name = alvo.name if alvo is not None else ''
+        linha.operator_context = 'EXEC_DEFAULT'
 
 
 class BTM_OT_MenuTexturaEscolher(bpy.types.Operator):
@@ -193,6 +239,7 @@ class BTM_OT_MenuTexturaEscolher(bpy.types.Operator):
     item_id: bpy.props.StringProperty(options={'HIDDEN'})  # type: ignore
 
     def execute(self, context):
+        from ..object_library import retexture
         from ..texture_library import catalog as catalog_mod
         from ..texture_library.ops_finish_drop import fetch, material_for
 
@@ -204,6 +251,9 @@ class BTM_OT_MenuTexturaEscolher(bpy.types.Operator):
             return {'CANCELLED'}
         item_id = self.item_id
         nome = catalog_mod.nome_de(item_id)
+        # A projeção é a do alvo (16:22): sem ela o material nascia em caixa e a textura ignorava o UV.
+        alvo = context.active_object
+        projecao = retexture.projection_for(alvo) if alvo is not None else None
         resultado = {}
 
         def done(path, error, immediate):
@@ -214,7 +264,7 @@ class BTM_OT_MenuTexturaEscolher(bpy.types.Operator):
                 elif error.get("code") != "cancelled":
                     _notify(tr("Textura {} não aplicada: {}").format(nome, tr(error.get("message") or "")))
                 return
-            material, width = material_for(item_id, path)
+            material, width = material_for(item_id, path, projection=projecao)
             rascunho.material = material
             rascunho.scale_mm = width
             if not rascunho.domain:
@@ -259,6 +309,96 @@ class BTM_OT_MenuTexturaDominios(bpy.types.Operator):
         return {'FINISHED'}
 
 
+def _pecas_do_veio(info):
+    """Peças que a aba VEIO controla: as do L, as do armário, as do dono do componente, ou a peça sozinha."""
+    if info is None:
+        return []
+    if info['tipo'] == 'PECA':
+        return [info['objeto']]
+    from ..customize import finish
+
+    dono = info['raiz'] if info['tipo'] in ('L', 'ARMARIO') else finish.owner_of(info['objeto'])
+    if dono is None:
+        return [info['objeto']]
+    pecas = finish.pieces_of(dono)
+    return pecas if pecas else [info['objeto']]
+
+
+def _rotulo_veio(veio):
+    """Rótulo do veio na grafia do armário v2 ('VERTICAL' | 'HORIZONTAL' | 'NONE')."""
+    return {'VERTICAL': tr("Vertical"), 'HORIZONTAL': tr("Horizontal"), 'V': tr("Vertical"),
+            'H': tr("Horizontal"), 'NONE': tr("Sem veio")}.get(str(veio or 'NONE').upper(),
+                                                              tr("Sem veio"))
+
+
+def _desenhar_veio(layout, context):
+    """Aba VEIO: o veio de cada peça do objeto e os controles da peça ativa (item 6).
+
+    O botão direito em qualquer peça cai aqui (o tipo 'PECA' do `conteudo_menu`); girar é por peça,
+    e os três botões de baixo definem o veio da peça ativa — com a trava de confirmação da Seção 1
+    (o `invoke` dos operadores pergunta antes de aplicar).
+    """
+    from ..texture_library import ops_grain as ops_grain_mod
+
+    obj = _ativo(context)
+    info = conteudo_menu(obj)
+    pecas = _pecas_do_veio(info)
+    caixa = layout.box()
+    caixa.label(text=tr("Veio da textura"), icon='DRIVER_ROTATION')
+    if not pecas:
+        caixa.label(text=tr("Nenhuma peça com veio aqui"), icon='INFO')
+        return
+    for peca in pecas:
+        papel = ops_grain_mod._papel(peca)
+        veio = ops_grain_mod._veio_atual(peca)
+        linha = caixa.row(align=True)
+        texto = peca.name
+        if papel:
+            texto += " ({})".format(papel)
+        linha.label(text="{}: {}".format(texto, _rotulo_veio(veio)))
+        sub = linha.row(align=True)
+        sub.enabled = veio != 'NONE'
+        sub.operator_context = 'INVOKE_DEFAULT'
+        girar = sub.operator('caffmob.veio_girar', text=tr("Girar 90°"), icon='DRIVER_ROTATION')
+        girar.object_name = peca.name
+        girar.scope = 'PECA'
+        sub.operator_context = 'EXEC_DEFAULT'
+    parte = getattr(obj, 'btm_armario_parte', None)
+    if parte is not None and hasattr(parte, 'grain_angle'):
+        caixa.prop(parte, 'grain_angle', text=tr("Veio (graus)"))
+    linha = caixa.row(align=True)
+    linha.operator_context = 'INVOKE_DEFAULT'
+    for veio, rotulo in (('VERTICAL', tr("Vertical")), ('HORIZONTAL', tr("Horizontal")),
+                         ('NONE', tr("Sem veio"))):
+        botao = linha.operator('caffmob.veio_definir', text=rotulo)
+        botao.veio = veio
+        botao.object_name = obj.name if obj is not None else ''
+        botao.scope = 'PECA'
+    linha.operator_context = 'EXEC_DEFAULT'
+
+
+def _desenhar_campos_armario(layout, raiz):
+    """Campos do armário v2 reto (gaveteiro, balcão, aéreo, torre): medidas e cotas do `btm_armario`.
+
+    O mesmo que a sidebar desenha para o armário reto (`panel._estrutura`, caixa "Dimensões do
+    armário"): largura/altura/profundidade e afastamento/cotas. Sem Medida A/B, sem diagrama do L
+    e sem o slider de portas — esses só valem no L.
+    """
+    armario = raiz.btm_armario
+    caixa = layout.box()
+    caixa.label(text=tr("Cotas"), icon='DRIVER_DISTANCE')
+    coluna = caixa.column(align=True)
+    coluna.prop(armario, "afastamento_mm", text=tr("Afastamento"))
+    coluna.prop(armario, "cota_inferior_mm", text=tr("Cota inferior"))
+    coluna.prop(armario, "cota_superior_mm", text=tr("Cota superior"))
+    caixa = layout.box()
+    caixa.label(text=tr("Dimensões"), icon='MESH_GRID')
+    coluna = caixa.column(align=True)
+    coluna.prop(armario, "largura", text=tr("Largura"))
+    coluna.prop(armario, "altura", text=tr("Altura"))
+    coluna.prop(armario, "profundidade", text=tr("Profundidade"))
+
+
 def _min_z_mundo(obj):
     """Menor Z mundial da caixa do objeto (malha ou filhos), ou None sem geometria."""
     pontos = []
@@ -291,74 +431,75 @@ def _desenhar_auto(layout, context):
         layout.prop(cena, 'btm_menu_contexto_auto', text=tr("Mostrar ao clicar num objeto"))
 
 
-def _retangulo_tela(context, obj):
-    """Retângulo do objeto na tela (x0, y0, x1, y1 em coordenadas da região) ou None.
+def _ponto_fixo(largura_regiao, altura_regiao, largura_dialogo=LARGURA_DIALOGO, margem=16.0):
+    """Ponto do cursor (coordenadas da região) para o diálogo abrir sempre no mesmo lugar.
 
-    A raiz do L é um vazio (sem caixa própria): usa as malhas das peças. Sem região, sem objeto
-    com malha ou com o objeto atrás da câmera, devolve None.
+    O `invoke_props_dialog` abre o diálogo com o cursor no topo e centrado na horizontal: a âncora
+    fica no canto superior direito da região, lado do painel N — o centro do diálogo a `margem` da
+    borda direita e o topo a `margem` do topo da região. Não depende do objeto: todo objeto abre o
+    menu no mesmo ponto. Função pura, para testar sem viewport.
     """
-    regiao = getattr(context, 'region', None)
-    rv3d = getattr(context, 'region_data', None)
-    if regiao is None or rv3d is None or obj is None:
-        return None
-    malhas = [obj] if obj.type == 'MESH' else [filho for filho in obj.children_recursive
-                                               if filho.type == 'MESH']
-    if not malhas:
-        return None
-    pontos = []
-    for malha in malhas:
-        for canto in malha.bound_box:
-            projetado = view3d_utils.location_3d_to_region_2d(
-                regiao, rv3d, malha.matrix_world @ Vector(canto))
-            if projetado is None:
-                return None
-            pontos.append(projetado)
-    xs = [p.x for p in pontos]
-    ys = [p.y for p in pontos]
-    return (min(xs), min(ys), max(xs), max(ys))
-
-
-def _ponto_ancora(retangulo, largura_regiao, altura_regiao, largura_dialogo=LARGURA_DIALOGO,
-                  margem=16.0):
-    """Ponto do cursor (coordenadas da região) para o diálogo abrir junto ao objeto.
-
-    O `invoke_props_dialog` abre o diálogo com o cursor no topo e centrado na horizontal: a
-    âncora fica à direita do objeto quando o diálogo cabe ali (a borda esquerda dele a `margem`
-    da borda direita do objeto), senão à esquerda. O topo do diálogo alinha com o meio do objeto.
-    Devolve (x, y, lado). Função pura, para testar sem viewport.
-    """
-    x0, y0, x1, y1 = retangulo
-    centro_x = (x0 + x1) / 2.0
-    centro_y = (y0 + y1) / 2.0
-    meia_largura = (x1 - x0) / 2.0
-    direita = centro_x + meia_largura + margem + largura_dialogo / 2.0
-    if direita + largura_dialogo / 2.0 <= largura_regiao:
-        x, lado = direita, 'DIREITA'
-    else:
-        x, lado = centro_x - meia_largura - margem - largura_dialogo / 2.0, 'ESQUERDA'
+    x = float(largura_regiao) - largura_dialogo / 2.0 - margem
+    y = float(altura_regiao) - margem
     x = max(0.0, min(x, float(largura_regiao)))
-    y = max(0.0, min(centro_y, float(altura_regiao)))
-    return (x, y, lado)
+    y = max(0.0, min(y, float(altura_regiao)))
+    return (x, y)
 
 
-def _ancorar_no_objeto(context, obj):
-    """Move o cursor para junto do objeto: o diálogo abre no cursor, não no mouse.
+def _ancorar_posicao_fixa(context):
+    """Move o cursor para o ponto fixo do menu: o diálogo abre no cursor, não no mouse.
 
-    Sem janela, sem região ou sem projeção (objeto atrás da câmera, `--background`), não faz nada
-    e o diálogo abre no mouse, como antes. Quem chama devolve o cursor ao mouse original.
+    Sem janela ou sem região (`--background`), não faz nada e o diálogo abre no mouse, como antes.
+    Quem chama devolve o cursor ao mouse original.
     """
     janela = getattr(context, 'window', None)
     regiao = getattr(context, 'region', None)
     if janela is None or regiao is None:
         return
-    retangulo = _retangulo_tela(context, obj)
-    if retangulo is None:
-        return
-    x, y, _lado = _ponto_ancora(retangulo, regiao.width, regiao.height)
+    x, y = _ponto_fixo(regiao.width, regiao.height)
     try:
         janela.cursor_warp(int(regiao.x + x), int(regiao.y + y))
     except (AttributeError, RuntimeError, TypeError):
         pass
+
+
+def _prefs_menu(context):
+    """Preferências do addon (None sem o addon habilitado — nos testes, por exemplo)."""
+    try:
+        addon = context.preferences.addons.get('caffmob_draw')
+    except (AttributeError, RuntimeError):
+        return None
+    return getattr(addon, 'preferences', None) if addon is not None else None
+
+
+def _ler_minimizado(context):
+    """Estado minimizado do menu: a preferência do addon quando existe, senão o da cena (sessão)."""
+    prefs = _prefs_menu(context)
+    if prefs is not None and hasattr(prefs, 'menu_minimizado'):
+        return bool(prefs.menu_minimizado)
+    cena = getattr(context, 'scene', None)
+    return bool(getattr(cena, 'btm_menu_minimizado', False)) if cena is not None else False
+
+
+def _gravar_minimizado(context, valor):
+    """Grava o estado minimizado na preferência do addon e na cena (sessão)."""
+    prefs = _prefs_menu(context)
+    if prefs is not None and hasattr(prefs, 'menu_minimizado'):
+        try:
+            prefs.menu_minimizado = bool(valor)
+        except (AttributeError, RuntimeError, TypeError):
+            pass
+    cena = getattr(context, 'scene', None)
+    if cena is not None and hasattr(cena, 'btm_menu_minimizado'):
+        try:
+            cena.btm_menu_minimizado = bool(valor)
+        except (AttributeError, RuntimeError, TypeError):
+            pass
+
+
+def _minimizado_changed(self, context):
+    """Trocar o minimizado no diálogo grava a preferência: a próxima seleção já abre minimizada."""
+    _gravar_minimizado(context, bool(self.minimizado))
 
 
 class BTM_OT_MenuContexto(bpy.types.Operator):
@@ -371,8 +512,13 @@ class BTM_OT_MenuContexto(bpy.types.Operator):
     aba: bpy.props.EnumProperty(name=N_("Aba"), items=(('ESTRUTURA', N_("Estrutura"),
                                                         N_("Cotas, dimensões, portas e ações")),
                                                        ('TEXTURA', N_("Textura"),
-                                                        N_("Grade de texturas e aplicar"))),
+                                                        N_("Grade de texturas e aplicar")),
+                                                       ('VEIO', N_("Veio"),
+                                                        N_("Veio da textura de cada peça"))),
                                 default='ESTRUTURA')  # type: ignore
+    minimizado: bpy.props.BoolProperty(name=N_("Minimizado"), default=False,
+                                      description=N_("Menu minimizado: só a barra, que restaura ao tocar"),
+                                      update=_minimizado_changed)  # type: ignore
 
     @classmethod
     def poll(cls, context):
@@ -385,15 +531,17 @@ class BTM_OT_MenuContexto(bpy.types.Operator):
         _dialogo_aberto = True
         obj = _ativo(context)
         _ultimo_mostrado = obj.name if obj is not None else ""
-        # O diálogo abre no cursor: ancora o cursor junto ao objeto e devolve-o ao mouse original
-        # logo depois de abrir, para o mouse não saltar na tela do usuário.
+        # O estado minimizado persiste entre seleções: cada abertura nova já nasce minimizada.
+        self.minimizado = _ler_minimizado(context)
+        # O diálogo abre no cursor: ancora o cursor no ponto fixo (canto superior direito) e
+        # devolve-o ao mouse original logo depois de abrir, para o mouse não saltar na tela.
         mouse_original = None
         if event is not None:
             try:
                 mouse_original = (event.mouse_x, event.mouse_y)
             except (AttributeError, ReferenceError):
                 mouse_original = None
-        _ancorar_no_objeto(context, obj)
+        _ancorar_posicao_fixa(context)
         try:
             return context.window_manager.invoke_props_dialog(self, width=LARGURA_DIALOGO)
         finally:
@@ -410,12 +558,24 @@ class BTM_OT_MenuContexto(bpy.types.Operator):
         obj = _ativo(context)
         info = conteudo_menu(obj)
         if info is None:
-            layout.label(text=tr("Selecione um armário em L ou um componente"), icon='INFO')
+            layout.label(text=tr("Selecione um armário ou um componente"), icon='INFO')
             _desenhar_auto(layout, context)
             return
+        if self.minimizado:
+            # Barra minimizada: tocar nela restaura o tamanho normal (item 4, 2026-12-09 15:50 -03).
+            layout.prop(self, 'minimizado',
+                        text=tr("Menu do objeto — minimizado (tocar para restaurar)"),
+                        icon='COLLAPSEMENU', toggle=True)
+            return
+        cabecalho = layout.row(align=True)
+        cabecalho.alignment = 'RIGHT'
+        cabecalho.prop(self, 'minimizado', text=tr("Minimizar"), icon='COLLAPSEMENU', toggle=True)
         layout.prop(self, 'aba', expand=True)
         if self.aba == 'TEXTURA':
             _desenhar_textura(layout, context)
+            return
+        if self.aba == 'VEIO':
+            _desenhar_veio(layout, context)
             return
         layout.label(text=info['titulo'],
                      icon='DRIVER_DISTANCE' if info['tipo'] == 'COMPONENTE' else 'MESH_GRID')
@@ -423,6 +583,14 @@ class BTM_OT_MenuContexto(bpy.types.Operator):
             from ..armario_v2 import panel as panel_mod
 
             panel_mod.desenhar_campos_l(layout, info['raiz'])
+        elif info['tipo'] == 'ARMARIO':
+            _desenhar_campos_armario(layout, info['raiz'])
+        elif info['tipo'] == 'PECA':
+            parte = getattr(info['objeto'], 'btm_armario_parte', None)
+            papel = str(getattr(parte, 'papel', '') or '') if parte is not None else ''
+            layout.label(text=tr("Peça: {} ({})").format(info['objeto'].name,
+                                                         papel or tr("sem papel")),
+                         icon='MESH_CUBE')
         else:
             cena = getattr(context, 'scene', None)
             if cena is not None and not getattr(cena, 'btm_component_select', False):
@@ -478,6 +646,20 @@ class BTM_OT_MenuContextoFixar(bpy.types.Operator):
                 grupo.afastamento_parede = 0.0
                 self.report({'INFO'}, tr("Armário em L fixado no piso e na parede"))
             return {'FINISHED'}
+        if info['tipo'] == 'ARMARIO':
+            # Armário reto: as mesmas cotas, direto no `btm_armario` (o grupo do L delega para cá).
+            raiz = info['raiz']
+            armario = raiz.btm_armario
+            tipo = str(getattr(raiz.btm_cabinet, 'cabinet_type', 'BASE') or 'BASE').upper()
+            if tipo == 'WALL':
+                armario.cota_inferior_mm = ALTURA_AEREO_MM
+                armario.afastamento_mm = 0.0
+                self.report({'INFO'}, tr("Aéreo fixado na parede (altura 1500 mm)"))
+            else:
+                armario.cota_inferior_mm = 0.0
+                armario.afastamento_mm = 0.0
+                self.report({'INFO'}, tr("Armário fixado no piso e na parede"))
+            return {'FINISHED'}
         if _fixar_componente_no_piso(info['objeto']):
             self.report({'INFO'}, tr("Componente fixado no piso"))
             return {'FINISHED'}
@@ -516,11 +698,11 @@ def _tique_auto():
 
 
 def reabrir_apos_mover():
-    """Reabre o menu na posição atual do objeto, ao fim do Mover (`place_choose`).
+    """Reabre o menu no ponto fixo, ao fim do Mover (`place_choose`).
 
     O diálogo fecha quando o usuário clica em Mover; ao confirmar (ou cancelar) o Mover, o menu
-    volta — ancorado na posição nova do objeto pelo `_tique_auto`. Sem janela ou com a abertura
-    automática desligada, `_tique_auto` não abre nada.
+    volta — no mesmo ponto fixo, pelo `_tique_auto`. Sem janela ou com a abertura automática
+    desligada, `_tique_auto` não abre nada.
     """
     global _ultimo_mostrado
     _ultimo_mostrado = ""
@@ -540,6 +722,10 @@ def register():
         bpy.types.Scene.btm_menu_contexto_auto = bpy.props.BoolProperty(  # type: ignore
             name=tr("Mostrar menu ao clicar num objeto"), default=True,
             description=tr("Abrir sozinho o menu do objeto ao clicar nele na viewport"))
+    if not hasattr(bpy.types.Scene, 'btm_menu_minimizado'):
+        bpy.types.Scene.btm_menu_minimizado = bpy.props.BoolProperty(  # type: ignore
+            name=tr("Menu do objeto minimizado"), default=False,
+            description=tr("O menu do objeto fica minimizado ao selecionar um objeto"))
     bpy.msgbus.clear_by_owner(_OWNER)
     bpy.msgbus.subscribe_rna(key=(bpy.types.LayerObjects, "active"), owner=_OWNER, args=(),
                              notify=on_active_changed)
@@ -563,6 +749,8 @@ def unregister():
         delattr(bpy.types.WindowManager, 'btm_menu_textura')
     if hasattr(bpy.types.Scene, 'btm_menu_contexto_auto'):
         delattr(bpy.types.Scene, 'btm_menu_contexto_auto')
+    if hasattr(bpy.types.Scene, 'btm_menu_minimizado'):
+        delattr(bpy.types.Scene, 'btm_menu_minimizado')
     for cls in reversed(classes):
         if cls.is_registered:
             bpy.utils.unregister_class(cls)

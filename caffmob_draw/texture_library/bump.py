@@ -2,7 +2,7 @@
 
 Quando o item do catálogo tem `bump` (o `.bump` do fabricante, um JPEG de altura), a imagem de relevo é baixada como
 um item próprio do servidor (`<id>.bump`, mesma fila e mesmo cache) e ligada ao material: Image Texture (Non-Color, a
-mesma projeção em caixa e o mesmo mapeamento da cor) → Bump → Normal do Principled. Aparece no modo de vista com
+mesma projeção da cor e o mesmo mapeamento) → Bump → Normal do Principled. Aparece no modo de vista com
 material e no render. Sem a imagem (sem internet, sem conta), o material fica só com a cor, sem aviso.
 """
 
@@ -37,7 +37,17 @@ def attach(mat, path):
     tex.name = tex.label = NODE_NAME
     tex.image = bpy.data.images.load(path, check_existing=True)
     tex.image.colorspace_settings.name = 'Non-Color'
-    tex.projection, tex.projection_blend = 'BOX', 0.2
+    # 16:22 — o relevo segue a projeção da cor (UV + Flat + Repeat): em caixa ele ignorava o UV da peça
+    # como a cor fazia antes; sem nó de cor, o padrão é Flat.
+    cor = next((lk.from_node for lk in tree.links
+                if lk.to_node == bsdf and lk.to_socket.name == 'Base Color'
+                and lk.from_node.type == 'TEX_IMAGE'), None)
+    if cor is not None:
+        tex.projection, tex.projection_blend = cor.projection, cor.projection_blend
+        tex.extension = cor.extension
+    else:
+        tex.projection, tex.projection_blend = 'FLAT', 0.0
+        tex.extension = 'REPEAT'
     bump = tree.nodes.new('ShaderNodeBump')
     bump.inputs['Strength'].default_value = STRENGTH
     tex.location, bump.location = (-450, -320), (-200, -320)
