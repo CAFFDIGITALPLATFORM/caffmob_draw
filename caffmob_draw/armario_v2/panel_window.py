@@ -15,6 +15,7 @@ enfileiram um pedido (`caffmob.armario_v2_window_pedido`) que o modal processa (
 import bpy  # type: ignore
 
 from ..data.i18n import tr
+from ..data.units import formatar_mm
 from . import assets_ferragens as assets_mod
 from . import build
 from . import corredica as corredica_mod
@@ -107,8 +108,9 @@ class BTM_PT_ArmarioV2WindowHeader(bpy.types.Panel):
         topo = layout.box()
         linha = topo.row(align=True)
         linha.label(text=tr("Construtor de Armários"), icon="MESH_CUBE")
-        linha.label(text=tr("{} × {} × {} mm").format(f"{armario.largura:.0f}", f"{armario.altura:.0f}",
-                                                       f"{armario.profundidade:.0f}"),
+        linha.label(text=tr("{} × {} × {} mm").format(formatar_mm(armario.largura),
+                                                       formatar_mm(armario.altura),
+                                                       formatar_mm(armario.profundidade)),
                     icon="FULLSCREEN_ENTER")
         acoes = topo.row(align=True)
         acoes.operator("caffmob.armario_v2_window_aba", text="Contrato", icon="FILE_TEXT").alvo = 'ESTRUTURA'
@@ -614,6 +616,19 @@ class BTM_PT_ArmarioV2WindowMedidas(bpy.types.Panel):
 
 # Lista de peças / plano de corte ----------------------------------------------------------------------------------
 
+
+def _texto_peca(item):
+    """Linha da Lista de Peças: nome + face de corte (comprimento × largura × espessura).
+
+    A face de corte é `build.medidas_de_corte` — os dois eixos que não são a espessura da caixa:
+    a lateral mostra a face 300 × 670 (com a profundidade) e a base em L mostra 600 × 607,56, em
+    vez do formato antigo (X × Z × espessura), que escondia a profundidade ("15 × 670 × 15").
+    """
+    comprimento, largura = build.medidas_de_corte(item)
+    return tr("{}: {} × {} × {} mm").format(item['nome'], formatar_mm(comprimento), formatar_mm(largura),
+                                            formatar_mm(item.get('espessura', 0)))
+
+
 class BTM_PT_ArmarioV2WindowPecas(bpy.types.Panel):
     """Lista de peças do armário com as medidas de corte (o modal do mockup, em painel do Blender)."""
     bl_idname = "BTM_PT_ArmarioV2WindowPecas"
@@ -637,10 +652,7 @@ class BTM_PT_ArmarioV2WindowPecas(bpy.types.Panel):
                         icon="EXPORT").esquema = 'V1'
         col = layout.column(align=True)
         for item in itens[:24]:
-            (x0, _y0, z0), (x1, _y1, z1) = item['box']
-            largura, altura = x1 - x0, z1 - z0
-            col.label(text=tr("{}: {} × {} × {} mm").format(item['nome'], f"{largura:.0f}", f"{altura:.0f}",
-                                                               f"{item.get('espessura', 0):.0f}"))
+            col.label(text=_texto_peca(item))
         if len(itens) > 24:
             layout.label(text=tr("… e mais {} peça(s)").format(len(itens) - 24))
         layout.operator("caffmob.armario_v2_window_pedido", text="Gerar Plano de Corte",

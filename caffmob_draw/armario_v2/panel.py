@@ -28,6 +28,7 @@ variante, matriz e bloco ficam no armário, como as sub-abas, porque o painel s�
 import bpy  # type: ignore
 
 from ..data.i18n import tr
+from ..data.units import formatar_mm
 from . import anim
 from . import assets_ferragens as assets_mod
 from . import build
@@ -201,7 +202,7 @@ def _subcabecalho(layout, raiz, spec):
     sub = layout.box()
     r1 = sub.row(align=True)
     r1.label(text=tr("Armário: {} × {} × {} mm").format(
-        f"{spec.largura:g}", f"{spec.altura:g}", f"{spec.profundidade:g}"
+        formatar_mm(spec.largura), formatar_mm(spec.altura), formatar_mm(spec.profundidade)
     ), icon='FULLSCREEN_ENTER')
     r2 = sub.row(align=True)
     r2.label(text=tr("Montagem: {}").format(tr(resumo.MONTAGENS.get(armario.tipo_montagem, armario.tipo_montagem))))

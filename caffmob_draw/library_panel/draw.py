@@ -829,6 +829,38 @@ def _draw_empty(area, title, hint, viewport, s):
                  style.TEXT_MUTED)
 
 
+def _nome_cortado(nome, s):
+    """True quando o nome perde texto na célula (o `wrap2` corta a 2ª linha com reticências)."""
+    return any(linha.endswith("…") for linha in kit.wrap2(nome, style.FONT_LABEL * s, style.CELL_W * s))
+
+
+def _draw_tooltip_nome(nome, rect, viewport, s):
+    """Dica com o nome completo da célula sob o mouse (o nome cortado na célula some sem ela).
+
+    A caixa flutua acima da célula (ou abaixo, sem espaço) e fica dentro da região: sem ela, o
+    nome comprido ("Superior Médio Canto Reto 2 portas esquerdo 1176") perdia o tamanho — a
+    parte mais importante — na segunda linha cortada.
+    """
+    largura = 220.0 * s
+    linhas = kit.quebrar(nome, style.FONT_LABEL * s, largura - 16.0 * s)
+    if not linhas:
+        return
+    altura_linha = 13.0 * s
+    altura = len(linhas) * altura_linha + 12.0 * s
+    x, y, w, _h = rect
+    tx = min(max(x, 4.0 * s), max(4.0 * s, viewport[0] - largura - 4.0 * s))
+    ty = y + _h + 4.0 * s
+    if ty + altura > viewport[1] - 4.0 * s:
+        ty = y - altura - 4.0 * s
+    kit.shadow(tx, ty, largura, altura, style.RADIUS_CELL * s, s)
+    kit.rect(tx, ty, largura, altura, style.SURFACE_RAISED, style.RADIUS_CELL * s)
+    kit.outline(tx, ty, largura, altura, style.BORDER_STRONG, viewport, style.RADIUS_CELL * s, 1.0)
+    linha_y = ty + altura - 15.0 * s
+    for linha in linhas:
+        kit.text(linha, tx + 8.0 * s, linha_y, style.FONT_LABEL * s, style.TEXT)
+        linha_y -= altura_linha
+
+
 def _draw_grid(region, lay, state, mouse, viewport, s):
     area = lay.grid
     blocks = state.tab != 'TEXTURES'
@@ -862,6 +894,13 @@ def _draw_grid(region, lay, state, mouse, viewport, s):
             _draw_cell(entries[index], rect, kind, progress, index == hovered, viewport, s)
     finally:
         gpu.state.scissor_set(*previous)
+    if blocks and hovered is not None:
+        # Nome completo da célula sob o mouse, quando a célula o corta: a dica sai depois do
+        # recorte (scissor) da grade, para não ser cortada junto com a célula do topo.
+        entrada = entries[hovered]
+        if _nome_cortado(entrada["name"], s):
+            rect_hovered = next(rect for indice, rect in cells if indice == hovered)
+            _draw_tooltip_nome(entrada["name"], rect_hovered, viewport, s)
     if content > area[3]:
         ax, ay, aw, ah = area
         kit.rect(ax + aw - 3 * s, ay, 3 * s, ah, (0.17, 0.10, 0.05, 0.10), 1.5 * s)

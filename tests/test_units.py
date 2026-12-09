@@ -79,5 +79,20 @@ class FormatLengthTest(unittest.TestCase):
                     self.assertAlmostEqual(units.parse_length(text, unit), meters, places=4)
 
 
+class FormatarMmTest(unittest.TestCase):
+    """Formatação única do editor 2D (P2-1): no máximo 2 decimais, vírgula decimal."""
+
+    def test_decimais(self):
+        self.assertEqual(units.formatar_mm(607.561), "607,56")
+        self.assertEqual(units.formatar_mm(457.561), "457,56")
+
+    def test_inteiro_sem_zeros(self):
+        self.assertEqual(units.formatar_mm(600.0), "600")
+        self.assertEqual(units.formatar_mm(300.0), "300")
+
+    def test_zero(self):
+        self.assertEqual(units.formatar_mm(0.0), "0")
+
+
 if __name__ == "__main__":
     unittest.main()
