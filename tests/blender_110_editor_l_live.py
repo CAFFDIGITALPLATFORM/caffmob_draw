@@ -313,10 +313,10 @@ def main():
     check("B1 no DIR: portas sem sobreposição no canto", dx * dy * dz == 0.0,
           f"intersecção=({dx:.1f}, {dy:.1f}, {dz:.1f})")
     ponto_y_dir = overlay_mod._ponto_da_face(ele_dir, 'Y')
-    check("gizmo no DIR: seta Y fica no fundo da perna direita (x=300, y=450, z=350)",
+    check("gizmo no DIR: seta Y fica na aresta superior do fundo da perna direita (x=300, y=450, z=700)",
           abs(ponto_y_dir.x * 1000.0 - 300.0) < TOL_CAIXA
           and abs(ponto_y_dir.y * 1000.0 - 450.0) < TOL_CAIXA
-          and abs(ponto_y_dir.z * 1000.0 - 350.0) < TOL_CAIXA, f"ponto={tuple(ponto_y_dir)}")
+          and abs(ponto_y_dir.z * 1000.0 - 700.0) < TOL_CAIXA, f"ponto={tuple(ponto_y_dir)}")
     # B6 (puro): painel cego do CR com a mesma folga superior das folhas (topo 703, não 705).
     spec_cr = spec_mod.Spec(largura=900.0, altura=720.0, profundidade=600.0, corner_kind='CR',
                             corner_side='ESQ', right_width_mm=350.0, lateral_esq_ativa=True,
@@ -384,9 +384,9 @@ def main():
           abs(ponto_x.x * 1000.0 - 450.0) < TOL_CAIXA and abs(ponto_x.y * 1000.0 + 25.0) < TOL_CAIXA
           and abs(ponto_x.z * 1000.0 - 1450.0) < TOL_CAIXA, f"ponto={tuple(ponto_x)}")
     ponto_y = overlay_mod._ponto_da_face(ele, 'Y')
-    check("gizmo: seta Y fica no fundo da perna (x=-300, y=650, z=1450), não no vão morto",
+    check("gizmo: seta Y fica na aresta superior do fundo da perna (x=-300, y=650, z=1800), não no vão morto",
           abs(ponto_y.x * 1000.0 + 300.0) < TOL_CAIXA and abs(ponto_y.y * 1000.0 - 650.0) < TOL_CAIXA
-          and abs(ponto_y.z * 1000.0 - 1450.0) < TOL_CAIXA, f"ponto={tuple(ponto_y)}")
+          and abs(ponto_y.z * 1000.0 - 1800.0) < TOL_CAIXA, f"ponto={tuple(ponto_y)}")
     ponto_z = overlay_mod._ponto_da_face(ele, 'Z')
     check("gizmo: seta Z fica no tampo do braço da frente (x=0, y=-25, z=1800)",
           abs(ponto_z.x * 1000.0) < TOL_CAIXA and abs(ponto_z.y * 1000.0 + 25.0) < TOL_CAIXA
