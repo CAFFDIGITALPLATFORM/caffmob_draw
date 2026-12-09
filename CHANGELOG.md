@@ -1,5 +1,15 @@
 # Changelog do CAFFMob Draw
 
+## 1.49.0 — 2026-12-09
+
+### Editor inline no 3D, previews 3D pré-embutidos da galeria e editor live de armário em L
+
+- **Editor inline no 3D** (`armario_v2/inline.py`, `panel.py`, `panel_window.py`, `window.py`, `ops.py`, `ops_window.py`, `menu.py`): o construtor do armário vive no painel da viewport — sem abrir a janela em tela cheia; a regeneração é ao vivo com debounce e a janela 2D continua existindo para quem prefere ela. Teste novo `blender_108_editor_inline_3d.py` com `exit=0` no Blender 5.2 e 5.3.
+- **Previews 3D pré-embutidos** (`armario_v2/thumbnails/`, `library_panel/thumbs_render.py`, `library_panel/draw.py`, `ui/panels.py`, `catalog/render_thumbnails.py`): os 92 armários do catálogo ganham PNG 256×256 com alfa pré-embutidos no pacote — a galeria e a Biblioteca mostram o preview sem gerar nada em runtime. Teste novo `blender_109_galeria_previews.py` com `exit=0` no Blender 5.2 e 5.3; `tests/gerar_previews_galeria.py` regenera os thumbnails.
+- **Editor live de armário em L** (`armario_v2/live.py`, `overlay.py`, `props.py`, `panel.py`, `cantos.py`, `build.py`, `preview.py`): edição em tempo real com `update`, clamp não-bloqueante, overlay com cotas e gizmos no viewport e N-Panel em 2 níveis (essencial/avançado). Correção do bug da incoerência largura/profundidade/altura; portas do L sem sobreposição e lateral respeitando a quina. Teste novo `blender_110_editor_l_live.py` com `exit=0` no Blender 5.2 e 5.3.
+- **Testes**: `blender_108_editor_inline_3d.py` (48 checks), `blender_109_galeria_previews.py` (288 checks, sob xvfb-run) e `blender_110_editor_l_live.py` (65 checks) com `exit=0` no Blender 5.2 e 5.3; suíte pura 2037 testes sem regressão vs baseline (8 falhas + 3 erros + 5 pulados, identidades idênticas); `check_api.py` limpo (716 arquivos).
+- **Limites conhecidos**: headless não renderiza os pixels — os testes provam o estado (geometria, overlay, thumbnails em disco), não a imagem na tela; o clique simulado não entrega no Blender 5.2 sob Xvfb, então arrastar gizmo e clique na régua só fecham ao vivo com Leonardo; a verificação na UI real dele depende da 1.49.0 publicada no MOBI.
+
 ## 1.48.0 — 2026-12-08
 
 ### Editor em L pelo mockup: modelo W/P/A/B, painel em 4 seções, portas e planta

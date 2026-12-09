@@ -93,14 +93,12 @@ def extrair_secao_changelog(versao, texto):
 # `caffmob_draw/`), então o resumo curto do popup vive aqui; o CHANGELOG.md da
 # raiz continua sendo o registro completo. Ao lançar uma versão, atualize
 # NOVIDADES_VERSAO e NOVIDADES junto com o manifesto e o CHANGELOG.md.
-NOVIDADES_VERSAO = "1.47.0"
+NOVIDADES_VERSAO = "1.49.0"
 NOVIDADES = (
-    "Editor de armário em L de verdade, com Medida A/B e a planta no preview.",
-    "Guia MCP na janela do addon, com porta livre e texto copiável com a trava.",
-    "Viewport branco por padrão, com opção escuro, e parede branca ou creme.",
-    "Arraste na parede com fantasma verde e cotas ao vivo.",
-    "Galeria Peças Soltas e menu da porta no botão direito.",
-    "Tela inicial não quebra mais ao tocar em Mostrar tela inicial.",
+    "Editor inline no 3D: o construtor vive no painel da viewport, sem janela em tela cheia.",
+    "Previews 3D pré-embutidos dos 92 armários: galeria e Biblioteca sem gerar em runtime.",
+    "Editor live de armário em L: edição em tempo real com cotas, gizmos e N-Panel em 2 níveis.",
+    "L corrigido: largura/profundidade/altura coerentes, portas sem sobreposição e lateral na quina.",
 )
 
 
