@@ -1,5 +1,16 @@
 # Changelog do CAFFMob Draw
 
+## 1.50.0 — 2026-12-09
+
+### Biblioteca com subcategorias, presets 4K + MCP remoto, menu do objeto no clique e correções do Gerar
+
+- **Biblioteca reorganizada** (`library_panel/subcategorias.py`, `categories_core.py`, `layout_core.py`, `objetos_core.py`): armários agrupados por subcategoria (Inferiores, Altos, Ilhas, Superiores Baixos/Médios/Altos); os 23 armários que só existiam na Biblioteca entram na subcategoria certa, partição disjunta e completa dos 92. A Galeria e o painel Inserir foram excluídos e tudo migrou para a Biblioteca: busca, Módulo Rápido, Importar modelo, Meus módulos, Objetos, Portas e “Acrescentar à biblioteca”, com arraste e follow ao vivo. O motor `galeria_v2.py` e o conversor `galeria.py` ficam para cenas antigas.
+- **Presets 4K e Sol/Céu** (`render_presets.py`, `sol_ceu.py`): 6 presets Cycles 4K com os valores da pesquisa de 2026-12-09 (LOW 64/0,05 a CINEMATIC 1024/0,01, OIDN, AgX/None/−0,3), seletor no diálogo de Renderização; painel Sol e Céu com hora do dia, presets Manhã/Meio-dia/Golden Hour/Pôr do sol/Nublado e luz Sun coerente com o céu.
+- **Controle Remoto do MCP** (`mcp_remote.py`, `mcp_server/servidor.py`, `viewport_icons.py`): janela nova com toggle do MCP, porta, conexões ativas, 14 ferramentas e prompt direto Python/JSON; `conexoes_ativas()` exposta; ícones Sol/Céu e Controle Remoto no cabeçalho da View3D.
+- **Menu do objeto ao clicar** (`ui/menu_contexto.py`, `ui/context_menu.py`): clicar num armário em L ou componente abre o menu com os campos do objeto e as ações Mover, Fixar e as demais do N-panel, com a mesma fonte de desenho e edição ao vivo; abertura automática via msgbus + timer de 0,15 s, desligável no menu e reabrível pelo botão direito.
+- **Correções do Gerar** (`armario_v2/build.py`, `exibicao.py`, `window.py`): slot de material `None` não quebra mais o Gerar e a malha fresca de peça apagada não vira órfã; migração e lote também cobertos.
+- **Testes**: 3 testes puros de subcategorias; `blender_012`, `031`, `112`, `115`, `116` e `117` com `exit=0` no Blender 5.2.2; `check_api.py` em 720 arquivos.
+
 ## 1.49.1 — 2026-12-09
 
 ### L inserido correto, previews brancos da galeria e Cycles como motor padrão
