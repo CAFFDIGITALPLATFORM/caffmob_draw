@@ -1,11 +1,11 @@
-"""Correção dos erros do editor 2D (120): GEO-001 do rodapé, régua da planta, diagonal fantasma,
+"""Correção dos erros do editor 2D (121): GEO-001 do rodapé, régua da planta, diagonal fantasma,
 faixa fora da moldura, sumiço do rodapé, vãos da Gavetas, face de corte, precisão e nomes da Galeria.
 
 Fix 2026-12-09 (auditoria `~/workspace/auditoria-editor-armario-video-2026-12-09.md`, base 87e95073,
 vídeo de 148 s do editor 2D, armário `canto_l_dir_950` editado de 907,19 × 720 × 607,561 mm para
 600 × 700 × 608 mm, Medida A/B 300/300).
 Roda em Blender 5.2 e 5.3, de dentro de tests/:
-    blender --background --factory-startup --python-exit-code 1 --python tests/blender_120_fix_editor_2d_geo.py
+    blender --background --factory-startup --python-exit-code 1 --python tests/blender_121_fix_editor_2d_geo.py
 
 Cobre:
 - (a) P0-1 GEO-001 falso positivo do rodapé: o rodapé mora em z −100..0 por decisão da spec 1.1
@@ -374,14 +374,14 @@ def main():
 
     print(('FALHAS: ' + ', '.join(FALHAS)) if FALHAS else 'TODOS OS CHECKS PASSARAM', flush=True)
     if FALHAS:
-        print("blender_120_fix_editor_2d_geo: FALHOU", flush=True)
+        print("blender_121_fix_editor_2d_geo: FALHOU", flush=True)
         sys.exit(1)
-    print("blender_120_fix_editor_2d_geo: OK", flush=True)
+    print("blender_121_fix_editor_2d_geo: OK", flush=True)
 
 
 try:
     main()
 except Exception:
     traceback.print_exc()
-    print("blender_120_fix_editor_2d_geo: FALHOU", flush=True)
+    print("blender_121_fix_editor_2d_geo: FALHOU", flush=True)
     sys.exit(1)

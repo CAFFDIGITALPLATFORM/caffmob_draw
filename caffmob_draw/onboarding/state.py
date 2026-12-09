@@ -93,12 +93,12 @@ def extrair_secao_changelog(versao, texto):
 # `caffmob_draw/`), então o resumo curto do popup vive aqui; o CHANGELOG.md da
 # raiz continua sendo o registro completo. Ao lançar uma versão, atualize
 # NOVIDADES_VERSAO e NOVIDADES junto com o manifesto e o CHANGELOG.md.
-NOVIDADES_VERSAO = "1.49.0"
+NOVIDADES_VERSAO = "1.51.0"
 NOVIDADES = (
-    "Editor inline no 3D: o construtor vive no painel da viewport, sem janela em tela cheia.",
-    "Previews 3D pré-embutidos dos 92 armários: galeria e Biblioteca sem gerar em runtime.",
-    "Editor live de armário em L: edição em tempo real com cotas, gizmos e N-Panel em 2 níveis.",
-    "L corrigido: largura/profundidade/altura coerentes, portas sem sobreposição e lateral na quina.",
+    "Gizmos do L: arrastar até o limite trava na medida sem encolher o braço oposto, com setas maiores.",
+    "Menu do objeto abre junto ao objeto e ganha a aba Textura.",
+    "Origin móvel: o pivô vai para onde você quiser e sobrevive à regeneração.",
+    "Editor 2D: sem o falso GEO-001 do rodapé, régua da planta com a profundidade real e sem diagonal fantasma.",
 )
 
 
