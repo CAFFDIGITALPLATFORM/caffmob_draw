@@ -1302,7 +1302,12 @@ def aplicar_lote(root, s, acao, delta=DELTA_LOTE):
             ajuste = _ajuste_de(root, obj)
             if ajuste is not None:
                 ajuste.removida = True
+            # A malha da peça apagada vira órfã se ficar (o mesmo que o Gerar já faz no ramo
+            # `removida`): remove junto quando ninguém mais a usa.
+            malha = obj.data if obj.type == 'MESH' else None
             bpy.data.objects.remove(obj, do_unlink=True)
+            if malha is not None and malha.users == 0:
+                bpy.data.meshes.remove(malha)
         s.selecionados = []
         s.selecionado = None
     else:

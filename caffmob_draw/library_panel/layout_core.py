@@ -219,11 +219,19 @@ def hit_rows(rows, px, py):
 
 # Controles de Aberturas e "Substituir pelo selecionado" na coluna lateral (feature 078, T027) ------------------------
 REPLACE_SELECTED = 'REPLACE_SELECTED'
+MODULO_RAPIDO = 'MODULO_RAPIDO'
+IMPORTAR = 'IMPORTAR'
+ADICIONAR_BIBLIOTECA = 'ADICIONAR_BIBLIOTECA'
 MATERIAL_KEYS = ('madeira', 'aluminio', 'blindex')
 
 
-def blocks_controls(sidebar, scale):
-    """Retângulos `(replace_rect, [(chave_mat, rect), ...])` na base da coluna lateral da aba Blocos."""
+def blocks_controls(sidebar, scale, mostrar_adicionar=False):
+    """Retângulos `(replace_rect, [(chave_mat, rect), ...], [(chave_acao, rect), ...])` na base da coluna lateral da aba Blocos.
+
+    As ações (Módulo Rápido, Importar modelo, Acrescentar à biblioteca) migraram do painel "Inserir"
+    (excluído, decisão do Leonardo 2026-12-09): ficam empilhadas acima das pílulas de material, na
+    mesma coluna. "Acrescentar à biblioteca" só aparece com a categoria "Objetos" aberta.
+    """
     s = float(scale)
     x, y, w, _h = sidebar
     pad = style.SPACE_SM * s
@@ -237,15 +245,25 @@ def blocks_controls(sidebar, scale):
     for i, key in enumerate(MATERIAL_KEYS):
         mx = x + pad + i * (pill_w + gap)
         mats.append(('MAT:' + key, (mx, mat_y, pill_w, mat_h)))
-    return replace_rect, mats
+    acoes = []
+    acao_y = mat_y + mat_h + 6.0 * s
+    acao_h = 22.0 * s
+    for chave in ((MODULO_RAPIDO, IMPORTAR, ADICIONAR_BIBLIOTECA) if mostrar_adicionar
+                  else (MODULO_RAPIDO, IMPORTAR)):
+        acoes.append((chave, (x + pad, acao_y, max(20.0, w - 2 * pad), acao_h)))
+        acao_y += acao_h + gap
+    return replace_rect, mats, acoes
 
 
-def hit_blocks_controls(sidebar, px, py, scale):
-    """'REPLACE_SELECTED', 'MAT:<material>' ou None."""
-    replace_rect, mats = blocks_controls(sidebar, scale)
+def hit_blocks_controls(sidebar, px, py, scale, mostrar_adicionar=False):
+    """'REPLACE_SELECTED', 'MAT:<material>', 'MODULO_RAPIDO', 'IMPORTAR', 'ADICIONAR_BIBLIOTECA' ou None."""
+    replace_rect, mats, acoes = blocks_controls(sidebar, scale, mostrar_adicionar)
     if _inside(px, py, replace_rect):
         return REPLACE_SELECTED
     for key, rect in mats:
+        if _inside(px, py, rect):
+            return key
+    for key, rect in acoes:
         if _inside(px, py, rect):
             return key
     return None

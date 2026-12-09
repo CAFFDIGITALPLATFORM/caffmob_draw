@@ -784,56 +784,65 @@ class BTM_PT_LCabinet(bpy.types.Panel):
         raiz = _raiz_l(context)
         if raiz is None:
             return
-        grupo = raiz.caff_l_cabinet
-        armario = raiz.btm_armario
-        # Cotas: afastamento e altura do piso; a superior é derivada (teto − inferior − altura) e
-        # editar a superior move a inferior (bidirecional).
-        caixa = layout.box()
-        caixa.label(text=tr("Cotas"), icon='DRIVER_DISTANCE')
-        coluna = caixa.column(align=True)
-        coluna.prop(grupo, "afastamento_parede", text=tr("Afastamento"))
-        coluna.prop(grupo, "cota_inferior", text=tr("Cota inferior"))
-        coluna.prop(grupo, "cota_superior", text=tr("Cota superior"))
-        # Dimensões + mini-diagrama do L com A e B + os campos Medida A/B logo depois.
-        caixa = layout.box()
-        caixa.label(text=tr("Dimensões"), icon='MESH_GRID')
-        coluna = caixa.column(align=True)
-        coluna.prop(grupo, "largura", text=tr("Largura"))
-        coluna.prop(grupo, "altura", text=tr("Altura"))
-        coluna.prop(grupo, "profundidade", text=tr("Profundidade"))
-        _diagrama_l(coluna, grupo)
-        coluna.prop(grupo, "medida_a", text=tr("Medida A"))
-        coluna.prop(grupo, "medida_b", text=tr("Medida B"))
-        # Portas: liga/desliga e o slider de abertura.
-        caixa = layout.box()
-        caixa.label(text=tr("Portas"), icon='MESH_PLANE')
-        coluna = caixa.column(align=True)
-        coluna.prop(grupo, "mostrar_portas", text=tr("Mostrar portas"))
-        linha = coluna.row(align=True)
-        linha.enabled = bool(grupo.mostrar_portas)
-        linha.prop(grupo, "abertura_portas", text=tr("Abertura"), slider=True)
-        if grupo.aviso:
-            layout.label(text=grupo.aviso, icon='INFO')
-        # Erro da regeneração ao vivo no painel principal (fix 2026-12-09): antes ele só aparecia
-        # em Avançado → diagnósticos, e o número mudava com a malha parada sem explicação.
-        from . import live as live_mod
+        desenhar_campos_l(layout, raiz)
 
-        erro = live_mod.erro_regeneracao(raiz)
-        if erro:
-            layout.label(text=tr("Não consegui gerar: {}").format(erro), icon='ERROR')
-        # Avançado (recolhido por padrão).
-        layout.prop(grupo, "mostrar_avancado", text=tr("Avançado"),
-                    icon='TRIA_DOWN' if grupo.mostrar_avancado else 'TRIA_RIGHT')
-        if grupo.mostrar_avancado:
-            caixa = layout.box()
-            caixa.label(text=tr("Avançado"), icon='SETTINGS')
-            coluna = caixa.column(align=True)
-            coluna.prop(grupo, "espessura_chapa", text=tr("Espessura"))
-            coluna.prop(armario, "tipo_montagem", text=tr("Tipo de montagem"))
-            linha = caixa.row(align=True)
-            linha.operator("caffmob_draw.l_cabinet_export_json", text=tr("Exportar JSON"), icon='EXPORT')
-            linha.operator("caffmob.opcut_generate", text=tr("Plano de Corte"), icon='MOD_ARRAY')
-            _diagnosticos(caixa, raiz)
+
+def desenhar_campos_l(layout, raiz):
+    """Campos do painel "Armário em L" (Cotas, Dimensões, Portas, Avançado).
+
+    Os mesmos no N-panel e no menu do objeto na viewport (`ui/menu_contexto.py`): uma só fonte,
+    para o menu editar pelo mesmo caminho ao vivo.
+    """
+    grupo = raiz.caff_l_cabinet
+    armario = raiz.btm_armario
+    # Cotas: afastamento e altura do piso; a superior é derivada (teto − inferior − altura) e
+    # editar a superior move a inferior (bidirecional).
+    caixa = layout.box()
+    caixa.label(text=tr("Cotas"), icon='DRIVER_DISTANCE')
+    coluna = caixa.column(align=True)
+    coluna.prop(grupo, "afastamento_parede", text=tr("Afastamento"))
+    coluna.prop(grupo, "cota_inferior", text=tr("Cota inferior"))
+    coluna.prop(grupo, "cota_superior", text=tr("Cota superior"))
+    # Dimensões + mini-diagrama do L com A e B + os campos Medida A/B logo depois.
+    caixa = layout.box()
+    caixa.label(text=tr("Dimensões"), icon='MESH_GRID')
+    coluna = caixa.column(align=True)
+    coluna.prop(grupo, "largura", text=tr("Largura"))
+    coluna.prop(grupo, "altura", text=tr("Altura"))
+    coluna.prop(grupo, "profundidade", text=tr("Profundidade"))
+    _diagrama_l(coluna, grupo)
+    coluna.prop(grupo, "medida_a", text=tr("Medida A"))
+    coluna.prop(grupo, "medida_b", text=tr("Medida B"))
+    # Portas: liga/desliga e o slider de abertura.
+    caixa = layout.box()
+    caixa.label(text=tr("Portas"), icon='MESH_PLANE')
+    coluna = caixa.column(align=True)
+    coluna.prop(grupo, "mostrar_portas", text=tr("Mostrar portas"))
+    linha = coluna.row(align=True)
+    linha.enabled = bool(grupo.mostrar_portas)
+    linha.prop(grupo, "abertura_portas", text=tr("Abertura"), slider=True)
+    if grupo.aviso:
+        layout.label(text=grupo.aviso, icon='INFO')
+    # Erro da regeneração ao vivo no painel principal (fix 2026-12-09): antes ele só aparecia
+    # em Avançado → diagnósticos, e o número mudava com a malha parada sem explicação.
+    from . import live as live_mod
+
+    erro = live_mod.erro_regeneracao(raiz)
+    if erro:
+        layout.label(text=tr("Não consegui gerar: {}").format(erro), icon='ERROR')
+    # Avançado (recolhido por padrão).
+    layout.prop(grupo, "mostrar_avancado", text=tr("Avançado"),
+                icon='TRIA_DOWN' if grupo.mostrar_avancado else 'TRIA_RIGHT')
+    if grupo.mostrar_avancado:
+        caixa = layout.box()
+        caixa.label(text=tr("Avançado"), icon='SETTINGS')
+        coluna = caixa.column(align=True)
+        coluna.prop(grupo, "espessura_chapa", text=tr("Espessura"))
+        coluna.prop(armario, "tipo_montagem", text=tr("Tipo de montagem"))
+        linha = caixa.row(align=True)
+        linha.operator("caffmob_draw.l_cabinet_export_json", text=tr("Exportar JSON"), icon='EXPORT')
+        linha.operator("caffmob.opcut_generate", text=tr("Plano de Corte"), icon='MOD_ARRAY')
+        _diagnosticos(caixa, raiz)
 
 
 class BTM_PT_ArmarioV2(bpy.types.Panel):

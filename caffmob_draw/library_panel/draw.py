@@ -59,6 +59,7 @@ BLOCK_STATUS = {
     'MODULE': N_("Meu módulo"),
     'TECHNICAL': N_("Item técnico"),
     'LOOSE': N_("Peça solta"),
+    'OBJECT': N_("Objeto"),
     'HOVER': N_("Arraste para a cena"),
 }
 REPLACE_LABEL = N_("Substituir pelo selecionado")
@@ -265,6 +266,65 @@ def _thumb_modelo(modelo_id):
         return ""
 
 
+def _subcategorias_armarios():
+    """[(id, rótulo)] das subcategorias de armários (as 6 abas do catálogo, agora em `subcategorias`).
+
+    Import tardio: `subcategorias` é do mesmo pacote, mas o topo deste módulo não pode
+    importar nada que puxe `bpy` fora de hora nos testes puros.
+    """
+    from . import subcategorias
+
+    return subcategorias.subcategorias_armarios()
+
+
+def _subcategoria_ids():
+    """Ids das subcategorias de armários."""
+    return [aba_id for aba_id, _rotulo in _subcategorias_armarios()]
+
+
+def _objetos_ids():
+    """Ids das categorias de objetos (filhas de "Objetos")."""
+    from . import objetos_core
+
+    return objetos_core.categoria_ids()
+
+
+def _filhos_categoria(nome):
+    """Filhos da categoria na coluna de filtros: grupos de "Peças Soltas", subcategorias de
+    "Armários" ou categorias de objetos de "Objetos"."""
+    if nome == "Peças Soltas":
+        return [(gid, glabel, 0) for gid, glabel in loose_core.groups()]
+    if nome == "Armários":
+        return [(aba_id, tr(rotulo), 0) for aba_id, rotulo in _subcategorias_armarios()]
+    if nome == "Objetos":
+        from . import objetos_core
+
+        return [(cat_id, tr(rotulo), 0) for cat_id, rotulo in objetos_core.categorias()]
+    return []
+
+
+def _entradas_armarios(line):
+    """Entradas da categoria "Armários": modelos + presets do catálogo + módulos salvos."""
+    entries = []
+    models, _warnings = models_core.load_default()
+    for m in models:
+        width, height, z = _model_size(line, m.cabinet_type)
+        entries.append({"id": "BLK:MODEL:" + m.id, "name": tr(m.label), "kind": 'MODEL', "model": m.id,
+                        "line": line, "thumb_file": _thumb_modelo(m.id), "cabinet_type": m.cabinet_type,
+                        "door_swing": m.door_swing, "shelves": m.shelves,
+                        "size_mm": (m.width_mm or width, height, z)})
+    presets, _pw = models_core.load_presets()
+    for m in presets:
+        width, height, z = _model_size(line, m.cabinet_type)
+        entries.append({"id": "BLK:PRESET:" + m.id, "name": tr(m.label), "kind": 'PRESET',
+                        "model": m.id, "line": line, "thumb_file": _thumb_modelo(m.id), "cabinet_type": m.cabinet_type,
+                        "door_swing": m.door_swing, "shelves": m.shelves, "drawers": m.drawers,
+                        "corner_kind": m.corner_kind, "right_width_mm": m.right_width_mm,
+                        "size_mm": (m.width_mm or width, height, z)})
+    entries += _module_entries("Armários")
+    return entries
+
+
 def block_entries(state):
     """Blocos da categoria aberta (T040 + feature 078): modelos prontos, presets, aberturas e módulos salvos."""
     name = state.category
@@ -277,6 +337,14 @@ def block_entries(state):
         entries = loose_core.entries()
     elif name in loose_core.group_ids():          # grupo dentro de "Peças Soltas" (Tampos, Pernas de mesa, ...)
         entries = loose_core.entries(name)
+    elif name == "Objetos":
+        from . import objetos_core
+
+        entries = objetos_core.entries()
+    elif name in _objetos_ids():
+        from . import objetos_core
+
+        entries = objetos_core.entries(name)
     elif name in ("Portas", "portas_giro", "portas_correr"):
         cat = name if name != "Portas" else None
         openings, _w = models_core.load_openings(kind='DOOR', category=cat)
@@ -304,21 +372,18 @@ def block_entries(state):
         # Feature 026: "Armários" é a categoria de todos os armários do documento; as demais continuam
         # filtrando pelo ambiente/linha da categoria (Portas/Janelas usam o caminho de aberturas acima).
         if name == "Armários":
-            for m in models:
-                width, height, z = _model_size(line, m.cabinet_type)
-                entries.append({"id": "BLK:MODEL:" + m.id, "name": tr(m.label), "kind": 'MODEL', "model": m.id,
-                                "line": line, "thumb_file": _thumb_modelo(m.id), "cabinet_type": m.cabinet_type,
-                                "door_swing": m.door_swing, "shelves": m.shelves,
-                                "size_mm": (m.width_mm or width, height, z)})
-            presets, _pw = models_core.load_presets()
-            for m in presets:
-                width, height, z = _model_size(line, m.cabinet_type)
-                entries.append({"id": "BLK:PRESET:" + m.id, "name": tr(m.label), "kind": 'PRESET',
-                                "model": m.id, "line": line, "thumb_file": _thumb_modelo(m.id), "cabinet_type": m.cabinet_type,
-                                "door_swing": m.door_swing, "shelves": m.shelves, "drawers": m.drawers,
-                                "corner_kind": m.corner_kind, "right_width_mm": m.right_width_mm,
-                                "size_mm": (m.width_mm or width, height, z)})
-            entries += _module_entries(name)
+            entries = _entradas_armarios(line)
+        elif name in _subcategoria_ids():
+            # Subcategoria de "Armários" (fix 2026-12-09): só os modelos da aba do catálogo
+            # com esse id — a linha é a da categoria "Armários", e os módulos salvos (sem modelo
+            # de catálogo) ficam só em "Armários", não numa subcategoria.
+            from . import subcategorias
+
+            linha_armarios = categories.find("Armários")
+            line = linha_armarios.line if linha_armarios is not None else categories_core.DEFAULT_LINE
+            entries = [e for e in _entradas_armarios(line)
+                       if e.get("model") and subcategorias.subcategoria_de(
+                           e["model"], e.get("cabinet_type", "BASE")) == name]
         else:
             models = models_core.by_environment(models, line)
             for m in models:
@@ -354,12 +419,13 @@ def sidebar_tree(state):
     """Árvore da coluna de filtros: fabricantes e coleções (Texturas) ou categorias (Blocos, chave 'MAN:<nome>').
 
     Na aba Blocos, "Peças Soltas" abre os grupos como filhos (chave 'COL:Peças Soltas/<grupo>'), para pegar
-    cada peça solta sem sair da categoria.
+    cada peça solta sem sair da categoria; "Armários" abre as subcategorias (chave
+    'COL:Armários/<subcategoria>'), as mesmas abas do catálogo (fix 2026-12-09); "Objetos" abre
+    as categorias da biblioteca de objetos (chave 'COL:Objetos/<categoria>').
     """
     if state.tab == 'TEXTURES':
         return texture_tree()
-    return [(c.name, tr(c.name) if c.fixed else c.name, 0,
-             [(gid, glabel, 0) for gid, glabel in loose_core.groups()] if c.name == "Peças Soltas" else [])
+    return [(c.name, tr(c.name) if c.fixed else c.name, 0, _filhos_categoria(c.name))
             for c in categories.sidebar_categories()]
 
 
@@ -369,6 +435,10 @@ def sidebar_open_id(state):
         return state.manufacturer
     if state.category == "Peças Soltas" or state.category in loose_core.group_ids():
         return "Peças Soltas"
+    if state.category in _subcategoria_ids():
+        return "Armários"
+    if state.category == "Objetos" or state.category in _objetos_ids():
+        return "Objetos"
     return ""
 
 
@@ -506,6 +576,10 @@ def _draw_sidebar(lay, state, mouse, viewport, s):
     if blocks:
         if state.category in loose_core.group_ids():
             selected = 'COL:Peças Soltas/' + state.category
+        elif state.category in _subcategoria_ids():
+            selected = 'COL:Armários/' + state.category
+        elif state.category in _objetos_ids():
+            selected = 'COL:Objetos/' + state.category
         else:
             selected = 'MAN:' + state.category if state.category else ""
     for key, rect, depth in rows:
@@ -537,9 +611,11 @@ def _draw_sidebar(lay, state, mouse, viewport, s):
 
 
 def _draw_blocks_controls(sidebar, state, mouse, viewport, s):
-    """Seletor rápido Madeira | Alumínio | Blindex e botão 'Substituir pelo selecionado' na aba Blocos."""
-    replace_rect, mats = layout_core.blocks_controls(sidebar, s)
-    hovered_ctrl = layout_core.hit_blocks_controls(sidebar, *mouse, s)
+    """Seletor rápido Madeira | Alumínio | Blindex, botão 'Substituir pelo selecionado' e as ações
+    que migraram do painel "Inserir" (Módulo Rápido, Importar modelo, Acrescentar à biblioteca) na aba Blocos."""
+    em_objetos = state.category == "Objetos" or state.category in _objetos_ids()
+    replace_rect, mats, acoes = layout_core.blocks_controls(sidebar, s, em_objetos)
+    hovered_ctrl = layout_core.hit_blocks_controls(sidebar, *mouse, s, em_objetos)
     active_mat = getattr(state, 'opening_material', 'madeira') or 'madeira'
     for key, rect in mats:
         mat_id = key[4:]
@@ -552,6 +628,22 @@ def _draw_blocks_controls(sidebar, state, mouse, viewport, s):
         lw = kit.width_of(label, style.FONT_SMALL * s)
         kit.text_centered_y(label, rect, mx + max(2.0 * s, (mw - lw) / 2.0), style.FONT_SMALL * s,
                             style.TEXT if is_active else style.TEXT_MUTED, max_w=mw - 4.0 * s)
+
+    from . import objetos_core
+
+    rotulos_acao = {layout_core.MODULO_RAPIDO: objetos_core.ACAO_MODULO_RAPIDO,
+                    layout_core.IMPORTAR: objetos_core.ACAO_IMPORTAR,
+                    layout_core.ADICIONAR_BIBLIOTECA: objetos_core.ACAO_ADICIONAR_BIBLIOTECA}
+    for key, rect in acoes:
+        ax, ay, aw, ah = rect
+        is_hover = hovered_ctrl == key
+        kit.rect(ax, ay, aw, ah, style.SURFACE_HOVER if is_hover else style.SURFACE_SUNKEN,
+                 style.RADIUS_CONTROL * s)
+        kit.outline(ax, ay, aw, ah, style.BORDER, viewport, style.RADIUS_CONTROL * s)
+        rotulo = tr(rotulos_acao[key])
+        lw = kit.width_of(rotulo, style.FONT_SMALL * s)
+        kit.text_centered_y(rotulo, rect, ax + max(4.0 * s, (aw - lw) / 2.0), style.FONT_SMALL * s,
+                            style.TEXT, max_w=aw - 8.0 * s)
 
     rx, ry, rw, rh = replace_rect
     is_hover = hovered_ctrl == layout_core.REPLACE_SELECTED

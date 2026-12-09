@@ -5,10 +5,13 @@ Roda em segundo plano:
 
 Sem a extensão instalada, a preferência `show_legacy_libraries` não existe: a porta fica fechada, como no padrão.
 Um layout falso registra o que cada desenho tenta mostrar.
-- Porta fechada: Inserir sem seletor nem galerias herdadas; Meus módulos só com os módulos salvos; HUD sem os modos
-  herdados e com Mover Sobre, Seleção por componente e Abrir portas; menu de contexto sem o submenu do armário
-  herdado; Desenhos 2D sem a biblioteca de molduras; seleção por componente sem modos; `product_tab` neutro.
+- Porta fechada: HUD sem os modos herdados e com Mover Sobre, Seleção por componente e Abrir portas; menu de
+  contexto sem o submenu do armário herdado; Desenhos 2D sem a biblioteca de molduras; seleção por componente sem
+  modos; `product_tab` neutro.
 - Porta aberta (preferência simulada): tudo volta.
+- A seção "Inserir" e "Meus módulos" foram excluídas (decisão do Leonardo, 2026-12-09): as bibliotecas herdadas
+  (frameless, face frame, closets) perderam a superfície de desenho — a porta continua valendo para HUD, menu de
+  contexto, seleção por componente e Desenhos 2D, e este teste cobre só o que ficou.
 """
 
 import sys
@@ -23,7 +26,7 @@ from caffmob_draw.legacy import gate  # noqa: E402
 from caffmob_draw.operators import viewport_hud as hud  # noqa: E402
 from caffmob_draw.product_libraries.frameless import types_frameless as tf  # noqa: E402
 from caffmob_draw.selection import component_select  # noqa: E402
-from caffmob_draw.ui import context_menu, my_modules, sidebar_insert, sidebar_project  # noqa: E402
+from caffmob_draw.ui import context_menu, sidebar_project  # noqa: E402
 
 ctx = bpy.context
 FAILURES = []
@@ -33,41 +36,6 @@ def check(name, ok, detail=""):
     print(("OK   " if ok else "FALHA ") + name, detail, flush=True)
     if not ok:
         FAILURES.append(name)
-
-
-class Recorder:
-    """Layout falso: aceita qualquer chamada e registra props, operadores e menus pedidos."""
-
-    def __init__(self, log=None):
-        self.log = log if log is not None else []
-
-    def __getattr__(self, name):
-        if name == 'recorder':
-            return None
-        if name == 'panel_prop':
-            return lambda *a, **k: (Recorder(self.log), Recorder(self.log))
-
-        def call(*args, **kwargs):
-            if name in ('prop', 'operator', 'menu', 'prop_enum', 'operator_menu_enum', 'template_list'):
-                self.log.append((name,) + tuple(a for a in args if isinstance(a, str)))
-            return Recorder(self.log)
-        return call
-
-    def __setattr__(self, name, value):
-        if name == 'log':
-            object.__setattr__(self, name, value)
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_a):
-        return False
-
-
-def drawn(fn, *args):
-    rec = Recorder()
-    fn(rec, *args)
-    return rec.log
 
 
 def main():
@@ -82,12 +50,6 @@ def main():
         gate.legacy_ui = (lambda context=None: True) if opened else original_gate
         tag = "aberta" if opened else "fechada"
         check(f"porta {tag}", gate.legacy_ui(ctx) is opened)
-        log = drawn(sidebar_insert.draw, ctx)
-        has_tab = any(entry[:2] == ('prop', 'product_tab') for entry in log)
-        check(f"Inserir com a porta {tag}: seletor herdado {'aparece' if opened else 'some'}", has_tab is opened,
-              str([e for e in log if e[0] == 'prop'][:4]))
-        log = drawn(my_modules.draw, ctx)
-        check(f"Meus módulos com a porta {tag}", any(e[:2] == ('prop', 'my_modules_filter') for e in log) is opened)
         modes = any(button.visible(ctx) for button in hud._MODE_BUTTONS)
         check(f"HUD com a porta {tag}: modos herdados {'aparecem' if opened else 'somem'}", modes is opened)
         general = [hud._MOVE_OVER_BUTTON.visible(ctx), hud._COMPONENT_SELECT_BUTTON.visible(ctx),

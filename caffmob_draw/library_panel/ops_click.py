@@ -150,9 +150,19 @@ def max_click(context, part, lay, mx, my):
     elif part == 'SIDEBAR':
         blocks = state.tab != 'TEXTURES'
         if blocks:
-            ctrl = layout_core.hit_blocks_controls(lay.sidebar, mx, my, s)
+            em_objetos = state.category == "Objetos" or state.category in draw._objetos_ids()
+            ctrl = layout_core.hit_blocks_controls(lay.sidebar, mx, my, s, em_objetos)
             if ctrl == layout_core.REPLACE_SELECTED:
                 _run("caffmob.library_replace_selected")
+                return ""
+            if ctrl == layout_core.MODULO_RAPIDO:
+                _run("caffmob.armario_v2_modulo_rapido")
+                return ""
+            if ctrl == layout_core.IMPORTAR:
+                _run("caffmob.import_model")
+                return ""
+            if ctrl == layout_core.ADICIONAR_BIBLIOTECA:
+                _run("caffmob.object_library_add")
                 return ""
             if ctrl and ctrl.startswith('MAT:'):
                 state.opening_material = ctrl[4:]
@@ -273,7 +283,8 @@ class BTM_OT_LibraryClick(bpy.types.Operator):
                     from . import ops_detail
                     if not ops_detail.abrir(context, self.cell):
                         if not ops_detail.inserir_tecnico(context, self.cell):
-                            ops_detail.inserir_peca_solta(context, self.cell)
+                            if not ops_detail.inserir_peca_solta(context, self.cell):
+                                ops_detail.inserir_objeto(context, self.cell)
                 except Exception:
                     pass
             return {'FINISHED'}

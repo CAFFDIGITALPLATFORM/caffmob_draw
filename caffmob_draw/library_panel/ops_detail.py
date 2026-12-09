@@ -95,6 +95,20 @@ def inserir_peca_solta(context, key):
     return 'FINISHED' in result
 
 
+def inserir_objeto(context, key):
+    """Insere um objeto da grade (categoria "Objetos"): abre o `caffmob.object_insert` interativo.
+
+    False quando a entrada não é objeto. O objeto segue o mouse e o clique solta (o arraste
+    entrega a ele com `from_drag=True`); Esc ou botão direito cancela e remove o inserido.
+    """
+    state = context.window_manager.btm_library
+    entry = next((item for item in draw.grid_entries(state) if draw.entry_key(item) == key), None)
+    if entry is None or entry.get('kind') != 'OBJECT' or not entry.get('object_key'):
+        return False
+    result = bpy.ops.caffmob.object_insert('INVOKE_DEFAULT', key=entry['object_key'])
+    return 'FINISHED' in result or 'RUNNING_MODAL' in result
+
+
 def fechar(state):
     state.detail_open = False
     state.detail_key = state.detail_model = state.detail_name = ""

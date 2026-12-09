@@ -171,7 +171,8 @@ def migrar(cena=None):
                 parte = getattr(filho, 'btm_armario_parte', None)
                 if parte is None or parte.material or filho.type != 'MESH' or chapa is None:
                     continue
-                if chapa.name not in [material.name for material in filho.data.materials]:
+                if chapa.name not in [material.name for material in filho.data.materials
+                                     if material is not None]:
                     filho.data.materials.append(chapa)
             armario.exibicao = padrao
         _migrar_espessuras(armario)

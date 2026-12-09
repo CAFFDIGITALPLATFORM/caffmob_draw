@@ -6,10 +6,11 @@ dos grupos também ficam aqui. Os textos são as chaves do catálogo de traduç�
 
 from ..data.i18n import N_
 
-# Seções da barra lateral, na ordem do trabalho (RN-01).
+# Seções da barra lateral, na ordem do trabalho (RN-01). A seção "Inserir" foi excluída
+# (decisão do Leonardo, 2026-12-09): Módulo Rápido, Importar modelo, Meus módulos e Objetos
+# vivem na Biblioteca; a barra só constrói, seleciona, verifica e produz.
 SECTIONS = (
     ('build', N_("Construir"), 'MOD_BUILD'),
-    ('insert', N_("Inserir"), 'ASSET_MANAGER'),
     ('selected', N_("Selecionado"), 'RESTRICT_SELECT_OFF'),
     ('check', N_("Verificar"), 'VIEWZOOM'),
     ('project', N_("Produção/Projeto"), 'FILE_TICK'),
