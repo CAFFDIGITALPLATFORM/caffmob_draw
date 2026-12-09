@@ -735,6 +735,9 @@ class BTM_OT_WallEditorModal(bpy.types.Operator):
             if report.get('opening_errors'):
                 self.report({'WARNING'}, tr("Não foi possível montar a porta ou janela real de: {}").format(
                     ", ".join(report['opening_errors'])))
+            if report.get('static_openings'):
+                self.report({'WARNING'}, tr("Abertura(s) sem modificador de Geometry Nodes mantiveram a espessura "
+                                            "atual: {}").format(", ".join(report['static_openings'])))
             return {'FINISHED'}
         if s.request == 'cancel':
             self._end(context, False)

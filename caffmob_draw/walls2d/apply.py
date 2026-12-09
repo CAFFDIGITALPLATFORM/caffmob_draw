@@ -105,7 +105,7 @@ def apply_plan(context, plan, remove_modules=False, project_height=None):
     from . import heights, layers, model
     if project_height is not None:
         model.validate('height', project_height)        # antes de mexer em qualquer parede (EC-13)
-    report = {'created': [], 'updated': [], 'removed': [], 'closed': 0}
+    report = {'created': [], 'updated': [], 'removed': [], 'closed': 0, 'static_openings': []}
     used = set()
     parede_colecao = None                            # criada só quando há parede para colocar (BUG-20261117-4MF7)
     for chain in plan.chains:
@@ -159,7 +159,15 @@ def apply_plan(context, plan, remove_modules=False, project_height=None):
             obj['btm_wall_type'] = seg.wall_type
             for child in obj.children:
                 if _is_opening(child):
-                    hb_types.GeoNodeCage(child).set_input('Dim Y', seg.thickness)
+                    # Abertura estática (modificador aplicado ou perdido, como a porta do GEISE): a profundidade
+                    # está na malha e não há input para sincronizar — mantém a espessura atual e segue, em vez de
+                    # abortar o OK com "Object does not have geometry node modifier". O nome vai para o relatório
+                    # e o editor avisa ao confirmar.
+                    cage = hb_types.GeoNodeCage(child)
+                    if cage.has_modifier():
+                        cage.set_input('Dim Y', seg.thickness)
+                    else:
+                        report['static_openings'].append(child.name)
             seg.source = obj.name
             previous = wall
     for name in plan.removed_sources:
@@ -199,15 +207,33 @@ def _is_opening(obj):
 def _rehost_opening(child):
     """Abertura de uma parede que mudou de sentido: depois de voltar à posição no mundo ela fica girada 180° e do lado
     de fora da espessura. Volta para dentro da parede no mesmo vão, e o arco da porta troca de lado e de mão para
-    continuar abrindo igual."""
-    width = hb_types.GeoNodeCage(child).get_input('Dim X')
+    continuar abrindo igual.
+
+    Abertura estática (sem modificador, como a porta do GEISE): a largura vem de `btm_opening_w` quando existe; sem
+    ela não há como reposicionar no vão e a abertura fica onde está, sem abortar a aplicação."""
+    cage = hb_types.GeoNodeCage(child)
+    width = None
+    if cage.has_modifier():
+        try:
+            width = cage.get_input('Dim X')
+        except Exception:
+            width = None
+    if width is None:
+        width = child.get('btm_opening_w')
+    if width is None:
+        return
     child.location = (child.location.x - width, 0.0, child.location.z)
     child.rotation_euler = (0.0, 0.0, 0.0)
     for sub in child.children:
         if 'Door Swing' in sub.name:
             swing = hb_types.GeoNodeObject(sub)
+            if not swing.has_modifier():
+                continue
             for name in ('Swing Inside', 'Is Left'):
-                swing.set_input(name, not swing.get_input(name))
+                try:
+                    swing.set_input(name, not swing.get_input(name))
+                except Exception:
+                    pass
 
 
 def _swap_mesh(obj, built):
@@ -247,7 +273,17 @@ def refresh_floors_and_ceilings(context):
             piso_col = data_layers.ensure_arquitetura(context.scene, 'FLOOR')
         data_layers.place(obj, piso_col, context.scene)
     for obj, (chain, points) in zip(ceilings, loops):
-        height = hb_types.GeoNodeWall(chain[0]).get_input('Height') or context.scene.home_builder.ceiling_height
+        # A primeira parede do contorno pode ser estática (modificador aplicado ou perdido): sem ele não há
+        # altura para ler e o teto usa o pé-direito do projeto, em vez de abortar com "Object does not have
+        # geometry node modifier".
+        height = None
+        parede0 = hb_types.GeoNodeWall(chain[0])
+        if parede0.has_modifier():
+            try:
+                height = parede0.get_input('Height')
+            except Exception:
+                height = None
+        height = height or context.scene.home_builder.ceiling_height
         _swap_mesh(obj, ceiling_op.create_ceiling_mesh(None, obj.name + "_tmp", points, height))
         if teto_col is None:
             teto_col = data_layers.ensure_arquitetura(context.scene, 'CEILING')
