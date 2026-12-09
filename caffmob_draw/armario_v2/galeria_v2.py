@@ -16,9 +16,10 @@ Nada aqui lê ou escreve nas bibliotecas herdadas: a galeria v2 funciona com ela
 """
 
 import bpy  # type: ignore
+from mathutils import Vector  # type: ignore
 
 from . import build
-from . import catalogo_galeria
+from . import cantos as cantos_mod
 from . import gavetas as gavetas_mod
 from . import misto as misto_mod
 from . import ops
@@ -69,9 +70,10 @@ def _extras_do_catalogo():
     (misto lado a lado: portas e gavetas em colunas — Leonardo, 2026-12-04), `misto_lado` (lado da
     coluna de gavetas: 'DIREITA', padrão, ou 'ESQUERDA'), `misto_dobradica` (dobradiça da porta do
     misto: 'PADRAO', padrão, 'EXTERNA' ou 'DIVISORIA'), `misto_fracao` (fração da largura interna
-    da coluna de gavetas do misto), `folhas` (nº de folhas do bifold), `pistao`, `dupla_face`,
-    `nicho`, `vazado`, `led_ativo`, `ilha`, `puxador`, `puxador_orientacao`, `borda_aluminio`,
-    `dobradica_angulo`.
+    da coluna de gavetas do misto), `folhas` (nº de folhas do bifold e do DOUBLE com 3 folhas,
+    como o balcão 3 portas — a auditoria dos 92 de 2026-12-09 achou o balcão 3p com 2 folhas),
+    `pistao`, `dupla_face`, `nicho`, `vazado`, `led_ativo`, `ilha`, `puxador`, `puxador_orientacao`,
+    `borda_aluminio`, `dobradica_angulo`.
     """
     import json
     try:
@@ -144,7 +146,7 @@ def preset(context, modelo, linha=LINHA_PADRAO):
     deslizante = abertura == 'SLIDE'
     bifold = abertura == 'BIFOLD'
     basculante = abertura == 'FLIP'
-    folhas = {'LEFT': 1, 'RIGHT': 1, 'DOUBLE': 2, 'FLIP': 1,
+    folhas = {'LEFT': 1, 'RIGHT': 1, 'DOUBLE': int(extras.get('folhas') or 2), 'FLIP': 1,
               'BIFOLD': int(extras.get('folhas') or 2)}.get(abertura, 0)
     porta_abaixo = bool(extras.get('porta_abaixo', False))
     misto = bool(extras.get('misto_lado_a_lado', False))
@@ -195,11 +197,16 @@ def preset(context, modelo, linha=LINHA_PADRAO):
         # Modelo do mockup (editor em L): o total P é a segunda perna do catálogo e os braços A/B são
         # a profundidade do Padrão de Dimensões. O "1P/2P" do catálogo antigo (1 ou 2 folhas na frente
         # + porta lateral) não existe mais — o L tem sempre as duas portas do mockup, uma por braço,
-        # com a dobradiça na ponta externa (DIREITA no ESQ, ESQUERDA no DIR).
+        # com a dobradiça na ponta externa (DIREITA no ESQ, ESQUERDA no DIR). Por isso `folhas` fica
+        # em 2 nos dois presets (o "2P" do nome é o mesmo L): ver `cantos.py` e o teste 111.
         braco = float(dados['profundidade'])
         total = float(getattr(modelo, 'right_width_mm', 0) or 0) or braco
         dados['profundidade'] = total
         dados['right_width'] = total
+        # O braço nasce re-proporcionado aos totais (fix 2026-12-09): com o braço do Padrão (~550)
+        # e totais pequenos, o vão morto sumia e o L virava uma caixa — aqui ele já nasce com o vão
+        # morto visível (≥ 150 mm nos dois eixos).
+        braco = cantos_mod.braco_visivel(braco, float(dados['largura']), total)
         dados['medida_a'] = braco
         dados['medida_b'] = braco
         dados['folhas'] = 2
@@ -418,11 +425,57 @@ def _sincronizar_legado(context, raiz, modelo, dados, linha):
     raiz['btm_line'] = linha
 
 
+# Snap do insert (fix 2026-12-09): o cursor no ar não pode deixar o armário no ar. O raio é
+# conservador de propósito — um clique no meio da sala não cola o armário numa parede distante.
+RAIO_SNAP_PAREDE_MM = 600.0
+
+
+def _face_parede_proxima(context, cursor):
+    """Y (mm) da face de parede (`IS_WALL_BP`) mais próxima do cursor, ou None.
+
+    Só a face virada para −Y (a que o fundo do armário encosta, vindo do lado de menor Y) e só
+    quando o cursor está a até `RAIO_SNAP_PAREDE_MM` dela e dentro do vão da parede em X. A caixa
+    é a avaliada (o modificador Geometry Nodes define a parede); sem parede por perto, None — o
+    insert mantém o Y do cursor e o usuário arrasta ou usa o afastamento.
+    """
+    try:
+        depsgraph = context.evaluated_depsgraph_get()
+    except (AttributeError, ReferenceError):
+        return None
+    melhor = None  # (distância do cursor à face em mm, Y da face em mm)
+    cursor_x = float(cursor.x) * 1000.0
+    cursor_y = float(cursor.y) * 1000.0
+    for objeto in context.scene.objects:
+        if not objeto.get('IS_WALL_BP'):
+            continue
+        try:
+            avaliado = objeto.evaluated_get(depsgraph)
+            cantos = [avaliado.matrix_world @ Vector(canto) for canto in avaliado.bound_box]
+        except (AttributeError, ReferenceError, TypeError, ValueError):
+            continue
+        if not cantos:
+            continue
+        xs = [canto.x * 1000.0 for canto in cantos]
+        ys = [canto.y * 1000.0 for canto in cantos]
+        face_y = min(ys)
+        if not 0.0 <= face_y - cursor_y <= RAIO_SNAP_PAREDE_MM:
+            continue
+        if not min(xs) <= cursor_x <= max(xs):
+            continue
+        if melhor is None or face_y - cursor_y < melhor[0]:
+            melhor = (face_y - cursor_y, face_y)
+    return melhor[1] if melhor is not None else None
+
+
 def inserir(context, modelo_id, linha=LINHA_PADRAO, largura=None, altura=None, profundidade=None, z=None):
     """Insere o modelo do catálogo como armário v2 no cursor 3D; devolve `(raiz, gerou, avisos)`.
 
     As medidas do card da biblioteca (`largura`, `altura`, `profundidade`, em mm) entram no lugar das do padrão.
     Sem modelo correspondente devolve `(None, False, ())` sem mexer na cena.
+
+    Posição (fix 2026-12-09): o piso é o do tipo (BASE/TALL nascem no piso, nunca flutuando; WALL
+    pendura a `z` do tipo a partir do cursor) e o fundo encosta na parede mais próxima quando o
+    cursor está a até 600 mm dela — ilha nunca encosta. Sem parede por perto, o Y é o do cursor.
     """
     modelo = modelo_por_id(modelo_id, linha) or modelo_por_id(modelo_id, '')
     if modelo is None:
@@ -431,11 +484,42 @@ def inserir(context, modelo_id, linha=LINHA_PADRAO, largura=None, altura=None, p
     for campo, valor in (('largura', largura), ('altura', altura), ('profundidade', profundidade), ('z', z)):
         if valor is not None and float(valor) > 0.0:
             dados[campo] = float(valor)
+    if dados['corner_kind'] == 'L':
+        # O card pode encolher W/P depois do preset: o braço volta a ser re-proporcionado aos
+        # totais finais, para o L não nascer degenerado (o clamp do `update=` é só a rede de
+        # segurança — aqui o spec já nasce com o vão morto visível).
+        braco = cantos_mod.braco_visivel(dados['medida_a'], float(dados['largura']),
+                                         float(dados['profundidade']))
+        dados['medida_a'] = braco
+        dados['medida_b'] = braco
     raiz = build.criar_raiz(context.scene, nome=dados['label'])
     montar(raiz, dados)
+    # Ilha: o `reposicionar` do arraste precisa saber que o móvel nunca encosta na parede;
+    # o spec não guarda o tipo, então a bandeira fica na raiz (mesmo padrão de `IS_WALL_BP`).
+    raiz["btm_ilha"] = bool(dados.get('ilha', False))
+    # O spec é validado ANTES de gerar (fix 2026-12-09): um spec inválido recusa o insert em vez
+    # de deixar uma raiz sem peças — que na viewport aparece só como o contorno vermelho do
+    # overlay, sem móvel e sem erro visível. O braço do L já foi re-proporcionado acima; este é
+    # o guarda para as demais medidas (totais fora da faixa, por exemplo).
+    problemas = spec_mod.validate(ops.spec_do_armario(raiz))
+    if problemas:
+        bpy.data.objects.remove(raiz, do_unlink=True)
+        return None, False, tuple(problemas)
     _sincronizar_legado(context, raiz, modelo, dados, linha)
     cursor = context.scene.cursor.location
-    raiz.location = (cursor.x, cursor.y, cursor.z + dados['z'] / 1000.0)
+    tipo = str(dados['tipo']).upper()
+    if tipo == 'WALL':
+        pos_z = max(0.0, float(cursor.z) + dados['z'] / 1000.0)
+    else:
+        pos_z = dados['z'] / 1000.0
+    pos_y = float(cursor.y)
+    if not dados.get('ilha', False):
+        face_y = _face_parede_proxima(context, cursor)
+        if face_y is not None:
+            # O fundo do L fica A mm atrás do plano da raiz; o do retangular fica no plano dela.
+            recuo_fundo = float(dados['medida_a']) if dados['corner_kind'] == 'L' else 0.0
+            pos_y = (face_y + recuo_fundo) / 1000.0
+    raiz.location = (cursor.x, pos_y, pos_z)
     ops.semear_contrato(context.scene)
     gerou, avisos = ops.gerar_armario(raiz, context)
     if getattr(context, 'view_layer', None) is not None:
@@ -447,12 +531,32 @@ def inserir(context, modelo_id, linha=LINHA_PADRAO, largura=None, altura=None, p
     return raiz, gerou, tuple(avisos)
 
 
+def reposicionar(context, raiz, ponto):
+    """Move a raiz do armário para o ponto (ray-cast, em metros no mundo), com as regras do `inserir`.
+
+    Só X/Y mudam: a altura Z é a do insert (piso para BASE/TALL, pendurado para WALL) e não se
+    mexe no arraste. O fundo encosta na parede mais próxima (até 600 mm, com o recuo do fundo
+    do L); ilha nunca encosta (`raiz["btm_ilha"]`, gravado no `inserir`). Sem parede por perto,
+    o Y é o do ponto. Devolve True quando moveu (fix 2026-12-09: o arraste da galeria).
+    """
+    if raiz is None or ponto is None:
+        return False
+    try:
+        spec = ops.spec_do_armario(raiz)
+    except (AttributeError, ReferenceError, TypeError, ValueError):
+        return False
+    pos_x = float(ponto.x)
+    pos_y = float(ponto.y)
+    if not bool(raiz.get('btm_ilha', False)):
+        face_y = _face_parede_proxima(context, Vector((ponto.x, ponto.y, ponto.z)))
+        if face_y is not None:
+            recuo = float(spec.medida_a_mm) if str(spec.corner_kind or 'NONE').upper() == 'L' else 0.0
+            pos_y = (face_y + recuo) / 1000.0
+    raiz.location = (pos_x, pos_y, float(raiz.location.z))
+    return True
+
+
 # Peças avulsas -----------------------------------------------------------------------------------------------------
-def abas_catalogo():
-    """As 9 abas do catálogo integral (`catalogo_galeria.ABAS`)."""
-    return catalogo_galeria.ABAS
-
-
 def pecas_avulsas_catalogo():
     """Peças avulsas do catálogo (tampos e componentes)."""
     return list(pecas_avulsas_mod.PECAS)

@@ -42,7 +42,13 @@ def check(nome, ok, detalhe=""):
 
 
 def estatisticas(caminho):
-    """(largura, altura, cobertura de alfa, cores distintas) do PNG, sem deixar a imagem aberta."""
+    """(largura, altura, cobertura de alfa, cores distintas) do PNG, sem deixar a imagem aberta.
+
+    Amostra 1 pixel a cada 25 (não 101): o render branco de estúdio tem menos tons por pixel que o
+    MatCap antigo, e a amostra esparsa subcontava os modelos pequenos (a torre_forno, com 18% de
+    cobertura, dava 13 cores em 119 amostras — 35 em 484). O limiar continua > 15 cores: um PNG
+    em branco ou quebrado continua com ~1 cor.
+    """
     imagem = bpy.data.images.load(caminho, check_existing=False)
     try:
         largura, altura = imagem.size[:]
@@ -51,12 +57,12 @@ def estatisticas(caminho):
         imagem.pixels.foreach_get(pixels)
         visiveis = 0
         cores = set()
-        for i in range(0, total, 4 * 101):
+        for i in range(0, total, 4 * 25):
             r, g, b, a = pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]
             if a > 0.5:
                 visiveis += 1
                 cores.add((round(r, 2), round(g, 2), round(b, 2)))
-        amostras = total // (4 * 101) + 1
+        amostras = total // (4 * 25) + 1
         return largura, altura, visiveis / max(1, amostras), len(cores)
     finally:
         bpy.data.images.remove(imagem)

@@ -5,10 +5,13 @@ O clique numa célula (`ops_click`) vira este modal depois de 6 px × escala. A 
 - **Textura** (T032): na soltura, um ray-cast acha o objeto sob o mouse e `texture_library.apply` aplica a textura
   ao alvo dele (peça, frente, módulo ou objeto). Soltar sobre o painel, no vazio ou numa cota não muda nada e mostra
   um aviso curto. Imagem ainda não baixada entra na fila e é aplicada ao concluir (etapa de desfazer própria).
-- **Bloco** (T034): ao sair do retângulo, o módulo salvo passa para a inserção existente em
-  `INVOKE_DEFAULT`, que segue o mouse e confirma na soltura do botão (`from_drag`, T033). Modelo pronto não tem
-  inserção que acompanhe o mouse: entra no ponto da soltura (ray-cast, ou o piso), com o Padrão de Dimensões.
-- Esc ou botão direito cancela. Cada soltura é uma etapa só de desfazer.
+- **Bloco** (T034, fix 2026-12-09): ao sair do retângulo, o bloco passa para a inserção que segue o mouse e
+  confirma na soltura. O módulo salvo e o objeto usam a inserção existente (`from_drag`, T033); o modelo pronto
+  (MODEL/PRESET/DOOR/WINDOW) é inserido na hora e passa a seguir o mouse pelo `galeria_v2.reposicionar` — o
+  destino real (com o snap de parede) fica visível durante o arraste, e a soltura confirma onde o mouse parou.
+  Soltar dentro do painel avisa em vez de cancelar em silêncio.
+- Esc ou botão direito cancela. Cada soltura é uma etapa só de desfazer. Cancelar um modelo pronto que já foi
+  inserido no acompanhamento apaga o inserido.
 """
 
 import bpy  # type: ignore
@@ -20,6 +23,7 @@ from ..data.i18n import N_, tr
 from . import detail_core, draw, draw_kit as kit, style, thumbs_gpu
 
 EMPTY_DROP = N_("Solte sobre uma peça, frente, módulo ou objeto")
+SOLTOU_NO_PAINEL = N_("Soltou dentro da biblioteca: arraste para fora do painel e solte na cena")
 BLOCK_HINT = N_("Solte na cena para inserir")
 TEXTURE_HINT = N_("Clique sobre a peça para aplicar a textura")
 
@@ -99,6 +103,7 @@ class BTM_OT_LibraryDrag(bpy.types.Operator):
         self.pos = (self.start_x, self.start_y)
         self.panel = draw.max_rect(context, context.area)
         self.region = context.region
+        self._seguindo = None               # raiz do modelo pronto inserido no acompanhamento (fix 2026-12-09)
         self._mode_anterior = context.window_manager.btm_library.mode
         context.window_manager.btm_library.mode = 'MIN'      # T033: some com o painel durante a aplicação
         draw._selected['id'] = self.key
@@ -113,6 +118,8 @@ class BTM_OT_LibraryDrag(bpy.types.Operator):
     def _draw(self):
         if bpy.context.region != self.region:
             return
+        if getattr(self, '_seguindo', None) is not None:
+            return                  # o móvel de verdade já está na cena: sem fantasma por cima dele
         s = draw._scale(bpy.context)
         side = 56 * s
         x, y = self.pos[0] + 12 * s, self.pos[1] - side - 12 * s
@@ -170,33 +177,85 @@ class BTM_OT_LibraryDrag(bpy.types.Operator):
     # Modal ----------------------------------------------------------------------------------------------------------
     def modal(self, context, event):
         if event.type in ('ESC', 'RIGHTMOUSE') and event.value == 'PRESS':
+            if getattr(self, '_seguindo', None) is not None:
+                try:
+                    bpy.data.objects.remove(self._seguindo, do_unlink=True)
+                except (AttributeError, ReferenceError):
+                    pass
+                self._seguindo = None
             self._cleanup(context)
             return {'CANCELLED'}
         if event.type in ('MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'):
             self.pos = (event.mouse_region_x, event.mouse_region_y)
             context.area.tag_redraw()
-            if self.block and self.entry.get("kind") == 'MODULE' and not _inside(self.panel, *self.pos):
+            if getattr(self, '_seguindo', None) is not None:
+                self._seguir(context)
+                return {'RUNNING_MODAL'}
+            if self.block and not _inside(self.panel, *self.pos):
                 return self._hand_off(context)
             return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE' and event.value == 'RELEASE':
             self.pos = (event.mouse_region_x, event.mouse_region_y)
+            if getattr(self, '_seguindo', None) is not None:
+                self._seguindo = None
+                self._cleanup(context)
+                return {'FINISHED'}           # confirma onde o mouse parou
             self._cleanup(context)
             return self.drop(context, *self.pos)
         if event.type in ('MIDDLEMOUSE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE'):
             return {'PASS_THROUGH'}
         return {'RUNNING_MODAL'}
 
+    def _seguir(self, context):
+        """Move o armário inserido no acompanhamento para o ponto sob o mouse (regras do insert)."""
+        if self._seguindo is None:
+            return
+        try:
+            from ..armario_v2 import galeria_v2
+            _obj, ponto, _face = ray_hit(context, self.pos[0], self.pos[1])
+            if ponto is not None:
+                galeria_v2.reposicionar(context, self._seguindo, ponto)
+        except (AttributeError, ReferenceError):
+            pass
+        context.area.tag_redraw()
+
     def _hand_off(self, context):
-        """Bloco que sai do retângulo: a inserção existente segue o mouse e confirma na soltura (T033, T034)."""
-        self._cleanup(context)
+        """Bloco que sai do retângulo: a inserção segue o mouse e confirma na soltura (T033, T034)."""
         entry = self.entry
         if entry["kind"] == 'MODULE':
+            self._cleanup(context)
             bpy.ops.caffmob.module_insert('INVOKE_DEFAULT', filepath=entry["blend"], from_drag=True)
-        return {'CANCELLED'}                              # a etapa de desfazer é da inserção
+            return {'CANCELLED'}                              # a etapa de desfazer é da inserção
+        if entry["kind"] in ('MODEL', 'PRESET', 'DOOR', 'WINDOW'):
+            # Modelo pronto (fix 2026-12-09): insere no ponto do mouse e passa a seguir o mouse
+            # neste mesmo modal — antes ele só entrava na soltura, sem acompanhar o cursor, e o
+            # destino (snap de parede + medida A) era invisível até inserir. O modal continua (sem
+            # `_cleanup`: o painel segue escondido até a soltura ou o cancelamento).
+            _obj, ponto, _face = ray_hit(context, self.pos[0], self.pos[1])
+            if ponto is None:
+                self._cleanup(context)
+                self.report({'WARNING'}, tr("Não consegui achar o ponto na cena"))
+                return {'CANCELLED'}
+            resultado = self._drop_model(context, ponto)
+            if 'FINISHED' not in resultado:
+                self._cleanup(context)
+                return {'CANCELLED'}
+            raiz = context.view_layer.objects.active
+            if raiz is None or getattr(raiz, 'btm_armario', None) is None:
+                self._cleanup(context)
+                return {'CANCELLED'}
+            self._seguindo = raiz
+            context.area.header_text_set(tr("Mova para posicionar · Solte para confirmar · Esc cancela"))
+            return {'RUNNING_MODAL'}
+        self._cleanup(context)
+        return {'CANCELLED'}
 
     def drop(self, context, x, y):
         """Soltura em (x, y) da região (também chamado pelos testes)."""
         if self.block and _inside(self.panel, x, y):
+            # Antes cancelava em silêncio: o usuário soltava dentro do retângulo invisível do
+            # painel (que some durante o arraste) e nada acontecia, sem motivo (fix 2026-12-09).
+            self.report({'WARNING'}, tr(SOLTOU_NO_PAINEL))
             return {'CANCELLED'}                          # voltou para o painel: nada muda
         obj, point, _face = ray_hit(context, x, y)
         if self.block:

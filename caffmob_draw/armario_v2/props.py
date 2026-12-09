@@ -767,16 +767,15 @@ def _set_profundidade_l(self, valor):
 
 
 def _limite_braco(armario, campo):
-    """Teto do braço (A: P−50, B: W−50), nunca abaixo do braço mínimo (mockup).
+    """Teto do braço (A: P, B: W), nunca abaixo do braço mínimo (mockup).
 
-    O `validate` rejeita o limite exato (A ≥ P−50 é problema), então o teto cai 1 mm dentro dele:
-    é o maior valor que ainda gera.
+    O teto é o mesmo do `live.aplicar_clamp` (`cantos.limite_braco`): o maior valor que deixa o vão
+    morto visível (150 mm), não o limite do `validate` (50 mm) — com 51 mm o L vira uma caixa.
     """
     from . import cantos as cantos_mod
 
     total = float(armario.profundidade) if campo == 'medida_a_mm' else float(armario.largura)
-    return max(float(cantos_mod.BRACO_MINIMO_MM),
-               total - float(cantos_mod.FOLGA_VAO_MORTO_MM) - 1.0)
+    return cantos_mod.limite_braco(total)
 
 
 def _set_medida_l(self, campo, rotulo, valor):

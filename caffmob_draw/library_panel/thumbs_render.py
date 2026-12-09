@@ -3,8 +3,18 @@
 A grade da biblioteca desenhava a frente do armário em traço 2D (`draw._draw_model_front`
 + `models_core.thumb_shapes`). Aqui a miniatura sai da geometria real: o modelo é montado
 pelo mesmo código que o insere (`galeria_v2.inserir`), numa cena temporária, e renderizado
-em Workbench (MatCap, 256 px, PNG com transparência) — a mesma técnica de
+em Workbench (FLAT + TEXTURE, cavidade, 256 px, PNG com transparência) — a mesma técnica de
 `catalog/render_thumbnails.py`, adaptada para os modelos da galeria.
+
+O MatCap cinza da 1.49.0 ignorava o material e tudo saía preto (fix 2026-12-09): agora a cor
+vem do material/textura do acabamento — branco por padrão (RF-17), madeirado por opção — e a
+câmera fica na frente do armário (a frente é o lado das portas: −Y nos retos/oblíquos/CR/
+côncavos, +Y no L), para as portas e gavetas aparecerem; antes ela ficava atrás e só o fundo
+era visível. O azimute gira por lado do L (DIR 225°, ESQ 135°) para o recorte aparecer.
+
+A luz é FLAT, não STUDIO: o STUDIO escurece o branco (238,238,235) até cinza médio
+(luminância ~115 medida) e o preview saía cinza, não branco/madeirado; o FLAT mostra a cor
+verdadeira do material (luminância ~188) e a cavidade marca as frestas entre portas/gavetas.
 
 Leve: a miniatura é um arquivo por modelo, gerado uma vez e guardado no cache do usuário
 (`extension_path_user`, pasta `thumbnails`); a lista só lê o cache (`draw.block_entries`
@@ -23,8 +33,17 @@ from mathutils import Vector
 TAMANHO = 256
 _TIMER_INTERVAL = 0.5
 
-# Vista 3/4 da frente-direita, levemente de cima — a mesma convenção do catálogo.
-_AZIMUTE_GRAUS = -45.0
+# Vista 3/4 da frente, levemente de cima — a mesma convenção do catálogo. A frente do armário
+# (portas/gavetas) fica no lado −Y nos retos, oblíquos, CR e côncavos (portas em y=−P, fundo em
+# y≈0) e no lado +Y só no L (porta do braço da frente em y=0, fundo em y=−A): o azimute tem de
+# pôr a câmera do lado das portas, senão o render mostra o fundo e as portas nunca aparecem
+# (fix 2026-12-09 — era −45°/+45° para todos, que punham a câmera atrás nos retos). O azimute
+# gira por lado do L: o DIR tem as duas portas voltadas para o vão à esquerda, então a câmera
+# vai para a frente-esquerda (225°); o ESQ e os demais cantos em L vão para a frente-direita
+# (135°), para o recorte aparecer. Os retos vão para a frente-direita do lado −Y (45°).
+_AZIMUTE_GRAUS = 135.0
+_AZIMUTE_DIR_GRAUS = 225.0
+_AZIMUTE_FRENTE_GRAUS = 45.0
 _ELEVACAO_GRAUS = 25.0
 
 _fila = []
@@ -62,15 +81,16 @@ def caminho_embutido(modelo_id):
 
 
 def caminho_leitura(modelo_id):
-    """PNG a mostrar: o em cache quando existe, senão o embutido no pacote, senão ''.
+    """PNG a mostrar: o mais novo entre o cache e o embutido no pacote, ou ''.
 
     Só leitura — nunca é caminho de escrita: `render_modelo` grava sempre em `caminho()` (cache),
-    para um render nunca sobrescrever o PNG embutido do pacote.
+    para um render nunca sobrescrever o PNG embutido do pacote. A regra do mais novo vive em
+    `armario_v2.previews` (a galeria usa a mesma): o cache velho não esconde o embutido novo, e o
+    render novo do usuário não perde para o embutido velho.
     """
-    em_cache = caminho(modelo_id)
-    if os.path.isfile(em_cache):
-        return em_cache
-    return caminho_embutido(modelo_id)
+    from ..armario_v2 import previews as previews_galeria
+
+    return previews_galeria.caminho_leitura(modelo_id)
 
 
 def tem_miniatura(modelo_id):
@@ -147,7 +167,7 @@ def _descartar_miniatura(colecao_propria, cam, dados_cam):
         bpy.data.cameras.remove(dados_cam)
 
 
-def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO, saida=None):
+def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO, saida=None, acabamento=None):
     """Renderiza a miniatura 3D do modelo e grava o PNG. Devolve o caminho ou None.
 
     Monta o armário de verdade (o mesmo `inserir` da galeria, com LED quando houver) numa
@@ -155,7 +175,9 @@ def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO, saida=None):
     cena e a camada de vista); sem janela, o chamador é o teste ou o timer da fila.
     Sem `saida`, grava em cache (`caminho()`); com `saida`, grava no caminho informado — é o
     que o gerador de previews embutidos (`tests/gerar_previews_galeria.py`) usa para escrever
-    dentro do pacote, sem tocar no cache do usuário.
+    dentro do pacote, sem tocar no cache do usuário. `acabamento` ('BRANCO', 'MADEIRADO', ...)
+    troca o acabamento do armário antes do render (o padrão é o do spec, branco, RF-17);
+    acabamento desconhecido devolve None sem renderizar.
     """
     from ..armario_v2 import galeria_v2
 
@@ -175,6 +197,18 @@ def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO, saida=None):
             raiz, gerou, _avisos = galeria_v2.inserir(ctx, modelo_id, linha)
             if raiz is None:
                 return None
+            if acabamento is not None:
+                from ..armario_v2 import build as build_mod
+                from ..armario_v2 import ops as ops_mod
+
+                acabamento = str(acabamento).upper()
+                if acabamento not in build_mod.ACABAMENTOS:
+                    return None
+                if str(getattr(raiz.btm_armario, 'acabamento', '') or '').upper() != acabamento:
+                    raiz.btm_armario.acabamento = acabamento
+                    gerou, _avisos = ops_mod.gerar_armario(raiz, ctx)
+                    if not gerou:
+                        return None
             # RESET: o preview sai de uma cena limpa — só o armário deste modelo, sem os
             # renders anteriores nem os armários da cena principal (ver `_isolar_armario`).
             colecao_propria = _isolar_armario(cena_miniatura, raiz)
@@ -185,7 +219,16 @@ def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO, saida=None):
             if caixa is None:
                 return None
             centro, tamanho_caixa = caixa
-            az = math.radians(_AZIMUTE_GRAUS)
+            # Azimute do lado das portas: só o L tem a frente em +Y (porta do braço da frente
+            # em y=0, fundo em y=−A) — DIR 225° (frente-esquerda, as duas portas olham para o
+            # vão à esquerda), ESQ 135° (frente-direita). Retos, oblíquos, CR e côncavos têm a
+            # frente em −Y (portas em y=−P, fundo em y≈0): 45° (frente-direita, −Y).
+            tipo = str(getattr(raiz.btm_armario, 'corner_kind', 'NONE') or 'NONE').upper()
+            if tipo == 'L':
+                lado = str(getattr(raiz.btm_armario, 'corner_side', 'ESQ') or 'ESQ').upper()
+                az = math.radians(_AZIMUTE_DIR_GRAUS if lado == 'DIR' else _AZIMUTE_GRAUS)
+            else:
+                az = math.radians(_AZIMUTE_FRENTE_GRAUS)
             el = math.radians(_ELEVACAO_GRAUS)
             distancia = tamanho_caixa * 2.0
             deslocamento = Vector((
@@ -209,8 +252,12 @@ def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO, saida=None):
             ctx.scene.render.image_settings.file_format = 'PNG'
             ctx.scene.render.image_settings.color_mode = 'RGBA'
             sombra = ctx.scene.display.shading
-            sombra.light = 'MATCAP'
-            sombra.studio_light = 'basic_grey.exr'
+            # FLAT + TEXTURE + cavidade (fix 2026-12-09): o STUDIO escurecia o branco até
+            # cinza médio (luminância ~115) e a câmera ficava atrás nos retos; o FLAT mostra a
+            # cor verdadeira do material/textura do acabamento (branco ~188, madeirado com o tom
+            # da madeira) e a cavidade marca as frestas entre portas/gavetas e as arestas do L.
+            sombra.light = 'FLAT'
+            sombra.color_type = 'TEXTURE'
             sombra.show_cavity = True
             sombra.cavity_type = 'BOTH'
             sombra.show_object_outline = False
@@ -227,6 +274,46 @@ def render_modelo(context, modelo_id, linha='COZ', tamanho=TAMANHO, saida=None):
         # a `Marcenaria` órfã): sem isso cada render deixava esses blocos em `bpy.data` e a pilha
         # crescia — a mesma forma de contaminação da PR #63, em blocos que o descarte acima não cobre.
         bpy.data.batch_remove(list(set(bpy.data.all_ids) - antes))
+
+
+def regenerar_previews(ids, acabamento='BRANCO'):
+    """Re-renderiza os previews dos `ids` para o cache do usuário; devolve ([renderizados], [falhas]).
+
+    Função pública para o envio direto via MCP (o Blender do usuário): aplica o fix de cor/ângulo
+    (FLAT + TEXTURE com cavidade, azimute do lado das portas, acabamento branco por padrão ou o informado), grava em
+    `caminho()` (cache) — sem tocar no pacote instalado — e depois limpa o `thumbs_gpu`, a coleção
+    `bpy.utils.previews` da galeria e força o redesenho, para o PNG novo aparecer sem reabrir.
+    Id desconhecido ou acabamento inválido entra em [falhas] sem travar os demais.
+    """
+    from ..armario_v2 import galeria_v2
+
+    linhas = {}
+    for modelo in galeria_v2.modelos(''):
+        ambientes = list(getattr(modelo, 'environments', ()) or ())
+        linhas.setdefault(str(modelo.id), ambientes[0] if ambientes else 'COZ')
+    renderizados = []
+    falhas = []
+    for modelo_id in ids:
+        modelo_id = str(modelo_id)
+        try:
+            caminho = render_modelo(bpy.context, modelo_id, linhas.get(modelo_id, 'COZ'),
+                                    acabamento=acabamento)
+        except Exception as erro:  # noqa: BLE001 - um modelo com erro não trava os demais
+            print('[CAFFMob] regenerar_previews falhou em {}: {}'.format(modelo_id, erro))
+            caminho = None
+        if caminho is not None and os.path.isfile(caminho):
+            renderizados.append(modelo_id)
+        else:
+            falhas.append(modelo_id)
+    free()
+    try:
+        from ..armario_v2 import previews as previews_galeria
+
+        previews_galeria.limpar()
+    except (ImportError, AttributeError, ReferenceError):
+        pass
+    _redesenhar()
+    return renderizados, falhas
 
 
 def enfileirar(modelo_id, linha='COZ'):

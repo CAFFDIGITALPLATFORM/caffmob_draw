@@ -12,6 +12,10 @@ o ativo vira um L e desliga quando deixa de ser — sem handler órfão. O `unre
 tudo (observador + handlers + gizmos). O grupo de gizmos (`BTM_GGT_LCabinet`) traz as três
 setas vermelhas nas faces externas (X=largura, Y=profundidade, Z=altura): arrastar a seta
 muda a medida pelo delta do arraste, com a mesma regeneração ao vivo do painel.
+
+Sem peças geradas (o Gerar recusou e a raiz ficou vazia), o contorno NÃO é desenhado: um
+contorno vermelho sem móvel parece um armário e esconde o erro (fix 2026-12-09). No lugar
+disso o texto 2D mostra o estado de erro — o motivo da recusa, quando registrado.
 """
 
 import bpy  # type: ignore
@@ -49,6 +53,30 @@ def raiz_l_ativa(context=None):
     if str(getattr(armario, 'corner_kind', 'NONE') or 'NONE').upper() != 'L':
         return None
     return raiz
+
+
+def tem_pecas_geradas(raiz):
+    """True quando a raiz tem ao menos uma peça gerada (filha com `btm_armario_parte`).
+
+    O overlay lê daqui: sem peça gerada não há móvel para contornar — só o estado de erro.
+    """
+    if raiz is None:
+        return False
+    try:
+        filhos = list(raiz.children)
+    except ReferenceError:
+        return False
+    return any(getattr(filho, 'btm_armario_parte', None) is not None for filho in filhos)
+
+
+def mensagem_sem_pecas(raiz):
+    """Texto do estado de erro da raiz sem peças geradas (motivo da recusa, quando registrado)."""
+    from . import live as live_mod
+
+    erro = live_mod.erro_regeneracao(raiz)
+    if erro:
+        return tr("Sem peças geradas: {}").format(erro)
+    return tr("Sem peças geradas: o Gerar recusou; confira o contrato de chapas")
 
 
 def dados_overlay(raiz):
@@ -101,10 +129,14 @@ def _segmentos_anel(anel):
 
 
 def _desenhar_3d():
-    """POST_VIEW: contorno vermelho do L + cotas e guia azuis. Só lê a cena."""
+    """POST_VIEW: contorno vermelho do L + cotas e guia azuis. Só lê a cena.
+
+    Sem peças geradas não desenha o contorno: um anel vermelho sem móvel parece um armário e
+    esconde que o Gerar recusou — o estado de erro aparece no texto 2D (`_desenhar_2d`).
+    """
     try:
         raiz = raiz_l_ativa()
-        if raiz is None:
+        if raiz is None or not tem_pecas_geradas(raiz):
             return
         dados = dados_overlay(raiz)
         if dados is None:
@@ -147,7 +179,10 @@ def _texto_3d(regiao, dados_regiao, ponto_3d, texto, cor):
 
 
 def _desenhar_2d():
-    """POST_PIXEL: os valores das cotas (vermelho) e do afastamento (azul). Só lê a cena."""
+    """POST_PIXEL: os valores das cotas (vermelho) e do afastamento (azul). Só lê a cena.
+
+    Sem peças geradas mostra o estado de erro no lugar das cotas (não há medida para cotar).
+    """
     try:
         raiz = raiz_l_ativa()
         if raiz is None:
@@ -163,6 +198,10 @@ def _desenhar_2d():
         return
     draw2d.begin()
     try:
+        if not tem_pecas_geradas(raiz):
+            origem = raiz.matrix_world.translation
+            _texto_3d(regiao, dados_regiao, origem, mensagem_sem_pecas(raiz), COR_VERMELHO_TEXTO)
+            return
         for chave, texto in (('cota_inferior', tr("Cota inferior: {} mm").format(f"{dados['cota_inferior_mm']:g}")),
                              ('cota_superior', tr("Cota superior: {} mm").format(f"{dados['cota_superior_mm']:g}"))):
             inicio, fim = dados[chave]

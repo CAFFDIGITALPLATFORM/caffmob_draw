@@ -178,10 +178,11 @@ def main():
           f"caixa={_caixa_geral_mm(ele)}")
     armario.altura = 800.0
     # `gerar` apaga e recria as peças: rebuscar a lateral depois do tique (a referência velha morre).
-    check("dois tiques regeneram a altura (lateral direita 0..800)",
+    # A lateral fica ENTRE as bases (fix 2026-12-09): z 15..785 (inf..altura−sup), não 0..800.
+    check("dois tiques regeneram a altura (lateral direita 15..785)",
           _tique_duplo(ele, ctx)
-          and abs(_caixa_mm(_por_nome(ele, "Lateral direita")[0])[0][2] - 0.0) < TOL_CAIXA
-          and abs(_caixa_mm(_por_nome(ele, "Lateral direita")[0])[1][2] - 800.0) < TOL_CAIXA,
+          and abs(_caixa_mm(_por_nome(ele, "Lateral direita")[0])[0][2] - 15.0) < TOL_CAIXA
+          and abs(_caixa_mm(_por_nome(ele, "Lateral direita")[0])[1][2] - 785.0) < TOL_CAIXA,
           f"caixa={_caixa_mm(_por_nome(ele, 'Lateral direita')[0])}")
     armario.medida_a_mm = 500.0
     check("dois tiques regeneram a Medida A (fundo em y=-500, braço de 500)",
@@ -195,29 +196,30 @@ def main():
     grupo.cota_inferior = 1100.0
     ctx.view_layer.update()
     lateral_dir = _por_nome(ele, "Lateral direita")[0]
-    check("cota inferior 1100 move a raiz (z=1,1) e a lateral vai a 1100..1900",
+    check("cota inferior 1100 move a raiz (z=1,1) e a lateral vai a 1115..1885",
           abs(ele.location.z * 1000.0 - 1100.0) < TOL_CAIXA
-          and abs(_caixa_mm(lateral_dir)[0][2] - 1100.0) < TOL_CAIXA
-          and abs(_caixa_mm(lateral_dir)[1][2] - 1900.0) < TOL_CAIXA,
+          and abs(_caixa_mm(lateral_dir)[0][2] - 1115.0) < TOL_CAIXA
+          and abs(_caixa_mm(lateral_dir)[1][2] - 1885.0) < TOL_CAIXA,
           f"location={tuple(ele.location)} caixa={_caixa_mm(lateral_dir)}")
     check("cota superior lê teto − inferior − altura",
           abs(grupo.cota_superior - (float(scene_cotas.ceiling_height(ctx.scene)) * 1000.0 - 1100.0 - 800.0)) < 1e-3,
           f"superior={grupo.cota_superior}")
 
     # (c) Clamp não-bloqueante de A/B + proxy do grupo. ----------------------------------------------
-    # O `validate` rejeita o limite exato (A ≥ P−50), então o clamp cai 1 mm dentro dele: 1049.
+    # O clamp usa o vão morto VISÍVEL (150 mm, fix 111): com P=1100, A=1200 cai para 950 (P−150),
+    # não para 1049 (P−50−1) — com 51 mm de vão o L virava uma caixa aos olhos.
     armario.medida_a_mm = 1200.0
-    check("Medida A 1200 com P=1100 ajusta sozinha para 1049 (P−50−1) e avisa",
-          abs(armario.medida_a_mm - 1049.0) < 1e-9 and "1049" in (grupo.aviso or ''),
+    check("Medida A 1200 com P=1100 ajusta sozinha para 950 (P−150, vão visível) e avisa",
+          abs(armario.medida_a_mm - 950.0) < 1e-9 and "950" in (grupo.aviso or ''),
           f"A={armario.medida_a_mm} aviso={grupo.aviso!r}")
     check("depois do clamp, o módulo regenera (sem travar)",
-          _tique_duplo(ele, ctx) and abs(armario.medida_a_mm - 1049.0) < 1e-9, "")
+          _tique_duplo(ele, ctx) and abs(armario.medida_a_mm - 950.0) < 1e-9, "")
     armario.medida_b_mm = 500.0
     check("Medida B 500 com W=1200 não trava",
           abs(armario.medida_b_mm - 500.0) < 1e-9, "")
     armario.largura = 400.0
-    check("encolher a largura para 400 ajusta a Medida B para 349 (W−50−1)",
-          abs(armario.medida_b_mm - 349.0) < 1e-9 and "349" in (grupo.aviso or ''),
+    check("encolher a largura para 400 ajusta a Medida B para 250 (W−150, vão visível)",
+          abs(armario.medida_b_mm - 250.0) < 1e-9 and "250" in (grupo.aviso or ''),
           f"B={armario.medida_b_mm} aviso={grupo.aviso!r}")
     check("depois do clamp por largura, a malha acompanha (X 400)",
           _tique_duplo(ele, ctx)
@@ -275,10 +277,10 @@ def main():
     check("B1: as duas portas não se sobrepõem no canto (intersecção zero)",
           dx * dy * dz == 0.0, f"intersecção=({dx:.1f}, {dy:.1f}, {dz:.1f})")
     lat_esq = next(p for p in _pecas(ele) if p.name.startswith("Lateral esquerda"))
-    check("B2: lateral do canto tem 15 mm, do fundo do braço ao fim da perna (y -450..450)",
+    check("B2: lateral do canto tem 15 mm, do fundo do braço ao fim da perna (y -450..450), entre as bases (z 15..685)",
           abs((_caixa_mm(lat_esq)[1][0] - _caixa_mm(lat_esq)[0][0]) - 15.0) < TOL_CAIXA
           and abs(_caixa_mm(lat_esq)[0][1] + 450.0) < TOL_CAIXA and abs(_caixa_mm(lat_esq)[1][1] - 450.0) < TOL_CAIXA
-          and abs(_caixa_mm(lat_esq)[0][2] - 0.0) < TOL_CAIXA and abs(_caixa_mm(lat_esq)[1][2] - 700.0) < TOL_CAIXA,
+          and abs(_caixa_mm(lat_esq)[0][2] - 15.0) < TOL_CAIXA and abs(_caixa_mm(lat_esq)[1][2] - 685.0) < TOL_CAIXA,
           f"caixa={_caixa_mm(lat_esq)}")
     check("B2: não existe mais 'Fundo da segunda perna' cruzando a quina",
           len(_por_nome(ele, "Fundo da segunda perna")) == 0, "")
@@ -286,10 +288,10 @@ def main():
     check("B2: o fundo começa depois da lateral (x=-435) e não cruza a quina",
           abs(_caixa_mm(fundo)[0][0] + 435.0) < TOL_CAIXA, f"caixa={_caixa_mm(fundo)}")
     lat_dir = next(p for p in _pecas(ele) if p.name.startswith("Lateral direita"))
-    check("sem buraco na lateral direita: 15 mm, altura total, y -450..0",
+    check("sem buraco na lateral direita: 15 mm, entre as bases (z 15..685), y -450..0",
           abs((_caixa_mm(lat_dir)[1][0] - _caixa_mm(lat_dir)[0][0]) - 15.0) < TOL_CAIXA
           and abs(_caixa_mm(lat_dir)[0][1] + 450.0) < TOL_CAIXA and abs(_caixa_mm(lat_dir)[1][1] - 0.0) < TOL_CAIXA
-          and abs(_caixa_mm(lat_dir)[0][2] - 0.0) < TOL_CAIXA and abs(_caixa_mm(lat_dir)[1][2] - 700.0) < TOL_CAIXA,
+          and abs(_caixa_mm(lat_dir)[0][2] - 15.0) < TOL_CAIXA and abs(_caixa_mm(lat_dir)[1][2] - 685.0) < TOL_CAIXA,
           f"caixa={_caixa_mm(lat_dir)}")
     check("B3 não existe no motor atual: nenhuma porta na face da frente (y=-A)",
           all(_caixa_mm(p)[0][1] >= -TOL_CAIXA for p in portas),

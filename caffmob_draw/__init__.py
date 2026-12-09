@@ -560,6 +560,28 @@ def register():
         if name not in bpy.app.driver_namespace:
             bpy.app.driver_namespace[name] = obj
 
+    _usar_cycles_como_padrao()
+
+
+def _usar_cycles_como_padrao():
+    """Motor de render padrão do addon (Leonardo, 2026-12-09): Cycles na ativação.
+
+    Só na ativação (`register`), uma vez, na cena aberta: se o motor já é Cycles, nada muda; se o
+    usuário trocar o motor depois, o addon não briga — não há handler que force de novo em redraw
+    ou em `load_post`. O dispositivo (GPU/CPU) não é tocado, só o motor.
+    """
+    try:
+        cena = bpy.context.scene
+    except (AttributeError, RuntimeError):
+        return
+    if cena is None:
+        return
+    try:
+        if cena.render.engine != 'CYCLES':
+            cena.render.engine = 'CYCLES'
+    except (AttributeError, RuntimeError, TypeError):
+        return
+
 
 def unregister():
     # O servidor MCP para primeiro: nada de rede depois que o addon começa a sair.

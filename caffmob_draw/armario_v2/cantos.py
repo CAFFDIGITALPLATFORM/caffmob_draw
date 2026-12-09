@@ -132,10 +132,31 @@ def medida_b(spec):
 # Limites do mockup (editor em L): braço mínimo, folga mínima do vão morto e totais.
 BRACO_MINIMO_MM = 150.0
 FOLGA_VAO_MORTO_MM = 50.0
+# Vão morto mínimo para o L continuar VISÍVEL (fix 2026-12-09, defeito do L inserido): o `validate`
+# aceita 50 mm, mas com 51×100 mm o L vira uma caixa aos olhos — o clamp e o preset usam 150 mm.
+VAO_MORTO_MINIMO_VISIVEL_MM = 150.0
 LARGURA_MINIMA_MM = 400.0
 LARGURA_MAXIMA_MM = 2000.0
 ALTURA_MINIMA_MM = 300.0
 ALTURA_MAXIMA_MM = 2400.0
+
+
+def limite_braco(total_mm):
+    """Teto do braço para o total (W ou P): o maior valor que deixa o vão morto visível (≥ 150 mm).
+
+    Nunca abaixo do braço mínimo do mockup. É o teto que o clamp (`live.aplicar_clamp`) e o painel
+    (`props._limite_braco`) usam — um só lugar, para as duas vias não divergirem.
+    """
+    return max(float(BRACO_MINIMO_MM), float(total_mm) - float(VAO_MORTO_MINIMO_VISIVEL_MM))
+
+
+def braco_visivel(braco_mm, largura_mm, profundidade_mm):
+    """Braço A/B re-proporcionado para os totais: o maior valor que deixa o vão morto visível nos
+    dois eixos (o preset do L usa o mesmo braço nos dois braços, então vale o menor dos dois tetos)."""
+    return max(float(BRACO_MINIMO_MM),
+               min(float(braco_mm),
+                   float(largura_mm) - float(VAO_MORTO_MINIMO_VISIVEL_MM),
+                   float(profundidade_mm) - float(VAO_MORTO_MINIMO_VISIVEL_MM)))
 
 
 def migrar_l_antigo(dados):
@@ -189,14 +210,18 @@ def pontos_l(largura, profundidade, medida_a, medida_b, lado='ESQ'):
     """Polígono (x, y) do footprint em L, no modelo do mockup: totais W × P e braços A × B.
 
     Vista de cima, referencial do armário (X centrado, Y = mockup z − A): o braço da frente ocupa
-    y −A..0 em toda a largura e o braço lateral ocupa x −W/2..−W/2+B (ESQ) até y P−A. O vão morto
-    (W−B) × (P−A) fica fora. Assinatura antiga era `(largura, right_width, profundidade)` — quem
-    chamava com o total da segunda perna passa a chamar com (W, P, A, B).
+    y −A..0 em toda a largura e o braço lateral ocupa x −W/2..−W/2+B (ESQ) ou x W/2−B..W/2
+    (DIR) até y P−A — a segunda perna fica do lado do canto e o DIR é o espelho do ESQ. O vão
+    morto (W−B) × (P−A) fica fora. Assinatura antiga era `(largura, right_width, profundidade)` —
+    quem chamava com o total da segunda perna passa a chamar com (W, P, A, B).
     """
     w, p, a, b = float(largura), float(profundidade), float(medida_a), float(medida_b)
     x0, x1 = -w / 2.0, w / 2.0
     if str(lado or 'ESQ').upper() == 'DIR':
-        pontos = [(x0, -a), (x1, -a), (x1, 0.0), (x1 - b, 0.0), (x1 - b, p - a), (x0, p - a)]
+        # Espelho do ESQ (fix 2026-12-09): a perna fica à direita (x W/2−B..W/2) e o vão morto à
+        # esquerda. A versão anterior punha a perna à esquerda — o mesmo lado do ESQ — e as bases
+        # em prisma nasciam espelhadas em relação às laterais/portas, que já eram o espelho certo.
+        pontos = [(x0, -a), (x1, -a), (x1, p - a), (x1 - b, p - a), (x1 - b, 0.0), (x0, 0.0)]
     else:
         pontos = [(x0, -a), (x1, -a), (x1, 0.0), (x0 + b, 0.0), (x0 + b, p - a), (x0, p - a)]
     return _ccw(pontos)
@@ -324,13 +349,17 @@ def carcassa_l(spec, quadro):
     (ESQ à esquerda, DIR à direita) e o vão morto (W−B) × (P−A) fica fora da carcaça. As laterais:
     a do lado oposto ao canto tem a profundidade do braço da frente (y −A..0); a do lado do canto
     é uma lateral de 15 mm inteira, do fundo do braço da frente até o fim da perna (y −A..P−A),
-    respeitando a quina — sem chapa cruzando o canto (B2). A traseira do braço lateral fecha o fim
-    da perna (y P−A−t..P−A). O fundo fica só na parede de trás do braço da frente (y=−A), entre
-    as duas laterais. As portas são as do mockup, uma por braço, nas faces voltadas para o
-    vão/sala — sem porta na face da frente (y=−A), onde fica o fundo: a do braço da frente (plano
-    y=0, de x=B até a ponta externa) e a lateral (plano x=±(W/2−B), do fim da porta da frente
-    até o fundo da perna, sem sobrepor a outra no canto — B1). As duas abrem 0–90° (`curso=90.0`)
-    e a dobradiça fica na ponta externa (ver `anim._pivo_e_angulo`).
+    respeitando a quina — sem chapa cruzando o canto (B2). As laterais e a traseira ficam ENTRE
+    as duas bases em L (z da base inferior ao fundo da base superior, como o fundo e as portas):
+    as bases são prismas do footprint inteiro e uma lateral de altura total se sobreporia a elas
+    (fix 2026-12-09). A traseira do braço lateral fecha o fim da perna (y P−A−t..P−A), com a
+    largura da perna menos a lateral (B−t), para não se sobrepor a ela. O fundo fica só na parede
+    de trás do braço da frente (y=−A), entre as duas laterais. As portas são as do mockup, uma por
+    braço, nas faces voltadas para o vão/sala — sem porta na face da frente (y=−A), onde fica o
+    fundo: a do braço da frente (plano y=0, de x=B até a ponta externa) e a lateral (plano
+    x=±(W/2−B), do fim da porta da frente até o fundo da perna, sem sobrepor a outra no canto —
+    B1). As duas abrem 0–90° (`curso=90.0`) e a dobradiça fica na ponta externa (ver
+    `anim._pivo_e_angulo`).
     """
     largura = float(spec.largura)
     profundidade = float(spec.profundidade)
@@ -347,31 +376,33 @@ def carcassa_l(spec, quadro):
     pontos = pontos_l(largura, profundidade, braco_a, braco_b, lado)
     pecas = []
     # Laterais (mockup, B2): a do lado oposto ao canto tem a profundidade do braço da frente
-    # (y −A..0); a do lado do canto é a lateral inteira de 15 mm (y −A..P−A, altura total), e a
-    # traseira do braço lateral fecha o fim da perna (y P−A−t..P−A, sem sobrepor a lateral).
+    # (y −A..0); a do lado do canto é a lateral inteira de 15 mm (y −A..P−A); a traseira do braço
+    # lateral fecha o fim da perna (y P−A−t..P−A, sem sobrepor a lateral). Todas ficam ENTRE as
+    # duas bases (z inf..altura−sup): as bases em prisma cobrem o footprint inteiro e uma lateral
+    # de altura total se sobreporia a elas em z 0..inf e altura−sup..altura.
     if lado == 'DIR':
         if quadro.get('lat_esq', True):
             pecas.append(_peca('LATERAL', "Lateral esquerda",
-                               ((x0, -braco_a, 0.0), (x0 + esq, 0.0, altura)), esq,
+                               ((x0, -braco_a, inf), (x0 + esq, 0.0, altura - sup)), esq,
                                veio='VERTICAL', fitas=(True, False, False, False)))
         if quadro.get('lat_dir', True):
             pecas.append(_peca('LATERAL', "Lateral direita",
-                               ((x1 - dir_, -braco_a, 0.0), (x1, y_perna, altura)), dir_,
+                               ((x1 - dir_, -braco_a, inf), (x1, y_perna, altura - sup)), dir_,
                                veio='VERTICAL', fitas=(True, False, False, False)))
             pecas.append(_peca('LATERAL', "Traseira do braço lateral",
-                               ((x1 - braco_b, y_perna - dir_, 0.0), (x1 - dir_, y_perna, altura)), dir_,
-                               veio='VERTICAL', fitas=(True, False, False, False)))
+                               ((x1 - braco_b, y_perna - dir_, inf), (x1 - dir_, y_perna, altura - sup)),
+                               dir_, veio='VERTICAL', fitas=(True, False, False, False)))
     else:
         if quadro.get('lat_esq', True):
             pecas.append(_peca('LATERAL', "Lateral esquerda",
-                               ((x0, -braco_a, 0.0), (x0 + esq, y_perna, altura)), esq,
+                               ((x0, -braco_a, inf), (x0 + esq, y_perna, altura - sup)), esq,
                                veio='VERTICAL', fitas=(True, False, False, False)))
             pecas.append(_peca('LATERAL', "Traseira do braço lateral",
-                               ((x0 + esq, y_perna - esq, 0.0), (x0 + braco_b, y_perna, altura)), esq,
-                               veio='VERTICAL', fitas=(True, False, False, False)))
+                               ((x0 + esq, y_perna - esq, inf), (x0 + braco_b, y_perna, altura - sup)),
+                               esq, veio='VERTICAL', fitas=(True, False, False, False)))
         if quadro.get('lat_dir', True):
             pecas.append(_peca('LATERAL', "Lateral direita",
-                               ((x1 - dir_, -braco_a, 0.0), (x1, 0.0, altura)), dir_,
+                               ((x1 - dir_, -braco_a, inf), (x1, 0.0, altura - sup)), dir_,
                                veio='VERTICAL', fitas=(True, False, False, False)))
     # Bases em prisma hexagonal (o footprint em L inteiro).
     if quadro.get('base_inf', True):

@@ -8,8 +8,13 @@ Medido no Blender 5.2 (T001 e T027):
 Criar e remover data-blocks dentro do callback de desenho não é seguro, então o desenho só pede (`texture`) e um
 timer converte a fila fora dele, dentro do orçamento por chamada, e pede outro redesenho da vista 3D até esvaziar.
 `free()` libera tudo (chamado no `unregister`).
+
+Invalidação (fix 2026-12-09): a textura guardada vale para a data do arquivo que a gerou — quando o PNG muda
+no disco (o `regenerar_previews` re-renderizou), o próximo desenho descarta a textura velha e reconverte.
+Sem isso o PNG novo só aparecia reabrindo o Blender.
 """
 
+import os
 import time
 from array import array
 
@@ -19,14 +24,31 @@ import gpu  # type: ignore
 BUDGET_S = 0.008                           # orçamento por chamada (investigation.md §6)
 TIMER_INTERVAL = 0.01
 
-_state = {"tex": {}, "queue": [], "queued": set(), "failed": set(), "timer": False}
+_state = {"tex": {}, "mtime": {}, "queue": [], "queued": set(), "failed": set(), "timer": False}
+
+
+def _mtime(caminho):
+    """Data de modificação do arquivo, ou None quando não dá para ler (não invalida)."""
+    try:
+        return os.path.getmtime(caminho)
+    except OSError:
+        return None
 
 
 def texture(key, path):
-    """GPUTexture da miniatura, ou None enquanto ela não foi convertida (ou se falhou)."""
+    """GPUTexture da miniatura, ou None enquanto ela não foi convertida (ou se falhou).
+
+    Quando o arquivo mudou desde a conversão, a textura velha é descartada e o arquivo entra
+    na fila de novo — o desenho seguinte já mostra o PNG novo.
+    """
     tex = _state["tex"].get(key)
     if tex is not None:
-        return tex
+        agora = _mtime(path) if path else None
+        if agora is None or _state["mtime"].get(key) is None or agora == _state["mtime"].get(key):
+            return tex
+        del _state["tex"][key]
+        _state["mtime"].pop(key, None)
+        _state["failed"].discard(key)
     if key not in _state["queued"] and key not in _state["failed"] and path:
         _state["queued"].add(key)
         _state["queue"].append((key, path))
@@ -70,6 +92,7 @@ def process(budget=BUDGET_S):
             _state["failed"].add(key)        # arquivo ilegível: a célula mostra o fundo vazio
         else:
             _state["tex"][key] = tex
+            _state["mtime"][key] = _mtime(path)
         if time.perf_counter() - start >= budget:
             break
     return len(_state["queue"])
@@ -105,6 +128,7 @@ def free():
         bpy.app.timers.unregister(_tick)
     _state["timer"] = False
     _state["tex"].clear()
+    _state["mtime"].clear()
     _state["queue"].clear()
     _state["queued"].clear()
     _state["failed"].clear()
