@@ -1,6 +1,6 @@
 """Overlay 3D do armário em L na viewport (Fase 2, 2026-12-09).
 
-Quando um armário em L está selecionado, a viewport mostra (estilo Promob):
+Quando um armário em L está selecionado, a viewport mostra:
 
 - o contorno do L em vermelho (#FF2222): anel em cima e embaixo + verticais nas 6 quinas;
 - as cotas verticais: base→piso (cota inferior) e topo→teto (cota superior), linha azul com o
@@ -9,8 +9,8 @@ Quando um armário em L está selecionado, a viewport mostra (estilo Promob):
 
 O desenho só existe com um L selecionado: um observador de depsgraph liga os handlers quando
 o ativo vira um L e desliga quando deixa de ser — sem handler órfão. O `unregister()` desliga
-tudo (observador + handlers + gizmos). O grupo de gizmos (`BTM_GGT_LCabinet`) traz as três
-setas vermelhas nas faces externas (X=largura, Y=profundidade, Z=altura): arrastar a seta
+tudo (observador + handlers + gizmos). O grupo de gizmos (`BTM_GGT_LCabinet`) traz as quatro
+setas vermelhas nas faces externas (X e X-=largura, Y=profundidade, Z=altura): arrastar a seta
 muda a medida pelo delta do arraste, com a mesma regeneração ao vivo do painel.
 
 Sem peças geradas (o Gerar recusou e a raiz ficou vazia), o contorno NÃO é desenhado: um
@@ -92,6 +92,7 @@ def dados_overlay(raiz):
     armario = getattr(raiz, 'btm_armario', None)
     if armario is None or str(getattr(armario, 'corner_kind', 'NONE') or 'NONE').upper() != 'L':
         return None
+    from . import build as build_mod
     from . import cantos as cantos_mod
     from . import props as props_mod
 
@@ -102,12 +103,20 @@ def dados_overlay(raiz):
     medida_b = cantos_mod.medida_b(armario)
     lado = str(getattr(armario, 'corner_side', 'ESQ') or 'ESQ').upper()
     matriz = raiz.matrix_world
+    # O origin deslocado (PR #91) não pode arrastar o contorno: os pontos do `pontos_l` estão no
+    # referencial do spec e a geometria vive no referencial atual (spec menos o offset) — o mesmo
+    # que já faz `ops_origem._pegada_local`. Sem descontar o offset, o anel ficava deslocado da
+    # geometria pelo tanto que o origin andou (item 8, V3).
+    offset = build_mod._deslocamento_origem_em_metros(raiz)
     pontos = cantos_mod.pontos_l(largura, profundidade, medida_a, medida_b, lado)
-    anel_base = [matriz @ Vector((x / 1000.0, y / 1000.0, 0.0)) for x, y in pontos]
-    anel_topo = [matriz @ Vector((x / 1000.0, y / 1000.0, altura / 1000.0)) for x, y in pontos]
+    anel_base = [matriz @ Vector((x / 1000.0 - offset.x, y / 1000.0 - offset.y, -offset.z))
+                 for x, y in pontos]
+    anel_topo = [matriz @ Vector((x / 1000.0 - offset.x, y / 1000.0 - offset.y,
+                                  altura / 1000.0 - offset.z)) for x, y in pontos]
     # Canto externo da frente (x=W/2, y=−A): as cotas verticais ficam nele.
-    canto = matriz @ Vector((largura / 2000.0, -medida_a / 1000.0, 0.0))
-    topo = matriz @ Vector((largura / 2000.0, -medida_a / 1000.0, altura / 1000.0))
+    canto = matriz @ Vector((largura / 2000.0 - offset.x, -medida_a / 1000.0 - offset.y, -offset.z))
+    topo = matriz @ Vector((largura / 2000.0 - offset.x, -medida_a / 1000.0 - offset.y,
+                            altura / 1000.0 - offset.z))
     teto_m = props_mod._teto_mm() / 1000.0
     afastamento_m = float(armario.afastamento_mm) / 1000.0
     origem = matriz @ Vector((0.0, 0.0, 0.0))
@@ -266,41 +275,52 @@ def _matriz_seta(ponto, eixo):
 
 
 def _ponto_da_face(raiz, eixo):
-    """Ponto no mundo no meio da face externa do eixo ('X', 'Y' ou 'Z').
+    """Ponto no mundo no meio da face externa do eixo ('X', 'X-', 'Y' ou 'Z').
 
-    As três setas apontam no sentido em que a medida cresce. A face do Y é o fundo da perna do
+    As setas apontam no sentido em que a medida cresce. A face do Y é o fundo da perna do
     canto (x=0 cai no vão morto — não é face); a do Z é o tampo do braço da frente (o ponto (0, 0)
     é a quina interna do L, não o meio de uma face). A seta Y fica na ARESTA SUPERIOR do fundo
     da perna (z=H, sobre o tampo): no meio da face de trás (z=H/2) ela caía dentro da silhueta
     do armário vista da frente e não se lia como seta de profundidade — na aresta do tampo ela
     fica sobre uma face visível e continua a acompanhar P (a aresta é y=P−A).
+    A seta 'X-' é a segunda seta da largura, na face esquerda (item 9, V4): ela não existia e
+    era o gizmo que faltava. Como o contorno (`dados_overlay`), as setas descontam o offset do
+    origin — sem isso elas ficavam deslocadas da geometria quando o origin se movia (item 8).
     """
     armario = raiz.btm_armario
     largura = float(armario.largura)
     altura = float(armario.altura)
     profundidade = float(armario.profundidade)
+    from . import build as build_mod
     from . import cantos as cantos_mod
 
     medida_a = cantos_mod.medida_a(armario)
     medida_b = cantos_mod.medida_b(armario)
     lado = str(getattr(armario, 'corner_side', 'ESQ') or 'ESQ').upper()
     matriz = raiz.matrix_world
+    offset = build_mod._deslocamento_origem_em_metros(raiz)
     if eixo == 'X':
         # Ponta direita do braço da frente (face externa, y −A..0).
-        return matriz @ Vector((largura / 2000.0, -medida_a / 2000.0, altura / 2000.0))
+        return matriz @ Vector((largura / 2000.0 - offset.x, -medida_a / 2000.0 - offset.y,
+                                altura / 2000.0 - offset.z))
+    if eixo == 'X-':
+        # Ponta esquerda do braço da frente (face externa, y −A..0): o outro gizmo da largura.
+        return matriz @ Vector((-largura / 2000.0 - offset.x, -medida_a / 2000.0 - offset.y,
+                                altura / 2000.0 - offset.z))
     if eixo == 'Y':
         # Fundo da perna do canto, na aresta superior (tampo): ESQ à esquerda, DIR à direita.
         centro_perna = (-largura / 2.0 + medida_b / 2.0) if lado == 'ESQ' else (largura / 2.0 - medida_b / 2.0)
-        return matriz @ Vector((centro_perna / 1000.0, (profundidade - medida_a) / 1000.0,
-                                altura / 1000.0))
+        return matriz @ Vector((centro_perna / 1000.0 - offset.x, (profundidade - medida_a) / 1000.0 - offset.y,
+                                altura / 1000.0 - offset.z))
     # Tampo do braço da frente (face externa, y −A..0).
-    return matriz @ Vector((0.0, -medida_a / 2000.0, altura / 1000.0))
+    return matriz @ Vector((0.0 - offset.x, -medida_a / 2000.0 - offset.y, altura / 1000.0 - offset.z))
 
 
 def _eixo_mundo(raiz, eixo):
-    """Direção do eixo no mundo (a raiz pode estar rodada)."""
+    """Direção do eixo no mundo (a raiz pode estar rodada). A seta 'X-' aponta −X."""
     matriz = raiz.matrix_world
-    base = {'X': Vector((1.0, 0.0, 0.0)), 'Y': Vector((0.0, 1.0, 0.0)), 'Z': Vector((0.0, 0.0, 1.0))}[eixo]
+    base = {'X': Vector((1.0, 0.0, 0.0)), 'X-': Vector((-1.0, 0.0, 0.0)),
+            'Y': Vector((0.0, 1.0, 0.0)), 'Z': Vector((0.0, 0.0, 1.0))}[eixo]
     return (matriz.to_3x3() @ base).normalized()
 
 
@@ -309,7 +329,7 @@ def _medida_do_eixo(raiz, eixo):
     grupo = getattr(raiz, 'caff_l_cabinet', None)
     if grupo is None:
         return 0.0
-    campo = {'X': 'largura', 'Y': 'profundidade', 'Z': 'altura'}[eixo]
+    campo = {'X': 'largura', 'X-': 'largura', 'Y': 'profundidade', 'Z': 'altura'}[eixo]
     return float(getattr(grupo, campo)) / 1000.0
 
 
@@ -318,7 +338,7 @@ def _aplicar_medida(raiz, eixo, metros):
     grupo = getattr(raiz, 'caff_l_cabinet', None)
     if grupo is None:
         return
-    campo = {'X': 'largura', 'Y': 'profundidade', 'Z': 'altura'}[eixo]
+    campo = {'X': 'largura', 'X-': 'largura', 'Y': 'profundidade', 'Z': 'altura'}[eixo]
     setattr(grupo, campo, float(metros) * 1000.0)
 
 
@@ -335,7 +355,7 @@ def _limites_arraste_mm(raiz, eixo):
     from . import props as props_mod
 
     armario = raiz.btm_armario
-    if eixo == 'X':
+    if eixo in ('X', 'X-'):
         minimo = max(props_mod._LARGURA_L_MINIMA_MM,
                      cantos_mod.medida_b(armario) + cantos_mod.VAO_MORTO_MINIMO_VISIVEL_MM)
         return minimo, props_mod._LARGURA_L_MAXIMA_MM
@@ -347,7 +367,14 @@ def _limites_arraste_mm(raiz, eixo):
 
 
 class BTM_GGT_LCabinet(bpy.types.GizmoGroup):
-    """Setas vermelhas nas faces externas do L: arrastar muda a medida do eixo"""
+    """Setas vermelhas nas faces externas do L: arrastar muda a medida do eixo.
+
+    São quatro: 'X' e 'X-' são as duas da largura (direita e esquerda), 'Y' a da profundidade
+    e 'Z' a da altura. Cada seta da largura mexe só no seu lado (item 9, V4): ao crescer W de
+    delta, o offset do origin absorve ∓delta/2 e a face oposta fica parada no mundo — a raiz não
+    se move e o origin do usuário não deriva. Y e Z já eram unilaterais (frente em y=−A e base
+    em z=0 fixas) e continuam como estão.
+    """
     bl_idname = "BTM_GGT_l_cabinet"
     bl_label = "Medidas do armário em L"
     bl_space_type = 'VIEW_3D'
@@ -362,8 +389,8 @@ class BTM_GGT_LCabinet(bpy.types.GizmoGroup):
         self.setas = {}
         # O `offset` é o comprimento da seta: parado, curto (0,12 m); arrastar muda a medida
         # pelo delta — o valor parado não é a medida (ela chegaria a 2 m de seta).
-        self._parado = dict.fromkeys(('X', 'Y', 'Z'), COMPRIMENTO_SETA_M)
-        for eixo in ('X', 'Y', 'Z'):
+        self._parado = dict.fromkeys(('X', 'X-', 'Y', 'Z'), COMPRIMENTO_SETA_M)
+        for eixo in ('X', 'X-', 'Y', 'Z'):
             seta = self.gizmos.new("GIZMO_GT_arrow_3d")
             seta.target_set_handler("offset", get=lambda eixo=eixo: self._seta_get(eixo),
                                     set=lambda valor, eixo=eixo: self._seta_set(eixo, valor))
@@ -396,6 +423,19 @@ class BTM_GGT_LCabinet(bpy.types.GizmoGroup):
         minimo_mm, maximo_mm = _limites_arraste_mm(raiz, eixo)
         novo_mm = min(max((atual_m + delta_m) * 1000.0, minimo_mm), maximo_mm)
         self._parado[eixo] = parado + (novo_mm / 1000.0 - atual_m)
+        if eixo in ('X', 'X-'):
+            # Uma seta da largura mexe só no seu lado (item 9): a face oposta fica parada no
+            # mundo. O offset do origin absorve ∓delta/2 — a raiz não se move e o origin do
+            # usuário não deriva. O offset não tem `update=` (não regenera sozinho), então ele
+            # vai ANTES da medida: a regeneração do `update=` da largura já lê o offset novo e
+            # as peças nascem no lugar certo numa só regeneração. 'X' (direita): offset −delta/2
+            # (a face esquerda volta); 'X-' (esquerda): offset +delta/2 (a direita volta).
+            delta_mm = novo_mm - atual_m * 1000.0
+            armario = getattr(raiz, 'btm_armario', None)
+            if armario is not None and abs(delta_mm) > 1e-6:
+                sinal = -1.0 if eixo == 'X' else 1.0
+                armario.origem_dx_mm = float(getattr(armario, 'origem_dx_mm', 0.0) or 0.0) \
+                    + sinal * delta_mm / 2.0
         _aplicar_medida(raiz, eixo, novo_mm / 1000.0)
 
     def refresh(self, context):
@@ -440,5 +480,10 @@ def unregister():
         bpy.app.handlers.depsgraph_update_post.remove(_ao_atualizar_depsgraph)
     _desligar()
     for cls in reversed(classes):
-        if cls.is_registered:
+        # GizmoGroup não tem `is_registered` no 5.2 (o `unregister()` levantava AttributeError e
+        # quebrava o `addon.unregister()` — o teste 002 falhava igual no master): o padrão é o
+        # `unregister_class` direto de `inspection/gizmo.py`; o RuntimeError cobre o duplo unregister.
+        try:
             bpy.utils.unregister_class(cls)
+        except RuntimeError:
+            pass

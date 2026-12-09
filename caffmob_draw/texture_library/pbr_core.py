@@ -6,7 +6,7 @@ licença e os mapas de cada textura. O mesmo manifesto alimenta a semeadura do M
 - `uuid_de(slug)`: UUID v5 do slug no `NAMESPACE_PBR`; o slug nunca muda, então o UUID também não;
 - `ler_manifesto(texto)` e `validar_manifesto(dados, pasta=None)`: as regras do data-delta §1, com a lista de
   problemas (vazia = válido);
-- `casar(nome, manifesto)` (T013): o material do Promob pela palavra da categoria e pela cor do nome.
+- `casar(nome, manifesto)` (T013): o material da biblioteca pela palavra da categoria e pela cor do nome.
 """
 import json
 import os
@@ -119,7 +119,7 @@ def arquivos(dados):
             if isinstance(m, dict) and m.get('arquivo')}
 
 
-# Palavra de cor ou de pedra no nome do Promob → tom da textura (aproximação, D-12).
+# Palavra de cor ou de pedra no nome da biblioteca → tom da textura (aproximação, D-12).
 TOM_DA_PALAVRA = {
     'branco': 'claro', 'branca': 'claro', 'bege': 'claro', 'creme': 'claro', 'marfim': 'claro', 'areia': 'claro',
     'amarelo': 'claro', 'perola': 'claro', 'gelo': 'claro', 'off': 'claro',
@@ -139,7 +139,7 @@ def _partes(texto):
 
 
 def casar(nome, manifesto):
-    """(textura, aproximada) para o nome de um material do Promob, ou (None, False).
+    """(textura, aproximada) para o nome de um material da biblioteca, ou (None, False).
 
     A primeira parte do nome que é palavra de alguma textura escolhe o grupo (as texturas com essa palavra). No
     grupo, vence a variação cujo slug tem uma parte do nome que só ela tem (`granito_preto` → granito-preto). Sem

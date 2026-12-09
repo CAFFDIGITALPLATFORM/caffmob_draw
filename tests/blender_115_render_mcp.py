@@ -240,17 +240,12 @@ def script():
     except ValueError:
         check("preset de céu desconhecido é recusado", True)
 
-    # Sem janela (headless) o Blender ainda tem uma tela com área View3D: o
-    # operador revela o painel nela e devolve FINISHED, sem erro. A troca de aba
-    # em si não é verificável headless: a região UI devolve "UNSUPPORTED" sem
-    # janela real — só vale a verificação ao vivo.
+    # Sem janela (headless) o operador do Sol e Céu recusa: ele agora abre uma janela própria
+    # (item 2, V2) e, sem viewport 3D ativa para duplicar, não há janela nova. A abertura ao vivo
+    # fica para a verificação no Blender do Leonardo.
     resultado = bpy.ops.caffmob.mostrar_painel_sol_ceu()
-    area_3d = next((a for a in bpy.context.screen.areas if a.type == 'VIEW_3D'), None)
-    check("mostrar painel sem janela executa sem erro",
-          resultado == {'FINISHED'} and area_3d is not None
-          and area_3d.spaces.active.show_region_ui,
-          f"{resultado} show_region_ui="
-          f"{area_3d.spaces.active.show_region_ui if area_3d else None}")
+    check("mostrar Sol e Céu sem janela é CANCELLED sem erro",
+          resultado == {'CANCELLED'}, str(resultado))
     resultado = bpy.ops.caffmob.mcp_remote_window()
     check("abrir janela remota sem viewport é CANCELLED sem erro",
           resultado == {'CANCELLED'}, str(resultado))

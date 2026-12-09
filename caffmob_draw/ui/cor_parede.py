@@ -98,7 +98,7 @@ def _on_load(_dummy):
 def register():
     bpy.types.Scene.btm_cor_parede = bpy.props.EnumProperty(
         name="Cor da parede",
-        description="Cor do material da parede: branco ou creme pálido do vídeo Promob",
+        description="Cor do material da parede: branco ou creme pálido do vídeo de referência",
         items=list(core.OPCOES),
         default='BRANCO',
         update=_update_cor_parede,

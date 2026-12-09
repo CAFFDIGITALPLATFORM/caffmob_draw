@@ -48,7 +48,7 @@ def importar(dados, nome='Cozinha teste.promob', indice=None):
 
 
 def colecao():
-    return next(c for c in bpy.data.collections if c.name.startswith('Promob · '))
+    return next(c for c in bpy.data.collections if c.name.startswith('Importado · '))
 
 
 def obj(nome):
@@ -58,7 +58,7 @@ def obj(nome):
 def entradas():
     check(hasattr(bpy.types, 'CAFFMOB_FH_promob'), "arrastar .promob para a janela tem FileHandler")
     funcoes = getattr(bpy.types.TOPBAR_MT_file_import.draw, '_draw_funcs', [])
-    check(ops.menu_importar in funcoes, "Arquivo › Importar tem o projeto do Promob")
+    check(ops.menu_importar in funcoes, "Arquivo › Importar tem o projeto importado")
 
 
 def ambiente():
@@ -84,7 +84,7 @@ def ambiente():
           str(tuple(porta.dimensions)))
     lateral = obj('Lateral direita')
     check(tuple(round(v, 4) for v in lateral.matrix_world.translation) == (1.085, 0.62, 0.0),
-          "a lateral fica no canto frontal do Promob", str(tuple(lateral.matrix_world.translation)))
+          "a lateral fica no canto frontal do projeto importado", str(tuple(lateral.matrix_world.translation)))
     check(obj('Oculto').hide_viewport, "item oculto no Promob entra oculto")
     madeira = next(m for m in bpy.data.materials if m.get('btm_promob_material') == 'madeira')
     imagens = [n.image for n in madeira.node_tree.nodes if n.type == 'TEX_IMAGE']

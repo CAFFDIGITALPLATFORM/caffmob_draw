@@ -1,6 +1,6 @@
 """Operador 'Substituir pelo selecionado' (`caffmob.library_replace_selected`, feature 078, T026; D-11 a D-13, RF-09 a RF-12).
 
-Lê o item selecionado na cena (porta/janela do Home Builder, abertura do contrato v2, abertura importada do Promob ou
+Lê o item selecionado na cena (porta/janela do Home Builder, abertura do contrato v2, abertura importada ou
 módulo de armário CAFFMob), valida a compatibilidade estrita de família (`porta ↔ porta`, `janela ↔ janela`,
 `móvel ↔ móvel`) com o modelo selecionado na Biblioteca CAFFMob e realiza a troca preservando posição, orientação e
 dimensões em um único passo de Desfazer (`bl_options = {'REGISTER', 'UNDO'}`).
@@ -12,7 +12,7 @@ import bpy  # type: ignore
 
 from ..data.i18n import tr
 from ..geometry import door_controller
-from ..geometry.mesh_gen import clear_mesh, generate_cabinet_mesh
+from ..geometry.mesh_gen import generate_cabinet_mesh
 from ..openings import door_core, sync as openings_sync
 from . import draw, models_core, replace_core
 
@@ -111,11 +111,11 @@ def _resolve_root_and_target(scene, obj):
                         wall_thickness_mm=wall_mm,
                     ),
                 )
-        # 2. Grupo de folhas importado do Promob (`btm_promob_abertura`) -> aponta para a abertura v2 correspondente
-        promob_ab_id = curr.get('btm_promob_abertura')
-        if promob_ab_id and scene is not None:
+        # 2. Grupo de folhas importado (`btm_promob_abertura`) -> aponta para a abertura v2 correspondente
+        importado_ab_id = curr.get('btm_promob_abertura')
+        if importado_ab_id and scene is not None:
             v2_root = next(
-                (o for o in scene.objects if o.get('caffmob_tipo') == 'abertura' and o.get('caffmob_id') == promob_ab_id),
+                (o for o in scene.objects if o.get('caffmob_tipo') == 'abertura' and o.get('caffmob_id') == importado_ab_id),
                 None,
             )
             if v2_root is not None:

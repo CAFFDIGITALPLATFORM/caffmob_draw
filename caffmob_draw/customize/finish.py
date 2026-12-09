@@ -21,7 +21,7 @@ ROLE_OF_MEMBER = {'SHELF': fc.PIECE_INTERNAL, 'BACK': fc.PIECE_EXTERNAL, 'FIXED_
                   'LEAF_PART': fc.PIECE_FRONT}
 _FRONT_ROLES = ('DOOR', 'DRAWER_FRONT', 'PULLOUT_FRONT', 'TILT_OUT')
 # Papéis de frente do armário em L (v2): o mesmo que `texture_library.pick.PAPEIS_DE_FRENTE`.
-_PAPEIS_DE_FRENTE = ('PORTA', 'FOLHA', 'FRENTE_GAVETA')
+_PAPEIS_DE_FRENTE = ('PORTA', 'FOLHA', 'FRENTE_GAVETA', 'REGUA_FRONTAL')
 
 
 def _raiz_l_de(obj):

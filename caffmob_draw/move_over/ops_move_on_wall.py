@@ -4,7 +4,7 @@
 O afastamento da parede não muda. Com "Evitar Sobreposição" ligado, o módulo para no vizinho da mesma faixa de altura
 e nas pontas da parede (`measure/cotas.slide`, `PlacementMixin.avoid_overlap`); a altura prende no piso e no teto.
 
-Como no Promob (vídeo de 2026-12-08, §6): o sólido fica na posição original durante o gesto e um fantasma verde em
+Como no vídeo de referência (2026-12-08, §6): o sólido fica na posição original durante o gesto e um fantasma verde em
 wireframe mostra a pegada no destino; as 4 cotas (anterior, posterior, inferior, superior) são desenhadas ao vivo no
 viewport a partir do fantasma e os campos de cota do painel leem o destino (prévia em `measure/scene_cotas`).
 Botão direito troca a parede (o plano de inserção) sem soltar; clique confirma (um passo de desfazer); Esc volta à
@@ -20,7 +20,7 @@ from ..data.i18n import tr
 from ..data import units
 from ..measure import cotas, scene_cotas
 
-COR_FANTASMA = (0.25, 0.85, 0.35, 0.95)  # verde do fantasma (Promob: wireframe verde da pegada no destino)
+COR_FANTASMA = (0.25, 0.85, 0.35, 0.95)  # verde do fantasma (wireframe verde da pegada no destino)
 
 
 def arestas_fantasma(colocacao, profundidade):

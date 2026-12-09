@@ -50,6 +50,7 @@ ROTULOS = {
     'DIVISORIA': "Divisória",
     'PRATELEIRA': "Prateleira",
     'FRENTE_GAVETA': "Frente da gaveta",
+    'REGUA_FRONTAL': "Régua frontal",
     'SEPARADOR': "Separador",
     'AFASTADOR': "Afastador",
     'FOLHA': "Folha",

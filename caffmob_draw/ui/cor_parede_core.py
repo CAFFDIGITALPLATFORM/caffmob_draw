@@ -1,4 +1,4 @@
-"""Cor da parede: branco ou creme do vídeo Promob (frente 2, §7 da análise).
+"""Cor da parede: branco ou creme do vídeo de referência (frente 2, §7 da análise).
 
 Puro (sem `bpy`): as cores em sRGB medidas no vídeo e a conversão para linear, que é o que o
 `Base Color` do material usa. Branco puro sobre fundo branco some; o creme pálido é a "outra cor"
@@ -16,7 +16,7 @@ BRANCO_SRGB = (1.0, 1.0, 1.0)
 PISO_SRGB = (0.96, 0.96, 0.95)
 
 OPCOES = (('BRANCO', "Branco", "Parede branca"),
-          ('CREME', "Creme (Promob)", "Creme pálido do vídeo Promob"))
+          ('CREME', "Creme", "Creme pálido do vídeo de referência"))
 
 CORES_SRGB = {'BRANCO': BRANCO_SRGB, 'CREME': CREME_SRGB}
 

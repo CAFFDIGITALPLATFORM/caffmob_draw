@@ -109,8 +109,8 @@ def _aberturas(documento, parede, colecao, z):
             _montar_pecas_abertura(root, abertura, s['espessura'], colecao, documento, visivel)
 
 
-def limpar_grupo_promob_da_abertura(scene, abertura_id):
-    """Remove os objetos do complemento Promob (`btm_promob_abertura == abertura_id`) e tira o ID de `SEM_FOLHA_PROP`."""
+def limpar_grupo_importado_da_abertura(scene, abertura_id):
+    """Remove os objetos do complemento importado (`btm_promob_abertura == abertura_id`) e tira o ID de `SEM_FOLHA_PROP`."""
     if not abertura_id or scene is None:
         return 0
     alvos = [o for o in list(scene.objects) if o.get('btm_promob_abertura') == abertura_id]
@@ -137,7 +137,7 @@ def limpar_grupo_promob_da_abertura(scene, abertura_id):
 
 
 def reconstruir_abertura_v2(context, root, modelo=None, material=None):
-    """Atualiza `modelo` e `material` numa abertura v2 (`caffmob_tipo == 'abertura'`), limpa eventual folha Promob
+    """Atualiza `modelo` e `material` numa abertura v2 (`caffmob_tipo == 'abertura'`), limpa eventual folha importada
     e reconstrói as peças paramétricas filhas de `root`."""
     if root is None or root.get('caffmob_tipo') != 'abertura':
         return False
@@ -165,7 +165,7 @@ def reconstruir_abertura_v2(context, root, modelo=None, material=None):
             root.btm_opening_real['opening_material'] = ('madeira', 'aluminio', 'blindex').index(mat)
 
     scene = context.scene if context is not None else bpy.context.scene
-    limpar_grupo_promob_da_abertura(scene, abertura.get('id'))
+    limpar_grupo_importado_da_abertura(scene, abertura.get('id'))
 
     # Atualiza também o JSON da parede e o documento em `scene['caffmob_ambiente']` se existir
     for obj in scene.objects:
@@ -477,7 +477,7 @@ SEM_FOLHA_PROP = 'btm_promob_aberturas_sem_folha'   # JSON: vãos sem folha (pas
 
 
 def esconder_folhas_substituidas(scene):
-    """Vão cujas folhas vieram de fora (o projeto do Promob, 071), ou que é só passagem: a folha genérica não aparece."""
+    """Vão cujas folhas vieram de fora (o projeto importado, 071), ou que é só passagem: a folha genérica não aparece."""
     ids = {o.get('btm_promob_abertura') for o in scene.objects if o.get('btm_promob_abertura')}
     try:
         ids |= set(json.loads(scene.get(SEM_FOLHA_PROP) or '[]'))

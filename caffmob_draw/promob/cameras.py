@@ -1,4 +1,4 @@
-"""Câmeras do projeto do Promob e a ferramenta Gerenciar câmeras (071, 5ª auditoria).
+"""Câmeras do projeto importado e a ferramenta Gerenciar câmeras (071, 5ª auditoria).
 
 O `.promob` guarda as vistas salvas (`VIEWPOINTCOLLECTION`: "CAM 0001"...) e a vista dinâmica do momento em que foi
 salvo (`VIEWPOINT`), cada uma com observador, alvo, campo de visão e os cortes anterior e posterior. Cada vista vira

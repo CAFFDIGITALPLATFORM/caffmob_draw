@@ -76,6 +76,36 @@ def focus_tab(area, category):
     return ui.active_panel_category == category
 
 
+def focar_aba_retry(area_ptr, categoria, intervalo=0.1, max_tentativas=20):
+    """Agenda retries de `focus_tab` até a aba ficar ativa (ou acabarem as tentativas).
+
+    A aba só existe depois do primeiro desenho da região lateral: o `focus_tab` direto, logo após
+    `open_new_window`, falha e a janela abre na aba errada — vazia, no caso do Image Editor sem
+    imagem (a janela do MCP abria um editor vazio, item 3, V2). O Editor de Armário faz o mesmo
+    retry no timer do modal (`cabinet_editor/ops_editor.py`); aqui o retry é um `bpy.app.timers`
+    porque o operador que abre a janela não é modal. Devolve True quando agendou.
+    """
+    estado = {'tentativas': 0}
+
+    def _tentar():
+        estado['tentativas'] += 1
+        for janela in bpy.context.window_manager.windows:
+            for area in janela.screen.areas:
+                if area.as_pointer() == area_ptr:
+                    if focus_tab(area, categoria):
+                        return None
+                    if estado['tentativas'] >= max_tentativas:
+                        return None
+                    return intervalo
+        return None
+
+    try:
+        bpy.app.timers.register(_tentar, first_interval=intervalo)
+        return True
+    except (ValueError, RuntimeError, TypeError):
+        return False
+
+
 def open_new_window(context, s, missing_window_message):
     """Duplica a área 3D numa janela nova e a transforma na tela 2D (Image Editor).
 

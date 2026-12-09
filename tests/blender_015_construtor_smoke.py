@@ -1,4 +1,4 @@
-"""Teste de fumaça da feature 015 (T042), enxuto desde a 017: o construtor com a arquitetura do Promob.
+"""Teste de fumaça da feature 015 (T042), enxuto desde a 017: o construtor com a arquitetura do importador.
 
 Precisa de janela (não roda em --background), numa instância própria (encerra com o código do resultado):
     xvfb-run -a blender --factory-startup --enable-event-simulate --python tests/blender_015_construtor_smoke.py

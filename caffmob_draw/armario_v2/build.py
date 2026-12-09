@@ -82,6 +82,9 @@ COMPONENTES = {
     'ENG_LAT': 'LAT',
     'ENG_SUP': 'BAS',
     'ENG_BASE': 'BAS',
+    # Régua frontal do gaveteiro (item B, 2026-12-09): travessa no topo da frente, fecha o vão entre a
+    # primeira gaveta e o tampo; entra no corte como travessa.
+    'REGUA_FRONTAL': 'TRA',
 }
 FITA_FRENTE = (True, False, False, False)
 SEM_FITA = (False, False, False, False)
@@ -302,6 +305,7 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     misto = bool(getattr(spec, 'misto_lado_a_lado', False))
     preenchido = {}
     ultimo = {}
+    topos_frente = {}       # vão -> (x_frente, largura_frente, topo da frente mais alta): vira a régua frontal
     for gaveta in lista_gavetas:
         regiao = regioes.get(gaveta.vao)
         if regiao is None:
@@ -327,13 +331,31 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             x_frente, largura_frente = px0 + recuo_lat, reg_largura - 2.0 * recuo_lat
         altura_frente = max(60.0, gaveta.altura - desconto_puxador)
         if not interna:
+            topo_frente = min(pz + altura_frente, topo)
             itens.append(_peca('FRENTE_GAVETA', f"Frente da gaveta {gaveta.indice + 1}",
                                _caixa(x_frente, x_frente + largura_frente, y_frente_frente - t_frente + recuo_gaveta,
-                                      y_frente_frente + recuo_gaveta, pz, min(pz + altura_frente, topo)),
+                                      y_frente_frente + recuo_gaveta, pz, topo_frente),
                                t_frente, veio='HORIZONTAL', fitas=FITA_FRENTE, movel=True,
                                curso=prof_frente * 0.72, eixo='Y'))
+            anterior = topos_frente.get(gaveta.vao)
+            if anterior is None or topo_frente > anterior[2]:
+                topos_frente[gaveta.vao] = (x_frente, largura_frente, topo_frente)
         fundo = prof_frente - recuo_gaveta - (CAIXA_INTERNA_RECUO if interna else 0.0)
         itens.extend(_caixa_da_gaveta(gaveta, spec, px0, pz, reg_largura, fundo))
+
+    # Régua frontal do gaveteiro (item B, 2026-12-09): o bloco de gavetas nunca chega ao topo do vão
+    # (`topo = altura - sup - folga_sup`) e a base superior fica recuada atrás do plano das frentes, então
+    # entre a primeira frente e o tampo ficava um vão escuro (no GEISE: frente até 881, base a partir de
+    # 885 — 4 mm de vão + 15 mm de borda recuada lendo como buraco). A régua fecha o vão: mesma largura e
+    # mesmo plano das frentes, do topo da frente mais alta até o topo do armário. Só vale para vão com
+    # frente visível — gaveta oculta atrás de porta não ganha régua (a porta cobre a frente).
+    for x_frente, largura_frente, topo_frente in topos_frente.values():
+        if altura - topo_frente < 1.0:
+            continue
+        itens.append(_peca('REGUA_FRONTAL', "Régua frontal",
+                           _caixa(x_frente, x_frente + largura_frente, y_frente_frente - t_frente + recuo_gaveta,
+                                  y_frente_frente + recuo_gaveta, topo_frente, altura),
+                           t_frente, veio='HORIZONTAL', fitas=FITA_FRENTE))
 
     # Módulo misto (spec 3.1): com a opção ligada, as portas de abrir ficam abaixo do bloco de gavetas.
     topo_porta = topo

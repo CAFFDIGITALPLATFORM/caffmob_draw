@@ -1,7 +1,7 @@
 """Complemento local do projeto `.promob` (071 D-11, D-30): o que o documento do MOBI não comporta.
 
 Móveis (grupos como Empty, folhas como caixa), lajes livres extrudadas e malhas OBJ vinculadas, numa coleção
-"Promob · <ambiente>" fora da coleção do MOBI. Os objetos não recebem `caffmob_tipo`: assim a remontagem do
+"Importado · <ambiente>" fora da coleção do MOBI. Os objetos não recebem `caffmob_tipo`: assim a remontagem do
 `cena_v2` (`_remover_colecao`) os preserva. As texturas do arquivo são embutidas no `.blend`.
 """
 import hashlib
@@ -70,7 +70,7 @@ class Montagem:
                         mat['btm_promob_origem'] = '; '.join(origens + [dado['nome']])
                 self.cache[mid] = (mat, None)
                 return self.cache[mid]
-        m = bpy.data.materials.new('Promob · ' + dado['nome'][:50])
+        m = bpy.data.materials.new('Importado · ' + dado['nome'][:50])
         m['btm_promob_material'] = mid
         m.use_nodes = True
         bsdf = m.node_tree.nodes.get('Principled BSDF')
@@ -357,7 +357,7 @@ class Montagem:
 
     def montar(self):
         cena = self.context.scene
-        colecao = bpy.data.collections.new('Promob · ' + (self.c['ambiente'] or 'Ambiente')[:50])
+        colecao = bpy.data.collections.new('Importado · ' + (self.c['ambiente'] or 'Ambiente')[:50])
         cena.collection.children.link(colecao)
         for no in self.c['moveis']:
             self.no(no, colecao)

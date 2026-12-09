@@ -3,7 +3,7 @@
 - `caffmob.standards_configurator`: Configurador de Dimensões (rascunho → aplicar com confirmação de N módulos).
 - `caffmob.standards_apply`: aplica o rascunho atual (uso em painéis e scripts).
 - Gestão: definir ativa, duplicar, renomear, excluir (embutidas protegidas).
-- Arquivos: exportar/importar `.btmdim.json` e `DIMENSIONEXPORT` do Promob.
+- Arquivos: exportar/importar `.btmdim.json` e `DIMENSIONEXPORT` (formato de exportação de dimensões).
 - `caffmob.standards_report`: janela com o relatório da última aplicação/importação.
 
 Feature 012 (T033, T034; D-22, RN-10): mudar o padrão global (Configurador, Aplicar, Definir ativa) só grava e
@@ -440,9 +440,9 @@ class BTM_OT_StandardsImportJSON(bpy.types.Operator, ImportHelper):
 
 
 class BTM_OT_StandardsImportPromob(bpy.types.Operator, ImportHelper):
-    """Importa uma configuração de dimensões exportada pelo Promob (DIMENSIONEXPORT)"""
+    """Importa uma configuração de dimensões exportada (DIMENSIONEXPORT)"""
     bl_idname = "caffmob.standards_import_promob"
-    bl_label = "Importar do Promob"
+    bl_label = "Importar dimensões"
     bl_options = {'REGISTER', 'UNDO'}
 
     filename_ext = ".xml"
@@ -488,16 +488,16 @@ class BTM_OT_StandardsImportPromob(bpy.types.Operator, ImportHelper):
         lines.extend(rep.get('caff_warnings') or [])
         lines.append(tr("Use \"Definir ativa\" para aplicar esta definição ao projeto."))
         _persist(self, context, definition)
-        _set_report(tr("Importação do Promob"), lines)
+        _set_report(tr("Importação de dimensões"), lines)
         self.report({'INFO'}, tr("\"{}\": {} de {} atributos reconhecidos.").format(name, rep['mapped'], rep['total']))
         _show_report(context)
         return {'FINISHED'}
 
 
 class BTM_OT_StandardsExportPromob(bpy.types.Operator, ExportHelper):
-    """Exporta a definição ativa no formato DIMENSIONEXPORT do Promob"""
+    """Exporta a definição ativa no formato DIMENSIONEXPORT"""
     bl_idname = "caffmob.standards_export_promob"
-    bl_label = "Exportar para o Promob"
+    bl_label = "Exportar dimensões"
     bl_options = {'REGISTER'}
 
     filename_ext = ".xml"
@@ -519,7 +519,7 @@ class BTM_OT_StandardsExportPromob(bpy.types.Operator, ExportHelper):
         except OSError as exc:
             self.report({'ERROR'}, tr("Não foi possível gravar: {}").format(exc))
             return {'CANCELLED'}
-        self.report({'INFO'}, tr("Exportado para o Promob: {}").format(self.filepath))
+        self.report({'INFO'}, tr("Dimensões exportadas: {}").format(self.filepath))
         return {'FINISHED'}
 
 

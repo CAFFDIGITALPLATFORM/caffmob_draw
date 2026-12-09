@@ -71,11 +71,11 @@ def _montar():
                     if regiao is not None:
                         with context.temp_override(window=janela, area=area, region=regiao):
                             bpy.ops.view3d.view_all()
-        bpy.ops.ed.undo_push(message=tr("Importar projeto do Promob"))
-        _popup(tr("Projeto do Promob importado"), _relatorio(conversao['relatorio']))
+        bpy.ops.ed.undo_push(message=tr("Importar projeto"))
+        _popup(tr("Projeto importado"), _relatorio(conversao['relatorio']))
     except Exception as exc:
         traceback.print_exc()
-        _popup(tr("Falha ao montar o projeto do Promob"), [str(exc)[:200]], 'ERROR')
+        _popup(tr("Falha ao montar o projeto importado"), [str(exc)[:200]], 'ERROR')
     return None
 
 
@@ -109,9 +109,9 @@ def _itens_do_ambiente(self, _context):
 
 
 class CAFFMOB_OT_promob_importar(bpy.types.Operator, ImportHelper):
-    """Abre um projeto do Promob (.promob) num arquivo novo, com paredes, portas, janelas e móveis"""
+    """Abre um projeto importado (.promob) num arquivo novo, com paredes, portas, janelas e móveis"""
     bl_idname = 'caffmob.promob_importar'
-    bl_label = "Importar projeto do Promob"
+    bl_label = "Importar projeto"
     bl_options = {'REGISTER'}
 
     filename_ext = '.promob'
@@ -140,9 +140,9 @@ class CAFFMOB_OT_promob_importar(bpy.types.Operator, ImportHelper):
 
 
 class CAFFMOB_OT_promob_confirmar(bpy.types.Operator):
-    """Escolhe o ambiente do projeto do Promob e confirma o fechamento do arquivo atual"""
+    """Escolhe o ambiente do projeto importado e confirma o fechamento do arquivo atual"""
     bl_idname = 'caffmob.promob_confirmar'
-    bl_label = "Importar projeto do Promob"
+    bl_label = "Importar projeto"
     bl_options = {'INTERNAL'}
 
     filepath: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})  # type: ignore
@@ -173,7 +173,7 @@ class CAFFMOB_OT_promob_confirmar(bpy.types.Operator):
 
 
 class CAFFMOB_OT_promob_salvar_blend(bpy.types.Operator, ExportHelper):
-    """Salva o projeto importado do Promob como arquivo do Blender, com as texturas embutidas"""
+    """Salva o projeto importado como arquivo do Blender, com as texturas embutidas"""
     bl_idname = 'caffmob.promob_salvar_blend'
     bl_label = "Salvar como .blend"
 
@@ -204,7 +204,7 @@ class CAFFMOB_OT_promob_salvar_blend(bpy.types.Operator, ExportHelper):
 
 class CAFFMOB_FH_promob(bpy.types.FileHandler):
     bl_idname = 'CAFFMOB_FH_promob'
-    bl_label = "Projeto do Promob"
+    bl_label = "Projeto importado"
     bl_import_operator = 'caffmob.promob_importar'
     bl_file_extensions = '.promob'
 

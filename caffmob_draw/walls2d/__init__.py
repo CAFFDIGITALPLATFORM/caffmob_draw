@@ -14,8 +14,8 @@
 
 def _modules():
     # Import tardio: `model` é usado nos testes fora do Blender sem carregar `bpy`.
-    from . import classico_v2, ops_editor, panels, props, window, studio_ui
-    return (props, studio_ui, classico_v2, window, ops_editor, panels)
+    from . import area_editor, classico_v2, ops_editor, panels, props, window, studio_ui
+    return (props, studio_ui, classico_v2, window, ops_editor, panels, area_editor)
 
 
 def register():

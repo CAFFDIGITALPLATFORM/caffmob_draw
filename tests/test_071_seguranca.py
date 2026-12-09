@@ -42,7 +42,7 @@ class SegurancaTest(unittest.TestCase):
             leitor.abrir(ps.zip_de(mapa)).ambientes()
 
     def test_nao_e_zip(self):
-        with self.assertRaisesRegex(leitor.PromobErro, 'não é um projeto do Promob'):
+        with self.assertRaisesRegex(leitor.PromobErro, 'não é um projeto importado'):
             leitor.abrir(b'isto nao e um zip')
 
     def test_zip_corrompido(self):

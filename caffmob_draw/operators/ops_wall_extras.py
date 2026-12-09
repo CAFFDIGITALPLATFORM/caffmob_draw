@@ -1,4 +1,4 @@
-"""Operações de parede da referência Promob (T034, T035; RF-35 a RF-37, D-19).
+"""Operações de parede da referência (T034, T035; RF-35 a RF-37, D-19).
 
 - `caffmob.wall_remove`: remove a parede com as opções "Segmento" (só o trecho), "Tudo" (todo o contorno ligado) ou
   "Manter o selecionado" (remove os outros trechos do contorno), e "Remover módulos que estão na parede". Sem a

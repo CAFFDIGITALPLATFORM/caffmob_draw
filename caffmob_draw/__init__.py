@@ -50,7 +50,7 @@ from . import render_presets  # PR 2: presets de render Cycles 4K da pesquisa 20
 from . import sol_ceu  # PR 2: painel Sol e Céu (Nishita + luz Sun, estilo Corona)
 from . import mcp_remote  # PR 2: janela de controle remoto do MCP
 from . import viewport_icons  # PR 2: ícones Sol/Céu e Controle Remoto no cabeçalho da View3D
-from . import promob  # feature 071: projeto do Promob no Blender
+from . import promob  # feature 071: projeto importado no Blender
 from . import stairs  # feature 071: editor de escadas
 from . import drawers  # feature 072: construtor de gavetas
 from . import mesh_measure  # feature 027: janela V-Ray Mesh Measure

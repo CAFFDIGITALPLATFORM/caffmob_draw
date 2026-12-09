@@ -665,7 +665,7 @@ class BTM_PG_DimensionSettings(bpy.types.PropertyGroup):
             ('COZINHA_AEREO', "Cozinha - Armário Aéreo", "Armários suspensos de cozinha"),
             ('DORMITORIO_ROUPEIRO', "Dormitório - Roupeiro", "Guarda-roupas e roupeiros"),
             ('BANHEIRO_GABINETE', "Banheiro - Gabinete", "Gabinetes e toucadores"),
-            ('PROMOB_STANDARD', "Promob Standard Brasil", "Padrão de fábrica Promob"),
+            ('PROMOB_STANDARD', "Padrão Brasil", "Padrão de fábrica"),
             ('CUSTOM', "Personalizado", "Ajustes manuais"),
         ],
         default='COZINHA_INFERIOR',

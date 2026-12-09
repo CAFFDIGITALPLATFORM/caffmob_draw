@@ -78,6 +78,7 @@ CORES = {
     'CONTRA_FRENTE': COR_WOOD_DARK,
     'PECA_TRAS': COR_WOOD_DARK,
     'FRENTE_GAVETA': COR_FRONT_FILL,
+    'REGUA_FRONTAL': COR_FRONT_FILL,
     'SEPARADOR': COR_WOOD_FILL,
     'AFASTADOR': COR_WOOD_FILL,
     'PORTA': COR_FRONT_FILL,
@@ -91,7 +92,7 @@ PAPEIS_PORTA = ('PORTA', 'FOLHA')
 # gaveta ficam por cima de tudo. Sem isso o FUNDO cobre a vista inteira (achado da sonda de 2026-11-25).
 PRIORIDADE = {'FUNDO': 0, 'PECA_TRAS': 1, 'LATERAL': 2, 'BASE_INF': 2, 'BASE_SUP': 2, 'CONTRA_FRENTE': 3,
               'DIVISORIA': 4, 'PRATELEIRA': 4, 'SEPARADOR': 5, 'AFASTADOR': 5, 'FRENTE_GAVETA': 6,
-              'PORTA': 7, 'FOLHA': 7}
+              'REGUA_FRONTAL': 6, 'PORTA': 7, 'FOLHA': 7}
 
 
 def _identidade(peca):
@@ -617,7 +618,8 @@ def _cor_do_papel(papel):
         'LATERAL': COR_WOOD_STROKE, 'BASE_INF': COR_WOOD_STROKE, 'BASE_SUP': COR_WOOD_STROKE,
         'DIVISORIA': COR_WOOD_DARK, 'PRATELEIRA': COR_WOOD_FILL, 'FUNDO': COR_BACK_FILL,
         'CONTRA_FRENTE': COR_WOOD_DARK, 'PECA_TRAS': COR_WOOD_DARK, 'FRENTE_GAVETA': COR_FRONT_FILL,
-        'SEPARADOR': COR_WOOD_FILL, 'AFASTADOR': COR_WOOD_FILL, 'PORTA': COR_FRONT_FILL, 'FOLHA': COR_FRONT_FILL,
+        'REGUA_FRONTAL': COR_FRONT_FILL, 'SEPARADOR': COR_WOOD_FILL, 'AFASTADOR': COR_WOOD_FILL,
+        'PORTA': COR_FRONT_FILL, 'FOLHA': COR_FRONT_FILL,
     }.get(papel, COR_WOOD_FILL)
 
 
@@ -771,8 +773,8 @@ ROTULOS_DE_VISTA = {'FRONTAL': 'Frontal', 'PLANTA': 'Planta baixa', 'DIREITA': '
 def vistas_da_sessao(sessao):
     """Vistas a desenhar: as da sessão (frontal obrigatória) ou só a frontal (RN-13).
 
-    O armário em L mostra a planta sempre: é o diagrama do editor de L (a "Imagem" do Promob) —
-    sem ela o usuário não vê o L que está editando.
+    O armário em L mostra a planta sempre: é o diagrama do editor de L — sem ela o usuário não vê
+    o L que está editando.
     """
     if sessao is None:
         return ('FRONTAL',)
