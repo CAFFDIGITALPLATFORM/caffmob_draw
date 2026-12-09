@@ -821,6 +821,22 @@ def desenhar_campos_l(layout, raiz):
     linha = coluna.row(align=True)
     linha.enabled = bool(grupo.mostrar_portas)
     linha.prop(grupo, "abertura_portas", text=tr("Abertura"), slider=True)
+    # Origin (Leonardo, 2026-12-09 12:12 -03): o origin sai do centro da caixa e vai para onde o
+    # usuário quiser — o pivô das transformações passa a ser ele (`caffmob.origem_definir`).
+    caixa = layout.box()
+    caixa.label(text=tr("Origem"), icon='PIVOT_ACTIVE')
+    linha = caixa.row(align=True)
+    botao = linha.operator("caffmob.origem_definir", text=tr("Clicar na viewport"), icon='MOUSE_LMB')
+    botao.alvo = 'CLIQUE'
+    botao = linha.operator("caffmob.origem_definir", text=tr("Quina interna"), icon='SNAP_VERTEX')
+    botao.alvo = 'QUINA_INTERNA'
+    linha = caixa.row(align=True)
+    botao = linha.operator("caffmob.origem_definir", text=tr("Canto da parede"), icon='SNAP_VERTEX')
+    botao.alvo = 'CANTO_PAREDE'
+    botao = linha.operator("caffmob.origem_definir", text=tr("Cursor 3D"), icon='PIVOT_CURSOR')
+    botao.alvo = 'CURSOR_3D'
+    botao = linha.operator("caffmob.origem_definir", text=tr("Redefinir"), icon='LOOP_BACK')
+    botao.alvo = 'CENTRO'
     if grupo.aviso:
         layout.label(text=grupo.aviso, icon='INFO')
     # Erro da regeneração ao vivo no painel principal (fix 2026-12-09): antes ele só aparecia

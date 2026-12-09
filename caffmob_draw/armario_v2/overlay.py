@@ -31,7 +31,9 @@ COR_VERMELHO = (1.0, 0.133, 0.133, 1.0)
 COR_VERMELHO_TEXTO = (1.0, 0.133, 0.133, 1.0)
 COR_AZUL = (0.145, 0.388, 0.922, 1.0)
 # Comprimento parado da seta do gizmo (m): arrastar muda a medida pelo delta, não pelo valor.
-COMPRIMENTO_SETA_M = 0.12
+# 0,20 m (era 0,12 m): da frente, a seta Y encurtava para ~26 px e sumia no corpo do armário —
+# com 0,20 m ela lê ~44 px, perto dos ~60 px das setas X/Z no mesmo ângulo (sonda 2026-12-09).
+COMPRIMENTO_SETA_M = 0.20
 
 _handles = []
 
@@ -268,7 +270,10 @@ def _ponto_da_face(raiz, eixo):
 
     As três setas apontam no sentido em que a medida cresce. A face do Y é o fundo da perna do
     canto (x=0 cai no vão morto — não é face); a do Z é o tampo do braço da frente (o ponto (0, 0)
-    é a quina interna do L, não o meio de uma face).
+    é a quina interna do L, não o meio de uma face). A seta Y fica na ARESTA SUPERIOR do fundo
+    da perna (z=H, sobre o tampo): no meio da face de trás (z=H/2) ela caía dentro da silhueta
+    do armário vista da frente e não se lia como seta de profundidade — na aresta do tampo ela
+    fica sobre uma face visível e continua a acompanhar P (a aresta é y=P−A).
     """
     armario = raiz.btm_armario
     largura = float(armario.largura)
@@ -284,9 +289,10 @@ def _ponto_da_face(raiz, eixo):
         # Ponta direita do braço da frente (face externa, y −A..0).
         return matriz @ Vector((largura / 2000.0, -medida_a / 2000.0, altura / 2000.0))
     if eixo == 'Y':
-        # Fundo da perna do canto: ESQ à esquerda, DIR à direita.
+        # Fundo da perna do canto, na aresta superior (tampo): ESQ à esquerda, DIR à direita.
         centro_perna = (-largura / 2.0 + medida_b / 2.0) if lado == 'ESQ' else (largura / 2.0 - medida_b / 2.0)
-        return matriz @ Vector((centro_perna / 1000.0, (profundidade - medida_a) / 1000.0, altura / 2000.0))
+        return matriz @ Vector((centro_perna / 1000.0, (profundidade - medida_a) / 1000.0,
+                                altura / 1000.0))
     # Tampo do braço da frente (face externa, y −A..0).
     return matriz @ Vector((0.0, -medida_a / 2000.0, altura / 1000.0))
 
@@ -314,6 +320,30 @@ def _aplicar_medida(raiz, eixo, metros):
         return
     campo = {'X': 'largura', 'Y': 'profundidade', 'Z': 'altura'}[eixo]
     setattr(grupo, campo, float(metros) * 1000.0)
+
+
+def _limites_arraste_mm(raiz, eixo):
+    """(mínimo, máximo) do arraste do gizmo em milímetros.
+
+    A face arrastada para no limite e o braço oposto fica intocado: o mínimo do eixo é o maior
+    entre o mínimo da medida (400 mm) e o braço oposto + o vão morto visível (150 mm) — abaixo
+    disso o `aplicar_clamp` encolheria o outro braço (ERRO 2 do vídeo 2026-12-09: W→400 levava
+    B 550→250, P→400 levava A 457→250). O máximo é o da propriedade. A edição numérica do
+    painel não muda (a re-proporção A/B dela é decisão registrada da PR #87); só o gizmo trava.
+    """
+    from . import cantos as cantos_mod
+    from . import props as props_mod
+
+    armario = raiz.btm_armario
+    if eixo == 'X':
+        minimo = max(props_mod._LARGURA_L_MINIMA_MM,
+                     cantos_mod.medida_b(armario) + cantos_mod.VAO_MORTO_MINIMO_VISIVEL_MM)
+        return minimo, props_mod._LARGURA_L_MAXIMA_MM
+    if eixo == 'Y':
+        minimo = max(props_mod._PROFUNDIDADE_L_MINIMA_MM,
+                     cantos_mod.medida_a(armario) + cantos_mod.VAO_MORTO_MINIMO_VISIVEL_MM)
+        return minimo, props_mod._PROFUNDIDADE_L_MAXIMA_MM
+    return props_mod._ALTURA_L_MINIMA_MM, props_mod._ALTURA_L_MAXIMA_MM
 
 
 class BTM_GGT_LCabinet(bpy.types.GizmoGroup):
@@ -359,8 +389,14 @@ class BTM_GGT_LCabinet(bpy.types.GizmoGroup):
         delta_m = float(valor) - parado
         if abs(delta_m) < 1e-6:
             return
-        self._parado[eixo] = float(valor)
-        _aplicar_medida(raiz, eixo, _medida_do_eixo(raiz, eixo) + delta_m)
+        # Trava no limite efetivo do arraste (o braço oposto não se move): o parado acompanha o
+        # que FOI aplicado, não o valor cru — na trava a seta para no limite e o arraste volta
+        # sem salto; fora da trava, é o mesmo de antes.
+        atual_m = _medida_do_eixo(raiz, eixo)
+        minimo_mm, maximo_mm = _limites_arraste_mm(raiz, eixo)
+        novo_mm = min(max((atual_m + delta_m) * 1000.0, minimo_mm), maximo_mm)
+        self._parado[eixo] = parado + (novo_mm / 1000.0 - atual_m)
+        _aplicar_medida(raiz, eixo, novo_mm / 1000.0)
 
     def refresh(self, context):
         self._posicionar(context)

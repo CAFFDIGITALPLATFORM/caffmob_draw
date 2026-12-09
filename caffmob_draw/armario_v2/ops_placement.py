@@ -246,6 +246,14 @@ class BTM_OT_ArmarioV2PlaceChoose(bpy.types.Operator):
         if confirmar:
             bpy.ops.ed.undo_push(message=tr("Armário: posicionar"))
             self.report({'INFO'}, tr("Armário posicionado"))
+        # O menu fechou ao clicar em Mover: reabre junto ao objeto, na posição nova (ou na antiga,
+        # se cancelou). Sem janela ou com a abertura automática desligada, não abre.
+        try:
+            from ..ui import menu_contexto as menu_mod
+
+            menu_mod.reabrir_apos_mover()
+        except Exception:
+            pass
 
     def modal(self, context, event):
         if self._root is None or self._cage is None:

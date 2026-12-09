@@ -516,6 +516,18 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                          min=0.0, max=5900.0, update=_dimensao_alterada)
     medida_b_mm: bpy.props.FloatProperty(name="Medida B (mm)", default=0.0,  # type: ignore
                                          min=0.0, max=5900.0, update=_dimensao_alterada)
+    # Deslocamento do origin (Leonardo, 2026-12-09 12:12 -03): o origin da raiz sai do centro da
+    # caixa e vai para onde o usuário escolheu (quina interna, canto da parede, cursor 3D ou um
+    # ponto clicado). Guardado aqui, em mm, no referencial local da raiz: `build.gerar` desloca
+    # cada peça de -offset, então a geometria fica parada no mundo e o origin sobrevive à
+    # regeneração. Sem `update=`: mudar o origin não regenera nada — o operador move a raiz e as
+    # peças direto — e fora do `Spec`, então não entra na assinatura do ao vivo.
+    origem_dx_mm: bpy.props.FloatProperty(name="Origin X (mm)", default=0.0,  # type: ignore
+                                          min=-6000.0, max=6000.0)
+    origem_dy_mm: bpy.props.FloatProperty(name="Origin Y (mm)", default=0.0,  # type: ignore
+                                          min=-6000.0, max=6000.0)
+    origem_dz_mm: bpy.props.FloatProperty(name="Origin Z (mm)", default=0.0,  # type: ignore
+                                          min=-6000.0, max=6000.0)
     # Posição absoluta e cotas do L (mockup, seções Afastamento/Cotas e Posição Absoluta): leem e
     # escrevem a `location` da raiz (mm), sem entrar no spec — posição não é medida do armário.
     # X é ao longo da parede direita, Z é ao longo da parede esquerda (o Y da raiz) e Y é a altura
