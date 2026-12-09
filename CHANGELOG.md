@@ -1,5 +1,16 @@
 # Changelog do CAFFMob Draw
 
+## 1.51.0 — 2026-12-09
+
+### Gizmos do L sem encolher o braço oposto, menu junto ao objeto, origin móvel, aba Textura e correções do editor 2D
+
+- **Gizmos do armário em L** (`armario_v2/overlay.py`, `ops_placement.py`): arrastar um gizmo até o limite travava o braço oposto em 250 mm; agora o gizmo trava na medida (X: B+150, Y: A+150, mínimo 400 mm), a seta para no limite e volta sem salto; setas maiores (0,12 → 0,20 m) e base da seta de profundidade na aresta superior traseira.
+- **Menu do objeto acompanha o objeto** (`ui/menu_contexto.py`): o diálogo abria no mouse e ficava parado; agora abre junto ao objeto e reabre na posição nova ao fim do Mover.
+- **Origin móvel** (`armario_v2/ops_origem.py`, `props.py`, `build.py`): o origin ficava no centro da caixa, no vão morto do L; agora o deslocamento fica guardado no spec (`origem_dx_mm/dy_mm/dz_mm`) e sobrevive à regeneração; definir por clique na viewport (snap de 50 mm aos cantos), quina interna, canto da parede, Cursor 3D ou redefinir; escalar e mover pivotam no origin, com seleção por componente ligada.
+- **Aba Textura no Menu do objeto** (`ui/menu_contexto.py`, `customize/finish.py`): a janela do Menu do objeto ganha duas abas — Estrutura (tudo que mostrava) e Textura (grade, busca, Toda a peça / Somente a face, Aplicar). Aplicar textura dizia sucesso e nada mudava porque o acabamento não reconhecia o L (raiz não é módulo, escolha nunca gravada em `parte.material`); agora o dono é a raiz do L, portas são frente e prateleira interna, e aplicar grava de verdade e sobrevive ao rebuild.
+- **Editor 2D corrigido** (`armario_v2/validar.py`, `preview.py`, `panel_window.py`, `window.py`, `live.py`, `drawers/construtor.py`, `library_panel/draw.py`, `data/units.py`): GEO-001 falso positivo do rodapé isentado (só o pz0 < −1 da base); régua da planta usa a profundidade real (607,56 mm); diagonal fantasma some (recorte de orelhas); faixa do rodapé recortada à moldura; sumiço do rodapé corrigido (a base nunca tem a remoção adotada e a adotada antes é desfeita); vão da Gavetas vem do spec v2 (570 × 670 × 602 mm); Lista de Peças mostra a face de corte com a profundidade; precisão unificada (máx. 2 decimais, vírgula) e nomes longos com dica no hover.
+- **Testes**: `blender_118_gizmos_l`, `blender_119_origem_l`, `blender_120_textura_l` e `blender_121_fix_editor_2d_geo` com `exit=0` no Blender 5.2 e 5.3; testes de manifesto com `exit=0`; `check_api.py` sem símbolo desconhecido.
+
 ## 1.50.0 — 2026-12-09
 
 ### Biblioteca com subcategorias, presets 4K + MCP remoto, menu do objeto no clique e correções do Gerar
