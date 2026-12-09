@@ -131,6 +131,13 @@ def draw_context_menu(self, context):
     for key, props in actions:
         draw_action(layout, key, **props)
 
+    # Menu do objeto (2026-12-09, PR 2): abre o diálogo com as medidas e as ações do objeto, sem o N-panel.
+    from .menu_contexto import conteudo_menu as _conteudo_menu_contexto
+
+    if obj is not None and _conteudo_menu_contexto(obj) is not None:
+        layout.operator("caffmob.menu_contexto", text=tr("Menu do objeto"), icon='MENU')
+        layout.separator()
+
     # Feature 021 (T028; RF-12, RN-11): submenu "Converter em:" (Gaveteiro / Armário) no botão direito e toque longo.
     if obj is not None and obj.type == 'MESH':
         layout.menu(BTM_MT_ConvertToMenu.bl_idname, text=tr("Converter em"), icon='MOD_BUILD')
