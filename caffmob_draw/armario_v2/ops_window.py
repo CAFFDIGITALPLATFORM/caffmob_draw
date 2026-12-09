@@ -754,16 +754,26 @@ class BTM_OT_ArmarioV2WindowGirar(_WindowOperator, bpy.types.Operator):
 
 
 class BTM_OT_ArmarioV2WindowMedida(_WindowOperator, bpy.types.Operator):
-    """Popover de medida: altera largura/altura/profundidade do armário e regenera"""
+    """Popover de medida: altera largura/altura/profundidade/A/B do armário e regenera"""
     bl_idname = "caffmob.armario_v2_window_medida"
     bl_label = "Medida do armário"
 
     medida: bpy.props.FloatProperty(name="Medida (mm)", default=600.0, min=1.0, max=10000.0)  # type: ignore
     eixo: bpy.props.EnumProperty(
         name="Eixo", items=[('LARGURA', "Largura", ""), ('ALTURA', "Altura", ""),
-                            ('PROFUNDIDADE', "Profundidade", "")], default='LARGURA')  # type: ignore
+                            ('PROFUNDIDADE', "Profundidade", ""), ('MEDIDA_A', "Medida A", ""),
+                            ('MEDIDA_B', "Medida B", "")], default='LARGURA')  # type: ignore
 
     def invoke(self, context, event):
+        # Pré-preenche com o valor atual do armário (o campo abria em 600,00 num armário de
+        # 400 mm — dar OK sem digitar mudava a largura sem o usuário pedir).
+        s = win_mod.sessao()
+        root = s.armario_root if s is not None else None
+        if root is not None:
+            campo = {'LARGURA': 'largura', 'ALTURA': 'altura', 'PROFUNDIDADE': 'profundidade',
+                     'MEDIDA_A': 'medida_a_mm', 'MEDIDA_B': 'medida_b_mm'}.get(self.eixo)
+            if campo is not None:
+                self.medida = float(getattr(root.btm_armario, campo))
         return context.window_manager.invoke_props_dialog(self, width=320)
 
     def draw(self, context):
@@ -776,7 +786,8 @@ class BTM_OT_ArmarioV2WindowMedida(_WindowOperator, bpy.types.Operator):
         if root is None:
             return {'CANCELLED'}
         armario = root.btm_armario
-        campo = {'LARGURA': 'largura', 'ALTURA': 'altura', 'PROFUNDIDADE': 'profundidade'}[self.eixo]
+        campo = {'LARGURA': 'largura', 'ALTURA': 'altura', 'PROFUNDIDADE': 'profundidade',
+                 'MEDIDA_A': 'medida_a_mm', 'MEDIDA_B': 'medida_b_mm'}[self.eixo]
         setattr(armario, campo, float(self.medida))
         s.suja = True
         if armario.gerado:

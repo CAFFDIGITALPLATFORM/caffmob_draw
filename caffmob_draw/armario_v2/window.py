@@ -1339,7 +1339,7 @@ def _redesenhar():
 
 
 def cota_no_ponto(s, x, y):
-    """Campo do spec (LARGURA/ALTURA/PROFUNDIDADE) da cota sob o ponto da previa, ou ''.
+    """Campo do spec (LARGURA/ALTURA/PROFUNDIDADE/MEDIDA_A/MEDIDA_B) da cota sob o ponto da previa, ou ''.
 
     A regua e clicavel como no mockup: clicar na cota abre o popup de medida com o eixo ja escolhido.
     """

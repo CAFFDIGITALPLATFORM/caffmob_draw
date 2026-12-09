@@ -524,14 +524,19 @@ class CantosTest(unittest.TestCase):
                      medida_a_mm=560.0, medida_b_mm=560.0)
         pecas = cantos_mod.carcassa_l(spec, _quadro(spec))
         papeis = [p['papel'] for p in pecas]
-        self.assertEqual(papeis.count('LATERAL'), 2)
-        self.assertEqual(papeis.count('FUNDO'), 2)
+        # Correção B2 (Fase 2, 2026-12-09): a lateral do lado do canto é inteira, de 15 mm, e a
+        # tampa do fundo do braço virou "Traseira do braço lateral" — 3 LATERAL; o "Fundo da
+        # segunda perna" (6 mm cruzando a quina) saiu — 1 FUNDO.
+        self.assertEqual(papeis.count('LATERAL'), 3)
+        self.assertEqual(papeis.count('FUNDO'), 1)
         self.assertEqual(papeis.count('PORTA'), 2)
         base_inf = next(p for p in pecas if p['papel'] == 'BASE_INF')
         self.assertIsNotNone(base_inf['vertices'])
         self.assertAlmostEqual(base_inf['box'][1][1], 390.0)
         lateral = next(p for p in pecas if p['nome'] == "Porta lateral do canto em L")
-        self.assertAlmostEqual(lateral['box'][0][1], 0.0)
+        # Correção B1: a porta lateral começa depois da espessura da porta da frente (y=15 mm),
+        # sem sobreposição no canto.
+        self.assertAlmostEqual(lateral['box'][0][1], 15.0)
         self.assertAlmostEqual(lateral['box'][1][1], 390.0)
         frente = next(p for p in pecas if p['nome'] == "Porta do braço da frente")
         self.assertAlmostEqual(frente['box'][0][0], -475.0 + 560.0)

@@ -16,6 +16,8 @@ dado e os itens dos enums, lidos por atributo (`obj.btm_armario.largura`), nunca
 
 import bpy  # type: ignore
 
+from . import live as live_mod
+from ..data.i18n import tr
 from .exibicao import EXIBICAO_ITEMS
 from .exibicao import VISTA_ITEMS
 from .frentes import ESTILOS as FRENTE_ESTILOS
@@ -372,6 +374,15 @@ def _abertura_portas_changed(self, _context):
             anim_mod.aplicar(filho, graus / float(parte.curso_mm))
 
 
+def _dimensao_alterada(self, _context):
+    """`update=` das medidas do spec: clamp de A/B + regeneração ao vivo (ver `live.py`).
+
+    Sem este callback, editar o campo escrevia o spec e as cotas mas a malha ficava velha até o
+    próximo Gerar (bug da incoerência, B5). O callback só agenda: a regeneração sai no timer.
+    """
+    live_mod.dimensao_alterada(self)
+
+
 # Coleções do armário ---------------------------------------------------------------------------------------------
 
 
@@ -433,10 +444,15 @@ class BTM_PG_ArmarioAjuste(bpy.types.PropertyGroup):
 class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     # Medidas em milímetros: sem subtype/unit, senão o Blender lê o número como metros e mostra 1000 mm como
     # 1.000.000 mm no campo (achado da sonda da janela 023).
-    largura: bpy.props.FloatProperty(default=1000.0, min=100.0, max=6000.0)  # type: ignore
-    altura: bpy.props.FloatProperty(default=2400.0, min=100.0, max=3000.0)  # type: ignore
+    # O `update=` regenera ao vivo (bug da incoerência, B5): editar o campo muda a geometria junto
+    # com as cotas, sem Gerar manual — ver `live.dimensao_alterada`.
+    largura: bpy.props.FloatProperty(default=1000.0, min=100.0, max=6000.0,  # type: ignore
+                                     update=_dimensao_alterada)
+    altura: bpy.props.FloatProperty(default=2400.0, min=100.0, max=3000.0,  # type: ignore
+                                    update=_dimensao_alterada)
     # Profundidade total P no L (mockup: até 2000 mm); no reto a faixa validada continua 100–1200.
-    profundidade: bpy.props.FloatProperty(default=510.0, min=100.0, max=2000.0)  # type: ignore
+    profundidade: bpy.props.FloatProperty(default=510.0, min=100.0, max=2000.0,  # type: ignore
+                                          update=_dimensao_alterada)
     tipo_montagem: bpy.props.EnumProperty(items=MOUNT_ITEMS, default='LATERAL_PASSANTE')  # type: ignore
     orientacao_frente: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
     orientacao_tras: bpy.props.EnumProperty(items=ORIENTATION_ITEMS, default='EM_PE')  # type: ignore
@@ -495,10 +511,11 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     # Medidas A/B do L (editor de armário em L pelo mockup, 2026-12-08): ARMAZENADAS — a profundidade
     # do braço da frente (A) e a largura do braço lateral (B), independentes. Zero é "sem medida"
     # (spec antigo ainda não migrado, ou L novo sem inicializar — ver `cantos.migrar_l_antigo`).
+    # O `update=` é o mesmo das medidas: editar A/B regenera ao vivo (B5) com clamp não-bloqueante.
     medida_a_mm: bpy.props.FloatProperty(name="Medida A (mm)", default=0.0,  # type: ignore
-                                         min=0.0, max=5900.0)
+                                         min=0.0, max=5900.0, update=_dimensao_alterada)
     medida_b_mm: bpy.props.FloatProperty(name="Medida B (mm)", default=0.0,  # type: ignore
-                                         min=0.0, max=5900.0)
+                                         min=0.0, max=5900.0, update=_dimensao_alterada)
     # Posição absoluta e cotas do L (mockup, seções Afastamento/Cotas e Posição Absoluta): leem e
     # escrevem a `location` da raiz (mm), sem entrar no spec — posição não é medida do armário.
     # X é ao longo da parede direita, Z é ao longo da parede esquerda (o Y da raiz) e Y é a altura
@@ -691,6 +708,257 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
     vista: bpy.props.EnumProperty(items=VISTA_ITEMS, default='MONTADA')  # type: ignore
 
 
+# Editor live do armário em L (Fase 2, 2026-12-09) -----------------------------------------------------------------
+def _armario_do_l(self):
+    """`BTM_PG_ArmarioV2` da mesma raiz, ou None (o grupo existe em todo objeto; o spec, só no armário)."""
+    try:
+        raiz = self.id_data
+    except (AttributeError, ReferenceError):
+        return None
+    if raiz is None:
+        return None
+    return getattr(raiz, 'btm_armario', None)
+
+
+def _get_largura_l(self):
+    armario = _armario_do_l(self)
+    return float(armario.largura) if armario is not None else live_mod.NOVO_LARGURA_MM
+
+
+# Faixas declaradas do grupo `caff_l_cabinet`: com get/set o Blender ignora o min=/max= da
+# declaração, então o set() trava aqui — senão 900 mm entraria na Medida A (teto 800) e 3000 mm
+# na largura (teto 2000). Os valores repetem os da declaração das propriedades, abaixo.
+_LARGURA_L_MINIMA_MM = 400.0
+_LARGURA_L_MAXIMA_MM = 2000.0
+_ALTURA_L_MINIMA_MM = 300.0
+_ALTURA_L_MAXIMA_MM = 2600.0
+_PROFUNDIDADE_L_MINIMA_MM = 400.0
+_PROFUNDIDADE_L_MAXIMA_MM = 2000.0
+_MEDIDA_MAXIMA_MM = 800.0
+
+
+def _set_largura_l(self, valor):
+    armario = _armario_do_l(self)
+    if armario is not None:
+        armario.largura = min(max(float(valor), _LARGURA_L_MINIMA_MM), _LARGURA_L_MAXIMA_MM)
+
+
+def _get_altura_l(self):
+    armario = _armario_do_l(self)
+    return float(armario.altura) if armario is not None else live_mod.NOVO_ALTURA_MM
+
+
+def _set_altura_l(self, valor):
+    armario = _armario_do_l(self)
+    if armario is not None:
+        armario.altura = min(max(float(valor), _ALTURA_L_MINIMA_MM), _ALTURA_L_MAXIMA_MM)
+
+
+def _get_profundidade_l(self):
+    armario = _armario_do_l(self)
+    return float(armario.profundidade) if armario is not None else live_mod.NOVO_PROFUNDIDADE_MM
+
+
+def _set_profundidade_l(self, valor):
+    armario = _armario_do_l(self)
+    if armario is not None:
+        armario.profundidade = min(max(float(valor), _PROFUNDIDADE_L_MINIMA_MM),
+                                   _PROFUNDIDADE_L_MAXIMA_MM)
+
+
+def _limite_braco(armario, campo):
+    """Teto do braço (A: P−50, B: W−50), nunca abaixo do braço mínimo (mockup).
+
+    O `validate` rejeita o limite exato (A ≥ P−50 é problema), então o teto cai 1 mm dentro dele:
+    é o maior valor que ainda gera.
+    """
+    from . import cantos as cantos_mod
+
+    total = float(armario.profundidade) if campo == 'medida_a_mm' else float(armario.largura)
+    return max(float(cantos_mod.BRACO_MINIMO_MM),
+               total - float(cantos_mod.FOLGA_VAO_MORTO_MM) - 1.0)
+
+
+def _set_medida_l(self, campo, rotulo, valor):
+    """Escreve Medida A/B com clamp não-bloqueante: fora do limite, ajusta e avisa no painel."""
+    from . import cantos as cantos_mod
+
+    armario = _armario_do_l(self)
+    if armario is None:
+        return
+    minimo = float(cantos_mod.BRACO_MINIMO_MM)
+    limite = min(_MEDIDA_MAXIMA_MM, _limite_braco(armario, campo))
+    novo = min(max(float(valor), minimo), limite)
+    if abs(novo - float(valor)) > 1e-9:
+        self.aviso = tr("{} ajustada para {} mm (limite: {} mm)").format(rotulo, f"{novo:g}", f"{limite:g}")
+    else:
+        self.aviso = ''
+    setattr(armario, campo, novo)
+
+
+def _get_medida_a_l(self):
+    armario = _armario_do_l(self)
+    return float(armario.medida_a_mm) if armario is not None else live_mod.NOVO_MEDIDA_A_MM
+
+
+def _set_medida_a_l(self, valor):
+    _set_medida_l(self, 'medida_a_mm', "Medida A", valor)
+
+
+def _get_medida_b_l(self):
+    armario = _armario_do_l(self)
+    return float(armario.medida_b_mm) if armario is not None else live_mod.NOVO_MEDIDA_B_MM
+
+
+def _set_medida_b_l(self, valor):
+    _set_medida_l(self, 'medida_b_mm', "Medida B", valor)
+
+
+def _get_espessura_l(self):
+    armario = _armario_do_l(self)
+    return float(armario.espessura_lateral_mm) if armario is not None else 15.0
+
+
+def _set_espessura_l(self, valor):
+    armario = _armario_do_l(self)
+    if armario is not None:
+        armario.espessura_lateral_mm = float(valor)
+
+
+def _get_lado_l(self):
+    armario = _armario_do_l(self)
+    if armario is None:
+        return 0
+    # O getter/setter do EnumProperty usa o identificador INTEIRO do item (RAG bpy.props:
+    # "the getter/setter callback must use integer identifiers!") — devolver a string
+    # 'ESQUERDA' levanta TypeError a cada leitura (o RNA engole e devolve o valor mesmo assim,
+    # mas suja o stderr em todo redraw do painel).
+    return 0 if str(armario.corner_side or 'ESQ').upper() == 'ESQ' else 1
+
+
+def _set_lado_l(self, valor):
+    armario = _armario_do_l(self)
+    if armario is not None:
+        # O setter recebe o inteiro do item (0 = ESQUERDA, 1 = DIREITA); aceita a string
+        # também, para quem chamar o setter direto em teste.
+        esquerda = valor == 0 or str(valor).upper() in ('ESQUERDA', 'ESQ')
+        armario.corner_side = 'ESQ' if esquerda else 'DIR'
+
+
+def _get_mostrar_portas_l(self):
+    armario = _armario_do_l(self)
+    return bool(armario.porta_ativa) if armario is not None else True
+
+
+def _set_mostrar_portas_l(self, valor):
+    armario = _armario_do_l(self)
+    if armario is not None:
+        armario.porta_ativa = bool(valor)
+
+
+def _get_abertura_l(self):
+    armario = _armario_do_l(self)
+    return float(armario.abertura_portas_graus) if armario is not None else 0.0
+
+
+def _set_abertura_l(self, valor):
+    armario = _armario_do_l(self)
+    if armario is not None:
+        armario.abertura_portas_graus = float(valor)
+
+
+def _get_afastamento_l(self):
+    armario = _armario_do_l(self)
+    return float(armario.afastamento_mm) if armario is not None else 0.0
+
+
+def _set_afastamento_l(self, valor):
+    armario = _armario_do_l(self)
+    if armario is not None:
+        armario.afastamento_mm = float(valor)
+
+
+def _get_cota_inferior_l(self):
+    armario = _armario_do_l(self)
+    return float(armario.cota_inferior_mm) if armario is not None else live_mod.NOVO_COTA_INFERIOR_MM
+
+
+def _set_cota_inferior_l(self, valor):
+    armario = _armario_do_l(self)
+    if armario is not None:
+        armario.cota_inferior_mm = float(valor)
+
+
+def _get_cota_superior_l(self):
+    armario = _armario_do_l(self)
+    if armario is not None:
+        return float(armario.cota_superior_mm)
+    from . import posicao as posicao_mod
+
+    return posicao_mod.cota_superior_mm(_teto_mm(), live_mod.NOVO_COTA_INFERIOR_MM, live_mod.NOVO_ALTURA_MM)
+
+
+def _set_cota_superior_l(self, valor):
+    armario = _armario_do_l(self)
+    if armario is not None:
+        armario.cota_superior_mm = float(valor)
+
+
+class BTM_PG_LCabinet(bpy.types.PropertyGroup):
+    """Face editável do armário em L para o painel da viewport (Fase 2).
+
+    Não guarda medida nenhuma: cada campo lê e escreve o spec (`btm_armario`) e a posição da raiz
+    — uma só fonte de verdade. O `update=` é o mesmo em todas (`live.update_l_cabinet_realtime`):
+    editar agenda a regeneração ao vivo; posição e abertura não mudam o spec, então o tique não
+    regenera por elas. Os padrões são os do "Novo armário em L" (aéreo 900×900, braços 350/350,
+    a 1100 mm do piso).
+    """
+    largura: bpy.props.FloatProperty(name="Largura (mm)", get=_get_largura_l, set=_set_largura_l,  # type: ignore
+                                     default=live_mod.NOVO_LARGURA_MM, min=400.0, max=2000.0,
+                                     update=live_mod.update_l_cabinet_realtime)
+    altura: bpy.props.FloatProperty(name="Altura (mm)", get=_get_altura_l, set=_set_altura_l,  # type: ignore
+                                    default=live_mod.NOVO_ALTURA_MM, min=300.0, max=2600.0,
+                                    update=live_mod.update_l_cabinet_realtime)
+    profundidade: bpy.props.FloatProperty(name="Profundidade (mm)", get=_get_profundidade_l,  # type: ignore
+                                          set=_set_profundidade_l, default=live_mod.NOVO_PROFUNDIDADE_MM,
+                                          min=400.0, max=2000.0,
+                                          update=live_mod.update_l_cabinet_realtime)
+    medida_a: bpy.props.FloatProperty(name="Medida A (mm)", get=_get_medida_a_l, set=_set_medida_a_l,  # type: ignore
+                                      default=live_mod.NOVO_MEDIDA_A_MM, min=150.0, max=800.0,
+                                      update=live_mod.update_l_cabinet_realtime)
+    medida_b: bpy.props.FloatProperty(name="Medida B (mm)", get=_get_medida_b_l, set=_set_medida_b_l,  # type: ignore
+                                      default=live_mod.NOVO_MEDIDA_B_MM, min=150.0, max=800.0,
+                                      update=live_mod.update_l_cabinet_realtime)
+    espessura_chapa: bpy.props.FloatProperty(name="Espessura da chapa (mm)", get=_get_espessura_l,  # type: ignore
+                                             set=_set_espessura_l, default=15.0, min=6.0, max=25.0,
+                                             update=live_mod.update_l_cabinet_realtime)
+    lado_canto: bpy.props.EnumProperty(name="Lado do canto",  # type: ignore
+                                       items=[('ESQUERDA', "Esquerda", "", 0),
+                                              ('DIREITA', "Direita", "", 1)],
+                                       get=_get_lado_l, set=_set_lado_l,
+                                       update=live_mod.update_l_cabinet_realtime)
+    mostrar_portas: bpy.props.BoolProperty(name="Mostrar portas", get=_get_mostrar_portas_l,  # type: ignore
+                                           set=_set_mostrar_portas_l, default=True,
+                                           update=live_mod.update_l_cabinet_realtime)
+    abertura_portas: bpy.props.FloatProperty(name="Abertura das portas (°)", get=_get_abertura_l,  # type: ignore
+                                             set=_set_abertura_l, default=0.0, min=0.0, max=90.0,
+                                             update=live_mod.update_l_cabinet_realtime)
+    afastamento_parede: bpy.props.FloatProperty(name="Afastamento da parede (mm)", get=_get_afastamento_l,  # type: ignore
+                                                set=_set_afastamento_l, default=0.0, min=0.0, max=6000.0,
+                                                update=live_mod.update_l_cabinet_realtime)
+    cota_inferior: bpy.props.FloatProperty(name="Cota inferior (mm)", get=_get_cota_inferior_l,  # type: ignore
+                                           set=_set_cota_inferior_l, default=live_mod.NOVO_COTA_INFERIOR_MM,
+                                           min=0.0, max=6000.0,
+                                           update=live_mod.update_l_cabinet_realtime)
+    cota_superior: bpy.props.FloatProperty(name="Cota superior (mm)", get=_get_cota_superior_l,  # type: ignore
+                                           set=_set_cota_superior_l, min=-6000.0, max=6000.0,
+                                           update=live_mod.update_l_cabinet_realtime)
+    # Aviso discreto do clamp (A/B ajustada sozinha) e da regeneração; o painel mostra, sem travar.
+    aviso: bpy.props.StringProperty(default="")  # type: ignore
+    # Seção Avançado do painel recolhida por padrão.
+    mostrar_avancado: bpy.props.BoolProperty(default=False)  # type: ignore
+
+
 # Chapa gerada e contrato de chapas -------------------------------------------------------------------------------
 
 
@@ -764,7 +1032,7 @@ class BTM_PG_ArmarioSessao(bpy.types.PropertyGroup):
 
 
 classes = (BTM_PG_ArmarioDivisao, BTM_PG_ArmarioGaveta, BTM_PG_ArmarioInterno, BTM_PG_ArmarioAjuste,
-           BTM_PG_ArmarioV2, BTM_PG_ArmarioParte, BTM_PG_ContratoChapas, BTM_PG_ArmarioSessao)
+           BTM_PG_ArmarioV2, BTM_PG_LCabinet, BTM_PG_ArmarioParte, BTM_PG_ContratoChapas, BTM_PG_ArmarioSessao)
 
 # Linha de ambiente da galeria nativa (`galeria_v2.LINHAS`): os modelos do catálogo da biblioteca dizem em que linha
 # cada um serve, e é pela linha que a altura/pé saem do Padrão de Dimensões. Os códigos são os do esquema de medidas.
@@ -776,6 +1044,7 @@ def register():
     for cls in classes:
         bpy.utils.register_class(cls)
     bpy.types.Object.btm_armario = bpy.props.PointerProperty(type=BTM_PG_ArmarioV2)
+    bpy.types.Object.caff_l_cabinet = bpy.props.PointerProperty(type=BTM_PG_LCabinet)
     bpy.types.Object.btm_armario_parte = bpy.props.PointerProperty(type=BTM_PG_ArmarioParte)
     bpy.types.Scene.btm_armario_contrato = bpy.props.PointerProperty(type=BTM_PG_ContratoChapas)
     if not hasattr(bpy.types.WindowManager, 'btm_armario_sessao'):
@@ -789,7 +1058,8 @@ def register():
 def unregister():
     for owner, name in ((bpy.types.WindowManager, 'btm_armario_sessao'), (bpy.types.Scene, 'btm_armario_contrato'),
                         (bpy.types.Scene, 'btm_galeria_linha'),
-                        (bpy.types.Object, 'btm_armario_parte'), (bpy.types.Object, 'btm_armario')):
+                        (bpy.types.Object, 'btm_armario_parte'), (bpy.types.Object, 'caff_l_cabinet'),
+                        (bpy.types.Object, 'btm_armario')):
         if hasattr(owner, name):
             delattr(owner, name)
     for cls in reversed(classes):

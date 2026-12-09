@@ -145,7 +145,9 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
               'esp_lateral': spec.espessura_lateral, 'lat_esq': spec.lateral_esq_ativa,
               'lat_dir': spec.lateral_dir_ativa, 'base_inf': spec.base_inf_ativa,
               'base_sup': spec.base_sup_ativa, 'fundo': spec.fundo_ativo,
-              'porta': spec.porta_ativa and not spec.deslizante_ativa}
+              'porta': spec.porta_ativa and not spec.deslizante_ativa,
+              # Folga superior das folhas: o painel cego do CR usa a mesma (`cantos.faixa_frente`, B6).
+              'folga_sup': float(getattr(spec, 'folga_superior', gavetas_mod.FOLGA))}
     # No L, a frente útil é o braço da frente (y=−A): a carcaça (`carcassa_l`) não usa o `y_frente`
     # do quadro, mas a testa de ajuste sim — e o resto das seções usa `y_frente_frente` abaixo.
     # Com a profundidade total P, rodapé, tamponamento, travessas, divisórias, internos e gavetas
@@ -286,7 +288,7 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
 
     # Frentes e caixa das gavetas (spec 3.2): folgas superior, inferior e entre frentes configuraveis; a montagem
     # decide a largura — sobreposta cobre as laterais, embutida fica no vao com recuo perimetral.
-    folga_sup = float(getattr(spec, 'folga_superior', gavetas_mod.FOLGA))
+    folga_sup = quadro['folga_sup']
     folga_inf = float(getattr(spec, 'folga_inferior', gavetas_mod.FOLGA))
     folga_entre = puxadores_mod.folga_entre(spec)          # spec 5: a gola abre a folga para 30 mm
     desconto_puxador = puxadores_mod.desconto(spec)      # spec 5: o perfil de aluminio encurta a frente

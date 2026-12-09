@@ -588,10 +588,14 @@ def _linha(shader, x0, y0, x1, y1, cor):
     batch_for_shader(shader, 'LINE_STRIP', {'pos': [(x0, y0), (x1, y1)]}).draw(shader)
 
 
-def _cota(shader, x, y, comprimento, valor, horizontal=True):
-    """Linha de cota com as duas pontas e o valor em milimetros, fora do desenho (regua do mockup)."""
+def _cota(shader, x, y, comprimento, valor, horizontal=True, texto=None):
+    """Linha de cota com as duas pontas e o valor em milimetros, fora do desenho (regua do mockup).
+
+    `texto` troca o valor ("A: 450 mm"): o prefixo liga a régua à medida, sem rótulo solto.
+    Devolve o retângulo clicável da régua.
+    """
     traco = 5.0
-    texto = '%g mm' % float(valor)
+    texto = texto if texto is not None else '%g mm' % float(valor)
     if horizontal:
         linha_y = y + 16.0
         _linha(shader, x, linha_y, x + comprimento, linha_y, COR_MUTED)
@@ -697,6 +701,10 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
     rects = []
     escalas = {}
     cotas = []
+    # Réguas a desenhar depois de todas as vistas (ver o fim do laço): a régua ALTURA da frontal
+    # era coberta pelo preenchimento opaco da planta — que desenha depois da frontal — e o valor
+    # ("720 mm") sumia (C1). (campo, x, y, comprimento, valor, horizontal, texto).
+    regras = []
     # Encaixe de cada vista na celula; com mais de uma vista aberta vale a MENOR escala, para frontal e lateral
     # ficarem na mesma proporcao (modo dividido, spec 8.2).
     encaixes = []
@@ -730,29 +738,35 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
             # Regua do mockup: largura em cima e altura a direita da vista, fora do desenho, e clicavel.
             campo_h = 'PROFUNDIDADE' if vista in ('DIREITA', 'ESQUERDA') else 'LARGURA'
             campo_v = 'PROFUNDIDADE' if vista == 'PLANTA' else 'ALTURA'
-            cotas.append({'campo': campo_h,
-                          'rect': _cota(shader, ox, oy + altura_desenho, largura_desenho, largura_vista,
-                                        horizontal=True)})
-            cotas.append({'campo': campo_v,
-                          'rect': _cota(shader, ox + largura_desenho, oy, altura_desenho, altura_vista,
-                                        horizontal=False)})
+            regras.append((campo_h, ox, oy + altura_desenho, largura_desenho, largura_vista, True, None))
+            regras.append((campo_v, ox + largura_desenho, oy, altura_desenho, altura_vista, False, None))
             if vista == 'PLANTA' and eh_l:
-                # Cotas da planta do L (não clicáveis), como no mockup: Medida A vertical à esquerda
-                # (o braço da frente, y −A..0) e Medida B horizontal embaixo (o braço lateral,
-                # x −W/2..−W/2+B) — as mesmas medidas que o painel da aba Estrutura edita. No DIR,
-                # os braços trocam de lado (A à direita, B embaixo à direita). L e P continuam nas
-                # réguas de cima e da direita.
+                # Cotas da planta do L, clicáveis como as outras: Medida A vertical à esquerda da
+                # planta e Medida B horizontal embaixo — as mesmas medidas que o painel edita. A
+                # régua A antiga caía em ox−92, dentro da célula da FRONTAL, e o rótulo "Medida A"
+                # ficava acima da planta, sem ligação com a régua (C1): agora a linha fica no vão
+                # entre as células (ox−28, no máximo a 4 px da borda) e o valor leva o prefixo "A:".
+                # O rótulo "Medida B" ficava 62 px à esquerda da régua, abaixo da frontal: agora o
+                # valor leva o prefixo "B:" e não há rótulo solto. As duas entram em `sessao.cotas`,
+                # então `cota_no_ponto` as acha e o clique abre a medida.
                 medida_a = cantos_mod.medida_a(spec)
                 medida_b = cantos_mod.medida_b(spec)
                 lado = str(getattr(spec, 'corner_side', 'ESQ') or 'ESQ').upper()
-                x_a = ox - 92.0 if lado == 'ESQ' else ox + largura_desenho + 60.0
-                _cota(shader, x_a, oy, medida_a * escala, medida_a, horizontal=False)
-                _rotulo("Medida A", x_a + 2.0, oy + altura_desenho + 6.0, COR_MUTED, 10)
+                x_a = max(4.0, ox - 28.0)
+                regras.append(('MEDIDA_A', x_a, oy, medida_a * escala, medida_a, False,
+                               tr("A: {} mm").format(f"{medida_a:g}")))
                 x_b = ox if lado == 'ESQ' else ox + largura_desenho - medida_b * escala
-                _cota(shader, x_b, oy - 40.0, medida_b * escala, medida_b, horizontal=True)
-                _rotulo("Medida B", x_b - 62.0, oy - 21.0, COR_MUTED, 10)
+                regras.append(('MEDIDA_B', x_b, oy - 40.0, medida_b * escala, medida_b, True,
+                               tr("B: {} mm").format(f"{medida_b:g}")))
         rects.append((vista, (ox, oy, ox + largura_desenho, oy + altura_desenho)))
         escalas[vista] = escala
+
+    # As réguas desenham depois de todas as vistas (e não durante o laço de cada vista): a planta
+    # cobre a régua ALTURA da frontal quando desenha depois dela — com o desenho diferido, nenhuma
+    # régua some sob o preenchimento da vista seguinte.
+    for campo, x, y, comprimento, valor, horizontal, texto in regras:
+        cotas.append({'campo': campo,
+                      'rect': _cota(shader, x, y, comprimento, valor, horizontal=horizontal, texto=texto)})
 
     if sessao is not None:
         sessao.hits = hits
