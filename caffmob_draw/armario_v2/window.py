@@ -602,6 +602,7 @@ def _adotar_edicoes_externas(root, vistos=frozenset(), abertura=None):
     """
     from . import build
     from . import ops
+    from . import validar as validar_mod
     from . import vaos as vaos_mod
 
     armario = root.btm_armario
@@ -640,6 +641,18 @@ def _adotar_edicoes_externas(root, vistos=frozenset(), abertura=None):
                                               for d in divisoes_novas]
                             divisoes_mudaram = True
                             posicoes += 1
+                continue
+            if _peca.get('papel') in validar_mod.PAPEIS_BASE:
+                # A base é mandada por `base_tipo`: apagar o objeto fora do editor não tira a peça
+                # do spec, então a remoção não é adotada — e uma remoção adotada antes é desfeita,
+                # para o Gerar seguinte recriar a peça. Sem isto, apagar o rodapé fora deixava a
+                # faixa sumida do preview para sempre (o Gerar não a recriava) com o GEO-001
+                # persistindo — o estado do vídeo a partir de ~70 s. Só mudar o `base_tipo` tira
+                # a base do armário; as demais peças seguem o caminho de adoção abaixo.
+                ajuste = _ajuste_da_peca_no_spec(root, _peca, indice)
+                if ajuste is not None and ajuste.removida:
+                    ajuste.removida = False
+                    restauradas += 1
                 continue
             if origem not in vistos and uid not in vistos and not _na_abertura(_peca, abertura):
                 continue

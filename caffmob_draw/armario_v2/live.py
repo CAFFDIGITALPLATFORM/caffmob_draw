@@ -228,6 +228,14 @@ def dimensao_alterada(armario):
         return
     if not _raiz_valida(raiz):
         return
+    if (str(getattr(armario, 'corner_kind', 'NONE') or 'NONE').upper() == 'L'
+            and float(getattr(armario, 'medida_b_mm', 0.0) or 0.0) > 0.0):
+        # No L novo a profundidade é o total P e `right_width_mm` espelha P (`spec.py`): sem isto
+        # o valor ficava travado no preset (950 mm) depois de editar a profundidade, e a planta
+        # mostrava a régua errada. Só no L novo (`medida_b_mm > 0`): no spec antigo sem medida B,
+        # `cantos.medida_b` lê `right_width_mm − profundidade` como reserva — sincronizar ali
+        # zeraria a medida B. `right_width_mm` não tem `update=`, então não recursiona.
+        armario.right_width_mm = float(armario.profundidade)
     aviso = aplicar_clamp(armario)
     if aviso:
         _avisar_clamp(raiz, aviso)

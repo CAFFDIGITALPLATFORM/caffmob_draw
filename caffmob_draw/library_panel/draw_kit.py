@@ -127,8 +127,8 @@ def clip(text, size, max_w, font=0):
     return text.rstrip() + "…"
 
 
-def wrap2(text, size, max_w, font=0):
-    """Até duas linhas; a segunda corta com reticências."""
+def quebrar(text, size, max_w, font=0):
+    """Linhas da quebra por palavra, sem limite e sem cortar (o nome completo, para a dica)."""
     lines, current = [], ""
     for word in text.split():
         trial = (current + " " + word).strip()
@@ -138,6 +138,14 @@ def wrap2(text, size, max_w, font=0):
             lines.append(current)
             current = word
     lines.append(current)
+    return [line for line in lines if line]
+
+
+def wrap2(text, size, max_w, font=0):
+    """Até duas linhas; a segunda corta com reticências."""
+    lines = quebrar(text, size, max_w, font)
+    if not lines:
+        return [""]
     if len(lines) > 2:
         lines = [lines[0], " ".join(lines[1:])]
     return [clip(lines[0], size, max_w, font)] + ([clip(lines[1], size, max_w, font)] if len(lines) > 1 else [])

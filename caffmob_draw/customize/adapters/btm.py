@@ -41,12 +41,47 @@ def front_type(root):
     return SWING_TO_FRONT.get(root.btm_cabinet.door_swing, 'OPEN'), 0
 
 
+def _vao_interno_v2(root):
+    """(lo, hi) em metros do vão interno do módulo v2, ou None quando não é armário v2.
+
+    O vão vem do spec v2 — largura/altura internas e profundidade útil (RN-15): a ponte legada lia
+    `btm_cabinet` (as medidas do preset, sem a edição do editor 2D), então a aba Gavetas oferecia
+    um vão maior que o armário (920 × 690 × 935 mm num armário de 600 × 700 × 608 mm). O quadro é
+    o mesmo da ponte legada (metros no referencial da raiz: x centrado, y −P..0, z 0..H), para o
+    `set_front` e o clique continuarem lendo a mesma caixa.
+    """
+    if getattr(root, 'btm_armario', None) is None:
+        return None
+    try:
+        from ...armario_v2 import ops as ops_v2
+        from ...armario_v2 import spec as spec_v2
+    except ImportError:
+        return None
+    try:
+        spec = ops_v2.spec_do_armario(root)
+    except (AttributeError, TypeError, ValueError):
+        return None
+    espessura_lateral = float(spec.espessura_lateral)
+    esq = espessura_lateral if spec.lateral_esq_ativa else 0.0
+    dir_ = espessura_lateral if spec.lateral_dir_ativa else 0.0
+    inf = float(spec.espessura_base_inferior) if spec.base_inf_ativa else 0.0
+    sup = float(spec.espessura_base_superior) if spec.base_sup_ativa else 0.0
+    largura, altura, profundidade = float(spec.largura), float(spec.altura), float(spec.profundidade)
+    fundo = profundidade - float(spec_v2.profundidade_util(spec))
+    return ((-largura / 2.0 + esq) / 1000.0, -profundidade / 1000.0, inf / 1000.0), \
+        ((largura / 2.0 - dir_) / 1000.0, -fundo / 1000.0, (altura - sup) / 1000.0)
+
+
 def space_boxes(context, root):
     """{caminho: (lo, hi)} do módulo inteiro (`module`, o vão interno) e dos subvãos do editor (067 D-23)."""
     out = {}
-    inner = inner_spaces(context, root).get("s0")
-    if inner is not None:
-        out["module"] = (tuple(inner.lo), tuple(inner.hi))
+    modulo_v2 = _vao_interno_v2(root)
+    if modulo_v2 is not None:
+        out["module"] = modulo_v2
+    else:
+        inner = inner_spaces(context, root).get("s0")
+        if inner is not None:
+            out["module"] = (tuple(inner.lo), tuple(inner.hi))
     try:
         from ...cabinet_editor import bridge, divisions as dv
         roots, core, _raw, _names = bridge.division_context(context, root)

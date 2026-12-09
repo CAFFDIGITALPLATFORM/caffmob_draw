@@ -167,7 +167,8 @@ def _desenhar_texto():
     p = view3d_utils.location_3d_to_region_2d(regiao, r3d, centro)
     if p is None:
         return
-    texto = tr("{} × {} × {} mm").format(int(alvo['largura']), int(alvo['altura']), int(alvo['profundidade']))
+    texto = tr("{} × {} × {} mm").format(round(alvo['largura']), round(alvo['altura']),
+                                         round(alvo['profundidade']))
     blf.size(0, 14)
     blf.color(0, 1, 1, 1, 1)
     blf.position(0, p.x - 60, p.y, 0)
@@ -293,8 +294,8 @@ def draw(layout, context, raiz=None, escolher_espaco=True):
         caixa.label(text=tr("Vãos de {}").format(raiz.name), icon='MESH_CUBE')
         for alvo in espaco.vaos_do_modulo(context, raiz):
             linha = caixa.row(align=True)
-            linha.label(text=tr("{} × {} × {} mm").format(int(alvo['largura']), int(alvo['altura']),
-                                                          int(alvo['profundidade'])))
+            linha.label(text=tr("{} × {} × {} mm").format(round(alvo['largura']), round(alvo['altura']),
+                                                          round(alvo['profundidade'])))
             op = linha.operator('caffmob.gaveta_inserir', text=tr("Inserir"), icon='ADD')
             op.alvo = json.dumps(alvo)
     col.separator()

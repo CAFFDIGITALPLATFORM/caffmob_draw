@@ -111,6 +111,16 @@ def format_number(value):
     return f"{rounded:.3f}".rstrip('0').rstrip('.')
 
 
+def formatar_mm(valor_mm):
+    """Milímetros com no máximo 2 decimais, sem zeros redundantes e com vírgula decimal.
+
+    É a formatação única do editor 2D (painel, réguas e título): "607,56", "600", "457,56" —
+    sem ela o mesmo valor aparecia como 457,56 no painel, 457,561 na régua e 608 no título.
+    """
+    texto = f"{round(float(valor_mm), 2):.2f}".rstrip('0').rstrip('.')
+    return texto.replace('.', ',')
+
+
 def format_value(value_in_meters, scene=None, unit=None):
     """Formata um valor em metros para exibição na UI com o sufixo correto (vírgula decimal)."""
     if unit is None:

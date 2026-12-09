@@ -16,6 +16,7 @@ As cores seguem o mockup de referência (paleta do Construtor de Armários CAFF 
 import json
 
 from ..data.i18n import tr
+from ..data.units import formatar_mm
 
 # Paleta do mockup (conforme mockup_construtor_armarios.html)
 COR_BG = (0.925, 0.933, 0.949, 1.0)         # #eceef2
@@ -328,9 +329,15 @@ def _e_fantasma(raiz, peca, identidades_abertura):
 
     A ferragem nunca é fantasma: ela não entra no mapa de chapas (`_chapas_da_cena` só vê chapa simples),
     então nunca tem principal — é desenhada do spec por desenho, e escondê-la apagaria as dobradiças do
-    preview. Sem `identidades_abertura` (sem sessão), nada é fantasma — o comportamento é o de antes.
+    preview. A base também nunca é fantasma: ela é mandada por `base_tipo` (`validar.PAPEIS_BASE`) —
+    sem o objeto, o Gerar seguinte a recria, e escondê-la deixava o armário sem rodapé no preview
+    enquanto a validação o acusava (o estado do vídeo). Sem `identidades_abertura` (sem sessão), nada
+    é fantasma — o comportamento é o de antes.
     """
     if (peca.get('ferragem') or '') not in ('', 'NENHUMA'):
+        return False
+    from . import validar as validar_mod
+    if peca.get('papel') in validar_mod.PAPEIS_BASE:
         return False
     if identidades_abertura is None:
         return False
@@ -400,11 +407,15 @@ def marcar_descartadas(pecas, nomes):
 def profundidade_da_planta(spec):
     """Altura da vista de planta (mm): o total da segunda parede no L/côncavo, o braço no resto.
 
-    A planta do retângulo é largura × profundidade; a do L é largura × segunda perna — com a
-    profundidade, a segunda perna saía cortada da vista.
+    A planta do retângulo é largura × profundidade; a do L é largura × profundidade — o total P já
+    é a extensão em Y do footprint (`pontos_l`: y −A..P−A), e `right_width_mm` é a largura da
+    segunda perna em X, não uma extensão em Y: usar `max(P, right_width_mm)` no L deixava a régua
+    em 950 mm com a profundidade real em 607,56 mm (o preset `canto_l_dir_950`, nunca
+    re-proporcionado). No CONCAVO o `max()` continua: lá a segunda perna é de verdade e pode
+    passar de P (`carcassa_concavo`).
     """
     canto = str(getattr(spec, 'corner_kind', 'NONE') or 'NONE').upper()
-    if canto in ('L', 'CONCAVO'):
+    if canto == 'CONCAVO':
         return max(float(spec.profundidade), float(getattr(spec, 'right_width_mm', 0.0) or 0.0))
     return float(spec.profundidade)
 
@@ -425,6 +436,54 @@ def _retangulo(shader, x0, y0, x1, y1, cor):
     batch.draw(shader)
 
 
+def _recortar_retangulo(px0, py0, px1, py1, caixa):
+    """(px0, py0, px1, py1) da interseção com a caixa da vista, ou None quando nada fica dentro.
+
+    A peça fora da moldura (o rodapé abaixo de z=0 na frontal) não desenha fora nem entra no
+    clique — sem isto a faixa do rodapé aparecia abaixo da frontal, fora da moldura.
+    """
+    x0, y0, largura, altura = caixa
+    rx0, ry0 = max(px0, x0), max(py0, y0)
+    rx1, ry1 = min(px1, x0 + largura), min(py1, y0 + altura)
+    if rx1 - rx0 <= 0.0 or ry1 - ry0 <= 0.0:
+        return None
+    return (rx0, ry0, rx1, ry1)
+
+
+def _recortar_poligono(pontos, caixa):
+    """Polígono recortado à caixa da vista (Sutherland–Hodgman): nada sai da moldura."""
+    x0, y0, largura, altura = caixa
+    x1, y1 = x0 + largura, y0 + altura
+
+    def _cortar(entrada, dentro, intersecao):
+        if not entrada:
+            return []
+        saida = []
+        anterior = entrada[-1]
+        anterior_dentro = dentro(anterior)
+        for atual in entrada:
+            atual_dentro = dentro(atual)
+            if atual_dentro:
+                if not anterior_dentro:
+                    saida.append(intersecao(anterior, atual))
+                saida.append(atual)
+            elif anterior_dentro:
+                saida.append(intersecao(anterior, atual))
+            anterior, anterior_dentro = atual, atual_dentro
+        return saida
+
+    saida = list(pontos)
+    saida = _cortar(saida, lambda p: p[0] >= x0,
+                    lambda a, b: (x0, a[1] + (b[1] - a[1]) * (x0 - a[0]) / (b[0] - a[0])))
+    saida = _cortar(saida, lambda p: p[0] <= x1,
+                    lambda a, b: (x1, a[1] + (b[1] - a[1]) * (x1 - a[0]) / (b[0] - a[0])))
+    saida = _cortar(saida, lambda p: p[1] >= y0,
+                    lambda a, b: (a[0] + (b[0] - a[0]) * (y0 - a[1]) / (b[1] - a[1]), y0))
+    saida = _cortar(saida, lambda p: p[1] <= y1,
+                    lambda a, b: (a[0] + (b[0] - a[0]) * (y1 - a[1]) / (b[1] - a[1]), y1))
+    return saida
+
+
 def _contorno(shader, x0, y0, x1, y1, cor):
     """Contorno de um retângulo."""
     from gpu_extras.batch import batch_for_shader  # type: ignore
@@ -441,12 +500,84 @@ def _anel_inferior(vertices):
     return list(vertices[:n]) if n >= 3 else []
 
 
+def _area_com_sinal(pontos):
+    """Área com sinal do polígono (positiva = anti-horário)."""
+    total = 0.0
+    for (x0, y0), (x1, y1) in zip(pontos, pontos[1:] + pontos[:1]):
+        total += x0 * y1 - x1 * y0
+    return total / 2.0
+
+
+def _ponto_dentro_triangulo(ponto, triangulo):
+    """Ponto estritamente dentro do triângulo anti-horário (na borda não conta)."""
+    (px, py) = ponto
+    (ax, ay), (bx, by), (cx, cy) = triangulo
+
+    def _cruz(x0, y0, x1, y1, x2, y2):
+        return (x0 - x2) * (y1 - y2) - (x1 - x2) * (y0 - y2)
+
+    d0 = _cruz(px, py, ax, ay, bx, by)
+    d1 = _cruz(px, py, bx, by, cx, cy)
+    d2 = _cruz(px, py, cx, cy, ax, ay)
+    return d0 > 0.0 and d1 > 0.0 and d2 > 0.0
+
+
+def _triangular(pontos):
+    """[triângulo] do polígono por recorte de orelhas (ear clipping): exato no côncavo.
+
+    O leque TRI_FAN a partir do vértice 0 só é exato no convexo: no L côncavo ele cruza o vão
+    morto e desenha a diagonal fantasma (o comentário antigo, "exato para o L", era falso). O
+    recorte de orelhas corta um vértice convexo por vez, só quando nenhum outro vértice cai
+    dentro da orelha — e a soma das áreas dos triângulos é a área do polígono. Anel degenerado
+    (sem orelha) devolve o que cortou: desenhar nada é mais honesto que inventar triângulo.
+    """
+    anel = [(float(x), float(y)) for x, y in pontos]
+    while len(anel) > 1 and anel[0] == anel[-1]:
+        anel.pop()
+    unicos = []
+    for ponto in anel:
+        if not unicos or ponto != unicos[-1]:
+            unicos.append(ponto)
+    anel = unicos
+    if len(anel) < 3:
+        return []
+    if _area_com_sinal(anel) < 0.0:
+        anel = list(reversed(anel))
+    restantes = list(anel)
+    triangulos = []
+    while len(restantes) > 3:
+        cortou = False
+        for indice in range(len(restantes)):
+            anterior = restantes[indice - 1]
+            atual = restantes[indice]
+            proximo = restantes[(indice + 1) % len(restantes)]
+            cruz = ((atual[0] - anterior[0]) * (proximo[1] - atual[1])
+                    - (atual[1] - anterior[1]) * (proximo[0] - atual[0]))
+            if cruz <= 0.0:
+                continue
+            orelha = (anterior, atual, proximo)
+            if any(_ponto_dentro_triangulo(p, orelha) for p in restantes
+                   if p not in orelha):
+                continue
+            triangulos.append(orelha)
+            del restantes[indice]
+            cortou = True
+            break
+        if not cortou:
+            return triangulos
+    triangulos.append(tuple(restantes))
+    return triangulos
+
+
 def _poligono(shader, pontos, cor):
-    """Polígono preenchido (leque do TRI_FAN a partir do primeiro vértice: exato para prismas
-    convexos e para o L; o arco do côncavo fica aproximado pela corda, com o contorno exato)."""
+    """Polígono preenchido por recorte de orelhas: exato no côncavo (o L não desenha o vão morto)."""
     from gpu_extras.batch import batch_for_shader  # type: ignore
 
-    batch = batch_for_shader(shader, 'TRI_FAN', {"pos": pontos})
+    triangulos = _triangular(pontos)
+    if not triangulos:
+        return
+    coords = [vertice for triangulo in triangulos for vertice in triangulo]
+    batch = batch_for_shader(shader, 'TRIS', {"pos": coords})
     shader.uniform_float("color", cor)
     batch.draw(shader)
 
@@ -536,7 +667,13 @@ def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), e
                              y0 + (float(v[1]) + deslocamento_vertical) * escala) for v in anel]
                 if espelhar:
                     poligono = [(x0 + largura - (px - x0), py) for px, py in poligono]
+        # Recorte à moldura da vista: a peça fora (rodapé abaixo de z=0 na frontal) não desenha
+        # fora da moldura nem entra no clique — o retângulo e o polígono são cortados à caixa, e a
+        # peça que some inteira é pulada (sem desenho, sem contorno e sem hit).
         if poligono is not None:
+            poligono = _recortar_poligono(poligono, (x0, y0, largura, altura))
+            if len(poligono) < 3:
+                continue
             if not wireframe:
                 _poligono(shader, poligono, cor)
             _contorno_poligono(shader, poligono, COR_WOOD_STROKE)
@@ -545,6 +682,10 @@ def _vista(shader, pecas, caixa, eixo, deslocamento, escala, vista, chaves=(), e
             px1 = max(p[0] for p in poligono)
             py1 = max(p[1] for p in poligono)
         else:
+            recorte = _recortar_retangulo(px0, py0, px1, py1, (x0, y0, largura, altura))
+            if recorte is None:
+                continue
+            px0, py0, px1, py1 = recorte
             if not wireframe:
                 _retangulo(shader, px0, py0, px1, py1, cor)
             _contorno(shader, px0, py0, px1, py1, COR_WOOD_STROKE)
@@ -595,7 +736,7 @@ def _cota(shader, x, y, comprimento, valor, horizontal=True, texto=None):
     Devolve o retângulo clicável da régua.
     """
     traco = 5.0
-    texto = texto if texto is not None else '%g mm' % float(valor)
+    texto = texto if texto is not None else f"{formatar_mm(valor)} mm"
     if horizontal:
         linha_y = y + 16.0
         _linha(shader, x, linha_y, x + comprimento, linha_y, COR_MUTED)
@@ -754,10 +895,10 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
                 lado = str(getattr(spec, 'corner_side', 'ESQ') or 'ESQ').upper()
                 x_a = max(4.0, ox - 28.0)
                 regras.append(('MEDIDA_A', x_a, oy, medida_a * escala, medida_a, False,
-                               tr("A: {} mm").format(f"{medida_a:g}")))
+                               tr("A: {} mm").format(formatar_mm(medida_a))))
                 x_b = ox if lado == 'ESQ' else ox + largura_desenho - medida_b * escala
                 regras.append(('MEDIDA_B', x_b, oy - 40.0, medida_b * escala, medida_b, True,
-                               tr("B: {} mm").format(f"{medida_b:g}")))
+                               tr("B: {} mm").format(formatar_mm(medida_b))))
         rects.append((vista, (ox, oy, ox + largura_desenho, oy + altura_desenho)))
         escalas[vista] = escala
 
@@ -776,7 +917,8 @@ def desenhar_preview(region, raiz, area=None, sessao=None):
         sessao.escala_lateral = escalas.get('DIREITA', escalas.get('FRONTAL', 1.0))
         if sessao.mostrar_cotas:
             x0, y0, _largura, _altura = caixas[0]
-            _rotulo(tr("{} × {} × {} mm").format(f"{spec.largura:g}", f"{spec.altura:g}", f"{spec.profundidade:g}"),
+            _rotulo(tr("{} × {} × {} mm").format(formatar_mm(spec.largura), formatar_mm(spec.altura),
+                                                 formatar_mm(spec.profundidade)),
                     x0, max(2.0, y0 - 4.0), COR_MUTED, 11)
 
     # Empty state do mockup: nenhuma chapa da caixa ligada.
