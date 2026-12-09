@@ -20,15 +20,29 @@ FACE_ATTR = 'btm_face_role'
 ROLE_OF_MEMBER = {'SHELF': fc.PIECE_INTERNAL, 'BACK': fc.PIECE_EXTERNAL, 'FIXED_FRONT': fc.PIECE_FRONT,
                   'LEAF_PART': fc.PIECE_FRONT}
 _FRONT_ROLES = ('DOOR', 'DRAWER_FRONT', 'PULLOUT_FRONT', 'TILT_OUT')
+# Papéis de frente do armário em L (v2): o mesmo que `texture_library.pick.PAPEIS_DE_FRENTE`.
+_PAPEIS_DE_FRENTE = ('PORTA', 'FOLHA', 'FRENTE_GAVETA')
+
+
+def _raiz_l_de(obj):
+    """Raiz do armário em L (v2) acima de `obj`, ou None (o L não é módulo de biblioteca)."""
+    if obj is None:
+        return None
+    from ..armario_v2 import build as build_mod
+
+    return build_mod.raiz_de(obj)
 
 
 def owner_of(obj):
-    """Dono do acabamento: a raiz do módulo, o armário autoral do membro, ou o próprio objeto."""
+    """Dono do acabamento: a raiz do módulo, o armário em L da peça, o armário autoral do membro, ou o próprio objeto."""
     if obj is None:
         return None
     member_owner = getattr(getattr(obj, 'btm_member', None), 'owner', None)
     if member_owner is not None:
         return member_owner
+    raiz = _raiz_l_de(obj)
+    if raiz is not None:
+        return raiz
     from ..selection import classify
     root, _library = classify.module_root(obj)
     return root or obj
@@ -44,6 +58,12 @@ def _library(owner):
 def pieces_of(owner):
     if owner is None:
         return []
+    from ..armario_v2 import build as build_mod
+    if build_mod.e_raiz(owner):
+        # Armário em L (v2): as peças geradas (a raiz não é módulo de biblioteca, então o caminho
+        # de baixo devolveria [] e o escopo Componente só tocava 1 peça — o vídeo 2026-12-09).
+        return [o for o in owner.children_recursive
+                if o.type == 'MESH' and getattr(o, 'btm_armario_parte', None) is not None]
     library = _library(owner)
     if library == 'BTM':
         from ..geometry import door_controller
@@ -59,6 +79,9 @@ def pieces_of(owner):
 def is_front(obj):
     if obj.get('IS_CABINET_FRONT') or obj.get('hb_part_role') in _FRONT_ROLES:
         return True
+    parte = getattr(obj, 'btm_armario_parte', None)
+    if parte is not None and str(getattr(parte, 'papel', '') or '') in _PAPEIS_DE_FRENTE:
+        return True
     from ..selection import classify
     found = classify.classify(obj)
     return found is not None and found.kind == classify.FRONT
@@ -70,6 +93,13 @@ def piece_role(obj):
         return explicit
     if is_front(obj):
         return fc.PIECE_FRONT
+    parte = getattr(obj, 'btm_armario_parte', None)
+    if parte is not None:
+        # Armário em L (v2): o papel vem do componente, como no conta-gotas (`pick._papeis`) —
+        # sem isso toda peça do L caía no EXTERNAL e o domínio Frentes/Interno nunca isolava nada.
+        return fc.piece_role_of_component(str(getattr(parte, 'componente', '') or ''),
+                                          is_front=str(getattr(parte, 'papel', '') or '')
+                                          in _PAPEIS_DE_FRENTE)
     aggregate = getattr(obj, 'btm_aggregate', None)
     if aggregate is not None and aggregate.is_aggregate and aggregate.kind == 'LEAF':
         return fc.PIECE_FRONT               # folha: parte móvel da frente
@@ -160,7 +190,14 @@ def _apply_piece(obj, domains, material):
             door_controller.set_door_material(obj, material)
             return True
     from .adapters import common
-    return common.set_cutpart_material(obj, material)
+    if not common.set_cutpart_material(obj, material):
+        return False
+    parte = getattr(obj, 'btm_armario_parte', None)
+    if parte is not None:
+        # A escolha sobrevive ao refazer o armário: o Gerar lê `parte.material` (D-11). Sem isso a
+        # textura aplicada pelo acabamento voltava ao branco na próxima regeneração.
+        parte.material = material.name
+    return True
 
 
 def apply_to(objs, domains, material, inside=None):
