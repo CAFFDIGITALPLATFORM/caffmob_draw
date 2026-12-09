@@ -1259,6 +1259,22 @@ def _clamp_no_interior(objeto, spec):
     return dx, dz
 
 
+def _deslocamento_origem_em_metros(root):
+    """Deslocamento do origin guardado no spec (mm, referencial local da raiz), em metros.
+
+    Zero quando o armário nunca teve o origin movido — o `gerar` de sempre não muda nada.
+    Sessão antiga sem o campo registrado devolve zero em vez de quebrar o Gerar.
+    """
+    from mathutils import Vector  # type: ignore
+
+    armario = getattr(root, 'btm_armario', None)
+    if armario is None:
+        return Vector((0.0, 0.0, 0.0))
+    return Vector((float(getattr(armario, 'origem_dx_mm', 0.0) or 0.0),
+                   float(getattr(armario, 'origem_dy_mm', 0.0) or 0.0),
+                   float(getattr(armario, 'origem_dz_mm', 0.0) or 0.0))) / 1000.0
+
+
 def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     """Refaz as chapas do armário a partir do spec e devolve [objetos] na cena."""
     import bpy  # type: ignore
@@ -1282,6 +1298,10 @@ def gerar(root, spec, divisoes=(), lista_gavetas=(), lista_internos=()):
             if deslocamento is not None:
                 objeto.location = deslocamento
                 objeto.rotation_euler = (rotacao or 0.0, 0.0, 0.0)
+            # Deslocamento do origin (Leonardo, 2026-12-09 12:12 -03): as peças nascem deslocadas de
+            # -offset, então a geometria fica parada no mundo quando o origin sai do centro — e a
+            # regeneração não devolve o origin para o centro. Sem offset guardado, zero: nada muda.
+            objeto.location -= _deslocamento_origem_em_metros(root)
             # Slot None (material liberado por `batch_remove` depois de um render, ex.: a malha
             # compartilhada das corrediças) não pode quebrar o Gerar: o Blender o ignora no
             # depsgraph; aqui ele só é pulado na comparação.
