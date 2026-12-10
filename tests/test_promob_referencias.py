@@ -13,6 +13,8 @@ o que sobra com "promob" no código é só identificador interno, e cada caso te
   nomes de classe (`BTM_OT_StandardsImportPromob`), chaves gravadas (`PROMOB_IMPORT`, `PROMOB_STANDARD`,
   `btm_promob_abertura`), a extensão de arquivo `.promob` e o caminho real de uma spec do Reversa
   (`_reversa_forward/015-construtor-armario-promob/...`).
+- exceção decidida pelo Leonardo (21:26 -03): o nome do importador de projeto fica
+  "Importar projeto .Promob" — é o nome do formato de arquivo, não da marca no texto.
 
 O teste tira esses identificadores de cada linha e falha se "promob" sobrar em qualquer outro lugar — um
 rótulo novo com a marca (`bl_label = "Importar do Promob"`) quebra o teste mesmo que a linha também tenha
@@ -48,6 +50,7 @@ IDENTIFICADORES = (
     re.compile(r"from\s+\.+promob\s+import"),
     re.compile(r"from\s+\.\s+import\s+promob"),
     re.compile(r"015-construtor-armario-promob"),
+    re.compile(r"Importar projeto \.Promob"),
 )
 
 

@@ -71,7 +71,7 @@ def _montar():
                     if regiao is not None:
                         with context.temp_override(window=janela, area=area, region=regiao):
                             bpy.ops.view3d.view_all()
-        bpy.ops.ed.undo_push(message=tr("Importar projeto"))
+        bpy.ops.ed.undo_push(message=tr("Importar projeto .Promob"))
         _popup(tr("Projeto importado"), _relatorio(conversao['relatorio']))
     except Exception as exc:
         traceback.print_exc()
@@ -109,9 +109,9 @@ def _itens_do_ambiente(self, _context):
 
 
 class CAFFMOB_OT_promob_importar(bpy.types.Operator, ImportHelper):
-    """Abre um projeto importado (.promob) num arquivo novo, com paredes, portas, janelas e móveis"""
+    """Abre um projeto .Promob (.promob) num arquivo novo, com paredes, portas, janelas e móveis"""
     bl_idname = 'caffmob.promob_importar'
-    bl_label = "Importar projeto"
+    bl_label = "Importar projeto .Promob"
     bl_options = {'REGISTER'}
 
     filename_ext = '.promob'
@@ -140,9 +140,9 @@ class CAFFMOB_OT_promob_importar(bpy.types.Operator, ImportHelper):
 
 
 class CAFFMOB_OT_promob_confirmar(bpy.types.Operator):
-    """Escolhe o ambiente do projeto importado e confirma o fechamento do arquivo atual"""
+    """Escolhe o ambiente do projeto .Promob e confirma o fechamento do arquivo atual"""
     bl_idname = 'caffmob.promob_confirmar'
-    bl_label = "Importar projeto"
+    bl_label = "Importar projeto .Promob"
     bl_options = {'INTERNAL'}
 
     filepath: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})  # type: ignore

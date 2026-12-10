@@ -163,7 +163,7 @@ def draw_promob(layout, context):
     from ..promob import complemento
     box = layout.box()
     box.label(text=tr("Projeto importado"), icon='FILE_3D')
-    box.operator('caffmob.promob_importar', text=tr("Importar projeto"), icon='IMPORT')
+    box.operator('caffmob.promob_importar', text=tr("Importar projeto .Promob"), icon='IMPORT')
     dados = complemento.lido(context)
     if not dados:
         return
