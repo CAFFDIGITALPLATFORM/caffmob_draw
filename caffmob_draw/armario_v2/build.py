@@ -165,6 +165,8 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
         itens.extend(cantos_mod.carcassa_obliquo(spec, quadro))
     elif canto == 'CONCAVO':
         itens.extend(cantos_mod.carcassa_concavo(spec, quadro))
+    elif canto == 'CURVO':
+        itens.extend(cantos_mod.carcassa_curvo(spec, quadro))
     else:
         # Caixa (RN-04): laterais na altura da montagem; bases entre elas ou por cima, conforme a montagem.
         if spec.lateral_esq_ativa:
@@ -199,6 +201,10 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
     # No L a base fica sob o braço da frente (`y_frente_frente`); a segunda perna fica sem rodapé
     # (limite conhecido — o mockup é aéreo e não cobre a base do balcão em L).
     for peca in base_mod.pecas(spec, x0, x1, y_frente_frente, y_tras, altura, x_interno0, dir_):
+        # Curvo (127): o rodapé reto furaria a frente em arco — o balcão curvo nasce sem rodapé
+        # frontal (as bases em prisma chegam ao piso); o rodapé em arco fica para a próxima.
+        if canto == 'CURVO' and peca['papel'] == 'RODAPE':
+            continue
         itens.append(_peca(peca["papel"], peca["nome"], peca["box"], peca["espessura"]))
 
     # Tamponamento por face (spec 1.2): chapas por fora da caixa, com o avanço frontal do spec.
@@ -247,6 +253,10 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
         py0 = y_frente_util + divisao.recuo_frente + recuo['DIVISORIA']
         py1 = y_tras - divisao.recuo_tras
         if divisao.eixo == vaos_mod.VERTICAL:
+            # Curvo (127): sem divisória vertical — o vão é um só arco e a divisória reta furaria
+            # a porta curva.
+            if canto == 'CURVO':
+                continue
             px = x_interno0 + reg_x + divisao.posicao
             itens.append(_peca('DIVISORIA', "Divisória" if divisao.tipo != vaos_mod.ESPACADOR else "Distanciador",
                                _caixa(px, px + divisao.espessura, py0, py1,
@@ -266,6 +276,14 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                 pontos_prat = cantos_mod.pontos_prateleira_l(
                     largura, profundidade, cantos_mod.medida_a(spec), cantos_mod.medida_b(spec),
                     divisao.espessura, getattr(spec, 'corner_side', 'ESQ'))
+                itens.append(cantos_mod._peca_prisma(
+                    'PRATELEIRA', "Prateleira", pontos_prat, pz, pz + divisao.espessura,
+                    divisao.espessura, veio='HORIZONTAL', fitas=FITA_FRENTE,
+                    origem_uid=divisao.uid))
+            elif canto == 'CURVO':
+                # Prateleira curva (127): o prisma de quarto de disco insetado — o retângulo do vão
+                # furaria o arco e a lateral.
+                pontos_prat = cantos_mod.pontos_prateleira_curvo(spec, quadro)
                 itens.append(cantos_mod._peca_prisma(
                     'PRATELEIRA', "Prateleira", pontos_prat, pz, pz + divisao.espessura,
                     divisao.espessura, veio='HORIZONTAL', fitas=FITA_FRENTE,
@@ -394,8 +412,9 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                            veio='VERTICAL', fitas=SEM_FITA, movel=False))
     # No L não há portas na face da frente (y=−A): as duas portas do mockup (uma por braço, nas
     # faces voltadas para o vão) já saíram da `carcassa_l` — a faixa da frente aqui seria porta
-    # sobre o fundo. Bifold, basculante, deslizante e dupla-face também não valem no L.
-    if canto != 'L' and spec.porta_ativa and not spec.deslizante_ativa:
+    # sobre o fundo. Bifold, basculante, deslizante e dupla-face também não valem no L. No curvo
+    # (127) vale o mesmo: a porta curva da `carcassa_curvo` já ocupa a frente inteira.
+    if canto not in ('L', 'CURVO') and spec.porta_ativa and not spec.deslizante_ativa:
         if getattr(spec, 'bifold', False):
             # Bifold (032): folhas articuladas de largura igual, 180° sobre a vizinha.
             folhas = portas_mod.folhas_bifold(comprimento_frente, spec.porta_folhas,
@@ -471,7 +490,7 @@ def pecas(spec, divisoes=(), lista_gavetas=(), lista_internos=()):
                                                  traseira=True,
                                                  sentido=getattr(spec, 'porta_sentido', 'FORA')))
                 cursor += folha.largura
-    elif canto != 'L' and spec.deslizante_ativa:
+    elif canto not in ('L', 'CURVO') and spec.deslizante_ativa:
         folhas = portas_mod.folhas_deslizantes(comprimento_frente, spec.deslizante_folhas,
                                                sobreposicao=spec.deslizante_sobreposicao,
                                                material=spec.deslizante_material,

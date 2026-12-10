@@ -264,7 +264,12 @@ class Montagem:
         return Matrix.Translation(Vector(origem) * MM) @ m
 
     def _camada(self, colecao, nome):
-        """Subcoleção da camada do Promob: a camada desligada no projeto entra oculta, e o olho a liga de novo."""
+        """Subcoleção da camada do Promob: a camada desligada no projeto entra oculta, e o olho a liga de novo.
+
+        A coleção leva `hide_viewport` + `hide_render` (contrato do 071); os objetos dela NÃO são
+        ocultos um a um — escondidos pela coleção eles continuam no plano de corte (071) e a matriz
+        deles não se perde, porque o `hide_viewport` que perdia a matriz na #99 era o do OBJETO.
+        A marca `btm_promob_camada_oculta` (127) registra que a camada nasceu desligada no projeto."""
         nome = (nome or 'Default').strip()[:50] or 'Default'
         chave = (colecao.name, nome)
         if chave not in self.camadas:
@@ -272,12 +277,15 @@ class Montagem:
             colecao.children.link(sub)
             sub['btm_promob_camada'] = nome
             sub.hide_viewport = sub.hide_render = nome in set(self.c.get('camadas_ocultas') or ())
+            if sub.hide_viewport:
+                sub['btm_promob_camada_oculta'] = True
             self.camadas[chave] = sub
         return self.camadas[chave]
 
     def _objeto(self, no, dados, colecao, pai, matriz):
         obj = bpy.data.objects.new(no['nome'], dados)
-        self._camada(colecao, no.get('camada')).objects.link(obj)
+        sub = self._camada(colecao, no.get('camada'))
+        sub.objects.link(obj)
         obj['btm_promob_item'] = no['promob_id']
         ferragem = _ferragem_do_nome(no['nome'])
         if ferragem is not None:
@@ -286,13 +294,18 @@ class Montagem:
                 obj['btm_ferragem_comprimento_mm'] = ferragem[1]
         if 'lix' in str(no.get('promob_id') or '').lower():
             obj['btm_promob_agregado'] = 'lixeira'   # D4: o agregado de lixeira do Promob fica marcado
+        elif 'painel lateral' in str(no.get('nome') or '').lower():
+            obj['btm_promob_agregado'] = 'painel_lateral'   # 127: o agregado do painel lateral
+        elif 'prateleira' in str(no.get('nome') or '').lower():
+            obj['btm_promob_agregado'] = 'prateleira'   # 127: o agregado da prateleira
         if pai is not None:
             obj.parent = pai
         obj.matrix_world = matriz
+        # Só o item oculto no projeto some por ele mesmo, com `hide_set` (126): `hide_viewport`
+        # no objeto faz o Blender gravar a matriz de mundo como identidade no arquivo (ELEDE, 72
+        # dobradiças na origem). O objeto de camada oculta NÃO some aqui — a coleção da camada o
+        # esconde (071), e ele continua no plano de corte e com a matriz certa.
         obj.hide_render = not no['visivel']
-        # Esconde na viewport sem tirar do grafo: `hide_viewport=True` faz o Blender gravar a matriz
-        # de mundo como identidade no arquivo (ELEDE, 72 dobradiças na origem); `hide_set` mantém o
-        # objeto avaliado e a matriz gravada certa.
         obj.hide_set(not no['visivel'])
         self.criados += 1
         return obj
@@ -344,7 +357,7 @@ class Montagem:
             if material is not None and o.type == 'MESH' and not o.data.materials:
                 o.data.materials.append(material)
             o.hide_render = not no['visivel']
-            o.hide_set(not no['visivel'])   # como em `_objeto`: esconde sem tirar do grafo
+            o.hide_set(not no['visivel'])   # como em `_objeto`: só o item oculto some por ele mesmo
         return raiz
 
     def no(self, no, colecao, pai=None):
@@ -471,8 +484,11 @@ def avaliar_ocultos(context, objetos):
     identidade (medido no ELEDE, 72 dobradiças na origem) e só é recalculada quando o objeto
     aparece. Desocultar, avaliar e reocultar com `hide_set` deixa a matriz certa — e gravada
     certa no arquivo, porque o objeto continua no grafo (`hide_set` esconde só na viewport).
-    Também converte o esconderijo antigo (`hide_viewport`) para `hide_set`.
+    Também converte o esconderijo antigo (`hide_viewport`) para `hide_set`. As coleções de
+    camada NÃO entram aqui: a coleção oculta é o comportamento certo (071) e os objetos dela
+    têm a matriz gravada normalmente, porque o `hide_viewport` deles é False.
     """
+    objetos = list(objetos)
     ocultos = [o for o in objetos if o.hide_viewport or o.hide_get()]
     if not ocultos:
         return 0

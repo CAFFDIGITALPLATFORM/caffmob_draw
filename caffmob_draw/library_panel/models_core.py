@@ -21,12 +21,12 @@ Model = namedtuple(
     'Model',
     'id label cabinet_type width_mm door_swing shelves structure_id '
     'drawers corner_kind right_width_mm kind opening_model default_material height_mm sill_mm category '
-    'environments corner_side testa_mm',
-    defaults=("", 0, 'NONE', 0, 'MODULE', "", "", 0, 0, "", (), 'ESQ', 0),
+    'environments corner_side testa_mm depth_mm',
+    defaults=("", 0, 'NONE', 0, 'MODULE', "", "", 0, 0, "", (), 'ESQ', 0, 0),
 )
 CABINET_TYPES = ('BASE', 'WALL', 'TALL')
 DOOR_SWINGS = ('NONE', 'LEFT', 'RIGHT', 'DOUBLE', 'FLIP', 'SLIDE', 'BIFOLD')
-CORNER_KINDS = ('NONE', 'L', 'OBLIQUE', 'CR', 'CONCAVO')
+CORNER_KINDS = ('NONE', 'L', 'OBLIQUE', 'CR', 'CONCAVO', 'CURVO')
 OPENING_KINDS = ('DOOR', 'WINDOW')
 OPENING_CATEGORIES = (
     'portas_giro',
@@ -79,6 +79,9 @@ def _parse_cabinet_item(item, warnings):
         return None
     else:
         envs = tuple(environments)
+    # Profundidade por modelo (127): 0 = a do Padrão de Dimensões, como antes; o curvo precisa dela
+    # (profundidade = largura = raio).
+    depth = _count(item, 'depth_mm', warnings)
     return Model(
         str(item['id']),
         str(item.get('label') or item['id']),
@@ -99,6 +102,7 @@ def _parse_cabinet_item(item, warnings):
         envs,
         corner_side,
         testa,
+        depth,
     )
 
 

@@ -17,8 +17,11 @@ FACE_ITEMS = [(f, limits.FACE_LABELS[f], "") for f in limits.FACES]
 KIND_ITEMS = [('AGGREGATE', "Agregado", "Peça presa ao pai"), ('LEAF', "Folha de porta", "Folha que abre e fecha")]
 MOTION_ITEMS = [('SWING', "Giro", "A folha gira em torno de um eixo"),
                 ('SLIDE', "Correr", "A folha desliza num trilho"),
-                ('DRAWER', "Gaveta", "A gaveta corre em profundidade, para fora da frente")]     # 067 RF-101
-HINGE_ITEMS = [('LEFT', "Esquerda", ""), ('RIGHT', "Direita", ""), ('TOP', "Topo", ""), ('BOTTOM', "Base", "")]
+                ('DRAWER', "Gaveta", "A gaveta corre em profundidade, para fora da frente"),     # 067 RF-101
+                ('FOLD', "Dobra", "A folha dobra em duas partes (sanfonada/camarão)"),          # 127
+                ('POCKET', "Escamoteável", "A folha gira 90° e some no bolso do armário")]      # 127
+HINGE_ITEMS = [('LEFT', "Esquerda", ""), ('RIGHT', "Direita", ""), ('TOP', "Topo", ""), ('BOTTOM', "Base", ""),
+               ('CENTER', "Centro", "Eixo no meio da folha (pivotante)")]                          # 127
 SWING_ITEMS = [('OUT', "Para fora", "Abre para o lado da frente"), ('IN', "Para dentro", "Abre para o lado de trás")]
 SLIDE_ITEMS = [('POS_X', "Para a direita", ""), ('NEG_X', "Para a esquerda", "")]
 
@@ -124,6 +127,9 @@ class BTM_PG_Aggregate(bpy.types.PropertyGroup):
                                       update=_guarded('slide_dir', _leaf_setup))  # type: ignore
     travel: bpy.props.FloatProperty(name="Curso", default=0.5, min=0.001, subtype='DISTANCE', unit='LENGTH',
                                     update=_guarded('travel', _travel))  # type: ignore
+    fold_slide: bpy.props.FloatProperty(
+        name="Deslize da dobra", default=0.0, min=0.0, subtype='DISTANCE', unit='LENGTH',
+        description="Quanto o pivô da folha dobrável desliza no trilho ao abrir (camarão: metade da largura; sanfonada: 0)")  # type: ignore
     open_value: bpy.props.FloatProperty(
         name="Abertura", min=0.0, max=1.0, subtype='FACTOR',
         description="0 = fechada; 1 = abertura máxima. Para ao encostar em parede ou objeto",
