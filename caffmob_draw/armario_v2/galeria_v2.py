@@ -140,7 +140,9 @@ def preset(context, modelo, linha=LINHA_PADRAO):
     # Altura por modelo (032, Pacote E): o `height_mm` do catálogo vence o Padrão de Dimensões.
     altura = float(getattr(modelo, 'height_mm', 0) or 0) or padrao_altura
     # Profundidade do Padrão de Dimensões (por linha e tipo); a reserva só entra quando ele não responde.
-    profundidade = padrao_profundidade if padrao_profundidade > 0.0 else PROFUNDIDADES.get(tipo, 560.0)
+    # O `depth_mm` do modelo vence o Padrão (127: o curvo precisa de profundidade = largura = raio).
+    profundidade = float(getattr(modelo, 'depth_mm', 0) or 0) or (
+        padrao_profundidade if padrao_profundidade > 0.0 else PROFUNDIDADES.get(tipo, 560.0))
     gavetas = int(getattr(modelo, 'drawers', 0) or 0)
     extras = _extras_do_catalogo().get(str(getattr(modelo, 'id', '')), {})
     abertura = (getattr(modelo, 'door_swing', '') or 'NONE').upper()
@@ -176,6 +178,7 @@ def preset(context, modelo, linha=LINHA_PADRAO):
         'pistao': bool(extras.get('pistao', False)),
         'corner_kind': str(getattr(modelo, 'corner_kind', 'NONE') or 'NONE').upper(),
         'corner_side': str(getattr(modelo, 'corner_side', 'ESQ') or 'ESQ').upper(),
+        'raio_curvo_mm': float(getattr(modelo, 'raio_curvo_mm', 0) or 0),
         'right_width': float(getattr(modelo, 'right_width_mm', 0) or 0),
         'testa': float(getattr(modelo, 'testa_mm', 0) or 0),
         'dupla_face': bool(extras.get('dupla_face', False)),
@@ -354,6 +357,9 @@ def montar(raiz, dados):
         # Modelo do mockup: os braços A/B vêm do preset (a profundidade do Padrão de Dimensões).
         armario.medida_a_mm = float(dados.get('medida_a', 0.0) or 0.0)
         armario.medida_b_mm = float(dados.get('medida_b', 0.0) or 0.0)
+    if dados.get('corner_kind', 'NONE') == 'CURVO':
+        # Curvo (127): o raio vem do preset (0 = o menor entre largura e profundidade).
+        armario.raio_curvo_mm = float(dados.get('raio_curvo_mm', 0.0) or 0.0)
     armario.testa_ajuste_mm = float(dados.get('testa', 0.0) or 0.0)
     # Dupla-face e nicho vazado não têm fundo (o vazado é passante; o nicho comum mantém o dele).
     armario.dupla_face = bool(dados.get('dupla_face', False))

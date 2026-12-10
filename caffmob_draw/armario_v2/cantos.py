@@ -310,8 +310,9 @@ def vao_cego_mm(spec):
 def faixa_frente(spec, quadro):
     """(x_inicio, x_fim, painel_cego) das folhas na frente, em milímetros.
 
-    Reto e L usam o vão inteiro; o CR tira a zona cega do lado do canto e devolve o painel fixo que a
-    cobre (ou `None`); o oblíquo tira o chanfro do lado do canto. O painel cego é a `box` da chapa fixa.
+    Reto, L e curvo usam o vão inteiro (a porta curva do curvo já ocupa a frente inteira); o CR
+    tira a zona cega do lado do canto e devolve o painel fixo que a cobre (ou `None`); o oblíquo
+    tira o chanfro do lado do canto. O painel cego é a `box` da chapa fixa.
     """
     x0 = quadro['x0']
     x1 = quadro['x1']
@@ -566,6 +567,113 @@ def carcassa_concavo(spec, quadro):
         setor = pontos_arco(cx, cy, raio, a0, a1, 8) \
             + list(reversed(pontos_arco(cx, cy, raio - esp_porta, a0, a1, 8)))
         pecas.append(_peca_prisma('PORTA', "Porta curva do canto côncavo", setor, inf, altura - sup,
+                                  esp_porta, veio='VERTICAL', movel=True, curso=95.0, eixo='GIRO'))
+    return pecas
+
+
+def pontos_curvo(raio, lado='ESQ'):
+    """Polígono (x, y) do footprint curvo: quarto de disco de raio `raio`, com o centro no canto de
+    trás do lado do canto — as duas faces planas (os raios do quarto de disco) encostam nas paredes
+    e a frente é o arco convexo de 90° (127). O arco encontra cada face plana a 90° (é a quina do
+    quarto de disco, como num pilar de quarto de círculo), não tangente."""
+    r = float(raio)
+    x0, x1 = -r / 2.0, r / 2.0
+    if str(lado or 'ESQ').upper() == 'DIR':
+        pontos = [(x1, 0.0)] + pontos_arco(x1, 0.0, r, 180.0, 270.0, 8)
+    else:
+        pontos = [(x0, 0.0)] + pontos_arco(x0, 0.0, r, 270.0, 360.0, 8)
+    return _ccw(pontos)
+
+
+def raio_curvo(spec):
+    """Raio da frente curva em milímetros: o do spec (0 = o menor entre largura e profundidade); a
+    validação (`spec.validar`) já exige 300–1200 mm e largura = profundidade = raio."""
+    raio = float(getattr(spec, 'raio_curvo_mm', 0.0) or 0.0)
+    if raio <= 0.0:
+        raio = min(float(spec.largura), float(spec.profundidade))
+    return max(300.0, min(raio, 1200.0))
+
+
+def pontos_prateleira_curvo(spec, quadro):
+    """Polígono (x, y) da prateleira do curvo: o quarto de disco insetado de `t` nas três faces
+    (a porta curva, a lateral e o fundo) — o mesmo padrão da `pontos_prateleira_l`, que inseta o L
+    da espessura. `t` é o maior entre a espessura da porta, da lateral e do fundo, para a prateleira
+    não furar nenhuma das três chapas; o centro vai para o canto interno (lateral + fundo) e o raio
+    perde 2t, então a prateleira fica ~10 mm atrás do arco no meio da curva."""
+    t = max(float(spec.espessura_porta), float(quadro['esq']), float(quadro['dir_']),
+            float(spec.espessura_fundo))
+    raio = raio_curvo(spec) - 2.0 * t
+    lado = str(getattr(spec, 'corner_side', 'ESQ') or 'ESQ').upper()
+    x0, x1 = quadro['x0'], quadro['x1']
+    if lado == 'DIR':
+        cx, cy = x1 - t, -t
+        pontos = [(cx, cy)] + pontos_arco(cx, cy, raio, 180.0, 270.0, 8)
+    else:
+        cx, cy = x0 + t, -t
+        pontos = [(cx, cy)] + pontos_arco(cx, cy, raio, 270.0, 360.0, 8)
+    return _ccw(pontos)
+
+
+def carcassa_curvo(spec, quadro):
+    """[peças] da carcaça curva: laterais radiais, bases em prisma de quarto de disco, fundo na face
+    de trás e porta curva.
+
+    As duas faces planas encostam nas paredes (a do lado do canto e a de trás); a frente é o arco
+    convexo de 90°. A porta é o setor anular do arco, como a do côncavo, e ocupa a frente inteira —
+    por isso `build.pecas` pula as portas planas da frente no curvo. Sem divisória vertical: o vão
+    é um só arco e a divisória reta furaria a porta curva. O rodapé reto também não entra (ver
+    `build.pecas`): o balcão curvo nasce sem rodapé frontal.
+    """
+    x0, x1 = quadro['x0'], quadro['x1']
+    altura = quadro['altura']
+    esq, dir_ = quadro['esq'], quadro['dir_']
+    inf, sup = quadro['inf'], quadro['sup']
+    esp_porta = quadro['esp_porta']
+    t_fundo = float(spec.espessura_fundo)
+    recuo_fundo = float(spec.fundo_recuo)
+    lado = str(getattr(spec, 'corner_side', 'ESQ') or 'ESQ').upper()
+    raio = raio_curvo(spec)
+    pontos = pontos_curvo(raio, lado)
+    pecas = []
+    # Laterais radiais: a do lado do canto, ao longo da parede lateral; a de trás é o fundo.
+    if lado == 'DIR':
+        if quadro.get('lat_dir', True):
+            pecas.append(_peca('LATERAL', "Lateral direita",
+                               ((x1 - dir_, -raio, 0.0), (x1, 0.0, altura)), dir_,
+                               veio='VERTICAL', fitas=(True, False, False, False)))
+    else:
+        if quadro.get('lat_esq', True):
+            pecas.append(_peca('LATERAL', "Lateral esquerda",
+                               ((x0, -raio, 0.0), (x0 + esq, 0.0, altura)), esq,
+                               veio='VERTICAL', fitas=(True, False, False, False)))
+    # Bases em prisma com o footprint de quarto de disco.
+    if quadro.get('base_inf', True):
+        pecas.append(_peca_prisma('BASE_INF', "Base inferior", pontos, 0.0, inf, inf,
+                                  veio='HORIZONTAL', fitas=(True, False, False, False)))
+    if quadro.get('base_sup', True):
+        pecas.append(_peca_prisma('BASE_SUP', "Base superior", pontos, altura - sup, altura, sup,
+                                  veio='HORIZONTAL', fitas=(True, False, False, False)))
+    # Fundo retangular na face de trás (a outra face plana do quarto de disco): começa na face
+    # interna da lateral, para não sobrepor a ela.
+    if quadro.get('fundo', True):
+        fy1 = -recuo_fundo
+        if lado == 'DIR':
+            pecas.append(_peca('FUNDO', "Fundo",
+                               ((x0, fy1 - t_fundo, inf), (x1 - dir_, fy1, altura - sup)), t_fundo))
+        else:
+            pecas.append(_peca('FUNDO', "Fundo",
+                               ((x0 + esq, fy1 - t_fundo, inf), (x1, fy1, altura - sup)), t_fundo))
+    # Porta curva: setor anular do arco — arco externo de raio R e interno de R - espessura da porta.
+    if quadro.get('porta', True):
+        if lado == 'DIR':
+            cx, cy = x1, 0.0
+            a0, a1 = 180.0, 270.0
+        else:
+            cx, cy = x0, 0.0
+            a0, a1 = 270.0, 360.0
+        setor = pontos_arco(cx, cy, raio, a0, a1, 8) \
+            + list(reversed(pontos_arco(cx, cy, raio - esp_porta, a0, a1, 8)))
+        pecas.append(_peca_prisma('PORTA', "Porta curva do canto curvo", setor, inf, altura - sup,
                                   esp_porta, veio='VERTICAL', movel=True, curso=95.0, eixo='GIRO'))
     return pecas
 

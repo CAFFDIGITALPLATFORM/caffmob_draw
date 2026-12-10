@@ -25,7 +25,8 @@ REST_KEY = 'btm_leaf_rest'
 FREE_CONTACT_KEY = 'btm_free_contact'      # peça da esquadria no fim do curso livre (feature 007)
 OPEN_KEY = 'btm_open_fraction'
 # Sinal do ângulo para abrir "para fora" (para −Y do pai); "para dentro" inverte.
-OUT_SIGN = {'LEFT': -1.0, 'RIGHT': 1.0, 'TOP': -1.0, 'BOTTOM': 1.0}
+# CENTER (pivotante, 127): o eixo fica no meio da folha e o giro é como o da esquerda.
+OUT_SIGN = {'LEFT': -1.0, 'RIGHT': 1.0, 'TOP': -1.0, 'BOTTOM': 1.0, 'CENTER': -1.0}
 
 
 def _matrix(values):
@@ -106,6 +107,8 @@ def base_point(box, motion, hinge):
         return Vector((hi.x, lo.y, lo.z))
     if hinge == 'TOP':
         return Vector((lo.x, lo.y, hi.z))
+    if hinge == 'CENTER':          # pivotante (127): o eixo fica no meio da folha
+        return Vector(((lo.x + hi.x) / 2.0, lo.y, lo.z))
     return Vector((lo.x, lo.y, lo.z))         # BOTTOM
 
 
@@ -122,7 +125,24 @@ def pose_matrix(agg, base, fraction):
     if agg.motion == 'DRAWER':
         # Gaveta (067 RF-101): corre em profundidade, para fora da frente (−Y no referencial canônico).
         return Matrix.Translation(base + Vector((0.0, -1.0, 0.0)) * agg.travel * max(0.0, min(1.0, fraction)))
-    axis = 'Z' if agg.hinge in ('LEFT', 'RIGHT') else 'X'
+    if agg.motion == 'FOLD':
+        # Dobra (127, sanfonada/camarão): o painel principal gira como a de giro e o pivô desliza
+        # no trilho pelo `fold_slide` (camarão: metade da largura; sanfonada: 0). A segunda metade
+        # da folha dobra pelo pivô filho, com driver em `make_fold` (dobra = −2 × ângulo).
+        f = max(0.0, min(1.0, fraction))
+        deslize = (1.0 if agg.slide_dir == 'POS_X' else -1.0) * float(getattr(agg, 'fold_slide', 0.0) or 0.0) * f
+        return Matrix.Translation(base + Vector((deslize, 0.0, 0.0))) @ Matrix.Rotation(
+            swing_angle(agg, f), 4, 'Z' if agg.hinge in ('LEFT', 'RIGHT', 'CENTER') else 'X')
+    if agg.motion == 'POCKET':
+        # Escamoteável (127): duas fases num só curso — até a metade a folha gira 90° na dobradiça;
+        # depois desliza para dentro do armário (+Y no referencial canônico, o bolso lateral),
+        # até o `travel` (a largura da folha). Fechada, volta pelo caminho inverso.
+        f = max(0.0, min(1.0, fraction))
+        angulo = swing_angle(agg, min(1.0, 2.0 * f))
+        recuo = float(agg.travel) * max(0.0, 2.0 * f - 1.0)
+        return Matrix.Translation(base + Vector((0.0, recuo, 0.0))) @ Matrix.Rotation(
+            angulo, 4, 'Z' if agg.hinge in ('LEFT', 'RIGHT', 'CENTER') else 'X')
+    axis = 'Z' if agg.hinge in ('LEFT', 'RIGHT', 'CENTER') else 'X'
     return Matrix.Translation(base) @ Matrix.Rotation(swing_angle(agg, fraction), 4, axis)
 
 
@@ -176,7 +196,7 @@ def rebuild_pivot(obj):
         for collection in obj.users_collection or parent.users_collection:
             collection.objects.link(pivot)
         agg.pivot = pivot
-    pivot.empty_display_type = 'SINGLE_ARROW' if agg.motion == 'SWING' else 'PLAIN_AXES'   # segue o movimento (RN-11)
+    pivot.empty_display_type = 'SINGLE_ARROW' if agg.motion in ('SWING', 'FOLD', 'POCKET') else 'PLAIN_AXES'   # segue o movimento (RN-11)
     pivot['btm_leaf_base'] = list(base)
     pivot.parent = parent
     pivot.matrix_parent_inverse = Matrix.Identity(4)
@@ -227,8 +247,12 @@ def low_travel(obj):
 
 
 def make_leaf(obj, parent, motion='SWING', hinge='LEFT', swing_sign='OUT', max_angle=90.0, slide_dir='POS_X',
-              travel=0.5):
-    """Converte `obj` em folha de porta de `parent` (sem mexer na malha)."""
+              travel=0.5, fold_slide=0.0):
+    """Converte `obj` em folha de porta de `parent` (sem mexer na malha).
+
+    `fold_slide` (127) é o deslize do pivô da folha dobrável (camarão: metade da largura;
+    sanfonada: 0); a segunda metade da folha é criada por `make_fold` depois desta chamada.
+    """
     agg = obj.btm_aggregate
     if not agg.is_aggregate:
         agg.orig_parent = obj.parent
@@ -236,7 +260,8 @@ def make_leaf(obj, parent, motion='SWING', hinge='LEFT', swing_sign='OUT', max_a
     rest = front_frame(parent).inverted() @ parent.matrix_world.inverted() @ obj.matrix_world
     obj[REST_KEY] = [v for row in rest for v in row]
     for name, value in (('kind', 'LEAF'), ('motion', motion), ('hinge', hinge), ('swing_sign', swing_sign),
-                        ('max_angle', max_angle), ('slide_dir', slide_dir), ('travel', travel), ('open_value', 0.0)):
+                        ('max_angle', max_angle), ('slide_dir', slide_dir), ('travel', travel), ('open_value', 0.0),
+                        ('fold_slide', fold_slide)):
         apply._write(obj, name, value)
     agg.parent_ref = parent
     agg.is_aggregate = True
@@ -250,8 +275,168 @@ def make_leaf(obj, parent, motion='SWING', hinge='LEFT', swing_sign='OUT', max_a
     return rebuild_pivot(obj)
 
 
+def _metade_da_malha(malha, plano_co, plano_no, manter_lado_negativo):
+    """(malha nova) com só um lado do plano de corte, com a face do corte tampada.
+
+    `manter_lado_negativo`: fica o lado para onde o plano NÃO aponta. A dobra corta a folha
+    ao meio no plano vertical do meio da largura; cada metade é um sólido fechado de novo.
+    """
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(malha)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=plano_co,
+                           plane_no=plano_no, clear_inner=manter_lado_negativo,
+                           clear_outer=not manter_lado_negativo)
+    _tampar_corte(bm)
+    nova = bpy.data.meshes.new(malha.name + ' (dobra)')
+    bm.to_mesh(nova)
+    bm.free()
+    return nova
+
+
+def _tampar_corte(bm):
+    """Fecha com um polígono o ciclo de arestas do corte (a aresta com uma só face).
+
+    Só tampa quando o corte é um ciclo único e fechado (o caso da chapa retangular); sem ciclo,
+    a metade fica aberta — o teste 127 confere o sólido fechado.
+    """
+    bordas = [e for e in bm.edges if len(e.link_faces) == 1]
+    if not bordas:
+        return
+    inicio = bordas[0]
+    ciclo = [inicio.verts[0], inicio.verts[1]]
+    usadas = {inicio}
+    fechado = False
+    while True:
+        ultimo = ciclo[-1]
+        proxima = next((e for e in bordas if e not in usadas and ultimo in e.verts), None)
+        if proxima is None:
+            break
+        usadas.add(proxima)
+        outro = proxima.verts[0] if proxima.verts[1] == ultimo else proxima.verts[1]
+        if outro == ciclo[0]:
+            fechado = True
+            break
+        ciclo.append(outro)
+    if fechado and len(ciclo) >= 3:
+        try:
+            bm.faces.new(ciclo)
+        except ValueError:
+            pass
+
+
+def make_fold(folha, parent):
+    """Divide a folha dobrável em duas metades articuladas (127, sanfonada/camarão).
+
+    A folha já é `LEAF` com movimento FOLD e pivô criado (`make_leaf`). A metade da dobradiça
+    fica na folha; a metade livre vira o objeto "<folha> (dobra)", filho do pivô da dobra
+    ("<folha> - Dobra", na aresta do meio), com driver: a dobra gira −2 × o ângulo do painel
+    principal — fechada as duas metades são coplanares; aberta a 90°, a livre dobra 180° sobre
+    a principal e fica paralela a ela (a cinemática da bifold: a ponta da segunda metade corre
+    no trilho e volta ao plano da abertura). A malha original fica guardada (com usuário falso)
+    para `remove_pivot` restaurar ao trocar o tipo de volta. Só vale para dobradiça vertical
+    (LEFT/RIGHT); folha em grupo não dobra.
+    """
+    from . import group
+    if group.is_group(folha):
+        raise ValueError("A folha em grupo não dobra: use uma folha de chapa única")
+    agg = folha.btm_aggregate
+    if agg.motion != 'FOLD':
+        raise ValueError("A folha precisa do movimento de dobra (FOLD)")
+    if agg.hinge not in ('LEFT', 'RIGHT'):
+        raise ValueError("A dobra só vale para dobradiça vertical (esquerda ou direita)")
+    pivot = pivot_of(folha)
+    if pivot is None:
+        raise ValueError("A folha dobrável precisa do pivô criado")
+    lo, hi = leaf_box(folha)
+    largura = hi.x - lo.x
+    if largura <= 0.0:
+        raise ValueError("A folha dobrável precisa de largura")
+    meio_x = (lo.x + hi.x) / 2.0
+    # Plano de corte no espaço local da malha: o `rest` leva do local ao canônico do pai.
+    resto = rest_matrix(folha)
+    if resto is None:
+        raise ValueError("A folha dobrável precisa da pose fechada gravada")
+    inverso = resto.inverted()
+    plano_co = inverso @ Vector((meio_x, 0.0, 0.0))
+    plano_no = (inverso.to_3x3() @ Vector((1.0, 0.0, 0.0))).normalized()
+    # Metade da dobradiça: LEFT fica com x < meio (lado negativo do plano); RIGHT, o contrário.
+    manter_negativo = agg.hinge == 'LEFT'
+    original = folha.data.copy()
+    original.use_fake_user = True
+    folha['btm_folha_malha_original'] = original.name
+    folha['btm_folha_largura_total'] = float(largura)
+    malha_a = _metade_da_malha(folha.data, plano_co, plano_no, manter_negativo)
+    malha_b = _metade_da_malha(folha.data, plano_co, plano_no, not manter_negativo)
+    if not malha_a.polygons or not malha_b.polygons:
+        bpy.data.meshes.remove(malha_a)
+        bpy.data.meshes.remove(malha_b)
+        raise ValueError("O corte da dobra não dividiu a folha em duas metades")
+    malha_velha = folha.data
+    folha.data = malha_a
+    if malha_velha is not None and malha_velha.users == 0:
+        bpy.data.meshes.remove(malha_velha)
+    # Pivô da dobra: na aresta do meio, no espaço local do pivô principal (a origem dele é a base).
+    base = _base(folha)
+    quadro = front_frame(parent)
+    ponto_dobra = quadro.inverted().to_3x3() @ Vector((meio_x - base.x, 0.0, 0.0))
+    pivo_dobra = bpy.data.objects.new(folha.name + ' - Dobra', None)
+    pivo_dobra.empty_display_type = 'PLAIN_AXES'
+    pivo_dobra.empty_display_size = 0.1
+    for colecao in folha.users_collection or parent.users_collection:
+        colecao.objects.link(pivo_dobra)
+    pivo_dobra['btm_dobra_de'] = folha.name
+    pivo_dobra.parent = pivot
+    pivo_dobra.matrix_parent_inverse = Matrix.Identity(4)
+    pivo_dobra.matrix_basis = Matrix.Translation(ponto_dobra)
+    painel_b = bpy.data.objects.new(folha.name + ' (dobra)', malha_b)
+    for colecao in folha.users_collection:
+        colecao.objects.link(painel_b)
+    painel_b['btm_painel_dobra'] = folha.name
+    painel_b.parent = pivo_dobra
+    painel_b.matrix_parent_inverse = Matrix.Identity(4)
+    painel_b.matrix_basis = Matrix.Translation(-ponto_dobra) @ folha.matrix_basis
+    # Driver da dobra: −2 × o ângulo do painel principal (o `btm_open_fraction` do pivô).
+    sinal = OUT_SIGN[agg.hinge] * (1.0 if agg.swing_sign == 'OUT' else -1.0)
+    constante = -2.0 * sinal * math.radians(float(agg.max_angle))
+    driver = pivo_dobra.driver_add('rotation_euler', 2).driver
+    driver.type = 'SCRIPTED'
+    driver.expression = '({}) * var'.format(repr(constante))
+    variavel = driver.variables.new()
+    variavel.name = 'var'
+    variavel.type = 'SINGLE_PROP'
+    variavel.targets[0].id = pivot
+    variavel.targets[0].data_path = '["{}"]'.format(OPEN_KEY)
+    bpy.context.view_layer.update()
+    return painel_b, pivo_dobra
+
+
+def _desfazer_dobra(obj):
+    """Apaga o painel e o pivô da dobra e devolve a malha original à folha (127)."""
+    nome = obj.name
+    for outro in list(bpy.data.objects):
+        if outro.get('btm_painel_dobra') == nome or outro.get('btm_dobra_de') == nome:
+            bpy.data.objects.remove(outro, do_unlink=True)
+    backup = obj.get('btm_folha_malha_original')
+    if backup and backup in bpy.data.meshes:
+        malha_velha = obj.data if obj.type == 'MESH' else None
+        obj.data = bpy.data.meshes[backup]
+        bpy.data.meshes[backup].use_fake_user = False
+        if malha_velha is not None and malha_velha.users == 0:
+            bpy.data.meshes.remove(malha_velha)
+    for chave in ('btm_folha_malha_original', 'btm_folha_largura_total'):
+        if chave in obj:
+            del obj[chave]
+
+
 def remove_pivot(obj):
-    """Volta a folha à pose fechada, filha direta do pai, e apaga o pivô."""
+    """Volta a folha à pose fechada, filha direta do pai, e apaga o pivô.
+
+    Folha dobrável (127): desfaz a dobra — apaga o painel da segunda metade e o pivô da dobra
+    e devolve a malha original guardada em `make_fold`.
+    """
+    if obj.btm_aggregate.motion == 'FOLD':
+        _desfazer_dobra(obj)
     pivot = pivot_of(obj)
     parent = obj.btm_aggregate.parent_ref
     rest = rest_matrix(obj)

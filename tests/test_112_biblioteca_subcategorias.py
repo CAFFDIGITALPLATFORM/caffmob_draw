@@ -3,7 +3,7 @@
 Roda sem Blender, de tests/:  python3 -m unittest test_112_biblioteca_subcategorias -v
 
 As 6 subcategorias da Biblioteca são as mesmas 6 abas de armários do catálogo da galeria
-(excluída, decisão do Leonardo 2026-12-09): cada um dos 92 modelos do library_models.json
+(excluída, decisão do Leonardo 2026-12-09): cada um dos 94 modelos do library_models.json
 cai em exatamente uma subcategoria, pela regra de `subcategorias.subcategoria_de`.
 """
 
@@ -24,11 +24,11 @@ class TestSubcategorias(unittest.TestCase):
     def setUpClass(cls):
         dados = json.loads((ROOT / "caffmob_draw" / "data" / "library_models.json").read_text(
             encoding="utf-8"))
-        # Os 92 armários são os 5 modelos-base + os 87 presets do JSON.
+        # Os 94 armários são os 5 modelos-base + os 89 presets do JSON (127: +2 curvos).
         cls.modelos = [m for m in dados["models"] + dados["presets"] if not m.get("invisivel")]
 
-    def test_92_modelos(self):
-        self.assertEqual(len(self.modelos), 92)
+    def test_94_modelos(self):
+        self.assertEqual(len(self.modelos), 94)
 
     def test_particao_disjunta_e_completa(self):
         visto = {}
@@ -46,8 +46,8 @@ class TestSubcategorias(unittest.TestCase):
             aba = subcategorias.subcategoria_de(modelo["id"], modelo.get("cabinet_type", "BASE"))
             contagem[aba] += 1
         self.assertEqual(contagem, {
-            "inferiores": 29, "altos": 23, "ilhas": 7,
-            "sup_baixos": 11, "sup_medios": 11, "sup_altos": 11,
+            "inferiores": 30, "altos": 23, "ilhas": 7,
+            "sup_baixos": 12, "sup_medios": 11, "sup_altos": 11,
         })
 
 

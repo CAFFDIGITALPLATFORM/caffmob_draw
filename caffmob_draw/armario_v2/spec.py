@@ -158,7 +158,10 @@ class Spec:
 
     # Cantos da galeria (032, Pacote E): 'NONE' reto, 'L' duas pernas, 'OBLIQUE' quina cortada a 45°,
     # 'CR' canto reto (confirmado por Leonardo, 2026-12-04; o vão sem uso ao lado do canto é o vão cego),
-    # 'CONCAVO' canto com arco reentrante (raio padrão 250 mm, decisão 13).
+    # 'CONCAVO' canto com arco reentrante (raio padrão 250 mm, decisão 13),
+    # 'CURVO' canto com frente em quarto de círculo (127): o armário ocupa o canto com duas faces
+    # retas nas paredes e a frente curva convexa de raio `raio_curvo_mm` (0 = o menor de largura e
+    # profundidade); a porta é o setor anular do arco, como a do côncavo.
     # `right_width_mm` é a segunda perna (L/obliquo/côncavo) ou a largura do vão cego (CR);
     # `testa_ajuste_mm` é a testa lateral de 15–60 mm do oblíquo com ajuste.
     # No L (modelo do mockup, 2026-12-08): `profundidade` é o total P e `right_width_mm` espelha P;
@@ -171,6 +174,7 @@ class Spec:
     medida_b_mm: float = 0.0
     testa_ajuste_mm: float = 0.0
     raio_concavo_mm: float = 250.0
+    raio_curvo_mm: float = 0.0
 
     # Frentes especiais da galeria (032, Pacote E): bifold (folhas articuladas), basculante (folha de eixo
     # no topo, com pistão no BOM), dupla-face (portas na frente e atrás, sem fundo) e nicho vazado (nicho
@@ -321,8 +325,17 @@ def validate(spec):
     if dados_dobradica['tipo'] == 'SUPERCURVA' and min(spec.folga_superior, spec.folga_inferior) < 2.0:
         problemas.append(tr("Dobradiça supercurva (embutida) exige folga perimetral de 2 a 3 mm"))
     # Cantos e frentes da galeria (032, Pacote E).
-    if spec.corner_kind not in ('NONE', 'L', 'OBLIQUE', 'CR', 'CONCAVO'):
+    if spec.corner_kind not in ('NONE', 'L', 'OBLIQUE', 'CR', 'CONCAVO', 'CURVO'):
         problemas.append(tr("Tipo de canto desconhecido: {}").format(spec.corner_kind))
+    if spec.corner_kind == 'CURVO':
+        # O curvo é um quarto de círculo: largura e profundidade são o raio (0 = o menor dos dois).
+        raio = float(getattr(spec, 'raio_curvo_mm', 0.0) or 0.0) or min(
+            float(spec.largura), float(spec.profundidade))
+        if not 300.0 <= raio <= 1200.0:
+            problemas.append(tr("Raio do curvo fora da faixa: {} mm (use 300–1200 mm)").format(f"{raio:g}"))
+        if abs(float(spec.largura) - raio) > 1.0 or abs(float(spec.profundidade) - raio) > 1.0:
+            problemas.append(tr("O curvo é um quarto de círculo: largura e profundidade têm de ser o raio "
+                                "({} mm)").format(f"{raio:g}"))
     if spec.corner_kind == 'CONCAVO':
         segunda = float(getattr(spec, 'right_width_mm', 0.0) or 0.0)
         if segunda <= float(spec.profundidade):

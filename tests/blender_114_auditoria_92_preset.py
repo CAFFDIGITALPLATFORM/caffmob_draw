@@ -1,4 +1,4 @@
-"""Auditoria dos 92 presets contra o nome que carregam (fix 2026-12-09, teste 114).
+"""Auditoria dos 94 presets contra o nome que carregam (fix 2026-12-09, teste 114; 127 soma os 2 curvos).
 
 Rodar de tests/:
     blender --background --factory-startup --python-exit-code 1 --python tests/blender_114_auditoria_92_preset.py
@@ -62,7 +62,7 @@ def _bbox_valida(obj):
 def script():
     dados = json.loads((ROOT / "caffmob_draw" / "data" / "library_models.json").read_text(encoding="utf-8"))
     modelos = [m for m in dados["models"] + dados["presets"] if not m.get("invisivel")]
-    check("o catálogo tem 92 modelos", len(modelos) == 92, f"{len(modelos)}")
+    check("o catálogo tem 94 modelos", len(modelos) == 94, f"{len(modelos)}")
     sem_pecas, nao_gerou = [], []
     for modelo in modelos:
         env.clean_scene()
@@ -106,7 +106,7 @@ def script():
         if mid.startswith("nicho"):
             check(f"{mid} tem prateleira", cont.get("PRATELEIRA", 0) >= 1,
                   f"prateleiras={cont.get('PRATELEIRA', 0)}")
-    check("todos os 92 geram", not nao_gerou, str(nao_gerou))
+    check("todos os 94 geram", not nao_gerou, str(nao_gerou))
     check("nenhum modelo fica sem peças de bbox não degenerada", not sem_pecas, str(sem_pecas))
 
     # L 1P = 2P por decisão do mockup (documentado com prova): os dois presets entregam as

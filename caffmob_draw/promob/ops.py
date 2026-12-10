@@ -348,6 +348,38 @@ class CAFFMOB_OT_promob_salvar_na_biblioteca(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class CAFFMOB_OT_promob_converter_para_v2(bpy.types.Operator):
+    """Converte o armário importado selecionado em armário CAFFMob paramétrico (127).
+
+    As medidas, portas e gavetas saem do grupo importado (nome + bbox); o armário novo nasce na
+    mesma posição, editável no editor, e o grupo importado vai para a coleção "Importado · original",
+    oculta. Não converte nicho, eletrodoméstico nem peça solta — o operador avisa e não mexe na cena.
+    """
+    bl_idname = 'caffmob.promob_converter_para_v2'
+    bl_label = 'Converter em armário paramétrico'
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return obj is not None and obj.get('btm_promob_item') is not None
+
+    def execute(self, context):
+        from . import converter_para_v2
+
+        obj = context.active_object
+        if obj is None or obj.get('btm_promob_item') is None:
+            self.report({'WARNING'}, tr("Selecione um armário importado do Promob"))
+            return {'CANCELLED'}
+        nova, gerou, avisos = converter_para_v2.converter(context, obj)
+        if nova is None:
+            self.report({'WARNING'}, ' '.join(avisos) or tr("Não foi possível converter"))
+            return {'CANCELLED'}
+        self.report({'INFO'}, tr("Convertido em armário paramétrico: {} (origem: {})").format(
+            nova.name, obj.name) + (' — ' + '; '.join(avisos) if avisos else ''))
+        return {'FINISHED'}
+
+
 class CAFFMOB_OT_promob_importar(bpy.types.Operator, ImportHelper):
     """Abre um projeto .Promob (.promob) num arquivo novo, com paredes, portas, janelas e móveis"""
     bl_idname = 'caffmob.promob_importar'
@@ -459,7 +491,8 @@ def menu_importar(self, _context):
 
 classes = (CAFFMOB_OT_promob_importar, CAFFMOB_OT_promob_confirmar, CAFFMOB_OT_promob_salvar_blend,
            CAFFMOB_OT_promob_reparar_matrizes, CAFFMOB_OT_promob_resolver_texturas,
-           CAFFMOB_OT_promob_associar_textura, CAFFMOB_OT_promob_salvar_na_biblioteca, CAFFMOB_FH_promob)
+           CAFFMOB_OT_promob_associar_textura, CAFFMOB_OT_promob_salvar_na_biblioteca,
+           CAFFMOB_OT_promob_converter_para_v2, CAFFMOB_FH_promob)
 
 
 def register():

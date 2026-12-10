@@ -138,6 +138,10 @@ TIPOS_PORTA = (
     ('CORRER', "Correr", "Porta de correr, desliza na horizontal"),
     ('VIDRO', "Vidro", "Porta de vidro com perfil de alumínio"),
     ('SEM_PORTA', "Sem porta", "Remove a porta e deixa o vão aberto"),
+    ('SANFONADA', "Sanfonada", "A folha dobra em duas partes no trilho superior e recolhe na lateral"),
+    ('CAMARAO', "Camarão", "Folhas articuladas que dobram e correm no trilho, liberando o vão"),
+    ('ESCAMOTEAVEL', "Escamoteável", "A folha gira 90° e some no bolso lateral do armário"),
+    ('PIVOTANTE', "Pivotante", "A folha gira no eixo central, sem dobradiça lateral"),
 )
 
 CORES_VIDRO = (
@@ -177,10 +181,15 @@ def _vidro_tingido(chave, cor):
 
 
 def _aplicar_vidro(folha, perfil_mm, cor_vidro):
-    """Troca o painel da folha por vidro e marca o perfil e a cor (o perfil de alumínio fica)."""
+    """Troca o painel da folha por vidro e marca o perfil e a cor (o perfil de alumínio fica).
+
+    Na folha dobrada, o vidro entra também no painel da segunda metade.
+    """
     from ..openings import materials
     vidro = materials.get('GLASS') if cor_vidro == 'INCOLOR' else _vidro_tingido('GLASS_' + cor_vidro, cor_vidro)
-    for obj in [folha] + list(folha.children_recursive):
+    alvos = [folha] + list(folha.children_recursive)
+    alvos += [o for o in bpy.data.objects if o.get('btm_painel_dobra') == folha.name]
+    for obj in alvos:
         if obj.type != 'MESH':
             continue
         for i, slot in enumerate(obj.data.materials):
@@ -195,7 +204,14 @@ def _aplicar_vidro(folha, perfil_mm, cor_vidro):
 
 
 def _trocar_tipo(folha, tipo, perfil_mm, cor_vidro):
-    """Troca o tipo da folha; devolve o que foi feito ('giro'|'basculante'|'correr'|'vidro'|'removida')."""
+    """Troca o tipo da folha; devolve o que foi feito ('giro'|'basculante'|'correr'|'vidro'|'removida'|
+    'sanfonada'|'camarao'|'escamoteavel'|'pivotante').
+
+    Sanfonada/camarão (127): a folha vira FOLD e é dividida em duas metades articuladas — a sanfonada
+    só dobra (o pivô fica parado) e a camarão dobra e desliza metade da largura no trilho. A
+    escamoteável gira 90° e some no bolso (o curso é a largura da folha). A pivotante gira no eixo
+    central da folha, até 110°.
+    """
     if tipo == 'SEM_PORTA':
         leaf.remove_pivot(folha)
         for obj in sorted([folha] + list(folha.children_recursive),
@@ -207,22 +223,51 @@ def _trocar_tipo(folha, tipo, perfil_mm, cor_vidro):
         _aplicar_vidro(folha, perfil_mm, cor_vidro)
         return 'vidro'
     agg = folha.btm_aggregate
-    if agg.open_value:
+    # Fecha pela fração real do pivô (`current_fraction`), não pelo `open_value` do painel: o
+    # `apply_fraction` (animação, teste) grava só o `btm_open_fraction` do pivô, e trocar o tipo
+    # com a folha aberta faria o `make_leaf` gravar a pose aberta como fechada (127).
+    if leaf.current_fraction(folha) > 0.0:
         agg.open_value = 0.0
         leaf.apply_fraction(folha, 0.0)
+    # A largura sai antes do `remove_pivot` (ele apaga a pose fechada): na folha dobrada vale
+    # a largura total guardada, não a da metade que ficou na folha.
+    largura = float(folha.get('btm_folha_largura_total') or 0.0)
+    if largura <= 0.0:
+        try:
+            lo, hi = leaf.leaf_box(folha)
+            largura = hi.x - lo.x
+        except (AttributeError, TypeError, ValueError):
+            largura = 0.0
     parent = agg.parent_ref
     leaf.remove_pivot(folha)
+    # O `remove_pivot` devolve a folha à pose fechada pela matriz local; o `make_leaf` abaixo lê
+    # a `matrix_world` para gravar a pose fechada — sem atualizar o depsgraph ela ainda é a da
+    # pose aberta (a folha foi fechada pelo `apply_fraction` logo acima) e a pose fechada
+    # gravada sairia girada 90° (127: a caixa da folha trocava largura por espessura).
+    bpy.context.view_layer.update()
     if tipo == 'GIRO':
         leaf.make_leaf(folha, parent, motion='SWING', hinge='LEFT', max_angle=90.0)
     elif tipo == 'BASCULANTE':
         leaf.make_leaf(folha, parent, motion='SWING', hinge='TOP', max_angle=102.0)
     elif tipo == 'CORRER':
         leaf.make_leaf(folha, parent, motion='SLIDE', slide_dir='POS_X', travel=0.5)
+    elif tipo == 'SANFONADA':
+        leaf.make_leaf(folha, parent, motion='FOLD', hinge='LEFT', max_angle=90.0, fold_slide=0.0)
+        leaf.make_fold(folha, parent)
+    elif tipo == 'CAMARAO':
+        leaf.make_leaf(folha, parent, motion='FOLD', hinge='LEFT', max_angle=90.0,
+                       fold_slide=largura / 2.0)
+        leaf.make_fold(folha, parent)
+    elif tipo == 'ESCAMOTEAVEL':
+        leaf.make_leaf(folha, parent, motion='POCKET', hinge='LEFT', max_angle=90.0, travel=largura)
+    elif tipo == 'PIVOTANTE':
+        leaf.make_leaf(folha, parent, motion='SWING', hinge='CENTER', max_angle=110.0)
     return tipo.lower()
 
 
 class BTM_OT_PortaTipo(bpy.types.Operator):
-    """Troca rápida do tipo de porta (giro, basculante 102°, correr, vidro, sem porta) — 126, 2026-12-10."""
+    """Troca rápida do tipo de porta (giro, basculante 102°, correr, vidro, sem porta, sanfonada,
+    camarão, escamoteável, pivotante) — 126, 2026-12-10; 127 acrescenta os quatro últimos."""
     bl_idname = 'caffmob_draw.porta_tipo'
     bl_label = "Tipo de porta"
     bl_options = {'REGISTER', 'UNDO'}

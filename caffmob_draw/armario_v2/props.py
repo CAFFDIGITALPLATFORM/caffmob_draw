@@ -40,7 +40,8 @@ PUXADOR_ITEMS = [('NENHUM', "Sem puxador", ""), ('CAVA', "Cava usinada no MDF", 
 PUXADOR_ORIENTACAO_ITEMS = [('HORIZONTAL', "Horizontal", ""), ('VERTICAL', "Vertical", ""),
                             ('VERTICAL_2L', "Vertical nos 2 lados", "")]
 CORNER_KIND_ITEMS = [('NONE', "Reto", ""), ('L', "Em L", ""), ('OBLIQUE', "Oblíquo", ""),
-                     ('CR', "Canto reto", ""), ('CONCAVO', "Côncavo", "")]
+                     ('CR', "Canto reto", ""), ('CONCAVO', "Côncavo", ""),
+                     ('CURVO', "Curvo", "Canto com frente em quarto de círculo (127)")]
 CORNER_SIDE_ITEMS = [('ESQ', "Esquerda", ""), ('DIR', "Direita", "")]
 LAYOUT_FRENTES_ITEMS = [('IGUAIS', "Gavetas iguais", ""), ('GAVETAO_2', "2 gavetões", ""),
                         ('GAVETA_2_GAVETOES', "1 gaveta + 2 gavetões", ""),
@@ -549,6 +550,10 @@ class BTM_PG_ArmarioV2(bpy.types.PropertyGroup):
                                              min=0.0, max=60.0)
     raio_concavo_mm: bpy.props.FloatProperty(name="Raio do côncavo (mm)", default=250.0,  # type: ignore
                                              min=50.0, max=600.0)
+    # Raio da frente curva (127): 0 = o menor entre largura e profundidade (o quarto de círculo
+    # usa o raio como largura e profundidade ao mesmo tempo — ver `spec.validar`).
+    raio_curvo_mm: bpy.props.FloatProperty(name="Raio do curvo (mm)", default=0.0,  # type: ignore
+                                           min=0.0, max=1200.0)
     # Frentes especiais da galeria (032, Pacote E).
     bifold: bpy.props.BoolProperty(name="Porta bifold (articulada)", default=False)  # type: ignore
     basculante: bpy.props.BoolProperty(name="Porta basculante", default=False)  # type: ignore

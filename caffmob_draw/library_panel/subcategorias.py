@@ -6,7 +6,7 @@ Biblioteca. A galeria foi excluída (decisão do Leonardo, 2026-12-09 09:47) e o
 duplicado (`catalogo_galeria.py`) foi removido: as listas de modelos vivem aqui, as de
 tampos/componentes em `loose_core.py` (mesmos ids de `pecas_avulsas.PECAS`) e as de
 estilos de frente em `armario_v2/frentes.py` (`ESTILOS`, enum "Estilo da frente").
-Nenhum item some: 69 nas abas + 23 só na Biblioteca = 92 armários do JSON.
+Nenhum item some: 69 nas abas + 23 só na Biblioteca = 92 armários do JSON (94 com os 2 curvos da 127).
 """
 
 from ..data.i18n import N_
@@ -17,6 +17,7 @@ ABAS_ARMAIROS = (
         'canto_cr_esq_950', 'canto_cr_2p_esq_1245', 'canto_cr_dir_950', 'canto_cr_2p_dir_1245',
         'canto_l_esq_950', 'canto_l_2p_esq_950', 'canto_l_dir_950', 'canto_l_2p_dir_950',
         'canto_obliquo_balcao', 'canto_obliquo_2p_900', 'canto_obliquo_1p_ajust_900', 'inferiores_concavo_900',
+        'inferiores_curvo_600',
         'gaveteiro_ct_4g_950', 'gaveteiro_ct_2g_1gav_950', 'gaveteiro_ct_2gav_950',
     )),
     ('altos', N_("Altos"), (
@@ -33,6 +34,7 @@ ABAS_ARMAIROS = (
         'sup_baixo_cr_esq_800', 'sup_baixo_cr_2p_esq_1176', 'sup_baixo_cr_dir_800', 'sup_baixo_cr_2p_dir_1176',
         'sup_baixo_l_esq_800', 'sup_baixo_l_2p_esq_800', 'sup_baixo_l_dir_800', 'sup_baixo_l_2p_dir_800',
         'sup_baixo_obliquo_1p_400', 'sup_baixo_obliquo_2p_800', 'sup_baixo_concavo_600',
+        'sup_baixo_curvo_600',
     )),
     ('sup_medios', N_("Superiores Médios (~700 mm)"), (
         'sup_medio_cr_esq_800', 'sup_medio_cr_2p_esq_1176', 'sup_medio_cr_dir_800', 'sup_medio_cr_2p_dir_1176',

@@ -265,6 +265,10 @@ def _desenhar_l(layout, raiz, armario, inline=False):
     col = box.column(align=True)
     col.prop(armario, "corner_kind", text="Canto")
     col.prop(armario, "corner_side", text="Lado")
+    if str(getattr(armario, "corner_kind", "NONE") or "NONE").upper() == "CURVO":
+        # Raio do curvo (127): 0 = o menor entre largura e profundidade (o quarto de círculo usa
+        # o raio como largura e profundidade ao mesmo tempo).
+        col.prop(armario, "raio_curvo_mm", text="Raio do curvo (mm)")
     # (c) Portas e Visualização (mockup): os alternadores são os da sessão (como no cabeçalho)
     # e o slider abre as duas portas do L de 0° a 90° ao vivo, sem passo de desfazer.
     box = layout.box()
