@@ -1,5 +1,17 @@
 # Changelog do CAFFMob Draw
 
+## 1.52.0 — 2026-12-10
+
+### Editor de ÁREA, janela Sol e Céu com gerenciamento de cores, 4º gizmo e correções de parede
+
+- **Editor de ÁREA** (`walls2d/area_editor/`): janela 2D própria para desenhar regiões na parede, com vértices e arestas arrastáveis, dados da aresta ao vivo e OK que guarda a região e desenha o contorno na face, sem duplicar.
+- **Sol e Céu em janela** (`sol_ceu.py`, `ui/`): o ícone do cabeçalho abre uma janela própria (Image Editor, aba Sol e Céu); a janela e o painel expõem o gerenciamento de cores real da cena — Mostrar, Visualizar, Aparência, Exposição, Gama, Curvas, Balanço dos tons brancos e Sequenciador.
+- **MCP e marca** (`mcp_remote.py`, textos da UI): a janela do MCP foca a aba com retry por timer; nome e descrições da marca Promob saem da UI, dos textos e dos comentários, mantendo o importador e os identificadores internos (incluindo “Importar projeto .Promob”).
+- **Armário em L** (`armario_v2/overlay.py`, `ops_placement.py`, `drawers/construtor.py`): o contorno vermelho desconta o offset do origin; quarta seta X− na face esquerda, cada seta X mexendo só no seu lado; régua frontal do gaveteiro fecha o vão entre a primeira frente e o tampo.
+- **Editor de Paredes** (`walls2d/`): OK não trava mais com porta/parede sem modificador de geometria; abertura estática mantém a espessura e entra em `static_openings`, com aviso em português; mitras pulam paredes estáticas e o piso/teto usa o pé-direito do projeto.
+- **Correção pré-existente** (`overlay.unregister`): `is_registered` não existe em GizmoGroup no Blender 5.2; o unregister passou a tolerar.
+- **Testes**: 18 testes puros (modelo AREA, varredura Promob e segurança); `blender_015`, `071`, `115`, `124` (517 linhas) e `125` com `exit=0` no Blender 5.2.2; `check_api.py` em 730 arquivos.
+
 ## 1.51.1 — 2026-12-09
 
 ### Menu fixo e minimizado, textura em qualquer objeto, veio por papel e UV+Flat por padrão
