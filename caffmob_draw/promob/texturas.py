@@ -91,6 +91,53 @@ def resolver(codigo, itens, caminho=None):
     return (melhor[1] if melhor else None), veio
 
 
+def resolver_por_nome(nome, itens):
+    """(item do catálogo, confiança 'alta'|'media') ou (None, None): casa o NOME de exibição do Promob
+    ('Freijó Imperial(1)', 'Cinza(5)', 'coz_branco') com o nome do item do catálogo do addon.
+
+    O `resolver` só casa códigos (`Dur_Cri_titanio_h`); os materiais que chegam só com o nome de exibição
+    caíam em "não resolvido". Aqui vale o nome: todas as palavras (3+ letras, sem o sufixo `(N)`) precisam
+    casar por prefixo com palavras do nome/coleção do item; nome exato tem confiança alta.
+    """
+    partes = [p for p in _palavras(re.sub(r'\(\d+\)$', '', nome or '')) if len(p) >= 3]
+    if not partes:
+        return None, None
+    melhor = None
+    for item in itens:
+        nome_item = _palavras(item['name'])
+        palavras = set(nome_item) | set(_palavras(item.get('collection', '')))
+        casadas = [p for p in partes if any(w.startswith(p) for w in palavras)]
+        if len(casadas) < len(partes):
+            continue
+        exata = set(partes) <= set(nome_item)
+        sobra = sum(1 for w in nome_item if not any(w.startswith(p) for p in partes))
+        chave = (1 if exata else 0, len(casadas), -sobra, -len(item['name']))
+        if melhor is None or chave > melhor[0]:
+            melhor = (chave, item)
+    if melhor is None:
+        return None, None
+    return melhor[1], ('alta' if melhor[0][0] else 'media')
+
+
+def sugerir(nome, itens, limite=5):
+    """[(item, confiança)] ordenados: candidatos do catálogo para o nome do Promob."""
+    partes = [p for p in _palavras(re.sub(r'\(\d+\)$', '', nome or '')) if len(p) >= 3]
+    if not partes:
+        return []
+    achados = []
+    for item in itens:
+        nome_item = _palavras(item['name'])
+        palavras = set(nome_item) | set(_palavras(item.get('collection', '')))
+        casadas = [p for p in partes if any(w.startswith(p) for w in palavras)]
+        if len(casadas) < len(partes):
+            continue
+        exata = set(partes) <= set(nome_item)
+        sobra = sum(1 for w in nome_item if not any(w.startswith(p) for p in partes))
+        achados.append(((1 if exata else 0, len(casadas), -sobra, -len(item['name'])), item))
+    achados.sort(key=lambda par: par[0], reverse=True)
+    return [(item, 'alta' if chave[0] else 'media') for chave, item in achados[:limite]]
+
+
 def itens_do_catalogo(catalogo):
     """Entradas planas do `catalog.json` do addon, com o nome da coleção."""
     out = []

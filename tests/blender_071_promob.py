@@ -85,7 +85,7 @@ def ambiente():
     lateral = obj('Lateral direita')
     check(tuple(round(v, 4) for v in lateral.matrix_world.translation) == (1.085, 0.62, 0.0),
           "a lateral fica no canto frontal do projeto importado", str(tuple(lateral.matrix_world.translation)))
-    check(obj('Oculto').hide_viewport, "item oculto no Promob entra oculto")
+    check(not obj('Oculto').visible_get(), "item oculto no Promob entra oculto")   # 126: hide_set, não hide_viewport
     madeira = next(m for m in bpy.data.materials if m.get('btm_promob_material') == 'madeira')
     imagens = [n.image for n in madeira.node_tree.nodes if n.type == 'TEX_IMAGE']
     check(imagens and imagens[0].packed_file is not None, "a textura do arquivo fica embutida")

@@ -1,0 +1,24 @@
+{
+ "format": "caffmob_draw.object_item",
+ "version": 1,
+ "item_id": "lixeira-simples",
+ "name": "Lixeira simples de embutir",
+ "category": "AGREGADOS",
+ "root": "Lixeira simples de embutir",
+ "source": "CAFFMob Draw",
+ "author": "",
+ "license": "GPL-3.0-or-later",
+ "size_mm": [
+  360.0,
+  450.0,
+  430.0
+ ],
+ "features": [],
+ "materials": [
+  "Inox",
+  "Plástico cinza",
+  "Preto"
+ ],
+ "created_at": "2026-12-10T18:05:47+00:00",
+ "addon_version": ""
+}

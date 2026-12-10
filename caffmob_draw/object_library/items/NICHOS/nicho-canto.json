@@ -1,0 +1,22 @@
+{
+ "format": "caffmob_draw.object_item",
+ "version": 1,
+ "item_id": "nicho-canto",
+ "name": "Nicho de canto",
+ "category": "NICHOS",
+ "root": "Nicho de canto",
+ "source": "CAFFMob Draw",
+ "author": "",
+ "license": "GPL-3.0-or-later",
+ "size_mm": [
+  600.0,
+  600.0,
+  300.0
+ ],
+ "features": [],
+ "materials": [
+  "Branco"
+ ],
+ "created_at": "2026-12-10T18:05:48+00:00",
+ "addon_version": ""
+}

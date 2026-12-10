@@ -9,10 +9,11 @@ o que sobra com "promob" no código é só identificador interno, e cada caso te
   (`promob_codes`, `PROMOB_PROP`) — renomear quebraria os arquivos já importados;
 - `cutting/part_sources.py`, `cutting/part_extractor.py`, `cutting/json_exporter.py`: a fonte `PROMOB` do
   plano de corte, gravada nos JSONs exportados — renomear quebraria o vai-e-volta;
-- identificadores de código: `bl_idname` (`caffmob.standards_import_promob`, `caffmob.promob_importar`),
-  nomes de classe (`BTM_OT_StandardsImportPromob`), chaves gravadas (`PROMOB_IMPORT`, `PROMOB_STANDARD`,
-  `btm_promob_abertura`), a extensão de arquivo `.promob` e o caminho real de uma spec do Reversa
-  (`_reversa_forward/015-construtor-armario-promob/...`).
+- identificadores de código: `bl_idname` (`caffmob.standards_import_promob`, `caffmob.promob_importar`,
+  `caffmob.promob_reparar_matrizes`, `caffmob.promob_resolver_texturas`, `caffmob.promob_associar_textura`,
+  `caffmob.promob_salvar_na_biblioteca`), nomes de classe (`BTM_OT_StandardsImportPromob`), chaves gravadas
+  (`PROMOB_IMPORT`, `PROMOB_STANDARD`, `btm_promob_abertura`), a extensão de arquivo `.promob` e o caminho
+  real de uma spec do Reversa (`_reversa_forward/015-construtor-armario-promob/...`).
 - exceção decidida pelo Leonardo (21:26 -03): o nome do importador de projeto fica
   "Importar projeto .Promob" — é o nome do formato de arquivo, não da marca no texto.
 
@@ -30,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1] / "caffmob_draw"
 # Arquivos que são o importador (ou o maquinário dele): o nome fica.
 EXCECOES_ARQUIVO = {
     "promob/__init__.py", "promob/cameras.py", "promob/complemento.py", "promob/leitor.py",
-    "promob/ops.py", "promob/para_v2.py", "promob/texturas.py",
+    "promob/mapeamento_texturas.py", "promob/ops.py", "promob/para_v2.py", "promob/texturas.py",
     "standards/io_promob.py", "data/dimension_schema.py", "data/properties.py",
     "cutting/part_sources.py", "cutting/part_extractor.py", "cutting/json_exporter.py",
 }
@@ -41,7 +42,7 @@ IDENTIFICADORES = (
     re.compile(r"PromobFormatError"),
     re.compile(r"BTM_OT_Standards(?:Import|Export)Promob"),
     re.compile(r"caffmob\.standards_(?:import|export)_promob"),
-    re.compile(r"caffmob\.promob_(?:importar|salvar_blend)"),
+    re.compile(r"caffmob\.promob_(?:importar|salvar_blend|reparar_matrizes|resolver_texturas|associar_textura|salvar_na_biblioteca)"),
     re.compile(r"draw_promob"),
     re.compile(r"['\"]PROMOB_(?:IMPORT|STANDARD)['\"]"),
     re.compile(r"btm_promob_[a-z_]+"),

@@ -33,8 +33,9 @@ def write_item(folder, data, png=True):
 class CatalogTest(unittest.TestCase):
     def test_categorias(self):
         self.assertEqual([c[0] for c in catalog.CATEGORIES],
-                         ['DOORS', 'WINDOWS', 'COOKTOPS', 'TABLES', 'SEATING', 'DECOR', 'OTHER'])
-        self.assertEqual(len(catalog.CATEGORY_ITEMS), 7)
+                         ['DOORS', 'WINDOWS', 'COOKTOPS', 'TABLES', 'SEATING', 'DECOR',
+                          'AGREGADOS', 'NICHOS', 'ARMARIOS', 'OTHER'])   # 126: agregados, nichos, armários importados
+        self.assertEqual(len(catalog.CATEGORY_ITEMS), 10)
 
     def test_slug_e_id(self):
         self.assertEqual(catalog.slug("Porta Lisa 80 (Branca)"), "porta-lisa-80-branca")
