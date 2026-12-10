@@ -132,6 +132,130 @@ def _preview(self, context):
         self._snapshot.restore()
 
 
+TIPOS_PORTA = (
+    ('GIRO', "Giro", "Porta de giro, dobradiça lateral, até 90°"),
+    ('BASCULANTE', "Basculante", "Porta basculante, abre para cima até 102°"),
+    ('CORRER', "Correr", "Porta de correr, desliza na horizontal"),
+    ('VIDRO', "Vidro", "Porta de vidro com perfil de alumínio"),
+    ('SEM_PORTA', "Sem porta", "Remove a porta e deixa o vão aberto"),
+)
+
+CORES_VIDRO = (
+    ('INCOLOR', "Incolor", ""),
+    ('BRONZE', "Bronze", ""),
+    ('PRETO', "Preto", ""),
+)
+
+
+def folhas_de(obj):
+    """[folha] do objeto ativo (ele próprio ou as folhas da árvore dele)."""
+    if obj is None:
+        return []
+    if obj.btm_aggregate.kind == 'LEAF':
+        return [obj]
+    return [o for o in obj.children_recursive if o.btm_aggregate.kind == 'LEAF']
+
+
+def _vidro_tingido(chave, cor):
+    """Vidro tingido (bronze/preto) a partir do vidro incolor do `openings.materials`."""
+    from ..openings import materials
+    for mat in bpy.data.materials:
+        if mat.get(materials.TAG) == chave:
+            return mat
+    base = materials.get('GLASS')
+    mat = base.copy()
+    mat.name = 'Vidro ' + cor.lower()
+    mat[materials.TAG] = chave
+    bsdf = next((n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if bsdf is not None:
+        if cor == 'BRONZE':
+            bsdf.inputs['Base Color'].default_value = (0.55, 0.42, 0.28, 1.0)
+        else:
+            bsdf.inputs['Base Color'].default_value = (0.05, 0.05, 0.05, 1.0)
+            bsdf.inputs['Alpha'].default_value = 0.55
+    return mat
+
+
+def _aplicar_vidro(folha, perfil_mm, cor_vidro):
+    """Troca o painel da folha por vidro e marca o perfil e a cor (o perfil de alumínio fica)."""
+    from ..openings import materials
+    vidro = materials.get('GLASS') if cor_vidro == 'INCOLOR' else _vidro_tingido('GLASS_' + cor_vidro, cor_vidro)
+    for obj in [folha] + list(folha.children_recursive):
+        if obj.type != 'MESH':
+            continue
+        for i, slot in enumerate(obj.data.materials):
+            if slot is None:
+                continue
+            nome = (slot.name or '').lower()
+            if 'alum' in nome or 'metal' in nome or 'ferrag' in nome:
+                continue
+            obj.data.materials[i] = vidro
+    folha['btm_vidro_perfil_mm'] = float(perfil_mm)
+    folha['btm_vidro_cor'] = cor_vidro
+
+
+def _trocar_tipo(folha, tipo, perfil_mm, cor_vidro):
+    """Troca o tipo da folha; devolve o que foi feito ('giro'|'basculante'|'correr'|'vidro'|'removida')."""
+    if tipo == 'SEM_PORTA':
+        leaf.remove_pivot(folha)
+        for obj in sorted([folha] + list(folha.children_recursive),
+                          key=lambda o: len(list(o.parent_recursive)) if hasattr(o, 'parent_recursive') else 0,
+                          reverse=True):
+            bpy.data.objects.remove(obj, do_unlink=True)
+        return 'removida'
+    if tipo == 'VIDRO':
+        _aplicar_vidro(folha, perfil_mm, cor_vidro)
+        return 'vidro'
+    agg = folha.btm_aggregate
+    if agg.open_value:
+        agg.open_value = 0.0
+        leaf.apply_fraction(folha, 0.0)
+    parent = agg.parent_ref
+    leaf.remove_pivot(folha)
+    if tipo == 'GIRO':
+        leaf.make_leaf(folha, parent, motion='SWING', hinge='LEFT', max_angle=90.0)
+    elif tipo == 'BASCULANTE':
+        leaf.make_leaf(folha, parent, motion='SWING', hinge='TOP', max_angle=102.0)
+    elif tipo == 'CORRER':
+        leaf.make_leaf(folha, parent, motion='SLIDE', slide_dir='POS_X', travel=0.5)
+    return tipo.lower()
+
+
+class BTM_OT_PortaTipo(bpy.types.Operator):
+    """Troca rápida do tipo de porta (giro, basculante 102°, correr, vidro, sem porta) — 126, 2026-12-10."""
+    bl_idname = 'caffmob_draw.porta_tipo'
+    bl_label = "Tipo de porta"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    tipo: bpy.props.EnumProperty(name="Tipo", items=TIPOS_PORTA)  # type: ignore
+    perfil_mm: bpy.props.FloatProperty(name="Espessura do perfil (mm)", default=45.0, min=10.0, max=100.0)  # type: ignore
+    cor_vidro: bpy.props.EnumProperty(name="Cor do vidro", items=CORES_VIDRO)  # type: ignore
+
+    @classmethod
+    def poll(cls, context):
+        return bool(folhas_de(context.active_object))
+
+    def invoke(self, context, _event):
+        return context.window_manager.invoke_props_dialog(self)
+
+    def draw(self, context):
+        self.layout.prop(self, 'tipo')
+        if self.tipo == 'VIDRO':
+            self.layout.prop(self, 'perfil_mm')
+            self.layout.prop(self, 'cor_vidro')
+
+    def execute(self, context):
+        folhas = folhas_de(context.active_object)
+        if not folhas:
+            self.report({'WARNING'}, tr("Selecione um armário com porta"))
+            return {'CANCELLED'}
+        feitos = [_trocar_tipo(f, self.tipo, self.perfil_mm, self.cor_vidro) for f in folhas]
+        context.view_layer.update()
+        self.report({'INFO'}, tr("Tipo de porta trocado em {} folha(s): {}").format(
+            len(folhas), ', '.join(sorted(set(feitos)))))
+        return {'FINISHED'}
+
+
 class BTM_OT_AuthoredLeaf(bpy.types.Operator):
     """Configura os membros móveis como uma única folha deste armário"""
     bl_idname = 'caffmob_draw.authored_leaf'
@@ -240,7 +364,7 @@ class BTM_OT_AuthoredLeavesOpen(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (BTM_OT_AuthoredLeaf, BTM_OT_AuthoredLeavesOpen)
+classes = (BTM_OT_AuthoredLeaf, BTM_OT_AuthoredLeavesOpen, BTM_OT_PortaTipo)
 
 
 def register():

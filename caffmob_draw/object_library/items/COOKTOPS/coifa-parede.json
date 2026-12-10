@@ -1,0 +1,23 @@
+{
+ "format": "caffmob_draw.object_item",
+ "version": 1,
+ "item_id": "coifa-parede",
+ "name": "Coifa de parede",
+ "category": "COOKTOPS",
+ "root": "Coifa de parede",
+ "source": "CAFFMob Draw",
+ "author": "",
+ "license": "GPL-3.0-or-later",
+ "size_mm": [
+  600.0,
+  500.0,
+  700.0
+ ],
+ "features": [],
+ "materials": [
+  "Inox",
+  "Preto"
+ ],
+ "created_at": "2026-12-10T18:05:47+00:00",
+ "addon_version": ""
+}

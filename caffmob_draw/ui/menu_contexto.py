@@ -72,8 +72,8 @@ def _raiz_l_de(obj):
 def conteudo_menu(obj):
     """Conteúdo do menu para o objeto, ou None quando ele não tem menu.
 
-    Devolve {'tipo': 'L'|'COMPONENTE'|'PECA', 'titulo': str, 'raiz': obj|None, 'objeto': obj,
-    'acoes': [(chave, idname, rotulo, icone), ...]}. Só decide; não desenha nem abre nada, então
+    Devolve {'tipo': 'L'|'ARMARIO'|'IMPORTADO'|'COMPONENTE'|'PECA', 'titulo': str, 'raiz': obj|None,
+    'objeto': obj, 'acoes': [(chave, idname, rotulo, icone), ...]}. Só decide; não desenha nem abre nada, então
     é chamável do `poll`, do botão direito e dos testes.
     """
     raiz = _raiz_l_de(obj)
@@ -93,12 +93,33 @@ def conteudo_menu(obj):
 
     raiz_v2 = build_mod.raiz_de(obj)
     if raiz_v2 is not None:
+        acoes = [('MOVER', 'caffmob.armario_v2_place_choose', tr("Mover"), 'ORIENTATION_VIEW'),
+                 ('FIXAR', 'caffmob.menu_contexto_fixar', tr("Fixar no piso/parede"), 'SNAP_FACE'),
+                 ('EDITOR', 'caffmob.cabinet_editor', tr("Abrir editor de armário"), 'MOD_BUILD')]
+        # 126, D1/D2: troca rápida do tipo de porta e diagrama de abertura, quando há folhas.
+        from ..aggregates.ops_authored_leaf import folhas_de
+
+        if folhas_de(raiz_v2):
+            acoes.append(('PORTA_TIPO', 'caffmob_draw.porta_tipo', tr("Tipo de porta"), 'MODIFIER'))
+            acoes.append(('DIAGRAMA', 'caffmob.diagrama_abertura', tr("Diagrama de abertura"),
+                          'DRIVER_DISTANCE'))
         return {'tipo': 'ARMARIO', 'titulo': tr("Armário"), 'raiz': raiz_v2, 'objeto': obj,
-                'acoes': [('MOVER', 'caffmob.armario_v2_place_choose', tr("Mover"), 'ORIENTATION_VIEW'),
-                          ('FIXAR', 'caffmob.menu_contexto_fixar', tr("Fixar no piso/parede"),
-                           'SNAP_FACE'),
-                          ('EDITOR', 'caffmob.cabinet_editor', tr("Abrir editor de armário"),
-                           'MOD_BUILD')]}
+                'acoes': acoes}
+    # Armário importado (126, item 3): raiz com `btm_promob_item` — salvar na Biblioteca,
+    # reparar matrizes e trocar o tipo de porta vivem aqui, sem passar pelo painel N.
+    if obj is not None and obj.get('btm_promob_item') is not None:
+        acoes = [('SALVAR_BIBLIOTECA', 'caffmob.promob_salvar_na_biblioteca',
+                  tr("Salvar na Biblioteca"), 'BOOKMARKS'),
+                 ('REPARAR', 'caffmob.promob_reparar_matrizes', tr("Reparar matrizes"),
+                  'MODIFIER_ON')]
+        from ..aggregates.ops_authored_leaf import folhas_de
+
+        if folhas_de(obj):
+            acoes.append(('PORTA_TIPO', 'caffmob_draw.porta_tipo', tr("Tipo de porta"), 'MODIFIER'))
+            acoes.append(('DIAGRAMA', 'caffmob.diagrama_abertura', tr("Diagrama de abertura"),
+                          'DRIVER_DISTANCE'))
+        return {'tipo': 'IMPORTADO', 'titulo': tr("Armário importado"), 'raiz': obj,
+                'objeto': obj, 'acoes': acoes}
     from ..selection import medidas as medidas_mod
 
     if medidas_mod._e_componente(obj):
@@ -424,6 +445,23 @@ def _fixar_componente_no_piso(obj):
     return True
 
 
+def _desenhar_importado(layout, info):
+    """126: armário importado — item, medidas e folhas (sem `btm_armario`)."""
+    from ..object_library import item_io
+
+    obj = info['objeto']
+    layout.label(text=tr("Item: {}").format(obj.get('btm_promob_item') or ''), icon='MESH_CUBE')
+    lo, hi = item_io.world_box([obj] + list(obj.children_recursive))
+    layout.label(text=tr("{} × {} × {} mm").format(
+        round((hi[0] - lo[0]) * 1000.0, 1), round((hi[1] - lo[1]) * 1000.0, 1),
+        round((hi[2] - lo[2]) * 1000.0, 1)), icon='DRIVER_DISTANCE')
+    from ..aggregates.ops_authored_leaf import folhas_de
+
+    folhas = folhas_de(obj)
+    if folhas:
+        layout.label(text=tr("{} porta(s)").format(len(folhas)), icon='MODIFIER')
+
+
 def _desenhar_auto(layout, context):
     """Interruptor da abertura automática (vive na cena; padrão ligado)."""
     cena = getattr(context, 'scene', None)
@@ -585,6 +623,8 @@ class BTM_OT_MenuContexto(bpy.types.Operator):
             panel_mod.desenhar_campos_l(layout, info['raiz'])
         elif info['tipo'] == 'ARMARIO':
             _desenhar_campos_armario(layout, info['raiz'])
+        elif info['tipo'] == 'IMPORTADO':
+            _desenhar_importado(layout, info)
         elif info['tipo'] == 'PECA':
             parte = getattr(info['objeto'], 'btm_armario_parte', None)
             papel = str(getattr(parte, 'papel', '') or '') if parte is not None else ''

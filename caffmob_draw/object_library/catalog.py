@@ -24,6 +24,9 @@ CATEGORIES = (
     ('TABLES', N_("Mesas"), 'MESH_CUBE'),
     ('SEATING', N_("Cadeiras e assentos"), 'MESH_CONE'),
     ('DECOR', N_("Decoração"), 'MESH_MONKEY'),
+    ('AGREGADOS', N_("Agregados"), 'MESH_CUBE'),      # 126, D4: lixeiras e agregados importados
+    ('NICHOS', N_("Nichos"), 'MESH_GRID'),            # 126, D7: nicho normal e de canto
+    ('ARMARIOS', N_("Armários"), 'MESH_CUBE'),        # 126, item 3: armários importados
     ('OTHER', N_("Outros"), 'MESH_ICOSPHERE'),
 )
 CATEGORY_KEYS = tuple(c[0] for c in CATEGORIES)

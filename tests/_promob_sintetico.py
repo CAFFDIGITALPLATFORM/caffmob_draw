@@ -64,7 +64,7 @@ def _ambiente(itens, nome=None):
     return f'{BOM}<?xml version="1.0" encoding="utf-8"?><AMBIENT3D{atributo}>{raiz}</AMBIENT3D>'
 
 
-def ambiente_principal(extras=()):
+def ambiente_principal(extras=(), filhos_balcao=()):
     porta = _item('MODULO', 'Porta_04', base=(1000, 150, 0), dim=(800, 2100, 150), nome='Porta Externa',
                   camada='Decore-Aberturas',
                   filhos=[_item('MODULO', 'Folha', base=(1000, 120, 0), dim=(796, 2096, 35), nome='Folha')])
@@ -81,6 +81,7 @@ def ambiente_principal(extras=()):
                              material='cin_cor_000'),
                        _item('MODULO', 'porta_bal', base=(500, 620, 0), dim=(600, 700, 18), nome='Porta',
                              material='madeira'),
+                       *filhos_balcao,
                    ])
     laje = _item('GEOMETRY', 'Piso', dim=(3000, 20, 2500), nome='Piso', material='reboco', extra=(
         '<GEOMETRY INVERTEDX="N" INVERTEDY="N"><PROFILE><POINT2DGM NAME="" /><POINT2DGM Y="1" NAME="" /></PROFILE>'

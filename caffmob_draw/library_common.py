@@ -34,7 +34,9 @@ def thumbnail(context, objects, filepath):
         center, size = (lo + hi) / 2.0, max((hi - lo).length, 0.1)
         cam_data.type = 'ORTHO'
         cam_data.ortho_scale = size * 1.1
-        cam_obj.location = center + Vector((size, -size, size * 0.8))
+        # A frente dos itens do CAFFMob é +Y (portas, vão do nicho): a câmera fica em +Y para ver a
+        # frente, não o fundo (126: a geladeira e o nicho saíam de costas na miniatura).
+        cam_obj.location = center + Vector((size, size, size * 0.8))
         cam_obj.rotation_euler = (center - cam_obj.location).to_track_quat('-Z', 'Y').to_euler()
         scene.camera = cam_obj
         scene.render.resolution_x = scene.render.resolution_y = 256

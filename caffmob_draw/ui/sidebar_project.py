@@ -179,6 +179,39 @@ def draw_promob(layout, context):
     if cliente:
         col.label(text=tr("Cliente: {}").format(cliente), icon='USER')
     box.operator('caffmob.promob_salvar_blend', text=tr("Salvar como .blend"), icon='FILE_BLEND')
+    box.operator('caffmob.promob_reparar_matrizes', text=tr("Reparar matrizes do importado"),
+                 icon='MODIFIER_ON')
+    _draw_texturas_nao_resolvidas(box, context)
+    _draw_salvar_na_biblioteca(box, context)
+
+
+def _draw_texturas_nao_resolvidas(box, context):
+    """126: lista os materiais sem textura e o botão de resolver/associar (item 2)."""
+    from ..promob import ops as ops_importado
+    nao_resolvidos = ops_importado.materiais_nao_resolvidos(context)
+    if not nao_resolvidos:
+        return
+    caixa = box.box()
+    caixa.label(text=tr("Texturas não resolvidas ({})").format(len(nao_resolvidos)), icon='ERROR')
+    for nome, usos, alvo, confianca, origem in nao_resolvidos[:6]:
+        linha = caixa.row(align=True)
+        linha.label(text=tr("{} ({} usos)").format(nome[:38], usos))
+        if alvo is not None:
+            linha.label(text=tr("→ {} ({})").format(
+                alvo[1] if alvo[0] == 'catalogo' else tr("cor sólida"), confianca or ''))
+    if len(nao_resolvidos) > 6:
+        caixa.label(text=tr("…e mais {}").format(len(nao_resolvidos) - 6))
+    linha = caixa.row(align=True)
+    linha.operator('caffmob.promob_resolver_texturas', text=tr("Resolver todas"), icon='CHECKMARK')
+    linha.operator('caffmob.promob_associar_textura', text=tr("Associar…"), icon='TEXTURE')
+
+
+def _draw_salvar_na_biblioteca(box, context):
+    """126: salvar o armário importado selecionado na Biblioteca (item 3)."""
+    obj = context.active_object
+    if obj is None or obj.get('btm_promob_item') is None:
+        return
+    box.operator('caffmob.promob_salvar_na_biblioteca', text=tr("Salvar na Biblioteca"), icon='BOOKMARKS')
 
 
 def draw(layout, context):

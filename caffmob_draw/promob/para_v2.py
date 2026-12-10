@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from ..caffmob.contrato import normalizar_relativo
 from ..caffmob.v2.validacao import validar_documento
 from ..texture_library import pbr_core
-from . import texturas
+from . import mapeamento_texturas, texturas
 
 PERTO_DA_PAREDE = 60.0          # mm que a porta pode ficar fora da face (RN-04)
 SOBREPOSICAO_MINIMA = 50.0
@@ -640,6 +640,21 @@ class Conversao:
                             cor=_cor_hex(m.cor if m is not None else (0xC8, 0xB8, 0xA0)), textura=None,
                             escala=None, classe=None, transparencia=0.0, textura_catalogo=entrada['id'],
                             tamanho=tuple(entrada.get('size-mm') or (600.0, 600.0)), veio=veio)
+            # Nome de exibição (ELEDE, 2026-12-10): os materiais que chegam só com o nome
+            # ('Freijó Imperial(1)', 'Cinza(5)') não casavam no código e viravam cor sólida sem
+            # textura; o nome casa com o item do catálogo e entra como aproximada no relatório.
+            entrada, _confianca = texturas.resolver_por_nome(m.nome if m is not None else mid, self.catalogo)
+            if entrada is not None and not (m is not None and m.textura):
+                marca = entrada['id'].split('/', 1)[0]
+                if mid not in self.texturas_pbr['_vistos']:
+                    self.texturas_pbr['aproximadas'].append(
+                        dict(material=(m.nome if m is not None else mid)[:80], textura=entrada['id']))
+                self.texturas_pbr['_vistos'].add(mid)
+                return dict(id=mid, nome=f"{entrada['name']} ({marca.capitalize()})"[:80],
+                            cor=_cor_hex(m.cor if m is not None else (0xC8, 0xB8, 0xA0)), textura=None,
+                            escala=None, classe=None, transparencia=0.0, textura_catalogo=entrada['id'],
+                            tamanho=tuple(entrada.get('size-mm') or (600.0, 600.0)), veio=veio,
+                            aproximada=True)
             pbr = self._pbr(mid, m)
             if pbr is not None:
                 return pbr
@@ -648,6 +663,12 @@ class Conversao:
                 return dict(id=mid, nome=mid[:80], cor=_cor_hex(cor), textura=None, escala=None, classe=None,
                             transparencia=0.0)
         if mid.lower().startswith('cin_cor_') and m is None:
+            # Cinza genérico de acessório (lixeira, ELEDE): cor sólida do mapa curado, nunca
+            # "(não resolvido)" quando o mapa tem o cinza; sem mapa, o marcador fica e a UI lista.
+            alvo, _conf, _orig = mapeamento_texturas.resolver_com_mapa(mid, self.catalogo)
+            if alvo is not None and alvo[0] == 'cor':
+                return dict(id=mid, nome='Cinza', cor=_cor_hex(alvo[1]),
+                            textura=None, escala=None, classe=None, transparencia=0.0)
             return dict(id=mid, nome='Acabamento do modelo (não resolvido)', cor=_cor_hex((0xE6, 0xE4, 0xDF)),
                         textura=None, escala=None, classe=None, transparencia=0.0)
         if classe == 'metal' and (pbr := self._pbr(mid, m)) is not None:
@@ -709,6 +730,14 @@ class Conversao:
             self.materiais_do_complemento.setdefault(mid, dado)
         return mid if dado is not None else None
 
+    def _material_parede_branca(self):
+        """D3 (126): a parede do Promob é 100% branca; sem acabamento resolvido, branco, nunca '(não resolvido)'."""
+        chave = '__parede_branca__'
+        if chave not in self.materiais_do_documento:
+            self.materiais_do_documento[chave] = dict(id=self.novo_id(), nome='Branco', tipo='cor',
+                                                      cor='#FFFFFF', classe_visual='gesso')
+        return self.materiais_do_documento[chave]['id']
+
     # -- paredes (D-06) -------------------------------------------------------------------------------------------
     def _parede(self, item, pavimento_id):
         altura = item.altura
@@ -736,8 +765,10 @@ class Conversao:
         parede = dict(id=self.novo_id(), origem=dict(x=pontos[0][0], y=pontos[0][1]), fechada=fechada,
                       pavimento_id=pavimento_id, camada_id=None, visivel=item.visivel, perfil='studio/1', segmentos=[])
         material = self._material_do_documento(item.material_das_faces)
-        if material:
-            parede['material_id'] = material
+        dado = self.materiais_do_documento.get(item.material_das_faces) if item.material_das_faces else None
+        if material is None or (dado is not None and 'não resolvido' in dado.get('nome', '')):
+            material = self._material_parede_branca()
+        parede['material_id'] = material
         pares = list(zip(pontos, pontos[1:] + ([pontos[0]] if fechada else [])))
         anterior = None
         for (x0, y0, e), (x1, y1, _) in pares:

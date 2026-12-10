@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import tempfile
 import traceback
 import uuid
@@ -43,6 +44,22 @@ def _arquivo_temporario(nome, dados):
         with open(caminho, 'wb') as f:
             f.write(dados)
     return caminho
+
+
+def _ferragem_do_nome(nome):
+    """(tipo do catálogo `assets/ferragens.json`, comprimento em mm) da corrediça do nome, ou None.
+
+    O ELEDE traz 'Corrediça Telescópica Simples Eco BHS 35x 300mm' e '500mm': o tipo é TELESCOPICA
+    e o comprimento sai do nome — o formato do vídeo (telescópica, 300/500 mm) vira dado do addon.
+    """
+    texto = (nome or '').lower()
+    if 'corrediça' not in texto and 'corredica' not in texto:
+        return None
+    match = re.search(r'(\d{3,4})\s*mm', texto)
+    comprimento = int(match.group(1)) if match else None
+    if 'oculta' in texto:
+        return 'OCULTA', comprimento
+    return 'TELESCOPICA', comprimento
 
 
 class Montagem:
@@ -262,10 +279,21 @@ class Montagem:
         obj = bpy.data.objects.new(no['nome'], dados)
         self._camada(colecao, no.get('camada')).objects.link(obj)
         obj['btm_promob_item'] = no['promob_id']
+        ferragem = _ferragem_do_nome(no['nome'])
+        if ferragem is not None:
+            obj['btm_ferragem'] = ferragem[0]
+            if ferragem[1] is not None:
+                obj['btm_ferragem_comprimento_mm'] = ferragem[1]
+        if 'lix' in str(no.get('promob_id') or '').lower():
+            obj['btm_promob_agregado'] = 'lixeira'   # D4: o agregado de lixeira do Promob fica marcado
         if pai is not None:
             obj.parent = pai
         obj.matrix_world = matriz
-        obj.hide_viewport = obj.hide_render = not no['visivel']
+        obj.hide_render = not no['visivel']
+        # Esconde na viewport sem tirar do grafo: `hide_viewport=True` faz o Blender gravar a matriz
+        # de mundo como identidade no arquivo (ELEDE, 72 dobradiças na origem); `hide_set` mantém o
+        # objeto avaliado e a matriz gravada certa.
+        obj.hide_set(not no['visivel'])
         self.criados += 1
         return obj
 
@@ -315,7 +343,8 @@ class Montagem:
             o['btm_promob_item'] = no['promob_id']
             if material is not None and o.type == 'MESH' and not o.data.materials:
                 o.data.materials.append(material)
-            o.hide_viewport = o.hide_render = not no['visivel']
+            o.hide_render = not no['visivel']
+            o.hide_set(not no['visivel'])   # como em `_objeto`: esconde sem tirar do grafo
         return raiz
 
     def no(self, no, colecao, pai=None):
@@ -368,6 +397,11 @@ class Montagem:
         self.context.view_layer.update()
         self.abrem = sum(1 for obj, mecanismo in self.que_abrem if self._abrir_e_fechar(obj, mecanismo))
         self.cameras = cameras.criar(self.context, self.c.get('cameras') or [])
+        # Ferragens no lugar (ELEDE, 2026-12-10): o depsgraph não avalia a matriz de mundo de objetos
+        # com `hide_viewport` — a `obmat` fica identidade e as 72 dobradiças caíam na origem, puxando
+        # o bbox do armário para (0,0,0). Os importados agora escondem com `hide_set` (continuam no
+        # grafo e a matriz grava certa); aqui os antigos (`hide_viewport`) são avaliados e convertidos.
+        self.ocultos_avaliados = avaliar_ocultos(self.context, colecao.all_objects)
         return colecao
 
     def _abrir_e_fechar(self, obj, mecanismo):
@@ -430,6 +464,46 @@ class Montagem:
         return True
 
 
+def avaliar_ocultos(context, objetos):
+    """Avalia a matriz de mundo dos objetos ocultos e devolve quantos foram avaliados.
+
+    O depsgraph não calcula a `matrix_world` de objetos com `hide_viewport`: a `obmat` fica
+    identidade (medido no ELEDE, 72 dobradiças na origem) e só é recalculada quando o objeto
+    aparece. Desocultar, avaliar e reocultar com `hide_set` deixa a matriz certa — e gravada
+    certa no arquivo, porque o objeto continua no grafo (`hide_set` esconde só na viewport).
+    Também converte o esconderijo antigo (`hide_viewport`) para `hide_set`.
+    """
+    ocultos = [o for o in objetos if o.hide_viewport or o.hide_get()]
+    if not ocultos:
+        return 0
+    for o in ocultos:
+        o.hide_viewport = False
+        o.hide_set(False)
+    context.view_layer.update()
+    for o in ocultos:
+        o.hide_set(True)
+    return len(ocultos)
+
+
+def reparar_matrizes(context, objetos):
+    """Repara matrizes de mundo de objetos importados (ELEDE): desoculta, avalia e reoculta com `hide_set`.
+
+    Devolve (avaliados, movidos): `movidos` conta os objetos cuja matriz mudou mais que 0,1 mm
+    ao avaliar — os que estavam de fato no lugar errado. Depois do reparo o arquivo grava certo
+    (o esconderijo passa a ser `hide_set`, que mantém o objeto no grafo).
+    """
+    antes = {o.as_pointer(): o.matrix_world.translation.copy() for o in objetos}
+    avaliados = avaliar_ocultos(context, objetos)
+    movidos = 0
+    for o in objetos:
+        velha = antes.get(o.as_pointer())
+        if velha is None:
+            continue
+        if (o.matrix_world.translation - velha).length > 0.0001:
+            movidos += 1
+    return avaliados, movidos
+
+
 def montar(context, pacote, conversao):
     """Cria o complemento na cena atual; devolve a coleção."""
     return Montagem(context, pacote, conversao).montar()
@@ -450,3 +524,22 @@ def lido(context):
         return json.loads(texto) if texto else None
     except (TypeError, ValueError):
         return None
+
+
+def colecao_importada(scene):
+    """A coleção 'Importado · <ambiente>' da última importação, ou a primeira 'Importado · ' da cena."""
+    dados = None
+    texto = scene.get('caffmob_promob')
+    try:
+        dados = json.loads(texto) if texto else None
+    except (TypeError, ValueError):
+        dados = None
+    if dados and dados.get('ambiente'):
+        nome = 'Importado · ' + dados['ambiente'][:50]
+        colecao = bpy.data.collections.get(nome)
+        if colecao is not None:
+            return colecao
+    for colecao in bpy.data.collections:
+        if colecao.name.startswith('Importado · '):
+            return colecao
+    return None
