@@ -23,7 +23,7 @@ from . import import_units
 
 UNIT_ITEMS = [('AUTO', "Automática", "Mede o modelo: mais de 50 unidades numa medida = milímetros"),
               ('MM', "Milímetros", ""), ('CM', "Centímetros", ""), ('M', "Metros", ""), ('IN', "Polegadas", "")]
-UP_ITEMS = [('Z', "Z", "O arquivo usa Z para cima (SketchUp, Promob, a maioria dos CAD)"),
+UP_ITEMS = [('Z', "Z", "O arquivo usa Z para cima (SketchUp, a maioria dos CAD)"),
             ('Y', "Y", "O arquivo usa Y para cima (padrão do OBJ do Blender, glTF)")]
 
 FORMATS = {'.obj': ('wm', 'obj_import'), '.fbx': ('import_scene', 'fbx'), '.glb': ('import_scene', 'gltf'),
@@ -167,7 +167,7 @@ def importar_skp(context, filepath, report):
 
 
 def menu_importar(self, _context):
-    """Entrada na lista de importação do Blender (File > Import), como o Promob faz (026)."""
+    """Entrada na lista de importação do Blender (File > Import), como o padrão de importação faz (026)."""
     self.layout.operator(BTM_OT_ImportSkp.bl_idname, text=tr("SketchUp (.skp)"))
 
 

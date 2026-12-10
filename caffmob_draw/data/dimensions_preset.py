@@ -113,8 +113,8 @@ DIMENSION_PRESETS = {
         'edge_bottom': 0.0004,
     },
     'PROMOB_STANDARD': {
-        'name': "Promob Standard Brasil",
-        'description': "Configuração padrão de fábrica compatível com Promob",
+        'name': "Padrão Brasil",
+        'description': "Configuração padrão de fábrica",
         'width_default': 0.80,
         'width_min': 0.20,
         'width_max': 1.50,

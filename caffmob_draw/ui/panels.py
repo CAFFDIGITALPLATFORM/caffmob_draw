@@ -65,8 +65,8 @@ def draw_standards_box(layout, context):
     row.operator("caffmob.standards_import_json", text="Importar", icon='IMPORT')
     row.operator("caffmob.standards_export_json", text="Exportar", icon='EXPORT')
     row = sub.row(align=True)
-    row.operator("caffmob.standards_import_promob", text="Importar do Promob", icon='IMPORT')
-    row.operator("caffmob.standards_export_promob", text="Exportar p/ Promob", icon='EXPORT')
+    row.operator("caffmob.standards_import_promob", text="Importar dimensões", icon='IMPORT')
+    row.operator("caffmob.standards_export_promob", text="Exportar dimensões", icon='EXPORT')
     row = sub.row(align=True)                       # 067 RF-033: o padrão da marcenaria inteiro
     row.operator("caffmob.standards_import_all", text=tr("Importar todas"), icon='IMPORT')
     row.operator("caffmob.standards_export_all", text=tr("Exportar todas"), icon='EXPORT')

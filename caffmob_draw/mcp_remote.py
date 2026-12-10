@@ -152,7 +152,10 @@ class CAFFMOB_OT_mcp_remote_window(bpy.types.Operator):
             return {'CANCELLED'}
         _SESSAO = sessao
         _janela, area, _regiao = aberta
-        janela_editor.focus_tab(area, CATEGORIA_PAINEL)
+        # A aba só existe depois do primeiro desenho da região lateral: o `focus_tab` direto falha
+        # e a janela abria um editor vazio (item 3, V2). O timer tenta de novo até a aba ficar ativa.
+        if not janela_editor.focus_tab(area, CATEGORIA_PAINEL):
+            janela_editor.focar_aba_retry(area.as_pointer(), CATEGORIA_PAINEL)
         return {'FINISHED'}
 
 

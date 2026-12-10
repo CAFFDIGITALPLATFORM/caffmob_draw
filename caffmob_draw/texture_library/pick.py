@@ -20,7 +20,7 @@ from . import uv_core
 
 GRUPO = 'btm_texture_pick'
 ROTULOS = {uv_core.PORTA: N_("Porta"), uv_core.EXTERIOR: N_("Exterior"), uv_core.INTERIOR: N_("Interior")}
-PAPEIS_DE_FRENTE = ('PORTA', 'FOLHA', 'FRENTE_GAVETA')
+PAPEIS_DE_FRENTE = ('PORTA', 'FOLHA', 'FRENTE_GAVETA', 'REGUA_FRONTAL')
 _ARESTAS = ((0, 1), (1, 3), (3, 2), (2, 0), (4, 5), (5, 7), (7, 6), (6, 4), (0, 4), (1, 5), (2, 6), (3, 7))
 
 _apontado = {'alvo': '', 'parte': ''}

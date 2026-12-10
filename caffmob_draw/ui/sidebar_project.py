@@ -162,8 +162,8 @@ def draw_promob(layout, context):
     """071 (T041; D-16, RF-11, RF-12): importar o .promob, o relatório da última importação e os dados do cliente."""
     from ..promob import complemento
     box = layout.box()
-    box.label(text=tr("Projeto do Promob"), icon='FILE_3D')
-    box.operator('caffmob.promob_importar', text=tr("Importar projeto do Promob"), icon='IMPORT')
+    box.label(text=tr("Projeto importado"), icon='FILE_3D')
+    box.operator('caffmob.promob_importar', text=tr("Importar projeto .Promob"), icon='IMPORT')
     dados = complemento.lido(context)
     if not dados:
         return

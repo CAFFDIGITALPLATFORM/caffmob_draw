@@ -68,7 +68,7 @@ class Material:
     nome: str
     cor: tuple
     textura: str = None          # entrada do ZIP, já normalizada
-    textura_do_sistema: str = None   # %PastaTextures%: biblioteca instalada do Promob, que não vem no arquivo
+    textura_do_sistema: str = None   # %PastaTextures%: biblioteca instalada do projeto, que não vem no arquivo
     escala: tuple = None          # mm (largura, altura) de uma repetição da textura
     transparencia: float = 0.0    # TRANSPARENCY, 0 a 1
     acabamento: str = ''          # FINISHSCHEME (Mirror, ...)
@@ -85,7 +85,7 @@ class Ambiente:
 
 @dataclass
 class Camera:
-    """Vista salva do Promob (`VIEWPOINT`): observador e alvo em mm de mundo, campo de visão em graus."""
+    """Vista salva (`VIEWPOINT`): observador e alvo em mm de mundo, campo de visão em graus."""
     nome: str
     observador: tuple
     alvo: tuple
@@ -107,7 +107,7 @@ class Projeto:
     avisos: list
     entradas: frozenset = frozenset()
     cameras: list = field(default_factory=list)
-    camadas_ocultas: frozenset = frozenset()   # camadas desligadas no Promob (LAYERSTATUS `<camada>_Visual` ON="N")
+    camadas_ocultas: frozenset = frozenset()   # camadas desligadas no projeto (LAYERSTATUS `<camada>_Visual` ON="N")
     material_do_piso: str = None   # REGIONS do PisoTeto: o material do piso do ambiente
 
 
@@ -162,9 +162,9 @@ class Pacote:
             self._zip = zipfile.ZipFile(io.BytesIO(dados))
             infos = self._zip.infolist()
         except (zipfile.BadZipFile, OSError, ValueError) as exc:
-            raise PromobErro('O arquivo não é um projeto do Promob válido.') from exc
+            raise PromobErro('O arquivo não é um projeto importado válido.') from exc
         if len(infos) > MAX_ENTRADAS:
-            raise PromobErro('O arquivo tem entradas demais para um projeto do Promob.')
+            raise PromobErro('O arquivo tem entradas demais para um projeto importado.')
         if sum(i.file_size for i in infos) > MAX_TOTAL:
             raise PromobErro('O arquivo é grande demais depois de descompactado.')
         self.avisos, self._entradas = [], {}

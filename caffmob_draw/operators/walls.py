@@ -25,6 +25,8 @@ def calculate_wall_miter_angles(wall_obj):
     import math
 
     wall = hb_types.GeoNodeWall(wall_obj)
+    if not wall.has_modifier():
+        return  # parede estática (modificador aplicado ou perdido): as mitras estão na malha e não há input
     this_rot = wall_obj.rotation_euler.z
 
     # Get connected wall on the left (at our START)
@@ -344,7 +346,10 @@ def _update_chain_miters(chain, is_closed):
         return
     for indice, lado, angulo in mitras_da_cadeia([obj.rotation_euler.z for obj in chain], is_closed):
         # `lado` é só o lado ('Left'/'Right'); o input do grupo de nós chama-se 'Left Angle'/'Right Angle'.
-        hb_types.GeoNodeWall(chain[indice]).set_input(lado + ' Angle', angulo)
+        # Parede estática (sem modificador): a mitra está na malha e o canto é pulado, sem abortar o OK.
+        alvo = hb_types.GeoNodeWall(chain[indice])
+        if alvo.has_modifier():
+            alvo.set_input(lado + ' Angle', angulo)
 
 
 def offset_wall_perpendicular(wall_obj, offset, tolerance_deg=None):

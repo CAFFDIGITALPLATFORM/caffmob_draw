@@ -2,7 +2,7 @@
 
 A definição guarda, para cada grupo (INFERIOR, SUPERIOR, DESPENSEIRO), a montagem da caixa, o tipo de fundo e a
 posição do sarrafo traseiro. Grupo ausente = vale o que a estrutura de caixa traz. O texto gravado é JSON
-(`BTM_PG_StandardDefinition.group_assembly`); no XML do Promob vai como `CAFF_GRUPO_<GRUPO>` = "a;b;c".
+(`BTM_PG_StandardDefinition.group_assembly`); no XML de exportação vai como `CAFF_GRUPO_<GRUPO>` = "a;b;c".
 
 Valor inválido cai só naquele campo, com aviso (como `CAFF_MONTAGEM`, RN-STANDARDS-19).
 """
@@ -72,7 +72,7 @@ def resolve(data, group, structure_defaults):
 
 
 def to_xml_attributes(data):
-    """[(ID, VALOR)] para o XML do Promob, na ordem dos grupos."""
+    """[(ID, VALOR)] para o XML de exportação, na ordem dos grupos."""
     clean, _warnings = normalize(data)
     out = []
     for group in GROUPS:

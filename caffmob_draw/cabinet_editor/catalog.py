@@ -1,6 +1,6 @@
 """Catálogo do Construtor de Armários (feature 008, T013; D-01). Python puro, sem `bpy`.
 
-Os itens das abas, com os rótulos das capturas do Promob (`_reversa_forward/008-editor-armario-construtor/inputs/`):
+Os itens das abas, com os rótulos das capturas de referência (`_reversa_forward/008-editor-armario-construtor/inputs/`):
 id estável, aba e subaba (`group`), rótulo, descrição, chave da miniatura, parâmetros em mm, medida mínima, se
 aceita "inserir invertido" e a ação que o Inserir pede ao editor. Regras geométricas não moram aqui: cada ação tem o
 seu núcleo (`divisions`, `appliances`, `slides`…).

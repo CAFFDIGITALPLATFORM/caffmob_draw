@@ -427,11 +427,15 @@ class HOME_BUILDER_PT_room_layout_walls(bpy.types.Panel):
         row.prop(hb_scene, 'wall_material', text="Wall Material")
         row.operator('caffmob_walls.apply_wall_material', text="", icon='FILE_REFRESH', emboss=False)
 
-        # Frente 2: cor do material da parede (branco ou creme do vídeo Promob); sem a propriedade registrada
+        # Frente 2: cor do material da parede (branco ou creme do vídeo de referência); sem a propriedade registrada
         # (testes sem o add-on) a linha some.
         if hasattr(context.scene, 'btm_cor_parede'):
             cor = col.row(align=True)
             cor.prop(context.scene, 'btm_cor_parede', expand=True)
+
+        # Editor de AREA (item 1, V1): a região editável sobre a face da parede selecionada.
+        row = col.row()
+        row.operator('caffmob_draw.wall_area_editor', text="Editar AREA", icon='MESH_PLANE')
 
 
 # SUBPANEL: Doors & Windows

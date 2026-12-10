@@ -314,8 +314,99 @@ class CAFFMOB_OT_sol_ceu_hora(bpy.types.Operator):
         return {'FINISHED'}
 
 
+CATEGORIA_JANELA = "Sol e Céu"   # aba da janela própria (Image Editor, item 2, V2)
+
+
+def _desenhar_painel(layout, context):
+    """Conteúdo do Sol e Céu, igual no painel lateral e na janela própria."""
+    props = context.scene.caffmob_sol_ceu
+
+    caixa = layout.box()
+    caixa.label(text=tr("Presets de céu/sol"), icon='LIGHT_SUN')
+    linha = caixa.row(align=True)
+    for chave, _nome, _desc in ITENS_PRESET_CEU:
+        operador = linha.operator("caffmob.aplicar_sol_ceu", text=chave.replace('_', ' ').title())
+        operador.preset = chave
+
+    caixa = layout.box()
+    caixa.label(text=tr("Hora do dia"), icon='TIME')
+    linha = caixa.row(align=True)
+    linha.prop(props, "hora")
+    linha.operator("caffmob.sol_ceu_hora", text=tr("Aplicar hora"))
+
+    caixa = layout.box()
+    caixa.label(text=tr("Posição do sol"), icon='LIGHT_SUN')
+    coluna = caixa.column(align=True)
+    coluna.prop(props, "elevacao")
+    coluna.prop(props, "azimute")
+
+    caixa = layout.box()
+    caixa.label(text=tr("Sol e céu"), icon='WORLD')
+    coluna = caixa.column(align=True)
+    coluna.prop(props, "forca_sol")
+    coluna.prop(props, "angulo_sol")
+    coluna.prop(props, "forca_ceu")
+    coluna.prop(props, "aerosol")
+    coluna.prop(props, "ozonio")
+
+    _desenhar_gerenciamento_cores(layout, context)
+
+    layout.operator("caffmob.aplicar_sol_ceu", text=tr("Aplicar sol e céu"),
+                    icon='CHECKMARK')
+    layout.operator("caffmob_walls.setup_world_lighting",
+                    text=tr("Configurar mundo (HDRI/Céu)…"), icon='WORLD')
+
+
+def _desenhar_gerenciamento_cores(layout, context):
+    """Gerenciamento de cores (item A, 17:15 -03): o MESMO painel do Blender (Render > Gerenciamento
+    de cores, `bl_ui/properties_render.py`), ligado direto às configurações reais da cena — nada aqui
+    é valor fixo do print, que só mostrava os valores atuais da cena do Leonardo.
+
+    - Mostrar: `scene.display_settings.display_device` (sRGB no print);
+    - Visualizar/Aparência/Exposição/Gama: `scene.view_settings` (AgX, Nenhum, 2.000, 0.200 no print);
+    - Sequenciador: `scene.sequencer_colorspace_settings.name`;
+    - Curvas: `view_settings.use_curve_mapping` + `curve_mapping` (o editor de curvas do Blender);
+    - Balanço dos tons brancos: `view_settings.use_white_balance`, `white_balance_temperature`,
+      `white_balance_tint` e o conta-gotas do `white_balance_whitepoint`.
+    """
+    cena = context.scene
+    view = cena.view_settings
+
+    caixa = layout.box()
+    caixa.use_property_split = True
+    caixa.use_property_decorate = False
+    caixa.label(text=tr("Gerenciamento de cores"), icon='COLOR')
+    coluna = caixa.column()
+    coluna.prop(cena.display_settings, "display_device")
+    coluna.separator()
+    coluna.prop(view, "view_transform")
+    coluna.prop(view, "look")
+    coluna.prop(view, "exposure")
+    coluna.prop(view, "gamma")
+    coluna.prop(cena.sequencer_colorspace_settings, "name")
+
+    # Curvas (como o painel do Blender: o toggle no cabeçalho, o editor abaixo).
+    linha = caixa.row()
+    linha.prop(view, "use_curve_mapping", text="")
+    linha.label(text=tr("Curvas"))
+    curvas = caixa.column()
+    curvas.active = view.use_curve_mapping
+    curvas.template_curve_mapping(view, "curve_mapping", type='COLOR', levels=True)
+
+    # Balanço dos tons brancos (toggle + conta-gotas do ponto branco no cabeçalho).
+    linha = caixa.row()
+    linha.prop(view, "use_white_balance", text="")
+    linha.label(text=tr("Balanço dos tons brancos"))
+    conta_gotas = linha.operator("ui.eyedropper_color", text="", icon='EYEDROPPER')
+    conta_gotas.prop_data_path = "scene.view_settings.white_balance_whitepoint"
+    balanco = caixa.column()
+    balanco.active = view.use_white_balance
+    balanco.prop(view, "white_balance_temperature")
+    balanco.prop(view, "white_balance_tint")
+
+
 class CAFFMOB_PT_sol_ceu(bpy.types.Panel):
-    """Painel Sol e Céu na barra lateral da View3D (ícone do cabeçalho abre aqui)."""
+    """Painel Sol e Céu na barra lateral da View3D."""
 
     bl_label = "Sol e Céu"
     bl_idname = "CAFFMOB_PT_sol_ceu"
@@ -324,57 +415,39 @@ class CAFFMOB_PT_sol_ceu(bpy.types.Panel):
     bl_category = "CAFFMob Draw"
 
     def draw(self, context):
-        layout = self.layout
-        props = context.scene.caffmob_sol_ceu
+        _desenhar_painel(self.layout, context)
 
-        caixa = layout.box()
-        caixa.label(text=tr("Presets de céu/sol"), icon='LIGHT_SUN')
-        linha = caixa.row(align=True)
-        for chave, _nome, _desc in ITENS_PRESET_CEU:
-            operador = linha.operator("caffmob.aplicar_sol_ceu", text=chave.replace('_', ' ').title())
-            operador.preset = chave
 
-        caixa = layout.box()
-        caixa.label(text=tr("Hora do dia"), icon='TIME')
-        linha = caixa.row(align=True)
-        linha.prop(props, "hora")
-        linha.operator("caffmob.sol_ceu_hora", text=tr("Aplicar hora"))
+class CAFFMOB_PT_sol_ceu_window(bpy.types.Panel):
+    """Janela própria do Sol e Céu (item 2, V2): o mesmo conteúdo do painel lateral, numa janela nova
+    (Image Editor, aba "Sol e Céu"), como as demais janelas do addon. Abre pelo ícone de sol do cabeçalho
+    (`caffmob.mostrar_painel_sol_ceu`)."""
 
-        caixa = layout.box()
-        caixa.label(text=tr("Posição do sol"), icon='LIGHT_SUN')
-        coluna = caixa.column(align=True)
-        coluna.prop(props, "elevacao")
-        coluna.prop(props, "azimute")
+    bl_label = "Sol e Céu"
+    bl_idname = "CAFFMOB_PT_sol_ceu_window"
+    bl_space_type = 'IMAGE_EDITOR'
+    bl_region_type = 'UI'
+    bl_category = CATEGORIA_JANELA
 
-        caixa = layout.box()
-        caixa.label(text=tr("Sol e céu"), icon='WORLD')
-        coluna = caixa.column(align=True)
-        coluna.prop(props, "forca_sol")
-        coluna.prop(props, "angulo_sol")
-        coluna.prop(props, "forca_ceu")
-        coluna.prop(props, "aerosol")
-        coluna.prop(props, "ozonio")
-
-        layout.operator("caffmob.aplicar_sol_ceu", text=tr("Aplicar sol e céu"),
-                        icon='CHECKMARK')
-        layout.operator("caffmob_walls.setup_world_lighting",
-                        text=tr("Configurar mundo (HDRI/Céu)…"), icon='WORLD')
+    def draw(self, context):
+        _desenhar_painel(self.layout, context)
 
 
 classes = (CaffmobSolCeuProps, CAFFMOB_OT_aplicar_sol_ceu, CAFFMOB_OT_sol_ceu_hora,
-           CAFFMOB_PT_sol_ceu)
+           CAFFMOB_PT_sol_ceu, CAFFMOB_PT_sol_ceu_window)
 
 
 def register():
     bpy.utils.register_class(CaffmobSolCeuProps)
     bpy.types.Scene.caffmob_sol_ceu = bpy.props.PointerProperty(type=CaffmobSolCeuProps)
-    for cls in (CAFFMOB_OT_aplicar_sol_ceu, CAFFMOB_OT_sol_ceu_hora, CAFFMOB_PT_sol_ceu):
+    for cls in (CAFFMOB_OT_aplicar_sol_ceu, CAFFMOB_OT_sol_ceu_hora, CAFFMOB_PT_sol_ceu,
+                CAFFMOB_PT_sol_ceu_window):
         bpy.utils.register_class(cls)
 
 
 def unregister():
     for cls in reversed((CAFFMOB_OT_aplicar_sol_ceu, CAFFMOB_OT_sol_ceu_hora,
-                         CAFFMOB_PT_sol_ceu)):
+                         CAFFMOB_PT_sol_ceu, CAFFMOB_PT_sol_ceu_window)):
         if cls.is_registered:
             bpy.utils.unregister_class(cls)
     del bpy.types.Scene.caffmob_sol_ceu

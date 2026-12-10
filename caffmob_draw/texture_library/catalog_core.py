@@ -1,6 +1,6 @@
 """Catálogo das texturas dos fabricantes de chapas (feature 014, T013; RN-01 a RN-04, D-02). Python puro.
 
-Entrada: os caminhos relativos à pasta `fabrica/` da biblioteca de texturas do titular (layout do Promob) e as
+Entrada: os caminhos relativos à pasta `fabrica/` da biblioteca de texturas do titular (layout da biblioteca de texturas) e as
 dimensões em pixels das imagens legíveis. Saída: o dicionário do `catalog.json` (data-delta §1) e os avisos.
 
 - RN-01: só os 12 fabricantes de chapas de móveis planejados (`MANUFACTURERS`), pelo nome da pasta sem caixa;

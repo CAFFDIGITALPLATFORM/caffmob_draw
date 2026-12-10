@@ -1,6 +1,6 @@
 """Catálogo de estruturas de caixa (feature 015, T014; RN-02, RN-03, D-01, D-06). Python puro.
 
-Cada estrutura é a receita de um tipo de armário do Construtor do Promob ("Inferior c/ Divisória", "Armário"…): o
+Cada estrutura é a receita de um tipo de armário do Construtor de Armários ("Inferior c/ Divisória", "Armário"…): o
 ambiente da galeria, o grupo de montagem (INFERIOR, SUPERIOR, DESPENSEIRO), as peças marcadas por padrão e as
 medidas iniciais. O catálogo é dado (`data/cabinet_structures.json`, contrato em
 `_reversa_forward/015-construtor-armario-promob/interfaces/catalogo-estruturas.md`): estrutura nova não pede código.

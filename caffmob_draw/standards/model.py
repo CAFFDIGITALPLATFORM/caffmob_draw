@@ -10,7 +10,7 @@ import bpy
 
 
 # Feature 012 (RN-08): lateral passante (laterais do piso ao topo, base e tampo entre elas) ou base passante (a base
-# ocupa a largura toda e as laterais ficam em cima dela). O Promob não tem esse atributo: vai em `CAFF_MONTAGEM`.
+# ocupa a largura toda e as laterais ficam em cima dela). O formato de exportação não tem esse atributo: vai em `CAFF_MONTAGEM`.
 ASSEMBLY_ITEMS = [
     ('LATERAL', "Lateral passante", "As laterais vão do piso ao topo; base e tampo ficam entre elas"),
     ('BASE', "Base passante", "A base ocupa a largura toda; as laterais ficam em cima dela"),
@@ -25,7 +25,7 @@ class BTM_PG_StandardValue(bpy.types.PropertyGroup):
 
 
 class BTM_PG_RawAttribute(bpy.types.PropertyGroup):
-    """Atributo de arquivo importado (Promob), preservado na ordem original."""
+    """Atributo de arquivo importado, preservado na ordem original."""
     attr_id: bpy.props.StringProperty(name="ID")  # type: ignore
     value: bpy.props.StringProperty(name="Valor original")  # type: ignore
     key: bpy.props.StringProperty(name="Chave mapeada", description="Vazio = não reconhecido")  # type: ignore
@@ -45,7 +45,7 @@ class BTM_PG_StandardDefinition(bpy.types.PropertyGroup):
     source: bpy.props.EnumProperty(
         name="Origem",
         items=[('BUILTIN', "Embutida", ""), ('USER', "Usuário", ""),
-               ('PROMOB_IMPORT', "Importada do Promob", ""), ('MIGRATED', "Migrada", "")],
+               ('PROMOB_IMPORT', "Importada", ""), ('MIGRATED', "Migrada", "")],
         default='USER')  # type: ignore
     version: bpy.props.IntProperty(name="Versão", default=1, min=1)  # type: ignore
     updated_at: bpy.props.StringProperty(name="Atualizada em")  # type: ignore

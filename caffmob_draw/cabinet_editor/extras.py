@@ -1,7 +1,7 @@
 """Componentes extras da Estrutura (feature 008, T014; RN-07a, D-12 a D-14). Python puro, sem `bpy`.
 
 A partir da caixa da carcaça (no referencial da raiz: X largura, Y profundidade com a frente no menor Y, Z altura) e
-da espessura das chapas, devolve as peças de cada item marcado na árvore. Valores padrão das capturas do Promob:
+da espessura das chapas, devolve as peças de cada item marcado na árvore. Valores padrão das capturas de referência:
 pés 150, fechamentos 50, vistas 150. Pés e rodapés ficam **abaixo** da caixa (o módulo não é levantado).
 
 Geometria (premissas 🟡 do roadmap §4):

@@ -3,48 +3,51 @@
 Dois botões de ícone no cabeçalho da View3D (caminho simples e robusto, sem
 draw handler GPU próprio):
 
-- Sol e Céu (ícone LIGHT_SUN): revela a barra lateral (N) na aba "CAFFMob Draw",
-  onde vive o painel Sol e Céu (`sol_ceu.py`).
+- Sol e Céu (ícone LIGHT_SUN): abre a janela própria do Sol e Céu (`sol_ceu.py`, item 2, V2),
+  com o mesmo conteúdo do painel lateral, numa janela nova (Image Editor, aba "Sol e Céu").
 - Controle Remoto / Remote Control (ícone CONSOLE): abre a janela do Controle
   Remoto do MCP (`mcp_remote.py`).
 
 O painel Sol e Céu em si vive em `sol_ceu.py`; este módulo só põe os ícones no
-cabeçalho e o operador que revela o painel. O desenho do cabeçalho é registrado
+cabeçalho e o operador que abre a janela. O desenho do cabeçalho é registrado
 com `VIEW3D_HT_header.append` e removido no `unregister()`.
 """
 
 import bpy  # type: ignore
 
+from .canvas2d import window as janela_editor
+from . import sol_ceu
 from .data.i18n import tr
 
-CATEGORIA_PAINEL = "CAFFMob Draw"
+
+class _SessaoJanela:
+    """Sessão mínima p/ `canvas2d.window.open_new_window` (só guarda ponteiros)."""
+
+    def __init__(self):
+        self.window_ptr = 0
+        self.area_ptr = 0
+        self.restore_area_type = None
 
 
 class CAFFMOB_OT_mostrar_painel_sol_ceu(bpy.types.Operator):
-    """Revela a barra lateral da View3D na aba do painel Sol e Céu."""
+    """Abre a janela própria do Sol e Céu (item 2, V2): presets, hora do dia, sol e céu."""
 
     bl_idname = "caffmob.mostrar_painel_sol_ceu"
     bl_label = "Mostrar painel Sol e Céu"
-    bl_description = "Abre a barra lateral (N) na aba do painel Sol e Céu"
+    bl_description = "Abre a janela do Sol e Céu (presets, hora do dia, sol e céu)"
     bl_options = {'REGISTER'}
 
     def execute(self, context):
-        area = context.area
-        if area is None or area.type != 'VIEW_3D':
-            area = next((a for a in context.screen.areas if a.type == 'VIEW_3D'),
-                        None) if context.screen else None
-        if area is None:
-            self.report({'WARNING'}, tr("Sem viewport 3D aberta para mostrar o painel"))
+        aberta = janela_editor.open_new_window(
+            context, _SessaoJanela(), "Não foi possível abrir uma janela nova para o Sol e Céu.")
+        if aberta is None:
+            self.report({'WARNING'}, tr("Não foi possível abrir uma janela nova para o Sol e Céu."))
             return {'CANCELLED'}
-        espaco = area.spaces.active
-        espaco.show_region_ui = True
-        regiao_ui = next((r for r in area.regions if r.type == 'UI'), None)
-        if regiao_ui is not None:
-            try:
-                regiao_ui.active_panel_category = CATEGORIA_PAINEL
-            except (TypeError, AttributeError, ValueError):
-                pass
-        area.tag_redraw()
+        _janela, area, _regiao = aberta
+        # A aba só existe depois do primeiro desenho: o `focus_tab` direto pode falhar e a
+        # janela abrir vazia (o mesmo do MCP, item 3) — o timer tenta de novo até a aba ficar ativa.
+        if not janela_editor.focus_tab(area, sol_ceu.CATEGORIA_JANELA):
+            janela_editor.focar_aba_retry(area.as_pointer(), sol_ceu.CATEGORIA_JANELA)
         return {'FINISHED'}
 
 
