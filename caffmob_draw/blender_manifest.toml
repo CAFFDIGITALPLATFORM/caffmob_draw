@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "caffmob_draw"
-version = "1.53.1"
+version = "1.54.0"
 name = "CAFFMob Draw"
 tagline = "Parametric cabinetry and interior design CAD tools for Blender"
 maintainer = "TheLeoInfo"
@@ -43,4 +43,4 @@ paths_exclude_pattern = [".impeccable/", "__pycache__/", "catalog/"]
 
 [permissions]
 files = "Save projects and export cut plans, PDFs and layouts"
-network = "Sync environments, models and textures with CAFF MOBI"
+network = "Sync environments, models and textures with CAFF MOBI; AnnaAi assistant talks to the AI platform you connect with your own API key"

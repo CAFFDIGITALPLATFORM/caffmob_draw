@@ -303,10 +303,11 @@ def _cartao_provedor(tela, dados, x, y, w):
         # Modelo + chave lado a lado (ou empilhados em janela estreita).
         estreito = cw < 560 * s
         largura_modelo = cw if estreito else cw * 0.42
+        y_rotulos = cy
         cy += tela.texto("rotulo-modelo", cx, cy, largura_modelo, "Modelo",
                          PEQUENO, cor="TEXT_MUTED")
         if dados["precisa_chave"] and not estreito:
-            tela.texto("rotulo-chave", cx + largura_modelo + 10 * s, cy,
+            tela.texto("rotulo-chave", cx + largura_modelo + 10 * s, y_rotulos,
                        cw - largura_modelo - 10 * s, "Chave de API (fica só no seu computador)",
                        PEQUENO, cor="TEXT_MUTED")
         cy += 4 * s

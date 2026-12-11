@@ -21,7 +21,6 @@ offscreen das duas telas.
 
 import sys
 import time
-import types
 from pathlib import Path
 
 import bpy
