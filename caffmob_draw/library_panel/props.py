@@ -54,6 +54,7 @@ class BTM_PG_LibraryState(bpy.types.PropertyGroup):
                                              default='branca')  # type: ignore
     theme: bpy.props.EnumProperty(name="Tema", items=[('LIGHT', "Light", ""), ('DARK', "Dark", "")],
                                   default='LIGHT')  # type: ignore
+    account_open: bpy.props.BoolProperty(default=False)  # type: ignore
     # Detalhe branco do módulo (medidas e ambiente antes de inserir/arrastar).
     detail_open: bpy.props.BoolProperty(default=False)  # type: ignore
     detail_key: bpy.props.StringProperty()  # type: ignore

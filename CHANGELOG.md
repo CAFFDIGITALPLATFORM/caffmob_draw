@@ -1,5 +1,13 @@
 # Changelog do CAFFMob Draw
 
+## 1.55.0 — 2026-12-11
+
+### Menu do objeto sempre na tela no design da Biblioteca e caixa de sessão da conta
+
+- **Menu de opções persistente** (`ui/menu_contexto_overlay.py`, `ui/menu_contexto_core.py`): o menu do objeto deixa de ser popup e vira uma casca desenhada no mesmo design da Biblioteca CAFF MOBI — página creme, cartões, laranja/teal — sempre visível no canto superior direito da viewport, minimizada numa barra ou aumentada ao apertar maximizar, com o estado minimizado persistindo entre seleções. Conteúdo mantido por tipo de objeto (armário em L, armário v2, importado, componente e peça), abas Estrutura, Textura e Veio, campos com −/+ e digitação, rolagem e ações como Mover, Fixar e Abrir editor.
+- **Caixa de sessão da conta** (`library_panel/`, `texture_library/auth.py`): clicar no botão de conta da Biblioteca não desloga mais — abre uma caixa de sessão no mesmo design, com nome do usuário, status Logado/Deslogado/Aguardando confirmação, usuário, conta e desde quando a sessão existe. Entrar e Sair ficam dentro da caixa; sem sessão, a caixa mostra o estado deslogado e o caminho para entrar. Downloads offline e cancelar downloads também ficam na caixa.
+- **Testes**: 6 testes puros novos (`test_menu_conta_129.py`); `blender_129_menu_conta` (17 checks) verde no Blender 5.2 e 5.3; regressão `blender_116_menu_contexto` verde; prova visual em `tests/render_129_prova.py`.
+
 ## 1.53.1 — 2026-12-11
 
 ### Correção das novidades da tela inicial

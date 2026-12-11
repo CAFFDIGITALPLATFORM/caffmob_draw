@@ -90,6 +90,28 @@ def signed_in():
     return bool(_load())
 
 
+def account_info():
+    """Dados públicos da sessão para a caixa da conta — nunca tokens.
+
+    `nome` é a pessoa conectada; `titular` é a conta/oficina dona da sessão. Sem sessão, os dois
+    vêm vazios e `conectado` é False, para a caixa mostrar o estado deslogado sem inventar nome.
+    """
+    session = _load() or {}
+    pessoa = session.get("pessoa") if isinstance(session.get("pessoa"), dict) else {}
+    titular = session.get("titular") if isinstance(session.get("titular"), dict) else {}
+    estado, codigo, _link = login_state()
+    return {
+        "conectado": bool(session),
+        "nome": str(pessoa.get("nome") or titular.get("nome") or ""),
+        "pessoa": str(pessoa.get("nome") or ""),
+        "titular": str(titular.get("nome") or ""),
+        "desde": str(session.get("saved-at") or ""),
+        "servidor": str(session.get("server") or downloads.server_url()),
+        "aguardando": estado == 'WAITING',
+        "codigo": codigo if estado == 'WAITING' else "",
+    }
+
+
 def login_state():
     """(estado, código, endereço) do login em andamento, ou (None, "", "")."""
     flow = _state["flow"]

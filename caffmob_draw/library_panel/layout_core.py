@@ -267,3 +267,64 @@ def hit_blocks_controls(sidebar, px, py, scale, mostrar_adicionar=False):
         if _inside(px, py, rect):
             return key
     return None
+
+
+# Caixa de sessão da conta (129) --------------------------------------------------------------------------------------
+# Clicar no chip da conta abre esta caixa — nunca entra nem sai direto. A caixa fica ancorada sob o
+# chip, dentro do retângulo da Biblioteca, e só os botões dela executam entrar/sair/offline.
+ACCOUNT_BOX_W = 340.0
+ACCOUNT_BOX_H = 300.0
+AccountBoxLayout = namedtuple(
+    'AccountBoxLayout',
+    'box close avatar status rows login logout offline_selected offline_all cancel_downloads')
+
+
+def account_box_layout(layout, scale, signed_in=True, waiting=False, downloading=False):
+    """Geometria da caixa de sessão sob o chip da conta do cabeçalho maximizado."""
+    s = float(scale)
+    x, y, w, h = layout.rect
+    ax, ay, aw, _ah = layout.account
+    largura = min(ACCOUNT_BOX_W * s, max(240.0 * s, w - 2.0 * style.SPACE_MD * s))
+    altura_base = 284.0 if signed_in and not downloading else 252.0
+    altura = min(altura_base * s, max(220.0 * s, h - style.HEADER_H * s - 2.0 * style.SPACE_MD * s))
+    bx = min(max(x + style.SPACE_MD * s, ax + aw - largura), x + w - largura - style.SPACE_MD * s)
+    by = max(y + style.SPACE_MD * s, ay - altura - style.SPACE_SM * s)
+    box = (bx, by, largura, altura)
+    pad = style.SPACE_LG * s
+    close = (bx + largura - pad - 22.0 * s, by + altura - pad - 22.0 * s, 22.0 * s, 22.0 * s)
+    avatar = (bx + pad, by + altura - pad - 44.0 * s, 44.0 * s, 44.0 * s)
+    status = (bx + pad + 56.0 * s, avatar[1] + 2.0 * s, 104.0 * s, 20.0 * s)
+    rows_top = avatar[1] - 18.0 * s
+    row_h = 24.0 * s
+    rows = [(bx + pad, rows_top - (i + 1) * row_h, largura - 2.0 * pad, row_h) for i in range(3)]
+    botoes_y = by + pad
+    login = logout = None
+    if signed_in:
+        logout = (bx + pad, botoes_y, largura - 2.0 * pad, 34.0 * s)
+        botoes_y += 42.0 * s
+    elif not waiting:
+        login = (bx + pad, botoes_y, largura - 2.0 * pad, 34.0 * s)
+        botoes_y += 42.0 * s
+    offline_selected = offline_all = cancel_downloads = None
+    if downloading:
+        cancel_downloads = (bx + pad, botoes_y, largura - 2.0 * pad, 30.0 * s)
+    elif signed_in:
+        metade = (largura - 2.0 * pad - style.SPACE_SM * s) / 2.0
+        offline_selected = (bx + pad, botoes_y, metade, 30.0 * s)
+        offline_all = (bx + pad + metade + style.SPACE_SM * s, botoes_y, metade, 30.0 * s)
+    return AccountBoxLayout(box, close, avatar, status, rows, login, logout,
+                            offline_selected, offline_all, cancel_downloads)
+
+
+def hit_account_box(box_layout, px, py):
+    """Parte da caixa de sessão sob o ponto; None fora dela."""
+    if box_layout is None or not _inside(px, py, box_layout.box):
+        return None
+    for key, rect in (('ACCOUNT_CLOSE', box_layout.close), ('ACCOUNT_LOGIN', box_layout.login),
+                      ('ACCOUNT_LOGOUT', box_layout.logout),
+                      ('ACCOUNT_OFFLINE_SELECTED', box_layout.offline_selected),
+                      ('ACCOUNT_OFFLINE_ALL', box_layout.offline_all),
+                      ('ACCOUNT_CANCEL_DOWNLOADS', box_layout.cancel_downloads)):
+        if rect is not None and _inside(px, py, rect):
+            return key
+    return 'ACCOUNT_BOX'
