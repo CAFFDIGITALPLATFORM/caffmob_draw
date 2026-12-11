@@ -1,5 +1,17 @@
 # Changelog do CAFFMob Draw
 
+## 1.53.0 — 2026-12-11
+
+### Importador .promob completo: ferragens e texturas, armário curvo, novas portas, conversão v2 e geladeira 454 L
+
+- **Ferragens no lugar** (`promob/ops.py`, matrizes): objetos ocultos agora usam `hide_set` e o fim do `montar()` avalia os ocultos, então a matriz de mundo é gravada — fim das 72/72 dobradiças na origem. O operador `caffmob.promob_reparar_matrizes` conserta arquivos já importados.
+- **Texturas associadas** (`promob/mapeamento_texturas.py`, `promob_mapeamento.json`): resolução por nome com mapa curado e mapa do usuário; parede sem resolução vira branco 100% e o painel lista as não resolvidas com sugestão e botões “Resolver todas” / “Associar”.
+- **Biblioteca e menu do objeto** (`promob/ops.py`, `aggregates/`): `caffmob.promob_salvar_na_biblioteca` salva o armário importado na categoria Armários; o menu ganha o tipo IMPORTADO com Salvar na Biblioteca, Reparar matrizes e Tipo de porta.
+- **Portas novas** (`armario_v2/build.py`, `spec.py`, `ui/diagrama_abertura.py`): troca rápida entre giro, basculante 102°, correr, vidro (com perfil e cor) e sem porta; sanfonada, camarão, escamoteável e pivotante com malha própria; diagrama 2D de abertura ao vivo.
+- **Armário curvo e conversão paramétrica** (`armario_v2/cantos.py`, `promob/converter_para_v2.py`): presets `inferiores_curvo_600` e `sup_baixo_curvo_600` geram o canto curvo com porta em setor anular e prateleira em prisma; a raiz importada vira armário v2 com medidas, portas e gavetas, e o original vai para “Importado · original” oculto — o que não é armário é recusado.
+- **Camadas ocultas e itens embutidos** (`object_library/`, `aggregates/leaf.py`): `.promob` com camada desligada importa sem `hide_viewport` e a matriz sobrevive a salvar/reabrir; 9 itens embutidos (geladeira, micro-ondas, forno, coifa, cooktop 5 bocas, lixeira simples e dupla, nicho e nicho de canto); geladeira 454 L reconstruída em 700 × 700 × 1850 mm; corrediça importada ganha tipo e comprimento do nome.
+- **Testes**: 41 testes puros; `blender_071`, `114`, `126` (31 checks) e `127` com `exit=0` no Blender 5.2.2; `check_api.py` em 733 arquivos.
+
 ## 1.52.0 — 2026-12-10
 
 ### Editor de ÁREA, janela Sol e Céu com gerenciamento de cores, 4º gizmo e correções de parede
