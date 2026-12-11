@@ -93,12 +93,13 @@ def extrair_secao_changelog(versao, texto):
 # `caffmob_draw/`), então o resumo curto do popup vive aqui; o CHANGELOG.md da
 # raiz continua sendo o registro completo. Ao lançar uma versão, atualize
 # NOVIDADES_VERSAO e NOVIDADES junto com o manifesto e o CHANGELOG.md.
-NOVIDADES_VERSAO = "1.54.0"
+NOVIDADES_VERSAO = "1.55.0"
 NOVIDADES = (
-    "AnnaAi, a assistente de IA do addon: pergunte sobre o projeto e peça alterações — ela lê a cena e controla o addon pedindo a sua confirmação antes de alterar.",
-    "Conecte a sua conta: OpenAI, Anthropic, Google Gemini, OpenRouter, Groq ou Ollama no seu computador, com a sua chave de API guardada só nas preferências.",
-    "Janela do Controle Remoto refeita no design da Biblioteca: centro ocupado com cartões, sem texto cortado, e a aba da AnnaAi na mesma janela.",
-    "Corrigido o aviso “Preferências do addon indisponíveis” na janela do MCP com o addon instalado como extensão.",
+    "Menu do objeto sempre na tela, no design da Biblioteca: minimizado num canto ou aumentado ao apertar maximizar.",
+    "Botão de conta da Biblioteca abre a caixa de sessão com nome e status; sair só dentro da caixa, nunca no clique direto.",
+    "Abas Estrutura, Textura e Veio no menu persistente, com campos editáveis e rolagem.",
+    "AnnaAi, a assistente de IA do addon: pergunte sobre o projeto e peça alterações com a sua chave de API, confirmando antes de alterar.",
+    "Janela do Controle Remoto refeita no design da Biblioteca, com a aba da AnnaAi na mesma janela.",
 )
 
 

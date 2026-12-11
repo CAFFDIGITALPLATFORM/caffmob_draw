@@ -177,14 +177,22 @@ def max_rect(context, area, state=None):
     return grid_core.soltar(rect, bounds, scale)
 
 
-def _account():
-    """(rótulo, conectada?) da conta CAFF Mob (T023); sem o módulo da conta, desconectada."""
+def _account_info():
+    """Dados públicos da sessão (nome, titular, estado); sem o módulo da conta, deslogado."""
     try:
         from ..texture_library import auth
-        email = auth.account_email()
+        return auth.account_info()
     except (ImportError, AttributeError):
-        email = ""
-    return (email, True) if email else (tr(SIGN_IN), False)
+        return {"conectado": False, "nome": "", "pessoa": "", "titular": "", "desde": "",
+                "servidor": "", "aguardando": False, "codigo": ""}
+
+
+def _account():
+    """(rótulo, conectada?) do chip da conta; o rótulo é a pessoa conectada, não só o titular."""
+    info = _account_info()
+    if info.get("conectado"):
+        return (info.get("nome") or tr(SIGN_IN), True)
+    return (tr(SIGN_IN), False)
 
 
 def _downloads():
@@ -974,6 +982,94 @@ def _draw_detail(region, lay, state, viewport, s):
                         style.FONT_LABEL * s, detail_core.TINTA_FRACA)
 
 
+def account_box_layout(context, area):
+    """Layout da caixa de sessão aberta, ou None fechada (o clique usa a mesma geometria)."""
+    state = context.window_manager.btm_library
+    if not getattr(state, 'account_open', False):
+        return None
+    info = _account_info()
+    return layout_core.account_box_layout(
+        max_layout(context, area), _scale(context), signed_in=bool(info.get("conectado")),
+        waiting=bool(info.get("aguardando")), downloading=_downloads() is not None)
+
+
+def _iniciais(nome):
+    partes = [parte for parte in str(nome or "").replace("@", " ").replace(".", " ").split() if parte]
+    if not partes:
+        return "?"
+    return "".join(parte[0].upper() for parte in partes[:2])
+
+
+def _draw_account_box(lay, state, mouse, viewport, s):
+    """Caixa de sessão da conta: quem está conectado, estado e ações — sair só pelo botão da caixa."""
+    info = _account_info()
+    caixa = layout_core.account_box_layout(
+        lay, s, signed_in=bool(info.get("conectado")), waiting=bool(info.get("aguardando")),
+        downloading=_downloads() is not None)
+    x, y, w, h = caixa.box
+    kit.shadow(x, y, w, h, style.RADIUS_PANEL * s, s)
+    kit.rect(x, y, w, h, style.SURFACE, style.RADIUS_PANEL * s)
+    kit.outline(x, y, w, h, style.BORDER_STRONG, viewport, style.RADIUS_PANEL * s)
+    ax, ay, aw, ah = caixa.avatar
+    kit.circle(ax + aw / 2.0, ay + ah / 2.0, aw / 2.0, style.ACCENT_TINT)
+    kit.outline(ax, ay, aw, ah, style.BORDER, viewport, aw / 2.0)
+    iniciais = _iniciais(info.get("nome"))
+    kit.text_centered_y(iniciais, caixa.avatar,
+                        ax + max(0.0, (aw - kit.width_of(iniciais, style.FONT_BODY * s)) / 2.0),
+                        style.FONT_BODY * s, style.ACCENT)
+    nome = info.get("nome") or tr("Nenhum usuário")
+    kit.text(nome, ax + 56.0 * s, ay + ah - 16.0 * s, style.FONT_TITLE * s, style.TEXT,
+             max_w=w - 56.0 * s - 64.0 * s)
+    conectado = bool(info.get("conectado"))
+    aguardando = bool(info.get("aguardando"))
+    sx, sy, sw, sh = caixa.status
+    kit.rect(sx, sy, sw, sh, style.ACCENT_TINT if conectado else style.SURFACE_SUNKEN, sh / 2.0)
+    kit.circle(sx + 11.0 * s, sy + sh / 2.0, 3.5 * s, style.SUCCESS if conectado else style.TEXT_SUBTLE)
+    estado = tr("Aguardando confirmação") if aguardando else (
+        tr("Logado") if conectado else tr("Deslogado"))
+    kit.text_centered_y(estado, caixa.status, sx + 20.0 * s, style.FONT_SMALL * s,
+                        style.SUCCESS if conectado else style.TEXT_MUTED, max_w=sw - 24.0 * s)
+    hovered = layout_core.hit_account_box(caixa, *mouse)
+    cx, cy, cw, ch = caixa.close
+    if hovered == 'ACCOUNT_CLOSE':
+        kit.rect(cx, cy, cw, ch, style.SURFACE_HOVER, style.RADIUS_CONTROL * s)
+    kit.icon('CLOSE', cx + 4.0 * s, cy + 4.0 * s, 14.0 * s, style.TEXT_MUTED, viewport)
+    desde = str(info.get("desde") or "")[:16].replace("T", " ")
+    linhas = [
+        (tr("Usuário"), info.get("pessoa") or info.get("nome") or tr("—")),
+        (tr("Conta"), info.get("titular") or tr("—")),
+        (tr("Sessão desde"), desde or tr("—")),
+    ]
+    if aguardando and info.get("codigo"):
+        linhas[2] = (tr("Código"), tr("Código {}: confirme no navegador que abriu").format(info["codigo"]))
+    for (rotulo, valor), rect in zip(linhas, caixa.rows):
+        kit.text_centered_y(rotulo, rect, rect[0], style.FONT_LABEL * s, style.TEXT_SUBTLE,
+                            max_w=104.0 * s)
+        kit.text_centered_y(str(valor), rect, rect[0] + 112.0 * s, style.FONT_LABEL * s,
+                            style.TEXT, max_w=rect[2] - 112.0 * s)
+        kit.polyline([(rect[0], rect[1]), (rect[0] + rect[2], rect[1])], style.BORDER, 1.0, viewport)
+    botoes = (
+        ('ACCOUNT_LOGIN', caixa.login, tr("Entrar com a conta CAFF Mob"), True),
+        ('ACCOUNT_LOGOUT', caixa.logout, tr("Sair da conta"), False),
+        ('ACCOUNT_OFFLINE_SELECTED', caixa.offline_selected, tr("Baixar categoria"), False),
+        ('ACCOUNT_OFFLINE_ALL', caixa.offline_all, tr("Baixar todas"), False),
+        ('ACCOUNT_CANCEL_DOWNLOADS', caixa.cancel_downloads, tr("Cancelar downloads"), False),
+    )
+    for chave, rect, rotulo, principal in botoes:
+        if rect is None:
+            continue
+        bx, by, bw, bh = rect
+        fundo = style.ACCENT if principal else (
+            style.SURFACE_HOVER if hovered == chave else style.SURFACE_RAISED)
+        kit.rect(bx, by, bw, bh, fundo, style.RADIUS_CONTROL * s)
+        if not principal:
+            kit.outline(bx, by, bw, bh, style.BORDER, viewport, style.RADIUS_CONTROL * s)
+        largura_texto = kit.width_of(rotulo, style.FONT_LABEL * s)
+        kit.text_centered_y(rotulo, rect, bx + max(6.0 * s, (bw - largura_texto) / 2.0),
+                            style.FONT_LABEL * s, style.ACCENT_INK if principal else style.TEXT,
+                            max_w=bw - 12.0 * s)
+
+
 def _draw_max(context, region, state, mouse, viewport):
     s = _scale(context)
     lay = max_layout(context, context.area)
@@ -987,6 +1083,8 @@ def _draw_max(context, region, state, mouse, viewport):
     if state.detail_open:
         _draw_detail(region, lay, state, viewport, s)
     _draw_footer(lay, viewport, s)
+    if getattr(state, 'account_open', False):
+        _draw_account_box(lay, state, mouse, viewport, s)
     for i in range(3):                                   # alça de redimensionar
         kit.polyline([(x + w - (4 + 4 * i) * s, y + 3 * s), (x + w - 3 * s, y + (4 + 4 * i) * s)], style.TEXT_SUBTLE,
                      1.0, viewport)

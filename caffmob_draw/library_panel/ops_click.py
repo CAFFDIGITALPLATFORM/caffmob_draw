@@ -126,9 +126,11 @@ def max_click(context, part, lay, mx, my):
     s = draw._scale(context)
     if part == 'CLOSE':
         state.pinned = False
+        state.account_open = False
         panel_window.close_max(context)
         state.mode = 'MIN'
     elif part == 'MINIMIZE':
+        state.account_open = False
         panel_window.close_max(context)
         state.mode = 'MIN'
     elif part == 'PIN':
@@ -140,7 +142,9 @@ def max_click(context, part, lay, mx, my):
     elif part == 'SEARCH':
         _run("caffmob.library_search")
     elif part == 'ACCOUNT':
-        _run("caffmob.texture_account_menu")
+        # Clicar no chip só abre/fecha a caixa de sessão. Entrar e sair são botões de dentro dela;
+        # antes o clique caía num popup nativo e a soltura podia ativar "Sair" sem o usuário ver.
+        state.account_open = not state.account_open
     elif part == 'FOOTER':
         fx, _fy, fw, _fh = lay.footer
         if mx >= fx + fw - 90 * s:
@@ -184,6 +188,38 @@ def max_click(context, part, lay, mx, my):
     elif part == 'GRID':
         return cell_at(context, lay, mx, my)
     return ""
+
+
+def account_click(context, mx, my):
+    """Clique com a caixa de sessão aberta: True quando o clique foi consumido por ela.
+
+    Só os botões da caixa executam entrar/sair/offline. Clicar fora fecha a caixa e consome o
+    clique dentro da Biblioteca, para a mesma soltura não ativar grade, aba ou conta por baixo.
+    """
+    state = context.window_manager.btm_library
+    if not getattr(state, 'account_open', False):
+        return False
+    caixa = draw.account_box_layout(context, context.area)
+    hit = layout_core.hit_account_box(caixa, mx, my)
+    if hit is None:
+        state.account_open = False
+        return True
+    if hit == 'ACCOUNT_CLOSE':
+        state.account_open = False
+    elif hit == 'ACCOUNT_LOGIN':
+        _run("caffmob.texture_login")
+    elif hit == 'ACCOUNT_LOGOUT':
+        state.account_open = False
+        _run("caffmob.texture_logout")
+    elif hit == 'ACCOUNT_OFFLINE_SELECTED':
+        state.account_open = False
+        _run("caffmob.texture_offline_prepare", scope='SELECTED')
+    elif hit == 'ACCOUNT_OFFLINE_ALL':
+        state.account_open = False
+        _run("caffmob.texture_offline_prepare", scope='ALL')
+    elif hit == 'ACCOUNT_CANCEL_DOWNLOADS':
+        _run("caffmob.texture_download_cancel")
+    return True
 
 
 def cell_at(context, lay, mx, my):
@@ -230,6 +266,9 @@ class BTM_OT_LibraryClick(bpy.types.Operator):
         state = context.window_manager.btm_library
         lay, part = _hit_max(context, event)
         mx, my = event.mouse_region_x, event.mouse_region_y
+        if account_click(context, mx, my):
+            draw.tag_redraw(context)
+            return {'FINISHED'} if part is not None else {'PASS_THROUGH'}
         celula_card = ""
         if state.detail_open:                    # o card branco captura o clique antes da grade
             from . import detail_core, ops_detail

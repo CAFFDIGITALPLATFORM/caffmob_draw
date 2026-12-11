@@ -4,31 +4,20 @@ Ao clicar num objeto na viewport 3D, o menu aparece sozinho, sem abrir o painel 
 campos do objeto selecionado (o painel "Armário em L" para o L; "Medidas do componente" para um
 componente) e as ações Mover, Fixar e as demais que hoje só existem no N-panel.
 
-Mecanismo: um diálogo de propriedades (`invoke_props_dialog`, o mesmo dos diálogos de Renderização
-e de Luz que o addon já usa) — ele não consome os eventos da viewport, então a órbita e a
-navegação 3D continuam funcionando com ele aberto. A abertura automática é ouvida pelo `msgbus`
-na chave `(LayerObjects, "active")` (a mesma que abre a seção Selecionado da sidebar) e adiada
-por um timer de 0,15 s, para não abrir no meio de uma seleção em rajada; o diálogo só abre quando
-o objeto ativo é um armário v2 (em L ou reto) ou um componente, e só uma vez por seleção — fechar com OK/Esc
-não reabre até a seleção mudar de objeto. A abertura automática pode ser desligada no próprio
-menu (cena, `btm_menu_contexto_auto`); reabrir é pelo botão direito ("Menu do objeto").
+Mecanismo (129): casca persistente desenhada na viewport (`menu_contexto_overlay.py`), no
+design da Biblioteca CAFF MOBI — minimizada num só canto (superior direito) ou aumentada no
+mesmo canto quando o usuário aperta maximizar. Antes era um diálogo de propriedades que sumia
+no Esc/clique fora e não tinha design próprio. A abertura automática continua ouvida pelo
+`msgbus` na chave `(LayerObjects, "active")`: selecionar atualiza o conteúdo da casca; com a
+abertura automática ligada e sem o estado minimizado, ela já está aumentada. Fechar não existe:
+minimizar é o estado recolhido, e ele persiste entre seleções e nas preferências do addon
+(`menu_minimizado`). Reabrir/aumentar é pelo botão direito ("Menu do objeto") ou pelo botão de
+maximizar da barra minimizada.
 
-O diálogo abre sempre no mesmo lugar, no canto superior direito da região (lado do painel N):
-antes de abrir, o cursor é movido para esse ponto fixo (`_ancorar_posicao_fixa`, via
-`Window.cursor_warp`) e volta ao mouse original logo depois de abrir — o `invoke_props_dialog`
-não recebe posição e abre sempre no cursor. A posição não segue o objeto (o truque da PR #91, que
-ancorava junto ao objeto, foi retirado a pedido do Leonardo, 2026-12-09 15:24 -03). Ao fim do
-Mover (`place_choose`), o menu reabre no mesmo ponto fixo (`reabrir_apos_mover`). O popup aberto
-não pode ser movido nem reposicionado ao vivo (não há API para isso): durante um movimento padrão
-(tecla G, gizmo), o diálogo fica onde abriu. O menu pode ser minimizado (item 4, 2026-12-09
-15:50 -03): minimizado, vira uma barra só com o título e o restaurar; o estado persiste entre
-seleções e nas preferências do addon (`menu_minimizado`), então selecionar outro objeto não
-reabre grande; tocar na barra minimizada restaura o tamanho normal.
-
-O diálogo desenha os campos do objeto ATIVO no momento do desenho (não um instantâneo da
-abertura), então trocar a seleção com ele aberto atualiza o conteúdo; sem objeto válido, mostra o
-estado vazio em vez de um contorno que parece móvel. Em `--background` não há janela: o timer não
-abre nada e o operador recusa o `invoke`.
+A casca desenha os campos do objeto ATIVO no momento do desenho (não um instantâneo da
+abertura), então trocar a seleção atualiza o conteúdo; sem objeto válido, mostra o estado vazio
+na mesma casca. Em `--background` não há janela: o timer não abre nada e o operador recusa o
+`invoke`.
 """
 
 import bpy  # type: ignore
@@ -569,25 +558,16 @@ class BTM_OT_MenuContexto(bpy.types.Operator):
         _dialogo_aberto = True
         obj = _ativo(context)
         _ultimo_mostrado = obj.name if obj is not None else ""
-        # O estado minimizado persiste entre seleções: cada abertura nova já nasce minimizada.
-        self.minimizado = _ler_minimizado(context)
-        # O diálogo abre no cursor: ancora o cursor no ponto fixo (canto superior direito) e
-        # devolve-o ao mouse original logo depois de abrir, para o mouse não saltar na tela.
-        mouse_original = None
-        if event is not None:
-            try:
-                mouse_original = (event.mouse_x, event.mouse_y)
-            except (AttributeError, ReferenceError):
-                mouse_original = None
-        _ancorar_posicao_fixa(context)
-        try:
-            return context.window_manager.invoke_props_dialog(self, width=LARGURA_DIALOGO)
-        finally:
-            if mouse_original is not None and context.window is not None:
-                try:
-                    context.window.cursor_warp(*mouse_original)
-                except (AttributeError, RuntimeError, TypeError):
-                    pass
+        # Botão direito / "Menu do objeto" aumenta a casca persistente no canto; não abre popup.
+        _gravar_minimizado(context, bool(self.minimizado))
+        estado = getattr(context.window_manager, 'btm_menu_contexto_overlay', None)
+        if estado is not None:
+            estado.aba = self.aba
+            estado.rolagem = 0.0
+        from . import menu_contexto_overlay
+
+        menu_contexto_overlay.redesenhar(context)
+        return {'FINISHED'}
 
     def draw(self, context):
         layout = self.layout
@@ -716,34 +696,29 @@ def on_active_changed(*_args):
 
 
 def _tique_auto():
-    """Abre o menu quando a seleção nova é um L ou um componente; senão, não faz nada."""
+    """Seleção nova: a casca já está na tela; só atualiza o conteúdo/rolagem e redesenha.
+
+    Com a abertura automática desligada, a casca continua visível no estado em que o usuário a
+    deixou (minimizada no canto ou aumentada) — ela não some mais como o popup antigo.
+    """
     context = bpy.context
-    if _dialogo_aberto:
-        return None
     if context.window is None:
         return None
-    cena = getattr(context, 'scene', None)
-    if cena is not None and not getattr(cena, 'btm_menu_contexto_auto', True):
-        return None
     obj = _ativo(context)
-    if obj is None or obj.name == _ultimo_mostrado:
-        return None
-    if conteudo_menu(obj) is None:
-        return None
-    try:
-        bpy.ops.caffmob.menu_contexto('INVOKE_DEFAULT')
-    except (RuntimeError, AttributeError, TypeError):
-        return None
+    cena = getattr(context, 'scene', None)
+    automatico = bool(getattr(cena, 'btm_menu_contexto_auto', True)) if cena is not None else True
+    if automatico and obj is not None and conteudo_menu(obj) is not None:
+        estado = getattr(context.window_manager, 'btm_menu_contexto_overlay', None)
+        if estado is not None:
+            estado.rolagem = 0.0
+    from . import menu_contexto_overlay
+
+    menu_contexto_overlay.redesenhar(context)
     return None
 
 
 def reabrir_apos_mover():
-    """Reabre o menu no ponto fixo, ao fim do Mover (`place_choose`).
-
-    O diálogo fecha quando o usuário clica em Mover; ao confirmar (ou cancelar) o Mover, o menu
-    volta — no mesmo ponto fixo, pelo `_tique_auto`. Sem janela ou com a abertura automática
-    desligada, `_tique_auto` não abre nada.
-    """
+    """Ao fim do Mover, a casca continua no mesmo canto; só limpa a guarda e redesenha."""
     global _ultimo_mostrado
     _ultimo_mostrado = ""
     on_active_changed()

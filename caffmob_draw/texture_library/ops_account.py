@@ -7,7 +7,7 @@ Offline, com confirmação (BUG-20261023-AFC5, `offline.py`).
 import bpy  # type: ignore
 
 from ..data.i18n import N_, tr
-from . import auth, catalog, downloads
+from . import auth, downloads
 
 CODE_HINT = N_("Código {}: confirme no navegador que abriu")
 CONNECTED = N_("Conta CAF Mob conectada: {}")
@@ -93,7 +93,14 @@ def draw_account(layout):
     if reason:
         layout.label(text=tr(reason), icon='ERROR')
     state, code, _link = auth.login_state()
-    email = auth.account_email()
+    info = auth.account_info()
+    email = info.get("titular") or ""
+    if info.get("conectado"):
+        layout.label(text=tr("Usuário: {}").format(info.get("nome") or "—"), icon='USER')
+        layout.label(text=tr("Status: Logado"), icon='CHECKMARK')
+    else:
+        layout.label(text=tr("Usuário: nenhum conectado"), icon='USER')
+        layout.label(text=tr("Status: Deslogado"), icon='INFO')
     if state == 'WAITING':
         layout.label(text=tr(CODE_HINT).format(code), icon='TIME')
     if email:
@@ -176,6 +183,19 @@ def draw_offline(layout):
     layout.operator(BTM_OT_TextureOfflinePrepare.bl_idname, text=tr("Baixar todas as categorias")).scope = 'ALL'
 
 
+def alternar_caixa_sessao(context):
+    """Abre/fecha a caixa de sessão da Biblioteca sem entrar nem sair. True se havia estado."""
+    state = getattr(context.window_manager, 'btm_library', None)
+    if state is None:
+        return False
+    state.account_open = not state.account_open
+    for window in context.window_manager.windows:
+        for area in window.screen.areas:
+            if area.type in ('VIEW_3D', 'IMAGE_EDITOR'):
+                area.tag_redraw()
+    return True
+
+
 class BTM_OT_TextureAccountMenu(bpy.types.Operator):
     """Conta CAF Mob e downloads de textura"""
     bl_idname = "caffmob.texture_account_menu"
@@ -183,10 +203,16 @@ class BTM_OT_TextureAccountMenu(bpy.types.Operator):
     bl_options = {'INTERNAL'}
 
     def invoke(self, context, event):
-        if not auth.signed_in() and auth.login_state()[0] is None and not downloads.unavailable_reason():
-            return bpy.ops.caffmob.texture_login()
-        context.window_manager.popup_menu(lambda menu, _ctx: draw_account(menu.layout), title=tr("Conta CAF Mob"),
-                                          icon='USER')
+        # Abrir a conta nunca entra nem sai direto: na Biblioteca, alterna a caixa de sessão;
+        # fora dela, mostra a mesma sessão num diálogo, com entrar/sair como botões internos.
+        if alternar_caixa_sessao(context):
+            return {'FINISHED'}
+        return context.window_manager.invoke_props_dialog(self, width=360)
+
+    def draw(self, context):
+        draw_account(self.layout)
+
+    def execute(self, context):
         return {'FINISHED'}
 
 
