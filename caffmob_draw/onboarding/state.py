@@ -98,6 +98,8 @@ NOVIDADES = (
     "Menu do objeto sempre na tela, no design da Biblioteca: minimizado num canto ou aumentado ao apertar maximizar.",
     "Botão de conta da Biblioteca abre a caixa de sessão com nome e status; sair só dentro da caixa, nunca no clique direto.",
     "Abas Estrutura, Textura e Veio no menu persistente, com campos editáveis e rolagem.",
+    "AnnaAi, a assistente de IA do addon: pergunte sobre o projeto e peça alterações com a sua chave de API, confirmando antes de alterar.",
+    "Janela do Controle Remoto refeita no design da Biblioteca, com a aba da AnnaAi na mesma janela.",
 )
 
 

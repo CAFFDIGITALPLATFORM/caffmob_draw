@@ -51,6 +51,9 @@ def draw(layout, context):
         linha.operator("caffmob_draw.mcp_usar_porta_livre", text=tr("Usar porta livre"), icon='FILE_REFRESH')
     box.label(text=tr("Ligado, qualquer programa neste computador pode executar"))
     box.label(text=tr("código Python dentro do Blender — ligue só enquanto for usar."))
+    linha = box.row(align=True)
+    linha.operator("caffmob.mcp_remote_window", text=tr("Controle Remoto"), icon='CONSOLE')
+    linha.operator("caffmob.annaai_window", text=tr("AnnaAi"), icon='COMMUNITY')
 
     caixa = layout.box()
     caixa.label(text=tr("Instruções para o agente"), icon='TEXT')

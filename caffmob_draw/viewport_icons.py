@@ -52,10 +52,11 @@ class CAFFMOB_OT_mostrar_painel_sol_ceu(bpy.types.Operator):
 
 
 def _desenhar_cabecalho_view3d(self, context):
-    """Dois ícones no cabeçalho da View3D: Sol e Céu + Controle Remoto."""
+    """Três ícones no cabeçalho da View3D: Sol e Céu + Controle Remoto + AnnaAi."""
     layout = self.layout
     layout.operator("caffmob.mostrar_painel_sol_ceu", text="", icon='LIGHT_SUN')
     layout.operator("caffmob.mcp_remote_window", text="", icon='CONSOLE')
+    layout.operator("caffmob.annaai_window", text="", icon='COMMUNITY')
 
 
 classes = (CAFFMOB_OT_mostrar_painel_sol_ceu,)

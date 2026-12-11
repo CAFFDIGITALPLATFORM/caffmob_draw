@@ -8,6 +8,17 @@
 - **Caixa de sessão da conta** (`library_panel/`, `texture_library/auth.py`): clicar no botão de conta da Biblioteca não desloga mais — abre uma caixa de sessão no mesmo design, com nome do usuário, status Logado/Deslogado/Aguardando confirmação, usuário, conta e desde quando a sessão existe. Entrar e Sair ficam dentro da caixa; sem sessão, a caixa mostra o estado deslogado e o caminho para entrar. Downloads offline e cancelar downloads também ficam na caixa.
 - **Testes**: 6 testes puros novos (`test_menu_conta_129.py`); `blender_129_menu_conta` (17 checks) verde no Blender 5.2 e 5.3; regressão `blender_116_menu_contexto` verde; prova visual em `tests/render_129_prova.py`.
 
+## 1.54.0 — 2026-12-11
+
+### AnnaAi: cliente de IA no addon e janela do Controle Remoto no design da Biblioteca
+
+- **AnnaAi** (`annaai/`): cliente de IA dentro do addon, além do servidor MCP. O usuário pergunta sobre o projeto (a AnnaAi lê paredes, armários, aberturas e materiais da cena) e pede alterações, que ela executa pelas mesmas 14 ferramentas MCP — leitura direto, alteração só depois da confirmação do usuário na tela. Instruções em português, medidas em milímetros, modulação de marcenaria e pré-dimensionamento preliminar com referência ABNT.
+- **Plataformas e chave do usuário** (`annaai/provedores.py`, preferências): OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Ollama local (sem chave) e serviço compatível com endereço próprio. Botão “Entrar na plataforma” abre a página de chaves da conta do usuário; a chave fica mascarada nas preferências do addon, neste computador — nunca no projeto nem em log. Sem chave, a tela explica como conectar, sem erro cru.
+- **Motor** (`annaai/cliente.py`): mesma interface do litellm (`completion(model="provedor/modelo", messages, tools)`) com biblioteca padrão. Embutir o litellm foi medido e recusado: 60 rodas e ~94 MB por plataforma (litellm 1.113.2 + dependências, 17 compiladas) num pacote de ~167 MB. Se o usuário tiver `pip install litellm` no Python do Blender, a AnnaAi usa o litellm de verdade como motor.
+- **Janela refeita** (`annaai/janela.py`, `layout.py`, `desenho.py`): a janela do MCP não abre mais um Editor de Imagens com o centro vazio e o painel encostado na direita com textos cortados — é uma tela própria no design da Biblioteca CAFF MOBI (página creme, cartões, laranja/teal), com as abas Controle Remoto e AnnaAi, rolagem, digitação e colar (Ctrl+V). Ícone da AnnaAi no cabeçalho da View3D e botões na guia MCP da lateral.
+- **Correção** (`mcp_remote.py`, `mcp_server/`): “Preferências do addon indisponíveis” com o addon instalado como extensão — a busca usava o nome fixo `caffmob_draw` em vez do nome real do pacote.
+- **Testes**: 31 testes puros novos (cliente, agente, layout); `blender_128_annaai` verde no 5.2 e no 5.3 (conversa de ponta a ponta com modelo mockado, parede criada só depois do confirmar); `blender_115` sem regressão; `check_api.py` em 743 arquivos.
+
 ## 1.53.1 — 2026-12-11
 
 ### Correção das novidades da tela inicial
