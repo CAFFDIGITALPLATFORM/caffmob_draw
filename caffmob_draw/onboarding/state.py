@@ -93,12 +93,14 @@ def extrair_secao_changelog(versao, texto):
 # `caffmob_draw/`), então o resumo curto do popup vive aqui; o CHANGELOG.md da
 # raiz continua sendo o registro completo. Ao lançar uma versão, atualize
 # NOVIDADES_VERSAO e NOVIDADES junto com o manifesto e o CHANGELOG.md.
-NOVIDADES_VERSAO = "1.51.0"
+NOVIDADES_VERSAO = "1.53.0"
 NOVIDADES = (
-    "Gizmos do L: arrastar até o limite trava na medida sem encolher o braço oposto, com setas maiores.",
-    "Menu do objeto abre junto ao objeto e ganha a aba Textura.",
-    "Origin móvel: o pivô vai para onde você quiser e sobrevive à regeneração.",
-    "Editor 2D: sem o falso GEO-001 do rodapé, régua da planta com a profundidade real e sem diagonal fantasma.",
+    "Importar projeto .Promob: ferragens no lugar, texturas associadas às marcas do addon e armário salvo direto na Biblioteca.",
+    "Armário curvo nativo e conversão do importado em armário editável, com medidas, portas e gavetas.",
+    "Portas novas: sanfonada, camarão, escamoteável e pivotante, com troca rápida no menu e diagrama 2D da abertura ao vivo.",
+    "Geladeira 454 L, micro-ondas, forno, coifa, cooktop, lixeiras e nichos embutidos na Biblioteca.",
+    "Editor de ÁREA para desenhar regiões na parede e janela Sol e Céu com gerenciamento de cores.",
+    "Gaveteiro sem buraco no topo (régua frontal) e contorno do L seguindo o objeto, não o origin.",
 )
 
 
