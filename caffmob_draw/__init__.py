@@ -49,6 +49,7 @@ from . import mcp_server  # servidor MCP embutido: agentes externos operam o Ble
 from . import render_presets  # PR 2: presets de render Cycles 4K da pesquisa 2026-12-09
 from . import sol_ceu  # PR 2: painel Sol e Céu (Nishita + luz Sun, estilo Corona)
 from . import mcp_remote  # PR 2: janela de controle remoto do MCP
+from . import annaai  # cliente de IA AnnaAi + janela Controle Remoto/AnnaAi (2026-12-11)
 from . import viewport_icons  # PR 2: ícones Sol/Céu e Controle Remoto no cabeçalho da View3D
 from . import promob  # feature 071: projeto importado no Blender
 from . import stairs  # feature 071: editor de escadas
@@ -356,6 +357,59 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
         update=_update_mcp_server_porta,
     )  # type: ignore
 
+    # AnnaAi (2026-12-11): cliente de IA do addon. A chave de cada plataforma fica
+    # só nestas preferências, neste computador — nunca no projeto, nunca em log.
+    # Campo mascarado (subtype PASSWORD). Sem chave, a AnnaAi não chama a plataforma.
+    annaai_provedor: bpy.props.EnumProperty(
+        name="Plataforma da AnnaAi",
+        description="Plataforma de IA que a AnnaAi usa para responder e controlar o addon",
+        items=[
+            ('openai', "OpenAI (ChatGPT)", "Plataforma OpenAI, com a sua chave de API"),
+            ('anthropic', "Anthropic (Claude)", "Plataforma Anthropic, com a sua chave de API"),
+            ('gemini', "Google (Gemini)", "Plataforma Google Gemini, com a sua chave de API"),
+            ('openrouter', "OpenRouter (vários modelos)", "Vários modelos com uma chave só"),
+            ('groq', "Groq", "Plataforma Groq, com a sua chave de API"),
+            ('ollama', "Ollama (no seu computador)", "Modelo local pelo Ollama, sem chave"),
+            ('compativel', "Outro serviço compatível", "Serviço com endereço próprio, formato OpenAI"),
+        ],
+        default='openai',
+    )  # type: ignore
+    annaai_modelo: bpy.props.StringProperty(
+        name="Modelo da AnnaAi",
+        description="Nome do modelo na plataforma escolhida (vazio usa o padrão da plataforma)",
+        default="",
+    )  # type: ignore
+    annaai_chave_openai: bpy.props.StringProperty(
+        name="Chave OpenAI", description="Sua chave de API da OpenAI (fica só neste computador)",
+        default="", subtype='PASSWORD')  # type: ignore
+    annaai_chave_anthropic: bpy.props.StringProperty(
+        name="Chave Anthropic", description="Sua chave de API da Anthropic (fica só neste computador)",
+        default="", subtype='PASSWORD')  # type: ignore
+    annaai_chave_gemini: bpy.props.StringProperty(
+        name="Chave Google Gemini", description="Sua chave de API do Google Gemini (fica só neste computador)",
+        default="", subtype='PASSWORD')  # type: ignore
+    annaai_chave_openrouter: bpy.props.StringProperty(
+        name="Chave OpenRouter", description="Sua chave de API do OpenRouter (fica só neste computador)",
+        default="", subtype='PASSWORD')  # type: ignore
+    annaai_chave_groq: bpy.props.StringProperty(
+        name="Chave Groq", description="Sua chave de API do Groq (fica só neste computador)",
+        default="", subtype='PASSWORD')  # type: ignore
+    annaai_chave_compativel: bpy.props.StringProperty(
+        name="Chave do serviço compatível",
+        description="Chave do serviço compatível, se ele pedir uma (fica só neste computador)",
+        default="", subtype='PASSWORD')  # type: ignore
+    annaai_base_url: bpy.props.StringProperty(
+        name="Endereço do serviço compatível",
+        description="Endereço da API compatível com o formato OpenAI (ex.: http://127.0.0.1:11434/v1)",
+        default="",
+    )  # type: ignore
+    annaai_usar_litellm: bpy.props.BoolProperty(
+        name="Usar o litellm se estiver instalado",
+        description=("Se o litellm estiver instalado no Python do Blender (pip install litellm), "
+                     "a AnnaAi usa ele como motor; sem ele, usa o cliente embutido do addon"),
+        default=True,
+    )  # type: ignore
+
     # Feature 030: tela inicial e estado premium local.
     mostrar_tela_inicial: bpy.props.BoolProperty(
         name="Mostrar tela inicial ao abrir",
@@ -436,6 +490,25 @@ class BTM_AddonPreferences(bpy.types.AddonPreferences):
         sub = linha.row(align=True)
         sub.active = self.mcp_server_ativo
         sub.prop(self, "mcp_server_porta")
+        box.operator("caffmob.mcp_remote_window", text="Abrir Controle Remoto", icon='CONSOLE')
+
+        box = layout.box()
+        box.label(text="AnnaAi (assistente de IA)", icon='COMMUNITY')
+        box.label(text="Pergunte sobre o projeto e controle o addon com confirmação.")
+        box.label(text="A chave fica só neste computador, nestas preferências.")
+        box.prop(self, "annaai_provedor")
+        box.prop(self, "annaai_modelo")
+        campo_chave = {
+            'openai': "annaai_chave_openai", 'anthropic': "annaai_chave_anthropic",
+            'gemini': "annaai_chave_gemini", 'openrouter': "annaai_chave_openrouter",
+            'groq': "annaai_chave_groq", 'compativel': "annaai_chave_compativel",
+        }.get(self.annaai_provedor)
+        if campo_chave:
+            box.prop(self, campo_chave)
+        if self.annaai_provedor == 'compativel':
+            box.prop(self, "annaai_base_url")
+        box.prop(self, "annaai_usar_litellm")
+        box.operator("caffmob.annaai_window", text="Abrir a AnnaAi", icon='COMMUNITY')
 
         layout.separator()
 
@@ -544,6 +617,7 @@ def register():
     render_presets.register()  # PR 2: presets 4K (o diálogo de Renderização usa o operador daqui)
     sol_ceu.register()  # PR 2: painel Sol e Céu
     mcp_remote.register()  # PR 2: janela de controle remoto do MCP
+    annaai.register()  # AnnaAi: janela Controle Remoto/AnnaAi no design da Biblioteca
     viewport_icons.register()  # PR 2: ícones no cabeçalho da View3D
 
     # Register legacy UI
@@ -603,6 +677,7 @@ def unregister():
     # O servidor MCP para primeiro: nada de rede depois que o addon começa a sair.
     mcp_server.unregister()
     viewport_icons.unregister()
+    annaai.unregister()
     mcp_remote.unregister()
     sol_ceu.unregister()
     render_presets.unregister()

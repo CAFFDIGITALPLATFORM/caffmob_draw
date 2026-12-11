@@ -1,35 +1,17 @@
 """Janela de Controle Remoto do MCP (Leonardo, 2026-12-09; teste 115).
 
-Abre uma JANELA NOVA igual à do editor de armário (`canvas2d.window.open_new_window`,
-área Image Editor sem imagem, painel lateral na aba "Controle Remoto") com:
-
-- botão TOGGLE do MCP (a MESMA preferência `mcp_server_ativo` do toggle das
-  preferências do addon — sem estado próprio);
-- porta atual do servidor ligado (ou da preferência, quando desligado);
-- lista de conexões ativas (`mcp_server.conexoes_ativas()`);
-- lista das 14 ferramentas MCP (nome + descrição);
-- PROMPT DIRETO: campo p/ digitar o pedido e executar.
-
-Honestidade sobre o prompt direto: o protocolo MCP aqui é requisição/resposta
-iniciado pelo cliente externo — o servidor no Blender NÃO empurra prompt para o
-agente. O que o campo faz de verdade:
-
-- modo "Código Python": executa o código pelo MESMO caminho `execute` do MCP
-  (`servidor._processar_pedido`) e mostra o resultado na janela;
-- modo "Ferramenta (JSON)": chama uma ferramenta do catálogo
-  (`ferramentas.chamar`, ex.: {"name": "listar_paredes", "arguments": {}})
-  e mostra o resultado na janela.
-
-Texto em linguagem natural, sem agente conectado, NÃO executa sozinho — o painel
-diz isso. Para linguagem natural é preciso um agente conectado ao servidor MCP
-(o botão "Copiar instruções" copia conexão + ferramentas + regra de trava).
+Desde 2026-12-11 a janela é a tela própria no design da Biblioteca
+(`annaai/janela.py`, aba "Controle Remoto"): o centro deixou de ser um Editor
+de Imagens vazio com o painel encostado na direita e textos cortados. Este
+módulo guarda o operador de abertura (mesmo id), o prompt direto
+(`executar_prompt`, reusado pela janela nova) e o painel lateral como reserva
+para quem abrir um Image Editor na mão e escolher a aba.
 """
 
 import json
 
 import bpy  # type: ignore
 
-from .canvas2d import window as janela_editor
 from .data.i18n import tr
 from .mcp_server import ferramentas
 from .mcp_server import servidor as servidor_mcp
@@ -41,21 +23,14 @@ _MAX_LINHAS_RESULTADO = 12
 _MAX_CHARS_RESULTADO = 4000
 
 
-class _SessaoJanela:
-    """Sessão mínima p/ `canvas2d.window.open_new_window` (só guarda ponteiros)."""
-
-    def __init__(self):
-        self.window_ptr = None
-        self.area_ptr = None
-        self.restore_area_type = None
-
-
-_SESSAO = None
-
-
 def _prefs(context):
-    """Preferências do addon, ou None quando não há entrada em `preferences.addons`."""
-    registro = context.preferences.addons.get("caffmob_draw")
+    """Preferências do addon pelo nome real do pacote.
+
+    O nome fixo "caffmob_draw" falhava com o addon instalado como extensão
+    (pacote `bl_ext.<repositório>.caffmob_draw`): a janela mostrava
+    "Preferências do addon indisponíveis" (print do Leonardo, 2026-12-11).
+    """
+    registro = context.preferences.addons.get(__package__ or "caffmob_draw")
     return getattr(registro, 'preferences', None)
 
 
@@ -135,7 +110,7 @@ class CAFFMOB_OT_mcp_prompt_executar(bpy.types.Operator):
 
 
 class CAFFMOB_OT_mcp_remote_window(bpy.types.Operator):
-    """Abre a janela do Controle Remoto do MCP (janela nova, igual à do editor)."""
+    """Abre a janela do Controle Remoto do MCP (design da Biblioteca, centro ocupado)."""
 
     bl_idname = "caffmob.mcp_remote_window"
     bl_label = "Controle Remoto (Remote Control)"
@@ -143,20 +118,11 @@ class CAFFMOB_OT_mcp_remote_window(bpy.types.Operator):
     bl_options = {'REGISTER'}
 
     def execute(self, context):
-        global _SESSAO  # noqa: PLW0603 — sessão única da janela, por design
-        sessao = _SessaoJanela()
-        aberta = janela_editor.open_new_window(
-            context, sessao, "Não foi possível abrir uma janela nova para o Controle Remoto")
-        if aberta is None:
-            self.report({'WARNING'}, tr("Não foi possível abrir uma janela nova"))
-            return {'CANCELLED'}
-        _SESSAO = sessao
-        _janela, area, _regiao = aberta
-        # A aba só existe depois do primeiro desenho da região lateral: o `focus_tab` direto falha
-        # e a janela abria um editor vazio (item 3, V2). O timer tenta de novo até a aba ficar ativa.
-        if not janela_editor.focus_tab(area, CATEGORIA_PAINEL):
-            janela_editor.focar_aba_retry(area.as_pointer(), CATEGORIA_PAINEL)
-        return {'FINISHED'}
+        from .annaai import janela as janela_agente
+        if janela_agente.abrir(context, "mcp"):
+            return {'FINISHED'}
+        self.report({'WARNING'}, tr("Não foi possível abrir uma janela nova"))
+        return {'CANCELLED'}
 
 
 class CAFFMOB_PT_mcp_remote(bpy.types.Panel):

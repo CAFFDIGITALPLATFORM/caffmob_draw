@@ -303,7 +303,7 @@ def _porta_das_preferencias():
     """Porta salva nas preferências do addon, ou a padrão quando não há preferência lida."""
     try:
         import bpy
-        registro = bpy.context.preferences.addons.get("caffmob_draw")
+        registro = bpy.context.preferences.addons.get((__package__ or "").rsplit(".", 1)[0])
         if registro is not None:
             return int(registro.preferences.mcp_server_porta)
     except Exception:  # noqa: BLE001 — sem preferências, vale a padrão
