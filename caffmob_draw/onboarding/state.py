@@ -93,14 +93,12 @@ def extrair_secao_changelog(versao, texto):
 # `caffmob_draw/`), então o resumo curto do popup vive aqui; o CHANGELOG.md da
 # raiz continua sendo o registro completo. Ao lançar uma versão, atualize
 # NOVIDADES_VERSAO e NOVIDADES junto com o manifesto e o CHANGELOG.md.
-NOVIDADES_VERSAO = "1.53.1"
+NOVIDADES_VERSAO = "1.54.0"
 NOVIDADES = (
-    "Importar projeto .Promob: ferragens no lugar, texturas associadas às marcas do addon e armário salvo direto na Biblioteca.",
-    "Armário curvo nativo e conversão do importado em armário editável, com medidas, portas e gavetas.",
-    "Portas novas: sanfonada, camarão, escamoteável e pivotante, com troca rápida no menu e diagrama 2D da abertura ao vivo.",
-    "Geladeira 454 L, micro-ondas, forno, coifa, cooktop, lixeiras e nichos embutidos na Biblioteca.",
-    "Editor de ÁREA para desenhar regiões na parede e janela Sol e Céu com gerenciamento de cores.",
-    "Gaveteiro sem buraco no topo (régua frontal) e contorno do L seguindo o objeto, não o origin.",
+    "AnnaAi, a assistente de IA do addon: pergunte sobre o projeto e peça alterações — ela lê a cena e controla o addon pedindo a sua confirmação antes de alterar.",
+    "Conecte a sua conta: OpenAI, Anthropic, Google Gemini, OpenRouter, Groq ou Ollama no seu computador, com a sua chave de API guardada só nas preferências.",
+    "Janela do Controle Remoto refeita no design da Biblioteca: centro ocupado com cartões, sem texto cortado, e a aba da AnnaAi na mesma janela.",
+    "Corrigido o aviso “Preferências do addon indisponíveis” na janela do MCP com o addon instalado como extensão.",
 )
 
 

@@ -46,7 +46,7 @@ def register():
     """Nada a registrar no Blender: o servidor só liga pelo toggle (ou pela preferência salva)."""
     try:
         import bpy
-        registro = bpy.context.preferences.addons.get("caffmob_draw")
+        registro = bpy.context.preferences.addons.get((__package__ or "").rsplit(".", 1)[0])
         if registro is not None and getattr(registro.preferences, "mcp_server_ativo", False):
             iniciar()
     except Exception as erro:  # noqa: BLE001 — o registro do addon nunca pode falhar por causa do MCP
