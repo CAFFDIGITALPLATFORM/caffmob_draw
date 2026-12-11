@@ -1,5 +1,11 @@
 # Changelog do CAFFMob Draw
 
+## 1.53.1 — 2026-12-11
+
+### Correção das novidades da tela inicial
+
+- **Novidades da tela inicial** (`onboarding/state.py`): as boas-vindas estavam paradas na 1.51.0 e não mostravam as atualizações da 1.52.0 e da 1.53.0 para quem abre ou instala o addon. A correção entrou na master depois da publicação da 1.53.0; como o pacote publicado é imutável, ela sai nesta 1.53.1, com as novidades da 1.52.0 e da 1.53.0 na tela inicial.
+
 ## 1.53.0 — 2026-12-11
 
 ### Importador .promob completo: ferragens e texturas, armário curvo, novas portas, conversão v2 e geladeira 454 L

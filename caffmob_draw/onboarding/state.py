@@ -93,7 +93,7 @@ def extrair_secao_changelog(versao, texto):
 # `caffmob_draw/`), então o resumo curto do popup vive aqui; o CHANGELOG.md da
 # raiz continua sendo o registro completo. Ao lançar uma versão, atualize
 # NOVIDADES_VERSAO e NOVIDADES junto com o manifesto e o CHANGELOG.md.
-NOVIDADES_VERSAO = "1.53.0"
+NOVIDADES_VERSAO = "1.53.1"
 NOVIDADES = (
     "Importar projeto .Promob: ferragens no lugar, texturas associadas às marcas do addon e armário salvo direto na Biblioteca.",
     "Armário curvo nativo e conversão do importado em armário editável, com medidas, portas e gavetas.",
