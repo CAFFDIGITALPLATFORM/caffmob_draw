@@ -93,7 +93,7 @@ def extrair_secao_changelog(versao, texto):
 # `caffmob_draw/`), então o resumo curto do popup vive aqui; o CHANGELOG.md da
 # raiz continua sendo o registro completo. Ao lançar uma versão, atualize
 # NOVIDADES_VERSAO e NOVIDADES junto com o manifesto e o CHANGELOG.md.
-NOVIDADES_VERSAO = "1.55.0"
+NOVIDADES_VERSAO = "1.55.1"
 NOVIDADES = (
     "Menu do objeto sempre na tela, no design da Biblioteca: minimizado num canto ou aumentado ao apertar maximizar.",
     "Botão de conta da Biblioteca abre a caixa de sessão com nome e status; sair só dentro da caixa, nunca no clique direto.",
