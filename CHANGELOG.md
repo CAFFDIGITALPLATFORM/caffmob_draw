@@ -1,5 +1,11 @@
 # Changelog do CAFFMob Draw
 
+## 1.55.1 — 2026-12-12
+
+### Correção do manifesto para publicar no MOBI
+
+- **Permissão de rede** (`caffmob_draw/blender_manifest.toml`): a descrição da permissão `network` entrou na 1.54.0 com 130 caracteres, acima do limite de 64 do Blender — o build do pacote MOBI (`extension build --split-platforms`) falhava com `FATAL_ERROR` no 5.2 e no 5.3, então a 1.54.0 e a 1.55.0 não geravam lote publicável. Descrição encurtada para 53 caracteres, sem mudar o comportamento do addon. Como o MOBI recusa versão igual ou menor, a correção sai como 1.55.1, trazendo o conteúdo da 1.53.1, da 1.54.0 (AnnaAi) e da 1.55.0 (menu persistente e caixa de sessão).
+
 ## 1.55.0 — 2026-12-11
 
 ### Menu do objeto sempre na tela no design da Biblioteca e caixa de sessão da conta
